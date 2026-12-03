@@ -39,7 +39,7 @@ export function LeaderboardRow({
       </div>
 
       {/* Avatar/Initials */}
-      <div className="w-10 h-10 rounded-full bg-[var(--primary)] flex items-center justify-center text-white font-bold text-sm border-b-[3px] border-[var(--primary-dark)]">
+      <div className="w-10 h-10 rounded-full bg-[var(--primary)] flex items-center justify-center text-white font-bold text-sm border-[2px] border-[var(--primary-dark)]">
         {(entry.displayName || entry.userId).slice(0, 2).toUpperCase()}
       </div>
 
@@ -48,7 +48,7 @@ export function LeaderboardRow({
         <div className={`font-bold truncate ${isCurrentUser ? "text-[var(--primary)]" : "text-[var(--foreground)]"}`}>
           {entry.displayName || `User ${entry.userId.slice(0, 8)}`}
           {isCurrentUser && (
-            <span className="ml-2 text-xs bg-[var(--primary-light)] text-[var(--primary)] px-2.5 py-0.5 rounded-full font-bold border-[1px] border-blue-200">
+            <span className="ml-2 text-xs bg-[var(--primary-light)] text-[var(--primary)] px-2.5 py-0.5 rounded-full font-bold border-[2px] border-blue-200">
               You
             </span>
           )}

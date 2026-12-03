@@ -124,12 +124,11 @@ export default function QuickDictionary({ onAddToFlashcard }: QuickDictionaryPro
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: 0.95 }}
         transition={{ duration: 0.12 }}
-        className="fixed z-[9999] rounded-[1.5rem] border-[3px] shadow-[0_4px_0_rgba(0,0,0,0.08)] overflow-hidden"
+        className="fixed z-[9999] rounded-[1.5rem] border-[3px] bg-white overflow-hidden"
         style={{
           left: menuX,
           top: menuY,
           minWidth: menuMode === "context" ? 200 : 320,
-          backgroundColor: "var(--background)",
           borderColor: "var(--border)",
         }}
       >
@@ -237,11 +236,10 @@ export default function QuickDictionary({ onAddToFlashcard }: QuickDictionaryPro
               <div className="p-3 border-t" style={{ borderColor: "var(--border)" }}>
                 <button
                   onClick={handleAddToFlashcard}
-                  className="w-full py-2.5 text-sm font-medium text-white
-                  rounded-full transition flex items-center justify-center gap-2 border-b-[4px]"
+                  className="w-full py-2.5 text-sm font-medium text-white rounded-full transition flex items-center justify-center gap-2 border-[2px]"
                   style={{
                     backgroundColor: "var(--primary)",
-                    borderBottomColor: "var(--primary-dark)",
+                    borderColor: "var(--primary-dark)",
                   }}
                 >
                   + Thêm vào Flashcard

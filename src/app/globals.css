@@ -1,21 +1,21 @@
-@import "tailwindcss";
+@import "tailwindcss" source("..");
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
 
 /* ====================================
-   LANGFENS CLASSIC ACADEMIC DESIGN SYSTEM
-   - Royal Academic Color Palette
-   - Serif headings (Merriweather)
-   - Sans-serif body (Inter)
+   LANGFENS DUOLINGO-SOFT BRIGHT BLUE DESIGN SYSTEM
+   - Crisp Daylight Canvas (#F8FAFC)
+   - Pure White Surfaces (#FFFFFF) with Thick Uniform Borders
+   - Unified Brand Blue (#2563EB / #3B82F6 / #1D4ED8)
    ==================================== */
 
 :root {
   /* Background & Surfaces */
-  --background: #F8F9FA;
-  --foreground: #111827;
-  --surface: #ffffff;
+  --background: #F8FAFC;
+  --foreground: #0F172A;
+  --surface: #FFFFFF;
 
   /* Primary Brand - Blue */
   --primary: #2563EB;
@@ -24,67 +24,68 @@
   --primary-light: #DBEAFE;
   --primary-foreground: #FFFFFF;
 
-  /* Accent colors - Gold */
-  --accent-gold: #B45309;
-  --accent-gold-bg: #FEF3C7;
-  --accent-gold-border: #FCD34D;
-  --accent-gold-light: #FEF3C7;
-  --accent-silver: #6B7280;
-  --accent-silver-light: #F3F4F6;
-  --accent-silver-border: #D1D5DB;
-  --accent-bronze: #D97706;
-  --accent-bronze-light: #FEF3C7;
-  --accent-bronze-border: #FDE68A;
+  /* Accent colors - Unified Blue & Neutral Slate */
+  --accent-amber: #2563EB;
+  --accent-gold: #2563EB;
+  --accent-gold-bg: #EFF6FF;
+  --accent-gold-border: #BFDBFE;
+  --accent-gold-light: #EFF6FF;
+  --accent-silver: #64748B;
+  --accent-silver-light: #F1F5F9;
+  --accent-silver-border: #CBD5E1;
+  --accent-bronze: #3B82F6;
+  --accent-bronze-light: #EFF6FF;
+  --accent-bronze-border: #BFDBFE;
 
-  /* Podium colors */
-  --podium-gold: #FBBF24;
-  --podium-gold-border: #F59E0B;
-  --podium-silver: #9CA3AF;
-  --podium-silver-border: #6B7280;
-  --podium-bronze: #D97706;
-  --podium-bronze-border: #B45309;
+  /* Podium colors - Unified Blue & Slate hierarchy */
+  --podium-gold: #2563EB;
+  --podium-gold-border: #1D4ED8;
+  --podium-silver: #64748B;
+  --podium-silver-border: #475569;
+  --podium-bronze: #94A3B8;
+  --podium-bronze-border: #64748B;
 
-  /* Tier colors */
-  --tier-common: #2563EB;
-  --tier-common-light: #DBEAFE;
-  --tier-common-border: #BFDBFE;
-  --tier-rare: #EA580C;
-  --tier-rare-light: #FFF7ED;
-  --tier-rare-border: #FED7AA;
-  --tier-epic: #7C3AED;
-  --tier-epic-light: #EDE9FE;
-  --tier-epic-border: #DDD6FE;
-  --tier-legendary: #D97706;
-  --tier-legendary-light: #FFFBEB;
-  --tier-legendary-border: #FDE68A;
+  /* Tier colors - Unified Blue shades */
+  --tier-common: #64748B;
+  --tier-common-light: #F1F5F9;
+  --tier-common-border: #CBD5E1;
+  --tier-rare: #3B82F6;
+  --tier-rare-light: #EFF6FF;
+  --tier-rare-border: #BFDBFE;
+  --tier-epic: #2563EB;
+  --tier-epic-light: #DBEAFE;
+  --tier-epic-border: #93C5FD;
+  --tier-legendary: #1D4ED8;
+  --tier-legendary-light: #DBEAFE;
+  --tier-legendary-border: #60A5FA;
 
-  /* Skill colors */
-  --text-heading: #111827;
-  --text-body: #374151;
-  --text-muted: #6B7280;
+  /* Typography */
+  --text-heading: #0F172A;
+  --text-body: #334155;
+  --text-muted: #526277;
 
   /* Borders */
-  --border: #E5E7EB;
-  --border-light: #F3F4F6;
+  --border: #E2E8F0;
+  --border-light: #F1F5F9;
 
-  /* Skill colors */
+  /* Skill colors - Unified Blue shades (WCAG AA compliant) */
   --skill-reading: #2563EB;
-  --skill-reading-light: #DBEAFE;
+  --skill-reading-light: #EFF6FF;
   --skill-reading-border: #BFDBFE;
-  --skill-listening: #7C3AED;
-  --skill-listening-light: #EDE9FE;
-  --skill-listening-border: #DDD6FE;
-  --skill-listening-dark: #5B21B6;
-  --skill-writing: #D97706;
-  --skill-writing-light: #FEF3C7;
-  --skill-writing-border: #FDE68A;
-  --skill-speaking: #059669;
-  --skill-speaking-light: #D1FAE5;
-  --skill-speaking-border: #A7F3D0;
+  --skill-listening: #1D4ED8;
+  --skill-listening-light: #EFF6FF;
+  --skill-listening-border: #BFDBFE;
+  --skill-listening-dark: #1E40AF;
+  --skill-writing: #1E40AF;
+  --skill-writing-light: #DBEAFE;
+  --skill-writing-border: #93C5FD;
+  --skill-speaking: #0369A1;
+  --skill-speaking-light: #E0F2FE;
+  --skill-speaking-border: #BAE6FD;
 
-  /* Fonts - Fredoka (Duolingo-style rounded sans-serif) */
-  --font-sans: var(--font-fredoka), "Fredoka", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-fredoka), "Fredoka", ui-sans-serif, system-ui, sans-serif;
+  /* Fonts - Fredoka primary + Nunito per-glyph fallback for Vietnamese diacritics */
+  --font-sans: var(--font-fredoka), var(--font-nunito), "Fredoka", "Nunito", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-fredoka), var(--font-nunito), "Fredoka", "Nunito", ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, monospace;
   --font-heading: var(--font-sans);
   --font-body: var(--font-sans);
@@ -92,41 +93,50 @@
 
   /* shadcn tokens */
   --card: #FFFFFF;
-  --card-foreground: #111827;
+  --card-foreground: #0F172A;
   --popover: #FFFFFF;
-  --popover-foreground: #111827;
+  --popover-foreground: #0F172A;
   --secondary: #F1F5F9;
   --secondary-foreground: #1E293B;
   --muted: #F1F5F9;
-  --muted-foreground: #64748B;
-  --accent: #F1F5F9;
-  --accent-foreground: #1E293B;
-  --destructive: #EF4444;
+  --muted-foreground: #526277;
+  --accent: #EFF6FF;
+  --accent-foreground: #1E40AF;
+  --destructive: #DC2626;
   --destructive-light: #FEE2E2;
   --destructive-border: #FECACA;
-  --input: #E5E7EB;
+  --input: #E2E8F0;
   --ring: #2563EB;
   --chart-1: #2563EB;
   --chart-2: #3B82F6;
-  --chart-3: #60A5FA;
-  --chart-4: #93C5FD;
-  --chart-5: #BFDBFE;
+  --chart-3: #0284C7;
+  --chart-4: #60A5FA;
+  --chart-5: #93C5FD;
   --radius: 0.625rem;
-  --sidebar: #F8F9FA;
-  --sidebar-foreground: #111827;
+  --sidebar: #F8FAFC;
+  --sidebar-foreground: #0F172A;
   --sidebar-primary: #2563EB;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #F1F5F9;
-  --sidebar-accent-foreground: #1E293B;
-  --sidebar-border: #E5E7EB;
+  --sidebar-accent: #EFF6FF;
+  --sidebar-accent-foreground: #1E40AF;
+  --sidebar-border: #E2E8F0;
   --sidebar-ring: #2563EB;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-fredoka), "Fredoka", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-fredoka), "Fredoka", ui-sans-serif, system-ui, sans-serif;
+  --color-surface: var(--surface);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-dark: var(--primary-dark);
+  --color-primary-light: var(--primary-light);
+  --color-accent-amber: var(--accent-amber);
+  --color-accent-gold: var(--accent-gold);
+  --color-border-light: var(--border-light);
+  --color-destructive-light: var(--destructive-light);
+  --color-destructive-border: var(--destructive-border);
+  --font-sans: var(--font-fredoka), var(--font-nunito), "Fredoka", "Nunito", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-fredoka), var(--font-nunito), "Fredoka", "Nunito", ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, monospace;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -203,13 +213,13 @@
   --color-accent-bronze-border: var(--accent-bronze-border);
 }
 
-/* Font utilities - all use Fredoka */
+/* Font utilities - Fredoka with Nunito Vietnamese fallback */
 .font-serif {
-  font-family: var(--font-fredoka), "Fredoka", ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-fredoka), var(--font-nunito), "Fredoka", "Nunito", ui-sans-serif, system-ui, sans-serif;
 }
 
 .font-sans {
-  font-family: var(--font-fredoka), "Fredoka", ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-fredoka), var(--font-nunito), "Fredoka", "Nunito", ui-sans-serif, system-ui, sans-serif;
 }
 
 body {
@@ -219,23 +229,24 @@ body {
   line-height: 1.6;
 }
 
-/* Scrollbar - Classic subtle style */
+/* Scrollbar - Bright clean style */
 ::-webkit-scrollbar {
   width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--background);
+  background: #F8FAFC;
 }
 
 ::-webkit-scrollbar-thumb {
-  background-color: var(--scrollbar-color, var(--text-muted));
+  background-color: #CBD5E1;
   border-radius: 4px;
-  border: 2px solid var(--background);
+  border: 2px solid #F8FAFC;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background-color: var(--scrollbar-color-hover, var(--text-muted));
+  background-color: #94A3B8;
 }
 
 /* Material Icons sizing */
@@ -321,6 +332,13 @@ body {
   html {
     @apply font-sans;
   }
+  :where(a, button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  :where(button, input, select, textarea):disabled {
+    cursor: not-allowed;
+  }
 }
 
 /* Markdown content (ReactMarkdown output) — ensure consistent Fredoka
@@ -331,10 +349,11 @@ body {
 .prose {
   color: var(--text-body);
   font-family: var(--font-heading);
-  line-height: 1.6;
+  line-height: 1.72;
+  overflow-wrap: break-word;
 }
 .prose p {
-  margin: 0 0 0.75em 0;
+  margin: 0 0 0.85em 0;
 }
 .prose p:last-child {
   margin-bottom: 0;
@@ -388,14 +407,14 @@ body {
 .prose code {
   font-family: var(--font-mono);
   font-size: 0.9em;
-  background: var(--background);
+  background: var(--secondary);
   padding: 0.1em 0.35em;
   border-radius: 0.35em;
   border: 1px solid var(--border);
 }
 .prose pre {
   font-family: var(--font-mono);
-  background: var(--background);
+  background: var(--secondary);
   padding: 0.75em 1em;
   border-radius: 0.75rem;
   border: 1px solid var(--border);
@@ -423,6 +442,6 @@ body {
   text-align: left;
 }
 .prose th {
-  background: var(--background);
+  background: var(--secondary);
   font-weight: 700;
 }

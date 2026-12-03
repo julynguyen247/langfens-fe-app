@@ -2,7 +2,7 @@
 // grid stays calm while exams load.
 export function SkeletonPracticeCard() {
   return (
-    <div className="animate-pulse rounded-[2rem] bg-white border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] overflow-hidden flex flex-col h-full">
+    <div className="animate-pulse rounded-[2rem] bg-white border-[3px] border-[var(--border)] overflow-hidden flex flex-col h-full">
       {/* Hero */}
       <div className="relative aspect-[16/10] bg-[var(--border)]/40" />
 

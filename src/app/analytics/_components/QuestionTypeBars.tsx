@@ -27,7 +27,7 @@ const SKILL_TABS: { key: SkillTabKey; label: string }[] = [
 ];
 
 const TAB_ACTIVE =
-  "bg-[var(--primary)] text-white border-[var(--primary)] border-b-[4px]";
+  "bg-[var(--primary)] text-white border-[var(--primary-dark)]";
 const TAB_INACTIVE =
   "bg-white text-[var(--text-body)] border-[var(--border)] hover:border-[var(--primary)]";
 
@@ -83,7 +83,7 @@ export function QuestionTypeBars({ items }: QuestionTypeBarsProps) {
                   {formatQuestionType(item.type)}
                 </span>
                 <div
-                  className="flex-1 h-6 bg-[var(--background)] rounded-full overflow-hidden border-[1px] border-[var(--border)]"
+                  className="flex-1 h-6 bg-[var(--background)] rounded-full overflow-hidden border-[2px] border-[var(--border)]"
                   role="progressbar"
                   aria-valuemin={0}
                   aria-valuemax={100}

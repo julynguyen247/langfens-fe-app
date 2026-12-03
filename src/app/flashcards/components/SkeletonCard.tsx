@@ -5,7 +5,7 @@
 // ====================================
 export function SkeletonCard() {
   return (
-    <div className="animate-pulse bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-6 shadow-[0_4px_0_rgba(0,0,0,0.08)]">
+    <div className="animate-pulse bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-6">
       <div className="flex items-start justify-between gap-3">
         <div className="flex-1">
           <div className="h-5 bg-[var(--border)] rounded-full w-3/4 mb-3" />

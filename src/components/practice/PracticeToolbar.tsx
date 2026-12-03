@@ -130,14 +130,14 @@ export function PracticeToolbar({
           />
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 w-full sm:w-auto">
           {questionTypes.length > 0 && (
             <button
               onClick={() => onShowFilter(!showFilter)}
-              className={`rounded-full px-5 py-2.5 text-sm font-bold flex items-center gap-2 transition-all duration-150 ${
+              className={`rounded-full px-5 py-2.5 text-sm font-bold flex items-center gap-2 border-[2px] transition-all duration-150 ${
                 showFilter || selectedTypes.length > 0
-                  ? "bg-[var(--primary)] text-white border-b-[3px] border-[var(--primary-dark)]"
-                  : "bg-white border-[2px] border-[var(--border)] text-[var(--text-body)] hover:border-[var(--primary)]"
+                  ? "bg-[var(--primary)] text-white border-[var(--primary-dark)]"
+                  : "bg-white border-[var(--border)] text-[var(--text-body)] hover:border-[var(--primary)]"
               }`}
               style={{ fontFamily: "var(--font-heading)" }}
             >
@@ -168,7 +168,7 @@ export function PracticeToolbar({
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -4 }}
                   transition={{ duration: 0.12, ease: "easeOut" }}
-                  className="absolute right-0 mt-2 z-30 min-w-[200px] rounded-[1.25rem] bg-white border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] overflow-hidden"
+                  className="absolute left-0 sm:left-auto sm:right-0 mt-2 z-30 min-w-[200px] rounded-[1.25rem] bg-white border-[3px] border-[var(--border)] overflow-hidden"
                 >
                   {SORT_ORDER.map((key) => {
                     const isActive = sort === key;
@@ -220,7 +220,7 @@ export function PracticeToolbar({
             exit={{ opacity: 0, height: 0 }}
             className="overflow-hidden mb-6"
           >
-            <div className="p-5 bg-white rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)]">
+            <div className="p-5 bg-white rounded-[2rem] border-[3px] border-[var(--border)]">
               <div className="flex items-center justify-between mb-4">
                 <span
                   className="text-sm font-bold text-[var(--foreground)]"

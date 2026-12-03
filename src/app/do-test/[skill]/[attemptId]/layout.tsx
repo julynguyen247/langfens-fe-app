@@ -18,17 +18,6 @@ import type { InternalDeliveryExam } from "@/features/exam/types";
 
 type Skill = "reading" | "listening" | "writing" | "speaking";
 
-function getDeadlineMs(
-  startedAt: string,
-  durationSec: number,
-  timeLeft?: number
-) {
-  if (Number.isFinite(timeLeft) && (timeLeft ?? 0) > 0) {
-    return Date.now() + (timeLeft as number) * 1000;
-  }
-  return new Date(startedAt).getTime() + durationSec * 1000;
-}
-
 export default function DoTestAttemptLayout({
   children,
 }: {
@@ -118,7 +107,9 @@ export default function DoTestAttemptLayout({
   };
 
   const subtitle =
-    skill === "reading" && passages.length > 1
+    skill === "reading" && attempt?.paper?.category === "GRAMMAR"
+      ? "Grammar Practice"
+      : skill === "reading" && passages.length > 1
       ? `Reading Passage ${currentIndex + 1}`
       : "IELTS Online Test";
 
@@ -180,6 +171,7 @@ export default function DoTestAttemptLayout({
     <TimerDisplay
       startedAt={attempt.startedAt}
       durationSec={attempt.durationSec}
+      timeLeft={attempt.timeLeft}
       onTimeUp={confirmExit}
     />
   ) : null;
@@ -189,7 +181,7 @@ export default function DoTestAttemptLayout({
     <button
       onClick={() => setSubmitConfirm(true)}
       disabled={isSubmitting || !submitHandler}
-      className="inline-flex items-center gap-2 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white px-6 py-2 rounded-full font-medium shadow-sm transition-all border-b-[4px] border-[var(--primary-dark)] active:translate-y-[2px] active:border-b-[2px] disabled:opacity-60"
+      className="inline-flex items-center gap-2 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white px-6 py-2 rounded-full font-medium border-[2px] border-[var(--primary-dark)] transition-all disabled:opacity-60"
     >
       {isSubmitting ? (
         <>
@@ -227,13 +219,12 @@ export default function DoTestAttemptLayout({
           {children}
         </main>
 
-        {skill === "reading" && attempt && passages.length > 0 && (
+        {skill === "reading" && attempt && passages.length > 1 && (
           <PassageFooter
             passages={passages}
             currentPassageId={currentSecId}
             onChangePassage={gotoSection}
             onJumpRange={jumpRange}
-            onGridClick={() => {}}
             rangeLabel={passages[currentIndex + 1]?.label ? `Next ${passages[currentIndex + 1].label}` : "Next"}
             rangePrevLabel={passages[currentIndex - 1]?.label ? `Prev ${passages[currentIndex - 1].label}` : "Prev"}
             hasPrev={currentIndex > 0}
@@ -251,14 +242,14 @@ export default function DoTestAttemptLayout({
           <div className="flex justify-end gap-3">
             <button
               onClick={() => setOpenConfirm(false)}
-              className="px-4 py-2 rounded-full bg-[var(--background)] text-[var(--text-body)] hover:bg-[var(--border)] transition-colors"
+              className="px-4 py-2 rounded-full border-[2px] border-[var(--border)] bg-white text-[var(--text-body)] hover:bg-slate-50 transition-colors"
             >
               Continue Test
             </button>
             <button
               onClick={confirmExit}
               disabled={isSubmitting}
-              className="px-4 py-2 rounded-full bg-[var(--destructive)] text-white hover:bg-red-700 disabled:opacity-50 transition-colors border-b-[4px] border-red-700 active:translate-y-[2px] active:border-b-[2px]"
+              className="px-4 py-2 rounded-full border-[2px] border-red-700 bg-red-600 text-white hover:bg-red-700 disabled:opacity-50 transition-colors"
             >
               Exit & Submit
             </button>
@@ -281,7 +272,7 @@ export default function DoTestAttemptLayout({
           <div className="flex justify-end gap-3">
             <button
               onClick={() => setSubmitConfirm(false)}
-              className="px-4 py-2 rounded-full border-[2px] border-[var(--border)] text-[var(--text-body)] hover:bg-[var(--background)] transition-colors"
+              className="px-4 py-2 rounded-full border-[2px] border-[var(--border)] bg-white text-[var(--text-body)] hover:bg-slate-50 transition-colors"
             >
               Cancel
             </button>
@@ -291,7 +282,7 @@ export default function DoTestAttemptLayout({
                 handleSubmit();
               }}
               disabled={isSubmitting}
-              className="px-4 py-2 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white disabled:opacity-50 transition-colors border-b-[4px] border-[var(--primary-dark)] active:translate-y-[2px] active:border-b-[2px]"
+              className="px-4 py-2 rounded-full border-[2px] border-[var(--primary-dark)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white disabled:opacity-50 transition-colors"
             >
               Submit
             </button>

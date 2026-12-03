@@ -30,7 +30,7 @@ export function EmptyState({ variant }: EmptyStateProps) {
       <button
         type="button"
         onClick={() => router.push("/practice")}
-        className="px-5 py-2.5 rounded-full text-sm font-bold bg-[var(--primary)] text-white border-b-[4px] border-[var(--primary-dark)] hover:-translate-y-0.5 hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px] transition-all duration-150"
+        className="px-5 py-2.5 rounded-full text-sm font-bold bg-[var(--primary)] text-white border-[2px] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)] hover:-translate-y-0.5 transition-all duration-150"
         style={{ fontFamily: "var(--font-heading)" }}
       >
         Start practice

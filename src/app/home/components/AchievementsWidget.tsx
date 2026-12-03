@@ -34,7 +34,7 @@ export function AchievementsWidget({ achievements }: AchievementsWidgetProps) {
   }
 
   return (
-    <div className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white p-5">
+    <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-5">
       {/* Header */}
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-lg font-semibold text-[var(--foreground)]">
@@ -63,7 +63,7 @@ export function AchievementsWidget({ achievements }: AchievementsWidgetProps) {
 
 function InProgressAchievement({ achievement }: { achievement: Achievement }) {
   return (
-    <div className="p-3 rounded-xl bg-[var(--primary-light)]/30 border border-[var(--primary-light)]">
+    <div className="p-3 rounded-xl bg-blue-50/40 border-[2px] border-blue-200">
       <div className="flex items-center justify-between mb-2">
         <span className="text-sm font-medium text-[var(--foreground)]">
           {achievement.title}
@@ -85,18 +85,18 @@ function InProgressAchievement({ achievement }: { achievement: Achievement }) {
 
 function UnlockedAchievement({ achievement }: { achievement: Achievement }) {
   return (
-    <div className="p-3 rounded-xl bg-[var(--accent-gold-bg)] border border-[var(--accent-gold-border)]">
+    <div className="p-3 rounded-xl bg-blue-50 border-[2px] border-blue-200">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           {/* Badge */}
-          <div className="w-6 h-6 rounded-full bg-[var(--accent-gold)] flex items-center justify-center">
+          <div className="w-6 h-6 rounded-full bg-blue-600 flex items-center justify-center">
             <span className="text-[10px] font-bold text-white">★</span>
           </div>
           <span className="text-sm font-medium text-[var(--foreground)]">
             {achievement.title}
           </span>
         </div>
-        <span className="text-xs font-medium text-[var(--accent-gold)]">
+        <span className="text-xs font-medium text-blue-600">
           Unlocked!
         </span>
       </div>

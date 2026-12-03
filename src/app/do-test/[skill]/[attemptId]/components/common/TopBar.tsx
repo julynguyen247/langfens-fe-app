@@ -99,7 +99,7 @@ export default function TopBar({
   const getTimerClass = () => {
     if (seconds === null) return "";
     if (seconds <= 60) return "border-red-300 bg-red-50 text-red-600 animate-pulse";
-    if (seconds <= 5 * 60) return "border-orange-300 bg-orange-50 text-orange-600";
+    if (seconds <= 5 * 60) return "border-blue-400 bg-blue-100 text-blue-800";
     return "border-[var(--skill-reading-border)] bg-[var(--skill-reading-light)] text-[var(--skill-reading)]";
   };
 
@@ -127,12 +127,12 @@ export default function TopBar({
   if (isLegacyMode) {
     return (
       <>
-        <header className="fixed top-0 left-0 w-full h-14 md:h-16 bg-white border-b border-[var(--border)] flex items-center justify-between px-3 md:px-6 z-50">
+        <header className="fixed top-0 left-0 w-full h-14 md:h-16 bg-white border-b-[2px] border-[var(--border)] flex items-center justify-between px-3 md:px-6 z-50">
           {/* LEFT: Exit & Title */}
           <div className="flex items-center gap-2 md:gap-4 min-w-0 flex-1">
             <button
               onClick={handleClose}
-              className="w-8 h-8 md:w-9 md:h-9 rounded-full border-[3px] flex items-center justify-center hover:bg-[var(--background)] transition-colors flex-shrink-0"
+              className="w-8 h-8 md:w-9 md:h-9 rounded-full border-[2px] flex items-center justify-center hover:bg-[var(--background)] transition-colors flex-shrink-0"
               style={{ color: 'var(--text-muted)', borderColor: 'var(--border)' }}
               title="Exit Test"
             >
@@ -156,7 +156,7 @@ export default function TopBar({
             {mobileMenu && (
               <button
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="md:hidden w-8 h-8 rounded-lg border-[3px] flex items-center justify-center hover:bg-[var(--background)] transition-colors"
+                className="md:hidden w-8 h-8 rounded-lg border-[2px] flex items-center justify-center hover:bg-[var(--background)] transition-colors"
                 style={{ borderColor: 'var(--border)', color: 'var(--text-muted)' }}
                 aria-label="Toggle menu"
               >
@@ -187,7 +187,7 @@ export default function TopBar({
                 initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
-                className="absolute top-full left-0 right-0 bg-white border-b border-[var(--border)] z-50 md:hidden"
+                className="fixed top-14 md:top-16 left-0 right-0 bg-white border-b-[3px] border-[var(--border)] z-50 md:hidden"
               >
                 <div className="p-4">{mobileMenu}</div>
               </motion.div>
@@ -201,12 +201,12 @@ export default function TopBar({
   // Enhanced mode: render with built-in timer, progress, and submit
   return (
     <>
-      <header className="fixed top-0 left-0 w-full h-14 md:h-16 bg-white border-b border-[var(--border)] flex items-center justify-between px-3 md:px-6 z-50">
+      <header className="fixed top-0 left-0 w-full h-14 md:h-16 bg-white border-b-[2px] border-[var(--border)] flex items-center justify-between px-3 md:px-6 z-50">
         {/* LEFT: Exit & Title */}
         <div className="flex items-center gap-2 md:gap-4 min-w-0 flex-1">
           <button
             onClick={handleClose}
-            className="w-8 h-8 md:w-9 md:h-9 rounded-full border-[3px] flex items-center justify-center hover:bg-[var(--background)] transition-colors flex-shrink-0"
+            className="w-8 h-8 md:w-9 md:h-9 rounded-full border-[2px] flex items-center justify-center hover:bg-[var(--background)] transition-colors flex-shrink-0"
             style={{ color: 'var(--text-muted)', borderColor: 'var(--border)' }}
             title="Exit Test"
           >
@@ -282,7 +282,7 @@ export default function TopBar({
           {mobileMenu && (
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="md:hidden w-8 h-8 rounded-lg border-[3px] flex items-center justify-center hover:bg-[var(--background)] transition-colors"
+              className="md:hidden w-8 h-8 rounded-lg border-[2px] flex items-center justify-center hover:bg-[var(--background)] transition-colors"
               style={{ borderColor: 'var(--border)', color: 'var(--text-muted)' }}
               aria-label="Toggle menu"
             >
@@ -300,10 +300,9 @@ export default function TopBar({
             onClick={handleSubmitClick}
             disabled={submitState === "submitting" || isSubmitting}
             whileTap={{ scale: 0.98 }}
-            className="px-4 py-2 bg-[var(--primary)] text-white rounded-xl font-semibold text-sm
+            className="px-4 py-2 bg-[var(--primary)] text-white rounded-xl border-[2px] border-[var(--primary-dark)] font-semibold text-sm
                        hover:bg-[var(--primary-hover)] transition-colors
-                       disabled:opacity-50 disabled:cursor-not-allowed
-                       shadow-[0_4px_0_var(--primary-dark)]"
+                       disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {submitState === "submitting" || isSubmitting ? (
               <span className="flex items-center gap-2">
@@ -335,7 +334,7 @@ export default function TopBar({
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
-              className="absolute top-full left-0 right-0 bg-white border-b border-[var(--border)] z-50 md:hidden"
+              className="fixed top-14 md:top-16 left-0 right-0 bg-white border-b-[3px] border-[var(--border)] z-50 md:hidden"
             >
               <div className="p-4 space-y-4">
                 <div className="flex items-center justify-between">
@@ -375,7 +374,7 @@ export default function TopBar({
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="fixed z-[101] bg-white rounded-[2rem] p-6 shadow-2xl max-w-sm w-full"
+              className="fixed z-[101] bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-6 max-w-sm w-full"
             >
               <h2 className="text-xl font-bold text-[var(--foreground)] mb-2">
                 Submit Test?
@@ -384,7 +383,7 @@ export default function TopBar({
                 You have answered <span className="font-semibold text-[var(--primary)]">{answeredCount}</span> of{" "}
                 <span className="font-semibold">{totalQuestions}</span> questions.
                 {answeredCount < totalQuestions && (
-                  <span className="block mt-1 text-amber-600">
+                  <span className="block mt-1 text-blue-700">
                     {totalQuestions - answeredCount} questions are still unanswered.
                   </span>
                 )}
@@ -393,16 +392,15 @@ export default function TopBar({
               <div className="flex gap-3">
                 <button
                   onClick={handleCancelSubmit}
-                  className="flex-1 py-3 px-4 rounded-xl border-[3px] border-[var(--border)] font-semibold
+                  className="flex-1 py-3 px-4 rounded-xl border-[2px] border-[var(--border)] font-semibold
                            text-[var(--text-muted)] hover:bg-[var(--background)] transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={handleConfirmSubmit}
-                  className="flex-1 py-3 px-4 rounded-xl bg-[var(--primary)] font-semibold text-white
-                           hover:bg-[var(--primary-hover)] transition-colors
-                           shadow-[0_4px_0_var(--primary-dark)]"
+                  className="flex-1 py-3 px-4 rounded-xl border-[2px] border-[var(--primary-dark)] bg-[var(--primary)] font-semibold text-white
+                           hover:bg-[var(--primary-hover)] transition-colors"
                 >
                   Submit
                 </button>

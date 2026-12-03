@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
@@ -8,7 +9,11 @@ import { useLoadingStore } from "@/stores/loading";
 import Modal from "@/components/Modal";
 import { getWritingExamById, gradeWriting } from "@/services/writing";
 import { motion } from "framer-motion";
-import WritingAssistRail from "../components/writing/WritingAssistRail";
+
+const WritingAssistRail = dynamic(
+  () => import("../components/writing/WritingAssistRail"),
+  { ssr: false }
+);
 
 export function WritingScreen({ attemptId }: { attemptId: string }) {
   const router = useRouter();
@@ -29,7 +34,9 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
   const submittingRef = useRef(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [assistOpen, setAssistOpen] = useState(false);
+  const [assistMounted, setAssistMounted] = useState(false);
   const [assistWord, setAssistWord] = useState("");
+  const [mobileTab, setMobileTab] = useState<"prompt" | "editor">("prompt");
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
@@ -87,6 +94,7 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
     const match = text.match(/[A-Za-z][A-Za-z'-]*/);
     if (match) {
       setAssistWord(match[0].toLowerCase());
+      setAssistMounted(true);
       setAssistOpen(true);
     }
   };
@@ -179,54 +187,82 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
 
   return (
     <>
-      <div className="flex h-full w-full overflow-hidden bg-[var(--background)]">
+      <div className="flex flex-col h-full w-full overflow-hidden bg-[var(--background)]">
+        {/* Mobile / Tablet switcher */}
+        <div className="lg:hidden flex shrink-0 border-b-[2px] border-[var(--border)] bg-white">
+          <button
+            type="button"
+            onClick={() => setMobileTab("prompt")}
+            aria-pressed={mobileTab === "prompt"}
+            className={`flex-1 px-4 py-3 font-bold text-sm transition-colors ${
+              mobileTab === "prompt"
+                ? "text-[var(--primary)] border-b-[2px] border-[var(--primary)] bg-[var(--primary-light)]"
+                : "text-[var(--text-muted)]"
+            }`}
+          >
+            Prompt
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileTab("editor")}
+            aria-pressed={mobileTab === "editor"}
+            className={`flex-1 px-4 py-3 font-bold text-sm transition-colors ${
+              mobileTab === "editor"
+                ? "text-[var(--primary)] border-b-[2px] border-[var(--primary)] bg-[var(--primary-light)]"
+                : "text-[var(--text-muted)]"
+            }`}
+          >
+            Your Response ({wordCount})
+          </button>
+        </div>
 
-        {/* LEFT: PROMPT */}
-        <div className="w-1/2 overflow-y-auto p-6">
-          {/* Accent strip */}
-          <div className="mx-auto max-w-xl">
-            <div className="flex items-center justify-between mb-4">
-              <span
-                className="inline-flex items-center gap-2 rounded-full bg-[var(--skill-writing-light)] text-[var(--skill-writing)] text-xs font-bold px-4 py-1.5 border-[2px] border-[var(--skill-writing-border)] border-b-[4px]"
-                style={{ fontFamily: "var(--font-heading)" }}
-              >
-                <span className="w-2 h-2 rounded-full bg-[var(--skill-writing)]" />
-                Step 1 of 1
-              </span>
-              <span
-                className="text-xs font-bold text-[var(--text-muted)]"
-                style={{ fontFamily: "var(--font-heading)" }}
-              >
-                Target: {wordTarget} words
-              </span>
-            </div>
+        <div className="flex flex-col lg:flex-row flex-1 min-h-0 overflow-hidden">
+          {/* LEFT: PROMPT */}
+          <div className={`w-full lg:w-1/2 flex-1 lg:flex-none overflow-y-auto p-4 sm:p-6 ${mobileTab === "prompt" ? "block" : "hidden lg:block"}`}>
+            {/* Accent strip */}
+            <div className="mx-auto max-w-xl">
+              <div className="flex items-center justify-between mb-4">
+                <span
+                  className="inline-flex items-center gap-2 rounded-full bg-[var(--primary-light)] text-[var(--primary-dark)] text-xs font-bold px-4 py-1.5 border-[2px] border-blue-200"
+                  style={{ fontFamily: "var(--font-heading)" }}
+                >
+                  <span className="w-2 h-2 rounded-full bg-[var(--primary)]" />
+                  Step 1 of 1
+                </span>
+                <span
+                  className="text-xs font-bold text-[var(--text-muted)]"
+                  style={{ fontFamily: "var(--font-heading)" }}
+                >
+                  Target: {wordTarget} words
+                </span>
+              </div>
 
-            <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4, ease: "easeOut" }}
-              className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-8"
-            >
-              {/* Task badge */}
-              <span
-                className="inline-block rounded-full bg-[var(--skill-writing)] text-white text-xs font-bold px-4 py-1.5 mb-5 border-b-[3px] border-[#B45309]"
-                style={{ fontFamily: "var(--font-heading)" }}
+              <motion.div
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.4, ease: "easeOut" }}
+                className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-5 sm:p-8"
               >
-                {examTitle}
-              </span>
+                {/* Task badge */}
+                <span
+                  className="inline-block rounded-full bg-[var(--primary)] text-white text-xs font-bold px-4 py-1.5 mb-5 border-[2px] border-[var(--primary-dark)]"
+                  style={{ fontFamily: "var(--font-heading)" }}
+                >
+                  {examTitle}
+                </span>
 
-              {/* Prompt heading */}
-              <h2
-                className="text-2xl font-bold text-[var(--foreground)] mb-3 leading-tight"
-                style={{ fontFamily: "var(--font-heading)" }}
-              >
-                Your task
-              </h2>
+                {/* Prompt heading */}
+                <h2
+                  className="text-2xl font-bold text-[var(--foreground)] mb-3 leading-tight"
+                  style={{ fontFamily: "var(--font-heading)" }}
+                >
+                  Your task
+                </h2>
 
-              {/* Prompt body */}
-              <p className="text-lg leading-loose text-[var(--text-body)] whitespace-pre-line">
-                {writingPrompt}
-              </p>
+                {/* Prompt body */}
+                <p className="text-base sm:text-lg leading-[1.85] text-[var(--text-body)] whitespace-pre-line">
+                  {writingPrompt}
+                </p>
 
               {/* Task image */}
               {(exam as any)?.imageUrl && (
@@ -236,7 +272,7 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
                     alt={`${examTitle} chart`}
                     width={800}
                     height={500}
-                    className="w-full h-auto rounded-2xl border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)]"
+                    className="w-full h-auto rounded-2xl border-[3px] border-[var(--border)]"
                   />
                 </div>
               )}
@@ -244,23 +280,23 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
               {/* Tips footer */}
               <div className="mt-8 pt-6 border-t-[2px] border-dashed border-[var(--border)]">
                 <p
-                  className="text-sm font-bold text-[var(--skill-writing)] mb-3 flex items-center gap-2"
+                  className="text-sm font-bold text-[var(--primary-dark)] mb-3 flex items-center gap-2"
                   style={{ fontFamily: "var(--font-heading)" }}
                 >
-                  <span className="w-1.5 h-5 rounded-full bg-[var(--skill-writing)] inline-block" />
+                  <span className="w-1.5 h-5 rounded-full bg-[var(--primary)] inline-block" />
                   Quick tips
                 </p>
                 <ul className="text-sm text-[var(--text-body)] space-y-2">
                   <li className="flex gap-2">
-                    <span className="text-[var(--skill-writing)] font-bold">1.</span>
+                    <span className="text-[var(--primary)] font-bold">1.</span>
                     <span>Write at least <strong>{wordTarget} words</strong> for a strong response.</span>
                   </li>
                   <li className="flex gap-2">
-                    <span className="text-[var(--skill-writing)] font-bold">2.</span>
+                    <span className="text-[var(--primary)] font-bold">2.</span>
                     <span>Plan your structure: intro, body, conclusion.</span>
                   </li>
                   <li className="flex gap-2">
-                    <span className="text-[var(--skill-writing)] font-bold">3.</span>
+                    <span className="text-[var(--primary)] font-bold">3.</span>
                     <span>Check spelling and grammar before submitting.</span>
                   </li>
                 </ul>
@@ -269,14 +305,14 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
           </div>
         </div>
 
-        {/* RIGHT: EDITOR */}
-        <div className="w-1/2 flex flex-col bg-white relative border-l-[3px] border-[var(--border)]">
+          {/* RIGHT: EDITOR */}
+          <div className={`w-full lg:w-1/2 flex-1 lg:flex-none flex flex-col bg-white relative lg:border-l-[3px] border-[var(--border)] min-h-0 ${mobileTab === "editor" ? "flex" : "hidden lg:flex"}`}>
 
           {/* Editor header */}
-          <div className="shrink-0 h-14 border-b-[2px] border-[var(--border)] bg-[var(--skill-writing-light)] flex items-center justify-between px-5">
+          <div className="shrink-0 h-14 border-b-[2px] border-[var(--border)] bg-[var(--primary-light)] flex items-center justify-between px-5">
             <div className="flex items-center gap-3">
-              <span className="w-8 h-8 rounded-lg bg-white border-[2px] border-[var(--skill-writing-border)] flex items-center justify-center">
-                <span className="text-[var(--skill-writing)] font-bold text-sm" style={{ fontFamily: "var(--font-heading)" }}>W</span>
+              <span className="w-8 h-8 rounded-lg bg-white border-[2px] border-blue-200 flex items-center justify-center">
+                <span className="text-[var(--primary)] font-bold text-sm" style={{ fontFamily: "var(--font-heading)" }}>W</span>
               </span>
               <div>
                 <p
@@ -297,18 +333,21 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
             {/* Word target ring + assist toggle */}
             <div className="flex items-center gap-2">
               <button
-                onClick={() => setAssistOpen((v) => !v)}
+                onClick={() => {
+                  setAssistMounted(true);
+                  setAssistOpen((v) => !v);
+                }}
                 title="Open dictionary & translate"
-                className={`h-10 px-3 rounded-full font-bold text-xs border-[2px] border-b-[4px] transition-all flex items-center gap-1.5 ${
+                className={`h-10 px-3 rounded-full font-bold text-xs border-[2px] transition-all flex items-center gap-1.5 ${
                   assistOpen
-                    ? "bg-[var(--skill-writing)] text-white border-[#B45309]"
-                    : "bg-white text-[var(--skill-writing)] border-[var(--skill-writing-border)] hover:-translate-y-0.5"
+                    ? "bg-[var(--primary)] text-white border-[var(--primary-dark)]"
+                    : "bg-white text-[var(--primary)] border-blue-200 hover:border-[var(--primary)]"
                 }`}
                 style={{ fontFamily: "var(--font-heading)" }}
               >
                 <span
-                  className="w-5 h-5 rounded-md bg-[var(--skill-writing-light)] border-[2px] border-[var(--skill-writing-border)] flex items-center justify-center text-[10px]"
-                  style={{ color: "var(--skill-writing)" }}
+                  className="w-5 h-5 rounded-md bg-[var(--primary-light)] border-[2px] border-blue-200 flex items-center justify-center text-[10px]"
+                  style={{ color: "var(--primary)" }}
                 >
                   A
                 </span>
@@ -321,7 +360,7 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
                     cy="18"
                     r="15"
                     fill="none"
-                    stroke="var(--skill-writing-border)"
+                    stroke="var(--border)"
                     strokeWidth="4"
                   />
                   <motion.circle
@@ -329,7 +368,7 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
                     cy="18"
                     r="15"
                     fill="none"
-                    stroke="var(--skill-writing)"
+                    stroke="var(--primary)"
                     strokeWidth="4"
                     strokeLinecap="round"
                     strokeDasharray="94.2"
@@ -339,7 +378,7 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
                   />
                 </svg>
                 <span
-                  className={`absolute inset-0 flex items-center justify-center text-[10px] font-bold ${reachedTarget ? "text-[var(--skill-writing)]" : "text-[var(--text-muted)]"}`}
+                  className={`absolute inset-0 flex items-center justify-center text-[10px] font-bold ${reachedTarget ? "text-[var(--primary)]" : "text-[var(--text-muted)]"}`}
                   style={{ fontFamily: "var(--font-mono)" }}
                 >
                   {wordProgress}%
@@ -360,7 +399,7 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
                   : `${wordTarget - wordCount} words to go`}
               </span>
               <span
-                className={`text-[11px] font-bold ${reachedTarget ? "text-[var(--skill-writing)]" : "text-[var(--text-muted)]"}`}
+                className={`text-[11px] font-bold ${reachedTarget ? "text-[var(--primary)]" : "text-[var(--text-muted)]"}`}
                 style={{ fontFamily: "var(--font-mono)" }}
               >
                 {wordCount} / {wordTarget}
@@ -368,7 +407,7 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
             </div>
             <div className="h-2 w-full rounded-full bg-[var(--background)] overflow-hidden border-[2px] border-[var(--border)]">
               <motion.div
-                className="h-full rounded-full bg-[var(--skill-writing)]"
+                className="h-full rounded-full bg-[var(--primary)]"
                 initial={{ width: 0 }}
                 animate={{ width: `${wordProgress}%` }}
                 transition={{ duration: 0.3, ease: "easeOut" }}
@@ -383,7 +422,7 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
               value={answer}
               onChange={handleChange}
               onDoubleClick={handleTextareaDoubleClick}
-              className="w-full h-full p-8 resize-none outline-none text-lg text-[var(--foreground)] leading-8 selection:bg-[var(--skill-writing-light)] bg-white placeholder:text-[var(--text-muted)] placeholder:italic"
+              className="w-full h-full p-4 sm:p-8 resize-none outline-none text-base sm:text-lg text-[var(--foreground)] leading-[1.85] selection:bg-[var(--primary-light)] bg-white placeholder:text-[var(--text-muted)] placeholder:italic"
               placeholder="Start typing your answer here. Tip: outline 2 to 3 main ideas before you begin writing. Double-click a word to look it up."
               spellCheck={false}
               autoFocus
@@ -391,19 +430,19 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
           </div>
 
           {/* Status bar */}
-          <div className="shrink-0 h-18 border-t-[3px] border-[var(--border)] bg-[var(--background)] px-6 py-3 flex items-center justify-between z-10">
+          <div className="shrink-0 min-h-18 border-t-[2px] border-[var(--border)] bg-[var(--background)] px-4 sm:px-6 py-3 flex items-center justify-between gap-3 z-10">
 
             {/* Stats */}
-            <div className="flex items-center gap-5">
+            <div className="flex items-center gap-4 sm:gap-5">
               <div className="flex flex-col">
                 <span
-                  className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider"
+                  className="text-[11px] font-bold text-[var(--text-muted)] tracking-wide"
                   style={{ fontFamily: "var(--font-heading)" }}
                 >
                   Words
                 </span>
                 <span
-                  className={`text-2xl font-bold leading-none mt-0.5 ${reachedTarget ? "text-[var(--skill-writing)]" : "text-[var(--foreground)]"}`}
+                  className={`text-xl sm:text-2xl font-bold leading-none mt-0.5 ${reachedTarget ? "text-[var(--primary)]" : "text-[var(--foreground)]"}`}
                   style={{ fontFamily: "var(--font-mono)" }}
                 >
                   {wordCount}
@@ -412,13 +451,13 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
               <div className="w-px h-10 bg-[var(--border)]" />
               <div className="flex flex-col">
                 <span
-                  className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider"
+                  className="text-[11px] font-bold text-[var(--text-muted)] tracking-wide"
                   style={{ fontFamily: "var(--font-heading)" }}
                 >
                   Time
                 </span>
                 <span
-                  className="text-2xl font-bold text-[var(--foreground)] leading-none mt-0.5"
+                  className="text-xl sm:text-2xl font-bold text-[var(--foreground)] leading-none mt-0.5"
                   style={{ fontFamily: "var(--font-mono)" }}
                 >
                   {formatTimeLeft(seconds)}
@@ -431,25 +470,28 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
               onClick={handleOpenConfirmSubmit}
               disabled={grading}
               whileTap={grading ? undefined : { scale: 0.97 }}
-              className={`font-bold py-3 px-8 rounded-full text-sm transition-all duration-150 ${
+              className={`font-bold py-2.5 sm:py-3 px-5 sm:px-8 rounded-full text-sm transition-all duration-150 ${
                 grading
-                  ? "bg-[var(--border)] text-[var(--text-muted)] cursor-not-allowed"
-                  : "bg-[var(--skill-writing)] text-white border-b-[4px] border-[#B45309] hover:-translate-y-0.5 hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px]"
+                  ? "bg-[var(--border)] text-[var(--text-muted)] cursor-not-allowed border-[2px] border-[var(--border)]"
+                  : "bg-[var(--primary)] text-white border-[2px] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)]"
               }`}
               style={{ fontFamily: "var(--font-heading)" }}
             >
               {grading ? "Grading..." : "Submit Answer"}
             </motion.button>
           </div>
+          </div>
         </div>
       </div>
 
-      {/* Assist rail (dictionary + translate) */}
-      <WritingAssistRail
-        open={assistOpen}
-        onClose={() => setAssistOpen(false)}
-        initialWord={assistWord}
-      />
+      {/* Assist rail (dictionary + translate) — loaded on first open */}
+      {assistMounted && (
+        <WritingAssistRail
+          open={assistOpen}
+          onClose={() => setAssistOpen(false)}
+          initialWord={assistWord}
+        />
+      )}
 
       {/* Confirmation Modal */}
       <Modal
@@ -461,7 +503,7 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
             <button
               type="button"
               onClick={() => setConfirmOpen(false)}
-              className="px-5 py-2.5 rounded-full border-[2px] border-[var(--border)] text-[var(--text-body)] font-bold text-sm hover:-translate-y-0.5 hover:border-[var(--primary)] transition-all duration-150"
+              className="px-5 py-2.5 rounded-full border-[2px] border-[var(--border)] text-[var(--text-body)] font-bold text-sm hover:border-[var(--primary)] transition-all duration-150"
               style={{ fontFamily: "var(--font-heading)" }}
             >
               Cancel
@@ -469,7 +511,7 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
             <button
               type="button"
               onClick={handleConfirmSubmit}
-              className="px-5 py-2.5 rounded-full bg-[var(--skill-writing)] text-white font-bold text-sm border-b-[4px] border-[#B45309] hover:-translate-y-0.5 hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px] transition-all duration-150"
+              className="px-5 py-2.5 rounded-full bg-[var(--primary)] text-white font-bold text-sm border-[2px] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)] transition-all duration-150"
               style={{ fontFamily: "var(--font-heading)" }}
             >
               Submit

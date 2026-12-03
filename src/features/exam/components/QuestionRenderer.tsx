@@ -22,13 +22,15 @@ export function QuestionRenderer({ question: q, value, onChange, readOnly = fals
   if (q.type === "TRUE_FALSE_NOT_GIVEN" || q.type === "YES_NO_NOT_GIVEN") {
     body = <TrueFalseCard questionType={q.type} options={q.options ?? []} value={value} onChange={change} />;
   } else if (OPTION_ANSWER_TYPES.has(q.type)) {
-    body = <McqCard options={q.options ?? []} isMultiple={q.type === "MULTIPLE_CHOICE_MULTIPLE"} imageUrl={q.imageUrl} value={value} onChange={change} />;
+    body = q.options?.length
+      ? <McqCard options={q.options} isMultiple={q.type === "MULTIPLE_CHOICE_MULTIPLE"} imageUrl={q.imageUrl} value={value} onChange={change} />
+      : <p role="alert">No answer choices are available for this question.</p>;
   } else if (COMPLETION_ANSWER_TYPES.has(q.type)) {
-    body = <CompletionCard blankAcceptTexts={q.blankAcceptTexts} blankAcceptRegex={q.blankAcceptRegex} promptMd={q.promptMd} imageUrl={q.imageUrl} value={value} onChange={change} />;
+    body = <CompletionCard blankAcceptTexts={q.blankAcceptTexts} blankAcceptRegex={q.blankAcceptRegex} promptMd={q.promptMd} questionNumber={q.displayIdx ?? q.idx} imageUrl={q.imageUrl} value={value} onChange={change} />;
   } else if (MATCHING_ANSWER_TYPES.has(q.type)) {
     body = <MatchingCard matchPairs={q.matchPairs} options={q.options ?? []} wordList={q.wordList} promptMd={q.promptMd} value={value} onChange={change} />;
   } else if (q.type === "SHORT_ANSWER") {
-    body = <ShortAnswerCard value={value} onChange={change} />;
+    body = <ShortAnswerCard questionNumber={q.displayIdx ?? q.idx} value={value} onChange={change} />;
   } else if (q.type === "FLOW_CHART") {
     body = <FlowChartCard orderCorrects={q.orderCorrects} blankAcceptTexts={q.blankAcceptTexts} flowChartNodes={q.flowChartNodes} promptMd={q.promptMd} value={value} onChange={change} readOnly={readOnly} />;
   } else {

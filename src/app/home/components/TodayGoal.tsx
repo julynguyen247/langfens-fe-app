@@ -38,7 +38,7 @@ export function TodayGoal({ currentXP, dailyTarget }: TodayGoalProps) {
       initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, ease: 'easeOut' }}
-      className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white shadow-[0_4px_0_rgba(0,0,0,0.08)] p-6"
+      className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6"
     >
       {/* Header */}
       <div className="flex items-center justify-between mb-4">

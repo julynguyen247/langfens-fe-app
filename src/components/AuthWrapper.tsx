@@ -2,19 +2,31 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { getToken } from "@/utils/cookie";
 
 type AuthWrapperProps = {
   children: React.ReactNode;
 };
 
+let clientHydrated = false;
+
+export function markAuthClientHydrated() {
+  clientHydrated = true;
+}
+
 export default function AuthWrapper({ children }: AuthWrapperProps) {
   const router = useRouter();
-  const [checked, setChecked] = useState(false);
+  const [checked, setChecked] = useState(() => {
+    if (!clientHydrated) return false;
+    return Boolean(getToken());
+  });
 
   useEffect(() => {
-    const token = document.cookie.match(/(^| )access_token=([^;]+)/)?.[2];
+    clientHydrated = true;
+    const token = getToken();
 
     if (!token) {
+      setChecked(false);
       router.replace("/auth/login");
       return;
     }

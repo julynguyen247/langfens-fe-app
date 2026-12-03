@@ -1,10 +1,10 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
 import { getAttempt, startAttempt, getPlacementStatus } from "@/services/attempts";
-import { getMe } from "@/services/auth";
 import { getPublicExams } from "@/services/exams";
 import { getWritingHistory } from "@/services/writing";
 import { getSpeakingHistory } from "@/services/speaking";
@@ -12,6 +12,7 @@ import { getAnalyticsSummary } from "@/services/analytics";
 import { getGamificationStats, getLeaderboard, getAchievements } from "@/services/gamification";
 import { useAttemptStore } from "@/stores/useAttemptStore";
 import { useLoadingStore } from "@/stores/loading";
+import { useUserStore } from "@/stores/userStore";
 import {
   mapSpeakingHistoryToAttempt,
   mapWritingHistoryToAttempt,
@@ -22,9 +23,6 @@ import { HeroDashboard } from "./components/HeroDashboard";
 import { SkillProgressGrid } from "./components/SkillProgressGrid";
 import { StatsRow } from "./components/StatsRow";
 import { TodayGoal } from "./components/TodayGoal";
-import { StreakCalendar } from "./components/StreakCalendar";
-import { LeaderboardWidget } from "./components/LeaderboardWidget";
-import { AchievementsWidget } from "./components/AchievementsWidget";
 import { ContinueLearning } from "./components/ContinueLearning";
 import { RecentActivityTimeline } from "./components/RecentActivityTimeline";
 // ====================================
@@ -36,6 +34,19 @@ import { buildAttemptUrl } from "./attemptNavigation";
 import { fadeInUp, staggerContainer } from "./dashboardVariants";
 import { SkeletonCard } from "./components/SkeletonCard";
 
+const StreakCalendar = dynamic(
+  () => import("./components/StreakCalendar").then((m) => m.StreakCalendar),
+  { ssr: false, loading: () => <SkeletonCard className="h-48" /> }
+);
+const LeaderboardWidget = dynamic(
+  () => import("./components/LeaderboardWidget").then((m) => m.LeaderboardWidget),
+  { ssr: false, loading: () => <SkeletonCard className="h-44" /> }
+);
+const AchievementsWidget = dynamic(
+  () => import("./components/AchievementsWidget").then((m) => m.AchievementsWidget),
+  { ssr: false, loading: () => <SkeletonCard className="h-36" /> }
+);
+
 // ====================================
 // MAIN PAGE COMPONENT
 // ====================================
@@ -45,35 +56,48 @@ export default function Home() {
   const prefersReducedMotion = useReducedMotion();
   const { setAttempt } = useAttemptStore();
   const { setLoading } = useLoadingStore();
+  const user = useUserStore((s) => s.user);
+  const fetchUser = useUserStore((s) => s.fetchUser);
 
-  // Existing state
-  const [userName, setUserName] = useState("there");
-  const [userId, setUserId] = useState("");
-  const [attempts, setAttempts] = useState<Attempt[]>([]);
-  const [loadingAttempts, setLoadingAttempts] = useState(true);
+  // Independent attempt sources so a slow/hung microservice never blocks fast ones
+  const [coreAttempts, setCoreAttempts] = useState<Attempt[]>([]);
+  const [writingAttempts, setWritingAttempts] = useState<Attempt[]>([]);
+  const [speakingAttempts, setSpeakingAttempts] = useState<Attempt[]>([]);
+  const [loadingCoreAttempts, setLoadingCoreAttempts] = useState(true);
+  const [loadingWritingAttempts, setLoadingWritingAttempts] = useState(true);
+  const [loadingSpeakingAttempts, setLoadingSpeakingAttempts] = useState(true);
+
+  // Placement state
   const [placementTestId, setPlacementTestId] = useState("");
   const [placementStatus, setPlacementStatus] =
     useState<PlacementStatus | null>(null);
-  const [loadingPlacement, setLoadingPlacement] = useState(true);
+  const [loadingPlacementExams, setLoadingPlacementExams] = useState(true);
+  const [loadingPlacementStatus, setLoadingPlacementStatus] = useState(true);
+
+  // Analytics state
   const [analytics, setAnalytics] = useState<{
     totalAttempts: number;
     totalStudyTimeMin: number;
     avgScore: number;
     skillScores?: Record<string, number>;
   } | null>(null);
-  const [streak, setStreak] = useState(0);
+  const [loadingAnalytics, setLoadingAnalytics] = useState(true);
 
-  // New gamification state
+  // Gamification states (each loaded independently)
+  const [streak, setStreak] = useState(0);
   const [gamification, setGamification] = useState<{
     currentXP: number;
     dailyTarget: number;
     level: number;
     activityDays: { date: string; count: number }[];
   } | null>(null);
-  const [leaderboardUsers, setLeaderboardUsers] = useState<
+  const [loadingGamificationStats, setLoadingGamificationStats] = useState(true);
+
+  const [leaderboardRaw, setLeaderboardRaw] = useState<
     { userId: string; name: string; xp: number; rank: number }[]
   >([]);
-  const [currentUserRank, setCurrentUserRank] = useState<number | undefined>();
+  const [loadingLeaderboard, setLoadingLeaderboard] = useState(true);
+
   const [achievementsList, setAchievementsList] = useState<
     {
       id: string;
@@ -83,60 +107,86 @@ export default function Home() {
       unlocked: boolean;
     }[]
   >([]);
-  const [loadingGamification, setLoadingGamification] = useState(true);
+  const [loadingAchievements, setLoadingAchievements] = useState(true);
 
-  // Fetch user
+  // Reuse shared user store (deduplicated with LangfensHeader)
   useEffect(() => {
-    getMe()
-      .then((res: any) => {
-        const data = res?.data?.data ?? res?.data;
-        const name = data?.name || "there";
-        setUserName(name.split(" ")[0]);
-        if (data?.id) setUserId(String(data.id));
-      })
-      .catch((err) => {
-        console.error("Error fetching user:", err);
-      });
-  }, []);
+    if (!user) {
+      void fetchUser();
+    }
+  }, [user, fetchUser]);
 
-  // Fetch attempts and analytics (existing logic preserved)
+  const userName = useMemo(() => {
+    const raw = user?.name || user?.displayName || user?.username || "there";
+    return String(raw).split(" ")[0];
+  }, [user]);
+  const userId = user?.id ? String(user.id) : "";
+
+  // Progressive independent fetches — each section updates immediately as its service responds
   useEffect(() => {
-    (async () => {
-      setLoadingAttempts(true);
-      try {
-        const [res, wres, sres, analyticsRes, gamificationRes] =
-          await Promise.all([
-            getAttempt(1, 10).catch(() => null),
-            getWritingHistory().catch(() => null),
-            getSpeakingHistory().catch(() => null),
-            getAnalyticsSummary().catch(() => null),
-            getGamificationStats().catch(() => null),
-          ]);
+    let cancelled = false;
 
+    // 1. Core attempts (Reading / Listening / Grammar)
+    getAttempt(1, 10)
+      .then((res) => {
+        if (cancelled) return;
         const raw =
-          (res as any)?.data?.data?.items ?? (res as any)?.data?.items ?? (res as any)?.data?.data ?? [];
-        const list: Attempt[] = Array.isArray(raw)
-          ? raw.map(normalizeAttemptItem)
-          : [];
-        const wraw = (wres as any)?.data?.data ?? [];
-        const writingList: Attempt[] = Array.isArray(wraw)
-          ? wraw.map(mapWritingHistoryToAttempt)
-          : [];
-        const sraw = (sres as any)?.data?.data ?? [];
-        const speakingList: Attempt[] = Array.isArray(sraw)
-          ? sraw.map(mapSpeakingHistoryToAttempt)
-          : [];
-        const merged = [...list, ...writingList, ...speakingList];
-        merged.sort(
-          (a, b) =>
-            new Date(b.dateISO).getTime() - new Date(a.dateISO).getTime()
-        );
-        setAttempts(merged);
+          (res as any)?.data?.data?.items ??
+          (res as any)?.data?.items ??
+          (res as any)?.data?.data ??
+          [];
+        setCoreAttempts(Array.isArray(raw) ? raw.map(normalizeAttemptItem) : []);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingCoreAttempts(false);
+      });
 
+    // 2. Writing history
+    getWritingHistory()
+      .then((wres) => {
+        if (cancelled) return;
+        const wraw = (wres as any)?.data?.data ?? [];
+        setWritingAttempts(
+          Array.isArray(wraw) ? wraw.map(mapWritingHistoryToAttempt) : []
+        );
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingWritingAttempts(false);
+      });
+
+    // 3. Speaking history (isolated — timeout/failure never blocks other cards)
+    getSpeakingHistory()
+      .then((sres) => {
+        if (cancelled) return;
+        const sraw = (sres as any)?.data?.data ?? [];
+        setSpeakingAttempts(
+          Array.isArray(sraw) ? sraw.map(mapSpeakingHistoryToAttempt) : []
+        );
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingSpeakingAttempts(false);
+      });
+
+    // 4. Analytics summary
+    getAnalyticsSummary()
+      .then((analyticsRes) => {
+        if (cancelled) return;
         const summaryData =
           (analyticsRes as any)?.data?.data ?? (analyticsRes as any)?.data;
         if (summaryData) setAnalytics(summaryData);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingAnalytics(false);
+      });
 
+    // 5. Gamification stats (XP, streak, level, activity calendar)
+    getGamificationStats()
+      .then((gamificationRes) => {
+        if (cancelled) return;
         const gamificationData =
           (gamificationRes as any)?.data?.data ??
           (gamificationRes as any)?.data;
@@ -151,113 +201,115 @@ export default function Home() {
             activityDays: gamificationData.activityDays ?? [],
           });
         }
-      } catch (e) {
-        console.error("Error loading data:", e);
-      } finally {
-        setLoadingAttempts(false);
-      }
-    })();
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingGamificationStats(false);
+      });
+
+    // 6. Leaderboard (fetched once; currentUserRank derived via useMemo)
+    getLeaderboard(3)
+      .then((lbRes) => {
+        if (cancelled) return;
+        const lbData = (lbRes as any)?.data?.data ?? (lbRes as any)?.data;
+        if (Array.isArray(lbData)) {
+          setLeaderboardRaw(
+            lbData.map((u: any, i: number) => ({
+              userId: String(u.userId ?? u.id ?? i),
+              name: String(u.name ?? u.username ?? "User"),
+              xp: Number(u.xp ?? u.totalXP ?? 0),
+              rank: i + 1,
+            }))
+          );
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingLeaderboard(false);
+      });
+
+    // 7. Achievements
+    getAchievements()
+      .then((achRes) => {
+        if (cancelled) return;
+        const achData = (achRes as any)?.data?.data ?? (achRes as any)?.data;
+        if (Array.isArray(achData)) {
+          setAchievementsList(
+            achData.map((a: any) => ({
+              id: String(a.id ?? a.achievementId ?? ""),
+              title: String(a.title ?? a.name ?? "Achievement"),
+              description: a.description,
+              progress: Number(a.progress ?? 0),
+              unlocked: !!a.unlocked,
+            }))
+          );
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingAchievements(false);
+      });
+
+    // 8. Placement exam lookup & status (independent)
+    getPublicExams(1, 100)
+      .then((testsRes) => {
+        if (cancelled) return;
+        const data =
+          (testsRes as any)?.data?.data ?? (testsRes as any)?.data ?? [];
+        const placement = Array.isArray(data)
+          ? data.find((item: any) =>
+              String(item.title || "").includes("English Placement")
+            )
+          : null;
+        if (placement?.id) setPlacementTestId(String(placement.id));
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingPlacementExams(false);
+      });
+
+    getPlacementStatus()
+      .then((statusRes) => {
+        if (cancelled) return;
+        const raw =
+          (statusRes as any)?.data?.data ?? (statusRes as any)?.data ?? null;
+        if (raw) {
+          setPlacementStatus({
+            completed: !!raw.completed,
+            attemptId: String(raw.attemptId ?? ""),
+            level: String(raw.level ?? ""),
+            band: Number(raw.band ?? 0),
+          });
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingPlacementStatus(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  // Fetch gamification extras (leaderboard, achievements)
-  useEffect(() => {
-    (async () => {
-      setLoadingGamification(true);
-      try {
-        const [lbRes, achRes] = await Promise.allSettled([
-          getLeaderboard(3),
-          getAchievements(),
-        ]);
+  const attempts = useMemo(() => {
+    const merged = [...coreAttempts, ...writingAttempts, ...speakingAttempts];
+    merged.sort(
+      (a, b) => new Date(b.dateISO).getTime() - new Date(a.dateISO).getTime()
+    );
+    return merged;
+  }, [coreAttempts, writingAttempts, speakingAttempts]);
 
-        if (lbRes.status === "fulfilled") {
-          const lbData =
-            (lbRes.value as any)?.data?.data ?? (lbRes.value as any)?.data;
-          if (Array.isArray(lbData)) {
-            setLeaderboardUsers(
-              lbData.slice(0, 3).map((u: any, i: number) => ({
-                userId: String(u.userId ?? u.id ?? i),
-                name: String(u.name ?? u.username ?? "User"),
-                xp: Number(u.xp ?? u.totalXP ?? 0),
-                rank: i + 1,
-              }))
-            );
-          }
-          // Try to find current user rank
-          if (Array.isArray(lbData)) {
-            const userIndex = lbData.findIndex(
-              (u: any) => String(u.userId ?? u.id) === userId
-            );
-            if (userIndex !== -1) {
-              setCurrentUserRank(userIndex + 1);
-            }
-          }
-        }
+  const leaderboardUsers = useMemo(
+    () => leaderboardRaw.slice(0, 3),
+    [leaderboardRaw]
+  );
 
-        if (achRes.status === "fulfilled") {
-          const achData =
-            (achRes.value as any)?.data?.data ?? (achRes.value as any)?.data;
-          if (Array.isArray(achData)) {
-            setAchievementsList(
-              achData.map((a: any) => ({
-                id: String(a.id ?? a.achievementId ?? ""),
-                title: String(a.title ?? a.name ?? "Achievement"),
-                description: a.description,
-                progress: Number(a.progress ?? 0),
-                unlocked: !!a.unlocked,
-              }))
-            );
-          }
-        }
-      } catch {
-        // Silently fail for gamification extras
-      } finally {
-        setLoadingGamification(false);
-      }
-    })();
-  }, [userId]);
-
-  // Fetch placement status (existing logic preserved)
-  useEffect(() => {
-    (async () => {
-      setLoadingPlacement(true);
-      try {
-        const [testsRes, statusRes] = await Promise.allSettled([
-          getPublicExams(1, 100),
-          getPlacementStatus(),
-        ]);
-
-        if (testsRes.status === "fulfilled") {
-          const data =
-            (testsRes.value as any)?.data?.data ??
-            (testsRes.value as any)?.data ??
-            [];
-          const placement = Array.isArray(data)
-            ? data.find((item: any) =>
-                String(item.title || "").includes("English Placement")
-              )
-            : null;
-          if (placement?.id) setPlacementTestId(String(placement.id));
-        }
-
-        if (statusRes.status === "fulfilled") {
-          const raw =
-            (statusRes.value as any)?.data?.data ??
-            (statusRes.value as any)?.data ??
-            null;
-          if (raw) {
-            setPlacementStatus({
-              completed: !!raw.completed,
-              attemptId: String(raw.attemptId ?? ""),
-              level: String(raw.level ?? ""),
-              band: Number(raw.band ?? 0),
-            });
-          }
-        }
-      } finally {
-        setLoadingPlacement(false);
-      }
-    })();
-  }, []);
+  const currentUserRank = useMemo(() => {
+    if (!userId || leaderboardRaw.length === 0) return undefined;
+    const idx = leaderboardRaw.findIndex((u) => u.userId === userId);
+    return idx !== -1 ? idx + 1 : undefined;
+  }, [leaderboardRaw, userId]);
 
   // Handlers
   async function handleStartPlacement() {
@@ -309,8 +361,15 @@ export default function Home() {
     [attempts]
   );
 
-  const isNewUser = !loadingAttempts && attempts.length === 0;
-  const isLoading = loadingAttempts;
+  const fastAttemptsPending =
+    attempts.length === 0 && (loadingCoreAttempts || loadingWritingAttempts);
+  const isNewUser =
+    !loadingCoreAttempts &&
+    !loadingWritingAttempts &&
+    !loadingAnalytics &&
+    attempts.length === 0 &&
+    (!analytics || analytics.totalAttempts === 0);
+  const loadingPlacement = loadingPlacementStatus;
 
   const motionProps = prefersReducedMotion
     ? {}
@@ -345,11 +404,12 @@ export default function Home() {
 
             {/* Placement Test Alert */}
             {!loadingPlacement &&
+              !loadingPlacementExams &&
               !placementStatus?.completed &&
               placementTestId && (
                 <motion.section
                   {...motionProps}
-                  className="flex items-center justify-between p-5 bg-[var(--primary-light)] border-[3px] border-[var(--border)] rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)]"
+                  className="flex items-center justify-between p-5 bg-[var(--primary-light)] border-[3px] border-[var(--border)] rounded-[2rem]"
                 >
                   <div>
                     <p className="font-bold text-[var(--foreground)]">
@@ -362,7 +422,7 @@ export default function Home() {
                   </div>
                   <button
                     onClick={handleStartPlacement}
-                    className="px-6 py-2.5 bg-[var(--primary)] text-white font-bold rounded-full border-b-[4px] border-[var(--primary-dark)] transition-all duration-150 hover:bg-[var(--primary-hover)] hover:-translate-y-0.5 active:translate-y-[2px] active:border-b-[2px] active:duration-[50ms]"
+                    className="px-6 py-2.5 bg-[var(--primary)] text-white font-bold rounded-full border-[2px] border-[var(--primary-dark)] transition-all duration-150 hover:bg-[var(--primary-hover)] active:scale-[0.98]"
                   >
                     Start Now
                   </button>
@@ -373,7 +433,7 @@ export default function Home() {
             {!loadingPlacement && placementStatus?.completed && (
               <motion.section
                 {...motionProps}
-                className="flex items-center justify-between p-5 bg-[var(--skill-speaking-light)] border-[3px] border-[var(--skill-speaking-border)] rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)]"
+                className="flex items-center justify-between p-5 bg-[var(--skill-speaking-light)] border-[3px] border-[var(--skill-speaking-border)] rounded-[2rem]"
               >
                 <div>
                   <p className="font-bold text-[var(--foreground)]">
@@ -414,7 +474,7 @@ export default function Home() {
             {/* Empty state for new users */}
             {isNewUser && (
               <motion.div {...motionProps}>
-                <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white shadow-[0_4px_0_rgba(0,0,0,0.08)]">
+                <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white">
                   <EmptyState
                     title="Welcome to Langfens!"
                     subtitle="Start your IELTS journey by taking your first practice test. We'll track your progress and help you improve."
@@ -428,7 +488,7 @@ export default function Home() {
             {/* Skill Cards Grid */}
             {!isNewUser && (
               <motion.div {...motionProps}>
-                {isLoading ? (
+                {loadingAnalytics && !analytics ? (
                   <div className="grid grid-cols-2 gap-4">
                     <SkeletonCard className="h-40" />
                     <SkeletonCard className="h-40" />
@@ -442,7 +502,7 @@ export default function Home() {
             )}
 
             {/* Continue Learning CTA */}
-            {!isNewUser && !isLoading && (
+            {!isNewUser && !fastAttemptsPending && (
               <motion.div {...motionProps}>
                 <ContinueLearning
                   weakestSkill={weakestSkill}
@@ -488,9 +548,20 @@ export default function Home() {
             )}
 
             {/* Recent Activity */}
-            {!isNewUser && !isLoading && (
-              <motion.div {...motionProps}>
-                <RecentActivityTimeline attempts={recentActivityAttempts} />
+            {!isNewUser && (
+              <motion.div {...motionProps} className="space-y-2">
+                {fastAttemptsPending ? (
+                  <SkeletonCard className="h-48" />
+                ) : (
+                  <>
+                    <RecentActivityTimeline attempts={recentActivityAttempts} />
+                    {loadingSpeakingAttempts && (
+                      <p className="text-xs font-semibold text-[var(--text-muted)] px-2">
+                        Syncing speaking history...
+                      </p>
+                    )}
+                  </>
+                )}
               </motion.div>
             )}
           </div>
@@ -501,7 +572,7 @@ export default function Home() {
           <div className="space-y-6">
             {/* Streak Calendar */}
             <motion.div {...motionProps}>
-              {loadingGamification ? (
+              {loadingGamificationStats ? (
                 <SkeletonCard className="h-48" />
               ) : (
                 <StreakCalendar
@@ -513,7 +584,7 @@ export default function Home() {
 
             {/* Leaderboard Mini */}
             <motion.div {...motionProps}>
-              {loadingGamification ? (
+              {loadingLeaderboard ? (
                 <SkeletonCard className="h-44" />
               ) : leaderboardUsers.length > 0 ? (
                 <LeaderboardWidget
@@ -526,7 +597,7 @@ export default function Home() {
 
             {/* Achievement Teaser */}
             <motion.div {...motionProps}>
-              {loadingGamification ? (
+              {loadingAchievements ? (
                 <SkeletonCard className="h-36" />
               ) : achievementsList.length > 0 ? (
                 <AchievementsWidget achievements={achievementsList} />

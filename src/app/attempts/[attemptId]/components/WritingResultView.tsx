@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
@@ -7,10 +8,26 @@ import { ScoreCounter } from "@/components/ui/ScoreCounter";
 import { SkillProgressBar } from "@/components/ui/SkillProgressBar";
 import { ConfettiTrigger } from "./ConfettiTrigger";
 import { CriterionCard } from "./CriterionCard";
-import { WritingComparativeTab } from './writing/WritingComparativeTab';
-import { GrammarBatchView } from './grammar/GrammarBatchView';
 import { useGrammarAnalysis } from '@/hooks/useGrammarAnalysis';
 import type { AttemptResult, WritingDetail } from "../types";
+
+const TabPanelFallback = () => (
+  <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-8 animate-pulse space-y-3">
+    <div className="h-5 w-48 rounded-full bg-[var(--border)]" />
+    <div className="h-4 w-full rounded-full bg-[var(--background)]" />
+    <div className="h-4 w-2/3 rounded-full bg-[var(--background)]" />
+  </div>
+);
+
+const WritingComparativeTab = dynamic(
+  () => import("./writing/WritingComparativeTab").then((m) => m.WritingComparativeTab),
+  { ssr: false, loading: TabPanelFallback }
+);
+
+const GrammarBatchView = dynamic(
+  () => import("./grammar/GrammarBatchView").then((m) => m.GrammarBatchView),
+  { ssr: false, loading: TabPanelFallback }
+);
 
 type Props = {
   attemptData: AttemptResult;
@@ -26,7 +43,7 @@ export function WritingResultView({
   const router = useRouter();
   const [showModel, setShowModel] = useState(false);
   const [writingTab, setWritingTab] = useState<'comparative' | 'grammar'>('comparative');
-  const grammarAnalysis = useGrammarAnalysis(
+  const { analysis: grammarAnalysis, refetch: retryGrammar } = useGrammarAnalysis(
     writingDetail.essayRaw,
     writingTab === 'grammar',
     writingDetail.taskText
@@ -151,7 +168,7 @@ export function WritingResultView({
           {writingBandBreakdowns.map((b, idx) => (
             <motion.div
               key={`card-${b.label}`}
-              className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-[var(--background)] p-4 flex flex-col items-center justify-center text-center hover:-translate-y-[3px] hover:border-[var(--primary)] hover:shadow-[0_6px_0_rgba(0,0,0,0.08)] transition-all duration-150"
+              className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-4 flex flex-col items-center justify-center text-center hover:-translate-y-[3px] hover:border-[var(--primary)] transition-all duration-150"
               initial={{ opacity: 0, y: 15 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{
@@ -175,7 +192,7 @@ export function WritingResultView({
 
         {/* Task Prompt */}
         <motion.div
-          className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white p-6"
+          className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6"
           initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, delay: 0.8, ease: "easeOut" }}
@@ -199,7 +216,7 @@ export function WritingResultView({
               <img
                 src={writingDetail.imageUrl}
                 alt="Writing task chart"
-                className="w-full rounded-2xl border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)]"
+                className="w-full rounded-2xl border-[3px] border-[var(--border)]"
               />
             </div>
           )}
@@ -214,7 +231,7 @@ export function WritingResultView({
         >
           {/* LEFT: The Essay */}
           <div className="lg:col-span-2">
-            <div className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white p-8">
+            <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-8">
               <h3
                 className="text-sm font-bold text-[var(--text-muted)] mb-4"
                 style={{ fontFamily: "var(--font-heading)" }}
@@ -248,7 +265,7 @@ export function WritingResultView({
           {/* RIGHT: Sidebar */}
           <div className="space-y-6">
             {/* Critique */}
-            <div className="rounded-[2rem] border-[3px] border-[var(--primary)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-[var(--primary-light)] p-6">
+            <div className="rounded-[2rem] border-[3px] border-[var(--primary)] bg-[var(--primary-light)] p-6">
               <h3
                 className="font-bold text-[var(--primary-dark)] mb-4"
                 style={{ fontFamily: "var(--font-heading)" }}
@@ -285,7 +302,7 @@ export function WritingResultView({
 
             {/* Suggestions */}
             {writingDetail.suggestions.length > 0 && (
-              <div className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white p-6">
+              <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6">
                 <h3
                   className="font-bold text-[var(--foreground)] mb-3"
                   style={{ fontFamily: "var(--font-heading)" }}
@@ -307,7 +324,7 @@ export function WritingResultView({
 
             {/* Model Answer Toggle */}
             {writingDetail.improvedParagraph && (
-              <div className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white p-6">
+              <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6">
                 <h3
                   className="font-bold text-[var(--foreground)] mb-2"
                   style={{ fontFamily: "var(--font-heading)" }}
@@ -319,7 +336,7 @@ export function WritingResultView({
                 </p>
                 <button
                   onClick={() => setShowModel(!showModel)}
-                  className="w-full py-2.5 rounded-full bg-[var(--foreground)] text-white font-bold text-sm border-b-[4px] border-black hover:-translate-y-0.5 hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px] transition-all duration-150"
+                  className="w-full py-2.5 rounded-full bg-[var(--foreground)] text-white font-bold text-sm border-[2px] border-slate-700 hover:-translate-y-0.5 transition-all duration-150"
                   style={{ fontFamily: "var(--font-heading)" }}
                 >
                   {showModel ? "Hide Model Answer" : "View Model Answer"}
@@ -333,19 +350,19 @@ export function WritingResultView({
         <AnimatePresence>
           {showModel && writingDetail.improvedParagraph && (
             <motion.div
-              className="bg-[var(--foreground)] text-white rounded-[2rem] border-[3px] border-[var(--foreground)] shadow-[0_4px_0_rgba(0,0,0,0.3)] p-8"
+              className="bg-[var(--primary-light)] text-[var(--foreground)] rounded-[2rem] border-[3px] border-[var(--primary)] p-8"
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
               transition={{ duration: 0.3 }}
             >
               <h3
-                className="font-bold mb-4"
+                className="font-bold text-[var(--primary-dark)] mb-4"
                 style={{ fontFamily: "var(--font-heading)" }}
               >
                 Improved Version
               </h3>
-              <p className="text-lg leading-loose opacity-90 whitespace-pre-wrap">
+              <p className="text-lg leading-loose text-[var(--text-body)] whitespace-pre-wrap">
                 {writingDetail.improvedParagraph}
               </p>
             </motion.div>
@@ -382,7 +399,7 @@ export function WritingResultView({
 
         {/* Writing Analysis Tabs */}
         <motion.div
-          className="flex justify-center rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white overflow-hidden"
+          className="flex justify-center rounded-[2rem] border-[3px] border-[var(--border)] bg-white overflow-hidden"
           initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, delay: 1.0, ease: 'easeOut' }}
@@ -393,8 +410,8 @@ export function WritingResultView({
               onClick={() => setWritingTab(tab)}
               className={`flex-1 px-6 py-4 text-sm font-bold transition-all duration-150 ${
                 writingTab === tab
-                  ? 'text-[var(--primary)] border-b-[3px] border-[var(--primary)] bg-[var(--primary-light)]'
-                  : 'text-[var(--text-muted)] hover:text-[var(--foreground)] border-b-[3px] border-transparent'
+                  ? 'text-[var(--primary)] border-b-[2px] border-[var(--primary)] bg-[var(--primary-light)]'
+                  : 'text-[var(--text-muted)] hover:text-[var(--foreground)] border-b-[2px] border-transparent'
               }`}
               style={{ fontFamily: 'var(--font-heading)' }}
             >
@@ -409,13 +426,8 @@ export function WritingResultView({
         )}
         {writingTab === 'grammar' && (
           <GrammarBatchView
-            results={grammarAnalysis.results}
-            errorTexts={grammarAnalysis.errorTexts}
-            isLoading={grammarAnalysis.isLoading}
-            isError={grammarAnalysis.isError}
-            failedCount={grammarAnalysis.failedCount}
-            totalCount={grammarAnalysis.totalCount}
-            onRetry={grammarAnalysis.refetch}
+            analysis={grammarAnalysis}
+            onRetry={retryGrammar}
             graderComment={writingDetail.grammaticalRangeAndAccuracy?.comment}
             graderBand={writingDetail.grammaticalRangeAndAccuracy?.band}
             essayErrors={writingDetail.grammarErrors}
@@ -426,7 +438,7 @@ export function WritingResultView({
         <div className="flex justify-center gap-4 pt-4 pb-10">
           <button
             onClick={() => router.push("/home")}
-            className="px-8 py-3 rounded-full bg-[var(--primary)] text-white font-bold border-b-[4px] border-[var(--primary-dark)] hover:-translate-y-0.5 hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px] transition-all duration-150"
+            className="px-8 py-3 rounded-full bg-[var(--primary)] text-white font-bold border-[2px] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)] hover:-translate-y-0.5 transition-all duration-150"
             style={{ fontFamily: "var(--font-heading)" }}
           >
             Back to Home

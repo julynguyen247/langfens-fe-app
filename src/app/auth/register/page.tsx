@@ -101,7 +101,7 @@ export default function Register() {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.1 }}
-          className="w-full max-w-md rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-8"
+          className="w-full max-w-md rounded-[2rem] bg-white border-[3px] border-[var(--border)] p-8"
         >
           <h1
             className="text-2xl xl:text-3xl font-bold text-[var(--primary)] text-center"
@@ -202,7 +202,7 @@ export default function Register() {
             <button
               disabled={!isFormValid}
               type="submit"
-              className="w-full mt-6 py-3 rounded-full font-bold text-base text-white bg-[var(--primary)] border-b-[4px] border-[var(--primary-dark)] hover:-translate-y-0.5 hover:bg-[var(--primary-hover)] hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px] active:duration-[50ms] transition-all disabled:opacity-50 disabled:pointer-events-none"
+              className="w-full mt-6 py-3 rounded-full font-bold text-base text-white bg-[var(--primary)] border-[2px] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)] active:scale-[0.98] transition-all disabled:opacity-50 disabled:pointer-events-none"
             >
               Continue
             </button>

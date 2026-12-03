@@ -112,7 +112,7 @@ export default function NotesPage() {
   if (!user) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[var(--background)]">
-        <div className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-8 text-center">
+        <div className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] p-8 text-center">
           <p className="text-[var(--text-body)] font-bold">Please log in to view notes</p>
         </div>
       </div>
@@ -151,7 +151,7 @@ export default function NotesPage() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search notes..."
-            className="w-full px-6 py-4 bg-white rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] text-[var(--foreground)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)] font-bold text-sm transition-all"
+            className="w-full px-6 py-4 bg-white rounded-[2rem] border-[2px] border-[var(--border)] text-[var(--foreground)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)] font-bold text-sm transition-all"
           />
         </motion.div>
 
@@ -164,7 +164,7 @@ export default function NotesPage() {
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-8"
+            className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] p-8"
           >
             <EmptyState
               title="No notes yet"
@@ -182,7 +182,7 @@ export default function NotesPage() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, scale: 0.95 }}
                   transition={{ delay: idx * 0.03 }}
-                  className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] overflow-hidden transition-all hover:-translate-y-[3px] hover:border-[var(--primary)] hover:shadow-[0_6px_0_rgba(0,0,0,0.08)]"
+                  className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] overflow-hidden transition-all hover:border-[var(--primary)]"
                 >
                   {/* Selected text preview */}
                   {note.selectedText && (
@@ -200,20 +200,20 @@ export default function NotesPage() {
                         <textarea
                           value={editContent}
                           onChange={(e) => setEditContent(e.target.value)}
-                          className="w-full h-32 p-4 text-sm text-[var(--foreground)] rounded-[1.5rem] border-[3px] border-[var(--border)] resize-none focus:outline-none focus:border-[var(--primary)] transition-all"
+                          className="w-full h-32 p-4 text-sm text-[var(--foreground)] rounded-[1.5rem] border-[2px] border-[var(--border)] resize-none focus:outline-none focus:border-[var(--primary)] transition-all"
                           autoFocus
                         />
                         <div className="flex gap-2 justify-end">
                           <button
                             onClick={handleCancelEdit}
-                            className="px-5 py-2 text-sm font-bold text-[var(--text-body)] bg-white rounded-full border-[2px] border-[var(--border)] hover:border-[var(--text-muted)] transition-all"
+                            className="px-5 py-2 text-sm font-bold text-[var(--text-body)] bg-white rounded-full border-[2px] border-[var(--border)] hover:border-[var(--primary)] active:scale-[0.98] transition-all"
                           >
                             Cancel
                           </button>
                           <button
                             onClick={() => handleSaveEdit(note.id)}
                             disabled={saving || !editContent.trim()}
-                            className="px-5 py-2 text-sm rounded-full bg-[var(--primary)] text-white font-bold border-b-[4px] border-[var(--primary-dark)] hover:-translate-y-0.5 hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px] transition-all disabled:opacity-50"
+                            className="px-5 py-2 text-sm rounded-full bg-[var(--primary)] text-white font-bold border-[2px] border-[var(--primary-dark)] active:scale-[0.98] transition-all disabled:opacity-50"
                           >
                             {saving ? "Saving..." : "Save"}
                           </button>
@@ -236,13 +236,13 @@ export default function NotesPage() {
                           <div className="flex gap-2">
                             <button
                               onClick={() => handleEdit(note)}
-                              className="px-4 py-1.5 text-xs font-bold text-[var(--primary)] bg-[var(--primary-light)] rounded-full border-[2px] border-[var(--border)] hover:bg-[var(--primary)] hover:text-white hover:border-[var(--primary-dark)] transition-all"
+                              className="px-4 py-1.5 text-xs font-bold text-[var(--primary)] bg-[var(--primary-light)] rounded-full border-[2px] border-[var(--border)] hover:bg-[var(--primary)] hover:text-white hover:border-[var(--primary-dark)] active:scale-[0.98] transition-all"
                             >
                               Edit
                             </button>
                             <button
                               onClick={() => handleDelete(note.id)}
-                              className="px-4 py-1.5 text-xs font-bold text-[var(--destructive)] bg-red-50 rounded-full border-[2px] border-red-200 hover:bg-[var(--destructive)] hover:text-white hover:border-red-700 transition-all"
+                              className="px-4 py-1.5 text-xs font-bold text-[var(--destructive)] bg-red-50 rounded-full border-[2px] border-red-200 hover:bg-[var(--destructive)] hover:text-white hover:border-red-700 active:scale-[0.98] transition-all"
                             >
                               Delete
                             </button>
@@ -267,7 +267,7 @@ export default function NotesPage() {
             <button
               onClick={() => setPage(p => Math.max(1, p - 1))}
               disabled={page === 1}
-              className="px-5 py-2.5 text-sm font-bold text-[var(--text-body)] bg-white rounded-full border-[2px] border-[var(--border)] hover:border-[var(--primary)] hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+              className="px-5 py-2.5 text-sm font-bold text-[var(--text-body)] bg-white rounded-full border-[2px] border-[var(--border)] hover:border-[var(--primary)] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed transition-all"
             >
               Previous
             </button>
@@ -280,7 +280,7 @@ export default function NotesPage() {
             <button
               onClick={() => setPage(p => Math.min(totalPages, p + 1))}
               disabled={page === totalPages}
-              className="px-5 py-2.5 text-sm font-bold text-[var(--text-body)] bg-white rounded-full border-[2px] border-[var(--border)] hover:border-[var(--primary)] hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+              className="px-5 py-2.5 text-sm font-bold text-[var(--text-body)] bg-white rounded-full border-[2px] border-[var(--border)] hover:border-[var(--primary)] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed transition-all"
             >
               Next
             </button>

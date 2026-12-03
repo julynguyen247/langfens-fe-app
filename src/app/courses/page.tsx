@@ -86,7 +86,7 @@ export default function CoursesPage() {
   return (
     <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       {/* Header */}
-      <div className="bg-white border-[3px] border-[var(--border)] rounded-[1.5rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-6">
+      <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-6">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
             <h1
@@ -141,7 +141,7 @@ export default function CoursesPage() {
         {pageItems.map((c) => (
           <article
             key={c.id}
-            className="group overflow-hidden bg-white border-[3px] border-[var(--border)] rounded-[1.5rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] transition-all duration-150 hover:-translate-y-[3px] hover:border-[var(--primary)] hover:shadow-[0_6px_0_rgba(0,0,0,0.08)]"
+            className="group overflow-hidden bg-white border-[3px] border-[var(--border)] rounded-[2rem] transition-all duration-150 hover:border-[var(--primary)]"
           >
             <Link href={`/courses/${c.slug}`} className="block">
               <div className="h-32 bg-[var(--primary)] flex items-center justify-center">
@@ -180,7 +180,7 @@ export default function CoursesPage() {
 
       {/* Empty state */}
       {total === 0 && (
-        <div className="mt-10 bg-white border-[3px] border-[var(--border)] rounded-[1.5rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-6 text-center text-[var(--text-muted)] font-bold">
+        <div className="mt-10 bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-6 text-center text-[var(--text-muted)] font-bold">
           {courses.length === 0
             ? "No courses available yet."
             : "No matching courses found."
@@ -200,7 +200,7 @@ export default function CoursesPage() {
             Prev
           </Button>
           <span
-            className="inline-flex h-9 min-w-9 items-center justify-center rounded-full bg-[var(--primary)] px-3 text-white font-bold border-b-[3px] border-[var(--primary-dark)]"
+            className="inline-flex h-9 min-w-9 items-center justify-center rounded-full bg-[var(--primary)] px-3 text-white font-bold border-[2px] border-[var(--primary-dark)]"
             style={{ fontFamily: "var(--font-mono)" }}
           >
             {current}

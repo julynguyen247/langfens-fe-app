@@ -68,7 +68,7 @@ export default function Flashcard({
         Don&apos;t Know
       </motion.div>
       <motion.div
-        className="absolute right-4 top-1/2 -translate-y-1/2 z-10 rounded-full bg-[var(--skill-speaking)] px-4 py-2 text-sm font-bold text-white pointer-events-none"
+        className="absolute right-4 top-1/2 -translate-y-1/2 z-10 rounded-full bg-emerald-600 px-4 py-2 text-sm font-bold text-white pointer-events-none"
         style={{ opacity: rightLabelOpacity }}
       >
         Know
@@ -87,7 +87,7 @@ export default function Flashcard({
         className="rounded-[2rem] [transform-style:preserve-3d]"
       >
         <div
-          className="h-[440px] w-full cursor-pointer select-none"
+          className="h-[350px] sm:h-[440px] w-full cursor-pointer select-none"
           style={{ perspective: "1200px", transformStyle: "preserve-3d" }}
           onClick={onFlip}
         >
@@ -102,7 +102,7 @@ export default function Flashcard({
           >
             {/* Front Face */}
             <div
-              className="absolute inset-0 flex flex-col items-center justify-center gap-5 overflow-hidden rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-10 shadow-[0_4px_0_rgba(0,0,0,0.08)]"
+              className="absolute inset-0 flex flex-col items-center justify-center gap-3 sm:gap-5 overflow-hidden rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6 sm:p-10"
               style={{
                 backfaceVisibility: "hidden",
                 WebkitBackfaceVisibility: "hidden",
@@ -110,7 +110,7 @@ export default function Flashcard({
               }}
             >
               <span
-                className="text-xs font-bold tracking-[0.18em] text-[var(--primary)] uppercase"
+                className="text-xs font-bold tracking-wide text-[var(--primary)]"
                 style={{ fontFamily: "var(--font-heading)" }}
               >
                 {card.hint ? card.hint : "Term"}
@@ -158,8 +158,8 @@ export default function Flashcard({
                   e.stopPropagation();
                   onFlip();
                 }}
-                className="mt-2 shrink-0 rounded-full border-b-[4px] border-[var(--primary-dark)] bg-[var(--primary)] px-7 py-2.5
-                text-sm font-bold text-white hover:-translate-y-0.5 hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px] transition-all"
+                className="mt-2 shrink-0 rounded-full border-[2px] border-[var(--primary-dark)] bg-[var(--primary)] px-7 py-2.5
+                text-sm font-bold text-white hover:bg-[var(--primary-hover)] active:scale-[0.98] transition-all"
                 style={{ fontFamily: "var(--font-heading)" }}
               >
                 Flip Card
@@ -168,7 +168,7 @@ export default function Flashcard({
 
             {/* Back Face */}
             <div
-              className="absolute inset-0 flex flex-col items-center justify-center gap-5 overflow-hidden rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-10 shadow-[0_4px_0_rgba(0,0,0,0.08)]"
+              className="absolute inset-0 flex flex-col items-center justify-center gap-3 sm:gap-5 overflow-hidden rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6 sm:p-10"
               style={{
                 backfaceVisibility: "hidden",
                 WebkitBackfaceVisibility: "hidden",
@@ -176,7 +176,7 @@ export default function Flashcard({
               }}
             >
               <span
-                className="text-xs font-bold tracking-[0.18em] text-[var(--primary)] uppercase"
+                className="text-xs font-bold tracking-wide text-[var(--primary)]"
                 style={{ fontFamily: "var(--font-heading)" }}
               >
                 Definition
@@ -224,7 +224,7 @@ export default function Flashcard({
                   className="w-full shrink-0 rounded-2xl border-[3px] border-[var(--primary)] bg-[var(--primary-light)] p-4 text-base sm:text-lg text-[var(--text-body)]"
                   style={{ fontFamily: "var(--font-heading)" }}
                 >
-                  <span className="block text-xs font-bold tracking-[0.18em] text-[var(--primary-dark)] uppercase mb-1">
+                  <span className="block text-xs font-bold tracking-wide text-[var(--primary-dark)] mb-1">
                     Example
                   </span>
                   <span className="italic">&ldquo;{card.example}&rdquo;</span>
@@ -245,8 +245,8 @@ export default function Flashcard({
                   e.stopPropagation();
                   onFlip();
                 }}
-                className="mt-2 shrink-0 rounded-full border-[3px] border-[var(--border)] border-b-[5px] bg-white px-7 py-2.5
-                text-sm font-bold text-[var(--foreground)] hover:border-[var(--primary)] hover:text-[var(--primary)] hover:-translate-y-0.5 active:translate-y-[2px] active:border-b-[3px] transition-all"
+                className="mt-2 shrink-0 rounded-full border-[2px] border-[var(--border)] bg-white px-7 py-2.5
+                text-sm font-bold text-[var(--foreground)] hover:border-[var(--primary)] hover:text-[var(--primary)] active:scale-[0.98] transition-all"
                 style={{ fontFamily: "var(--font-heading)" }}
               >
                 Flip Back

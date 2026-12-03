@@ -42,7 +42,9 @@ export function useExamSession(attemptId: string, questions: InternalDeliveryQue
       const draft = Object.fromEntries(Object.entries(readDraft(draftKey)).filter(([id]) => valid.has(id)));
       const next = { ...saved, ...draft };
       answersRef.current = next; setAnswers(next); setReady(true);
-    }).catch(() => { if (!cancelled) setError("Could not restore your saved answers. Reload before continuing."); });
+    }).catch((err: unknown) => {
+      if (!cancelled) setError(err instanceof Error ? err.message : "Could not restore your saved answers. Reload before continuing.");
+    });
     return () => { cancelled = true; cancel(); };
   }, [attemptId, draftKey, enabled, cancel]);
 
@@ -60,7 +62,17 @@ export function useExamSession(attemptId: string, questions: InternalDeliveryQue
     if (!ready) return Promise.reject(new Error("Answers have not loaded yet"));
     cancel();
     const task = (async () => {
-      await saveNow(answersRef.current, sectionId, textAnswer);
+      try {
+        await saveNow(answersRef.current, sectionId, textAnswer);
+      } catch (err: unknown) {
+        // If autosave fails specifically with 409 Expired, the attempt time has expired on server.
+        // Backend /submit explicitly handles expired attempts, so proceed directly to submit.
+        const response = err && typeof err === "object" && "response" in err
+          ? (err as { response?: { status?: unknown; data?: { message?: unknown } } }).response
+          : undefined;
+        const isExpired = response?.status === 409 && response.data?.message === "Expired";
+        if (!isExpired) throw err;
+      }
       await submitAttempt(attemptId);
       try { sessionStorage.removeItem(draftKey); } catch { /* Submitted result is authoritative. */ }
     })();

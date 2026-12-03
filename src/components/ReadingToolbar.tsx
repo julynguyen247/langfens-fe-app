@@ -233,18 +233,18 @@ export default function ReadingToolbar({
   };
 
   return (
-    <div>
-      {/* Sidebar Toolbar - Takes layout space */}
-      <div className="w-20 shrink-0 border-r flex flex-col h-full" style={{ backgroundColor: "var(--background)", borderColor: "var(--border)" }}>
+    <div className="shrink-0">
+      {/* Sidebar Toolbar - Top horizontal strip on mobile, left rail on sm+ */}
+      <div className="w-full sm:w-20 shrink-0 border-b-[2px] sm:border-b-0 sm:border-r-[2px] flex flex-row sm:flex-col items-center sm:items-stretch h-auto sm:h-full" style={{ backgroundColor: "var(--background)", borderColor: "var(--border)" }}>
         {/* Header */}
-        <div className="px-2 py-3 border-b" style={{ borderColor: "var(--border)", backgroundColor: "var(--background)" }}>
+        <div className="hidden sm:block px-2 py-3 border-b-[2px]" style={{ borderColor: "var(--border)", backgroundColor: "var(--background)" }}>
           <span className="block text-[10px] font-semibold tracking-wider text-center" style={{ color: "var(--text-muted)" }}>
             Công cụ
           </span>
         </div>
 
         {/* Tools */}
-        <div className="flex-1 p-2 space-y-2">
+        <div className="flex-1 flex flex-row sm:flex-col items-center sm:items-stretch gap-1.5 sm:gap-2 px-3 py-2 sm:p-2 overflow-x-auto">
           {tools.map((tool) => {
             const isActive = activeMode === tool.id;
 
@@ -252,25 +252,25 @@ export default function ReadingToolbar({
               <button
                 key={tool.id}
                 onClick={() => handleToolClick(tool.id)}
-                className={`w-full flex flex-col items-center gap-1 px-2 py-3 rounded-[2rem] transition-all border ${
-                  isActive
-                    ? "text-white border-transparent shadow-md"
-                    : "border hover:opacity-80"
-                }`}
+                className="flex-1 sm:flex-none sm:w-full flex flex-row sm:flex-col items-center justify-center gap-1.5 sm:gap-1 px-3 sm:px-2 py-2 sm:py-3 rounded-full sm:rounded-[1.5rem] transition-all border-[2px] whitespace-nowrap"
                 style={
                   isActive
-                    ? { backgroundColor: "var(--primary)" }
+                    ? {
+                        backgroundColor: "var(--primary)",
+                        color: "#FFFFFF",
+                        borderColor: "var(--primary-dark)",
+                      }
                     : {
-                        backgroundColor: "var(--background)",
+                        backgroundColor: "var(--surface)",
                         color: "var(--foreground)",
                         borderColor: "var(--border)",
                       }
                 }
               >
-                <span className="text-[9px] font-medium leading-tight text-center">
+                <span className="text-xs sm:text-[9px] font-semibold sm:font-medium leading-tight text-center">
                   {tool.label}
                 </span>
-                <span className="text-[8px]" style={{ opacity: isActive ? 0.7 : 0.5 }}>
+                <span className="hidden sm:inline text-[8px]" style={{ opacity: isActive ? 0.85 : 0.7 }}>
                   Phím ({tool.shortcut})
                 </span>
               </button>
@@ -285,7 +285,7 @@ export default function ReadingToolbar({
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 10 }}
-              className="p-2 border-t"
+              className="hidden sm:block p-2 border-t-[2px]"
               style={{ borderColor: "var(--border)" }}
             >
               <div className="text-[9px] text-center leading-tight" style={{ color: "var(--text-muted)" }}>
@@ -305,11 +305,10 @@ export default function ReadingToolbar({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -10, scale: 0.95 }}
             transition={{ duration: 0.15 }}
-            className="fixed z-[9999] w-80 rounded-[2rem] border-[3px] shadow-[0_4px_0_rgba(0,0,0,0.08)]"
+            className="fixed z-[9999] w-[min(20rem,calc(100vw-1.5rem))] rounded-[2rem] border-[3px] bg-white"
             style={{
-              left: Math.min(Math.max(notePopup.position.x - 160, 10), window.innerWidth - 340),
+              left: Math.max(12, Math.min(notePopup.position.x - 160, window.innerWidth - Math.min(320, window.innerWidth - 24) - 12)),
               top: Math.min(notePopup.position.y, window.innerHeight - 280),
-              backgroundColor: "var(--background)",
               borderColor: "var(--border)",
             }}
           >
@@ -369,10 +368,10 @@ export default function ReadingToolbar({
               <button
                 onClick={handleSaveNote}
                 disabled={!noteContent.trim() || savingNote}
-                className="flex-1 py-2 text-sm font-medium text-white rounded-full transition flex items-center justify-center gap-2 disabled:opacity-50 border-b-[4px]"
+                className="flex-1 py-2 text-sm font-medium text-white rounded-full transition flex items-center justify-center gap-2 disabled:opacity-50 border-[2px]"
                 style={{
                   backgroundColor: "var(--primary)",
-                  borderBottomColor: "var(--primary-dark)",
+                  borderColor: "var(--primary-dark)",
                 }}
               >
                 {savingNote ? (
@@ -394,11 +393,10 @@ export default function ReadingToolbar({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -10, scale: 0.95 }}
             transition={{ duration: 0.15 }}
-            className="fixed z-[9999] w-80 rounded-[2rem] border-[3px] shadow-[0_4px_0_rgba(0,0,0,0.08)]"
+            className="fixed z-[9999] w-[min(20rem,calc(100vw-1.5rem))] rounded-[2rem] border-[3px] bg-white"
             style={{
-              left: Math.min(wordPosition.x - 160, window.innerWidth - 340),
+              left: Math.max(12, Math.min(wordPosition.x - 160, window.innerWidth - Math.min(320, window.innerWidth - 24) - 12)),
               top: Math.min(wordPosition.y, window.innerHeight - 300),
-              backgroundColor: "var(--background)",
               borderColor: "var(--border)",
             }}
           >
@@ -493,10 +491,10 @@ export default function ReadingToolbar({
               <div className="p-3 border-t" style={{ borderColor: "var(--border)" }}>
                 <button
                   onClick={handleAddToFlashcard}
-                  className="w-full py-2.5 text-sm font-medium text-white rounded-full transition flex items-center justify-center gap-2 border-b-[4px]"
+                  className="w-full py-2.5 text-sm font-medium text-white rounded-full transition flex items-center justify-center gap-2 border-[2px]"
                   style={{
                     backgroundColor: "var(--primary)",
-                    borderBottomColor: "var(--primary-dark)",
+                    borderColor: "var(--primary-dark)",
                   }}
                 >
                   + Thêm vào Flashcard

@@ -11,19 +11,19 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground border-2 border-primary/80 border-b-[4px] hover:-translate-y-0.5 hover:border-b-[5px] hover:shadow-[0_0_16px_rgba(37,99,235,0.25)] active:translate-y-[2px] active:border-b-[2px] active:duration-[50ms]",
+          "bg-primary text-primary-foreground border-[2px] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)] active:scale-[0.98]",
         outline:
-          "border-2 border-border border-b-[4px] bg-background text-foreground hover:bg-muted hover:-translate-y-0.5 hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px] active:duration-[50ms]",
+          "border-[2px] border-border bg-white text-foreground hover:bg-[#EFF6FF] hover:border-primary hover:text-primary active:scale-[0.98]",
         secondary:
-          "bg-secondary text-secondary-foreground border-2 border-secondary-foreground/10 border-b-[3px] hover:-translate-y-0.5 hover:border-b-[4px] active:translate-y-[1px] active:border-b-[2px]",
+          "bg-secondary text-secondary-foreground border-[2px] border-border hover:border-primary/50 active:scale-[0.98]",
         ghost: "hover:bg-muted hover:text-foreground",
         destructive:
-          "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
+          "bg-destructive/10 text-destructive border-[2px] border-destructive/30 hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20",
         link: "text-primary underline-offset-4 hover:underline",
         category:
-          "border-2 border-border bg-white text-foreground hover:border-primary hover:text-primary active:translate-y-[1px] active:border-b-[3px]",
+          "border-[2px] border-border bg-white text-foreground hover:border-primary hover:text-primary active:scale-[0.98]",
         "category-active":
-          "bg-primary text-white border-b-[3px] border-primary-dark",
+          "bg-primary text-white border-[2px] border-[var(--primary-dark)]",
       },
       size: {
         default: "h-10 gap-1.5 px-6 text-sm",

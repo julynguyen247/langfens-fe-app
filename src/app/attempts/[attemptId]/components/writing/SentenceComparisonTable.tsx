@@ -32,7 +32,7 @@ function ComparisonRow({ sc, index }: { sc: SentenceComparison; index: number })
 
   return (
     <motion.div
-      className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white p-6 space-y-3 hover:-translate-y-[2px] hover:border-[var(--primary)] hover:shadow-[0_6px_0_rgba(0,0,0,0.08)] transition-all duration-150"
+      className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6 space-y-3 hover:-translate-y-[2px] hover:border-[var(--primary)] transition-all duration-150"
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, delay: index * 0.1, ease: 'easeOut' }}
@@ -66,17 +66,17 @@ function ComparisonRow({ sc, index }: { sc: SentenceComparison; index: number })
       <p className="text-sm text-[var(--text-muted)]">{sc.explanation}</p>
 
       <div className="flex items-center gap-2">
-        <span className="px-3 py-1 rounded-full text-xs font-bold bg-[var(--primary-light)] text-[var(--primary)]">
+        <span className="px-3 py-1 rounded-full text-xs font-bold border-[2px] border-blue-200 bg-[var(--primary-light)] text-[var(--primary)]">
           {sc.category}
         </span>
         {sc.severity && (
           <span
-            className={`px-3 py-1 rounded-full text-xs font-bold ${
+            className={`px-3 py-1 rounded-full text-xs font-bold border-[2px] ${
               sc.severity === 'high'
-                ? 'bg-red-100 text-red-700'
+                ? 'bg-red-100 text-red-700 border-red-200'
                 : sc.severity === 'medium'
-                ? 'bg-amber-100 text-amber-700'
-                : 'bg-green-100 text-green-700'
+                ? 'bg-blue-100 text-blue-700 border-blue-200'
+                : 'bg-slate-100 text-slate-700 border-slate-200'
             }`}
           >
             {sc.severity}
@@ -85,7 +85,7 @@ function ComparisonRow({ sc, index }: { sc: SentenceComparison; index: number })
         {sc.category === 'grammar' && (
           <button
             onClick={handleExplain}
-            className="ml-auto px-4 py-1.5 rounded-full text-xs font-bold bg-[var(--foreground)] text-white border-b-[3px] border-black hover:-translate-y-0.5 active:translate-y-[1px] active:border-b-[1px] transition-all duration-150"
+            className="ml-auto px-4 py-1.5 rounded-full text-xs font-bold bg-[var(--foreground)] text-white border-[2px] border-slate-700 hover:-translate-y-0.5 transition-all duration-150"
             style={{ fontFamily: 'var(--font-heading)' }}
           >
             {showExplain ? 'Hide explanation' : 'Explain this error'}
@@ -124,7 +124,7 @@ function ComparisonRow({ sc, index }: { sc: SentenceComparison; index: number })
 export function SentenceComparisonTable({ comparisons }: Props) {
   if (comparisons.length === 0) {
     return (
-      <div className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white p-8 text-center">
+      <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-8 text-center">
         <p className="text-[var(--text-muted)] font-bold">No sentence comparisons available.</p>
       </div>
     );

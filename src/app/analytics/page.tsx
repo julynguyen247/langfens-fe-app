@@ -53,12 +53,6 @@ import { SkillBreakdown } from "./_components/SkillBreakdown";
 import { TwoColPerformance } from "./_components/TwoColPerformance";
 import { BottomRow } from "./_components/BottomRow";
 
-// ---------------------------------------------------------------------------
-// Min-load delay so the skeleton is visible even on fast connections.
-// ---------------------------------------------------------------------------
-
-const MIN_LOADING_MS = 350;
-
 export default function AnalyticsPage() {
   const [summary, setSummary] = useState<AnalyticsSummary | null>(null);
   const [trend, setTrend] = useState<TrendSeries[]>([]);
@@ -76,70 +70,94 @@ export default function AnalyticsPage() {
   const [activity, setActivity] = useState<ActivityDay[]>([]);
   const [predicted, setPredicted] = useState<PredictedBandData | null>(null);
 
-  const [loading, setLoading] = useState(true);
+  // Per-section progressive loading states (no single slow endpoint blocks the dashboard)
+  const [loadingSummary, setLoadingSummary] = useState(true);
+  const [loadingTrend, setLoadingTrend] = useState(true);
+  const [loadingStrengths, setLoadingStrengths] = useState(true);
+  const [loadingActivity, setLoadingActivity] = useState(true);
+  const [loadingWrongAnswers, setLoadingWrongAnswers] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
-    async function load() {
-      setLoading(true);
-      const startedAt = Date.now();
-      try {
-        const [
-          summaryRes,
-          trendRes,
-          strengthsRes,
-          gamificationRes,
-          errorsRes,
-          recommendationsRes,
-          insightsRes,
-          activityRes,
-          predictedRes,
-        ] = await Promise.all([
-          getAnalyticsSummary().catch(() => null),
-          getScoreTrend(30).catch(() => null),
-          getStrengthsWeaknesses().catch(() => null),
-          getGamificationStats().catch(() => null),
-          getWrongAnswers({ pageSize: 5 }).catch(() => null),
-          getRecommendations(5).catch(() => null),
-          getAiInsights().catch(() => null),
-          getRecentAnalyticsActivity(90).catch(() => null),
-          getPredictedBand().catch(() => null),
-        ]);
 
-        if (cancelled) return;
+    getAnalyticsSummary()
+      .then((res) => {
+        if (!cancelled) setSummary(parseSummary(res));
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingSummary(false);
+      });
 
-        setSummary(parseSummary(summaryRes));
-        setTrend(parseTrend(trendRes));
-        setStrengths(parseStrengths(strengthsRes));
-        const gam = parseGamification(gamificationRes);
-        setStreak(gam.currentStreak);
-        setWrongAnswers(parseWrongAnswers(errorsRes));
-        setRecommendations(parseRecommendations(recommendationsRes));
-        setInsights(parseAiInsights(insightsRes));
-        setActivity(parseActivity(activityRes));
-        setPredicted(parsePredicted(predictedRes));
-      } catch (e) {
-        // Errors fall through to the empty state (totalAttempts === 0 → CTA)
-        console.error("Failed to load analytics:", e);
-      } finally {
-        const elapsed = Date.now() - startedAt;
-        const remaining = Math.max(0, MIN_LOADING_MS - elapsed);
-        if (remaining > 0) {
-          setTimeout(() => {
-            if (!cancelled) setLoading(false);
-          }, remaining);
-        } else {
-          if (!cancelled) setLoading(false);
+    getScoreTrend(30)
+      .then((res) => {
+        if (!cancelled) setTrend(parseTrend(res));
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingTrend(false);
+      });
+
+    getStrengthsWeaknesses()
+      .then((res) => {
+        if (!cancelled) setStrengths(parseStrengths(res));
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingStrengths(false);
+      });
+
+    getGamificationStats()
+      .then((res) => {
+        if (!cancelled) {
+          const gam = parseGamification(res);
+          setStreak(gam.currentStreak);
         }
-      }
-    }
-    load();
+      })
+      .catch(() => {});
+
+    getWrongAnswers({ pageSize: 5 })
+      .then((res) => {
+        if (!cancelled) setWrongAnswers(parseWrongAnswers(res));
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingWrongAnswers(false);
+      });
+
+    getRecommendations(5)
+      .then((res) => {
+        if (!cancelled) setRecommendations(parseRecommendations(res));
+      })
+      .catch(() => {});
+
+    getAiInsights()
+      .then((res) => {
+        if (!cancelled) setInsights(parseAiInsights(res));
+      })
+      .catch(() => {});
+
+    getRecentAnalyticsActivity(90)
+      .then((res) => {
+        if (!cancelled) setActivity(parseActivity(res));
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingActivity(false);
+      });
+
+    getPredictedBand()
+      .then((res) => {
+        if (!cancelled) setPredicted(parsePredicted(res));
+      })
+      .catch(() => {});
+
     return () => {
       cancelled = true;
     };
   }, []);
 
-  if (loading) {
+  if (loadingSummary) {
     return (
       <div className="min-h-screen w-full bg-[var(--background)]">
         <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -176,20 +194,31 @@ export default function AnalyticsPage() {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
         <HeaderBand predicted={predicted} streak={streak} />
         <KpiStrip summary={summary} trend={trend} streak={streak} />
-        <ScoreTrendSection trend={trend} />
+        {loadingTrend ? (
+          <section className={CARD_CLASS}>
+            <div className="h-[180px] w-full rounded-2xl bg-[var(--border)] animate-pulse" />
+          </section>
+        ) : (
+          <ScoreTrendSection trend={trend} />
+        )}
         <SkillBreakdown summary={summary} />
-        <TwoColPerformance
-          strengths={strengths}
-          activity={activity}
-        />
-        <AiCoachBanner
-          recommendations={recommendations}
-          insights={insights}
-        />
-        <BottomRow
-          strengths={strengths}
-          wrongAnswers={wrongAnswers}
-        />
+        {loadingStrengths && loadingActivity ? (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className={`${CARD_CLASS} h-56 animate-pulse`} />
+            <div className={`${CARD_CLASS} h-56 animate-pulse`} />
+          </div>
+        ) : (
+          <TwoColPerformance strengths={strengths} activity={activity} />
+        )}
+        <AiCoachBanner recommendations={recommendations} insights={insights} />
+        {loadingStrengths && loadingWrongAnswers ? (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className={`${CARD_CLASS} h-48 animate-pulse`} />
+            <div className={`${CARD_CLASS} h-48 animate-pulse`} />
+          </div>
+        ) : (
+          <BottomRow strengths={strengths} wrongAnswers={wrongAnswers} />
+        )}
       </main>
     </div>
   );

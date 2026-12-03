@@ -56,6 +56,7 @@ export default function PracticeSidebar({
   const [openGroup, setOpenGroup] = useState<GroupId | null>(
     currentGroup || null
   );
+  const [mobileTreeOpen, setMobileTreeOpen] = useState(false);
 
   const selectedId = useMemo(
     () =>
@@ -72,25 +73,35 @@ export default function PracticeSidebar({
   return (
     <aside
       className={[
-        "sticky top-16 h-[calc(100vh-4rem)] w-64 bg-white border-[3px] border-[var(--border)] rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] overflow-hidden flex flex-col",
+        "w-full lg:w-64 lg:shrink-0 lg:sticky lg:top-20 h-auto lg:h-[calc(100vh-6rem)] bg-white border-[3px] border-[var(--border)] rounded-[2rem] overflow-hidden flex flex-col",
         className,
       ].join(" ")}
     >
       {/* Header */}
-      <div className="p-6 border-b-[2px] border-[var(--border)]">
-        <h2
-          className="text-lg font-bold text-[var(--foreground)]"
-          style={{ fontFamily: "var(--font-heading)" }}
-        >
-          Skill Tree
-        </h2>
-        <p className="text-xs text-[var(--text-muted)] mt-1">
-          Choose your quest path
-        </p>
-      </div>
+      <button
+        type="button"
+        onClick={() => setMobileTreeOpen((v) => !v)}
+        aria-expanded={mobileTreeOpen}
+        className="w-full text-left p-5 lg:p-6 flex items-center justify-between gap-3 lg:cursor-default"
+      >
+        <div>
+          <h2
+            className="text-lg font-bold text-[var(--foreground)]"
+            style={{ fontFamily: "var(--font-heading)" }}
+          >
+            Skill Tree
+          </h2>
+          <p className="text-xs text-[var(--text-muted)] mt-1">
+            Choose your quest path
+          </p>
+        </div>
+        <span className="lg:hidden rounded-full border-[2px] border-[var(--border)] bg-[var(--background)] px-3 py-1 text-xs font-bold text-[var(--primary-dark)]">
+          {mobileTreeOpen ? "Hide" : "Browse"}
+        </span>
+      </button>
 
       {/* Skill Tree - Vertical Node Tree */}
-      <div className="flex-1 overflow-y-auto py-6 px-5">
+      <div className={`${mobileTreeOpen ? "block" : "hidden"} lg:block flex-1 overflow-y-auto py-4 lg:py-6 px-5 border-t-[2px] border-[var(--border)]`}>
         <div className="relative flex flex-col items-start">
           {groupKeys.map((g, groupIndex) => {
             const isCurrentGroup = currentGroup === g;
@@ -140,7 +151,7 @@ export default function PracticeSidebar({
                           : "var(--border)"
                       }`,
                       boxShadow: isActive
-                        ? `0 0 0 3px ${colors.light}, 0 0 12px ${colors.bg}40`
+                        ? `0 0 0 3px ${colors.light}`
                         : "none",
                     }}
                   >
@@ -261,6 +272,23 @@ export default function PracticeSidebar({
             );
           })}
         </div>
+      </div>
+
+      <div className={`${mobileTreeOpen ? "block" : "hidden"} lg:block border-t-[2px] border-[var(--border)] p-4`}>
+        <Link
+          href="/grammar"
+          className="block rounded-2xl border-[2px] border-blue-200 bg-[var(--primary-light)]/70 px-4 py-3 transition-colors hover:border-[var(--primary)]"
+        >
+          <span
+            className="block text-sm font-bold text-[var(--primary-dark)]"
+            style={{ fontFamily: "var(--font-heading)" }}
+          >
+            Grammar Studio
+          </span>
+          <span className="block text-xs text-[var(--text-body)]">
+            Drills, rules & AI checker
+          </span>
+        </Link>
       </div>
     </aside>
   );

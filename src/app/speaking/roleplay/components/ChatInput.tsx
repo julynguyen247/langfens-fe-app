@@ -44,7 +44,7 @@ export function ChatInput({ onSend, onRecordingChange, disabled, isRecording }: 
     <form onSubmit={handleSubmit} className="relative">
       <div
         className={cn(
-          "flex items-end gap-2 p-3 border-t bg-white rounded-xl",
+          "flex items-end gap-2 p-3 bg-white rounded-xl",
           disabled && "opacity-50"
         )}
       >
@@ -54,10 +54,10 @@ export function ChatInput({ onSend, onRecordingChange, disabled, isRecording }: 
           onClick={toggleRecording}
           disabled={disabled}
           className={cn(
-            "shrink-0 w-10 h-10 rounded-full flex items-center justify-center transition-all",
+            "shrink-0 w-10 h-10 rounded-full border-[2px] flex items-center justify-center transition-colors",
             isRecording
-              ? "bg-red-500 text-white animate-pulse"
-              : "bg-gray-100 text-gray-600 hover:bg-gray-200",
+              ? "bg-red-500 border-red-600 text-white animate-pulse"
+              : "bg-slate-100 border-slate-200 text-slate-600 hover:bg-slate-200",
             disabled && "cursor-not-allowed"
           )}
           title={isRecording ? "Stop recording" : "Start voice recording"}
@@ -83,9 +83,9 @@ export function ChatInput({ onSend, onRecordingChange, disabled, isRecording }: 
             placeholder="Type your message..."
             rows={1}
             className={cn(
-              "w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl",
-              "resize-none text-sm placeholder:text-gray-400",
-              "focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent",
+              "w-full px-4 py-2.5 bg-slate-50 border-[2px] border-[var(--border)] rounded-xl",
+              "resize-none text-sm text-slate-900 placeholder:text-slate-400",
+              "focus:outline-none focus:border-[#2563EB]",
               "disabled:cursor-not-allowed"
             )}
             style={{
@@ -100,10 +100,10 @@ export function ChatInput({ onSend, onRecordingChange, disabled, isRecording }: 
           type="submit"
           disabled={!message.trim() || disabled}
           className={cn(
-            "shrink-0 w-10 h-10 rounded-full flex items-center justify-center transition-all",
+            "shrink-0 w-10 h-10 rounded-full border-[2px] flex items-center justify-center transition-colors",
             message.trim() && !disabled
-              ? "bg-blue-600 text-white hover:bg-blue-700"
-              : "bg-gray-100 text-gray-400",
+              ? "bg-[#2563EB] border-[#1D4ED8] text-white hover:bg-[#1D4ED8]"
+              : "bg-slate-100 border-slate-200 text-slate-400",
             disabled && "cursor-not-allowed"
           )}
         >

@@ -2,10 +2,18 @@
 
 import { useLoadingStore } from "@/stores/loading";
 import Image from "next/image";
+import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 
 export default function LoadingLayer() {
   const isLoading = useLoadingStore((s) => s.isLoading);
+  const setLoading = useLoadingStore((s) => s.setLoading);
+  const pathname = usePathname();
+
+  // Never let a stale global loading overlay block the destination route after navigation completes.
+  useEffect(() => {
+    setLoading(false);
+  }, [pathname, setLoading]);
 
   useEffect(() => {
     if (isLoading) document.body.classList.add("overflow-hidden");
@@ -21,11 +29,10 @@ export default function LoadingLayer() {
       role="status"
       aria-busy
     >
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+      <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
       <div
-        className="relative z-10 flex flex-col items-center gap-6 p-6 rounded-[2rem] border-[3px] shadow-[0_4px_0_rgba(0,0,0,0.08)]"
+        className="relative z-10 flex flex-col items-center gap-6 p-6 rounded-[2rem] border-[3px] bg-white"
         style={{
-          backgroundColor: "var(--background)",
           borderColor: "var(--border)",
         }}
       >
@@ -76,7 +83,7 @@ export default function LoadingLayer() {
               }}
             />
             <span
-              className="absolute w-2.5 h-2.5 rounded-full bg-emerald-400"
+              className="absolute w-2.5 h-2.5 rounded-full bg-sky-400"
               style={{
                 bottom: "12%",
                 left: "48%",

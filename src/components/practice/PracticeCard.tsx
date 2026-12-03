@@ -68,7 +68,7 @@ export function PracticeCard({
       initial={{ opacity: 0, y: 15 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: index * 0.03, duration: 0.4, ease: "easeOut" }}
-      className="group relative bg-white border-[3px] border-[var(--border)] rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] hover:-translate-y-[3px] hover:border-[var(--primary)] hover:shadow-[0_6px_0_rgba(0,0,0,0.08)] transition-all duration-150 h-full flex flex-col overflow-hidden"
+      className="group relative bg-white border-[3px] border-[var(--border)] rounded-[2rem] hover:border-[var(--primary)] transition-colors duration-150 h-full flex flex-col overflow-hidden"
     >
       {/* Hero block */}
       <div className="relative aspect-[16/10] bg-[var(--background)]">
@@ -138,7 +138,7 @@ export function PracticeCard({
           type="button"
           onClick={() => onStart(item.id)}
           disabled={loading}
-          className="w-full rounded-full bg-[var(--primary)] text-white font-bold px-5 py-2.5 border-b-[4px] border-[var(--primary-dark)] hover:-translate-y-0.5 hover:border-b-[5px] active:translate-y-[2px] active:border-b-[3px] transition-all duration-150 flex items-center justify-center gap-2 disabled:opacity-80 disabled:cursor-not-allowed"
+          className="w-full rounded-full bg-[var(--primary)] text-white font-bold px-5 py-2.5 border-[2px] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)] active:scale-[0.98] transition-all duration-150 flex items-center justify-center gap-2 disabled:opacity-80 disabled:cursor-not-allowed"
           style={{ fontFamily: "var(--font-heading)" }}
         >
           {loading ? (

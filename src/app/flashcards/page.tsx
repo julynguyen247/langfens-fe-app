@@ -93,16 +93,16 @@ export default function FlashcardsPage() {
               Manage your collections or discover new topics.
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
             <Link
               href="/flashcards/create"
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[var(--primary)] text-white font-bold border-b-[4px] border-[var(--primary-dark)] hover:-translate-y-0.5 hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px] transition-all"
+              className="inline-flex items-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 rounded-full bg-[var(--primary)] text-white text-sm sm:text-base font-bold border-[2px] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)] active:scale-[0.98] transition-all"
             >
               Create Deck
             </Link>
             <Link
               href="/flashcards/explore"
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-white text-[var(--foreground)] font-bold border-[3px] border-[var(--border)] hover:-translate-y-0.5 hover:border-[var(--primary)] active:translate-y-[2px] transition-all"
+              className="inline-flex items-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 rounded-full bg-white text-[var(--foreground)] text-sm sm:text-base font-bold border-[2px] border-[var(--border)] hover:border-[var(--primary)] active:scale-[0.98] transition-all"
             >
               Explore Store
             </Link>
@@ -113,9 +113,9 @@ export default function FlashcardsPage() {
         <div className="flex items-center gap-2 mb-8">
           <button
             onClick={() => setActiveTab("own")}
-            className={`px-5 py-2.5 rounded-full font-bold text-sm transition-all ${
+            className={`px-5 py-2.5 rounded-full font-bold text-sm transition-all active:scale-[0.98] ${
               activeTab === "own"
-                ? "bg-[var(--primary)] text-white border-b-[3px] border-[var(--primary-dark)]"
+                ? "bg-[var(--primary)] text-white border-[2px] border-[var(--primary-dark)]"
                 : "bg-white text-[var(--text-muted)] border-[2px] border-[var(--border)] hover:border-[var(--primary)] hover:text-[var(--primary)]"
             }`}
           >
@@ -123,9 +123,9 @@ export default function FlashcardsPage() {
           </button>
           <button
             onClick={() => setActiveTab("subs")}
-            className={`px-5 py-2.5 rounded-full font-bold text-sm transition-all ${
+            className={`px-5 py-2.5 rounded-full font-bold text-sm transition-all active:scale-[0.98] ${
               activeTab === "subs"
-                ? "bg-[var(--primary)] text-white border-b-[3px] border-[var(--primary-dark)]"
+                ? "bg-[var(--primary)] text-white border-[2px] border-[var(--primary-dark)]"
                 : "bg-white text-[var(--text-muted)] border-[2px] border-[var(--border)] hover:border-[var(--primary)] hover:text-[var(--primary)]"
             }`}
           >
@@ -148,7 +148,7 @@ export default function FlashcardsPage() {
                 {/* Create Deck Card */}
                 <Link
                   href="/flashcards/create"
-                  className="group flex flex-col items-center justify-center gap-3 rounded-[2rem] border-[3px] border-dashed border-[var(--border)] bg-white shadow-[0_4px_0_rgba(0,0,0,0.08)] hover:bg-[var(--primary-light)] hover:border-[var(--primary)] hover:-translate-y-[3px] hover:shadow-[0_6px_0_rgba(0,0,0,0.08)] transition-all duration-200 min-h-[220px]"
+                  className="group flex flex-col items-center justify-center gap-3 rounded-[2rem] border-[3px] border-dashed border-[var(--border)] bg-white hover:bg-[var(--primary-light)] hover:border-[var(--primary)] transition-all duration-200 min-h-[220px]"
                 >
                   <span
                     className="text-4xl font-bold text-[var(--text-muted)] group-hover:text-[var(--primary)] transition-colors"

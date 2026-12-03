@@ -38,14 +38,14 @@ export default function StreakBadge({ streak, size = "md" }: StreakBadgeProps) {
 
   return (
     <motion.div
-      className={`inline-flex items-center gap-1.5 bg-amber-50 border-2 border-amber-200 rounded-full ${sizeClasses[size]}`}
+      className={`inline-flex items-center gap-1.5 bg-blue-50 border-[2px] border-blue-200 rounded-full ${sizeClasses[size]}`}
       initial={{ scale: 0.8, opacity: 0 }}
       animate={{ scale: 1, opacity: 1 }}
       transition={{ duration: 0.3 }}
     >
       {/* Flame icon using CSS */}
       <motion.span
-        className={`text-amber-500 ${flameSizes[size]}`}
+        className={`text-blue-600 ${flameSizes[size]}`}
         animate={{
           scale: [1, 1.1, 1],
         }}
@@ -66,13 +66,13 @@ export default function StreakBadge({ streak, size = "md" }: StreakBadgeProps) {
       </motion.span>
       
       <span
-        className="font-bold text-amber-600"
+        className="font-bold text-blue-700"
         style={{ fontFamily: "var(--font-mono)" }}
       >
         {streak}
       </span>
       
-      <span className="text-amber-600 text-sm font-medium">
+      <span className="text-blue-600 text-sm font-medium">
         day{streak !== 1 ? "s" : ""}
       </span>
     </motion.div>

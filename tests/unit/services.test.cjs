@@ -85,13 +85,20 @@ test('speaking uploads preserve multipart fields, file names and credentials', a
   assert.deepEqual(config, { headers: { 'Content-Type': undefined }, withCredentials: true });
 });
 
-test('roleplay audio retains backend field names and multipart content type', async () => {
+test('roleplay routes let YARP add /api exactly once and audio retains its multipart fields', async () => {
   const { load, calls } = setup();
-  await load('src/services/roleplay.ts').sendRoleplayTurnAudio({
+  const api = load('src/services/roleplay.ts');
+  await api.getRoleplayScenarios();
+  await api.startRoleplaySession({ user_id: 'user-1', scenario_slug: 'cafe' });
+  await api.sendRoleplayTurn({ user_id: 'user-1', session_id: 'session-1', utterance: 'Hi' });
+  await api.sendRoleplayTurnWithSpeech({ user_id: 'user-1', session_id: 'session-1', text: 'Hi' });
+  await api.sendRoleplayTurnAudio({
     sessionId: 'session-1', userId: 'user-1', audio: new File(['audio'], 'turn.wav'),
   });
-  const [url, form, config] = calls[0].args;
-  assert.equal(url, '/api/v1/speaking/roleplay/turn-audio');
+  assert.deepEqual(calls.map(call => call.args[0]), [
+    'scenarios', 'start', 'turn', 'turn-with-speech', 'turn-audio',
+  ].map(action => `/v1/speaking/roleplay/${action}`));
+  const [, form, config] = calls.at(-1).args;
   assert.equal(form.get('session_id'), 'session-1');
   assert.equal(form.get('user_id'), 'user-1');
   assert.equal(form.get('audio').name, 'turn.wav');

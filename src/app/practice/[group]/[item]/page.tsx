@@ -34,7 +34,7 @@ export default function ItemPage({
         initial={{ opacity: 0, y: 15 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, ease: "easeOut" }}
-        className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-6 sm:p-8 mb-6"
+        className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-6 sm:p-8 mb-6"
       >
         <div className="flex flex-col sm:flex-row sm:items-center gap-6">
           <div className="flex-1">
@@ -102,7 +102,7 @@ export default function ItemPage({
           </div>
 
           {/* Stats Card */}
-          <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-5 text-center min-w-[120px]">
+          <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-5 text-center min-w-[120px]">
             <p
               className="text-3xl font-bold text-[var(--primary)]"
               style={{ fontFamily: "var(--font-mono)" }}
@@ -124,7 +124,7 @@ export default function ItemPage({
         className="flex justify-center"
       >
         <button
-          className="rounded-full bg-[var(--primary)] text-white font-bold px-8 py-3 border-b-[4px] border-[var(--primary-dark)] hover:-translate-y-0.5 hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px] transition-all duration-150"
+          className="rounded-full bg-[var(--primary)] text-white font-bold px-8 py-3 border-[2px] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)] active:scale-[0.98] transition-all duration-150"
           style={{ fontFamily: "var(--font-heading)" }}
         >
           Start practice

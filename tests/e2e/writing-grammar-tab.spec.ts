@@ -128,7 +128,7 @@ test.describe("Writing Grammar tab — detect + explain pipeline (mocked AI)", (
     await expect(page.getByText(/band\s*\d/i).first()).toBeVisible({ timeout: 60_000 });
 
     await page.getByRole("button", { name: /grammar analysis/i }).click();
-    await expect(page.getByText(/no grammar issues to analyze/i)).toBeVisible({
+    await expect(page.getByText("Không phát hiện lỗi ngữ pháp")).toBeVisible({
       timeout: 10_000,
     });
   });
@@ -150,9 +150,9 @@ test.describe("Writing Grammar tab — detect + explain pipeline (mocked AI)", (
     await expect(page.getByText(/band\s*\d/i).first()).toBeVisible({ timeout: 60_000 });
 
     await page.getByRole("button", { name: /grammar analysis/i }).click();
-    await expect(page.getByText(/failed to load grammar analysis/i)).toBeVisible({
+    await expect(page.getByText("Phân tích thất bại")).toBeVisible({
       timeout: 10_000,
     });
-    await expect(page.getByRole("button", { name: /retry/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Thử lại" })).toBeVisible();
   });
 });

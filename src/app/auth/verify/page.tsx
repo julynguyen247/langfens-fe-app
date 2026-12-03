@@ -112,7 +112,7 @@ export default function VerifyEmailPage() {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.1 }}
-          className="w-full max-w-sm rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-8"
+          className="w-full max-w-sm rounded-[2rem] bg-white border-[3px] border-[var(--border)] p-8"
         >
           <h1
             className="text-2xl font-bold text-[var(--primary)]"
@@ -135,7 +135,7 @@ export default function VerifyEmailPage() {
                 value={d}
                 onChange={(e) => handleChange(i, e.target.value)}
                 onKeyDown={(e) => handleKeyDown(i, e)}
-                className="h-14 text-center text-lg font-bold rounded-xl border-[3px] border-[var(--border)] border-b-[5px] bg-[var(--surface)] text-[var(--text-heading)] focus:outline-none focus:border-[var(--primary)] transition-colors"
+                className="h-14 text-center text-lg font-bold rounded-xl border-[3px] border-[var(--border)] bg-[var(--surface)] text-[var(--text-heading)] focus:outline-none focus:border-[var(--primary)] transition-colors"
               />
             ))}
           </div>
@@ -154,7 +154,7 @@ export default function VerifyEmailPage() {
           <button
             disabled={!isComplete}
             onClick={submit}
-            className="w-full mt-5 py-3 rounded-full font-semibold text-white bg-[var(--primary)] border-b-[4px] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)] hover:-translate-y-0.5 active:translate-y-[2px] active:border-b-[2px] transition-all focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none"
+            className="w-full mt-5 py-3 rounded-full font-semibold text-white bg-[var(--primary)] border-[2px] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)] active:scale-[0.98] transition-all focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none"
           >
             Verify
           </button>

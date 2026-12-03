@@ -70,6 +70,13 @@ export {
   getSpeakingHistoryById,
 } from "../services/speaking";
 export {
+  startPronunciation,
+  getPronunciation,
+  listPronunciation,
+  getPronunciationAudio,
+  deletePronunciation,
+} from "../services/pronunciation";
+export {
   createExam,
   gradeWriting,
   getWritingExams,
@@ -127,4 +134,9 @@ export {
   type RoleplayTurnWithSpeechResponse,
   sendRoleplayTurnWithSpeech,
   sendRoleplayTurnAudio,
+  syncRoleplaySession,
+  listRoleplaySessions,
+  getRoleplaySession,
+  completeRoleplaySession,
+  deleteRoleplaySession,
 } from "../services/roleplay";

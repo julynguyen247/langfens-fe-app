@@ -7,7 +7,6 @@ export default function PassageFooter({
   currentPassageId,
   onChangePassage,
   onJumpRange,
-  onGridClick,
   rangeLabel,
   rangePrevLabel,
   hasPrev = true,
@@ -17,36 +16,29 @@ export default function PassageFooter({
   currentPassageId: string;
   onChangePassage: (id: string) => void;
   onJumpRange: (dir: "prev" | "next") => void;
-  onGridClick: () => void;
   rangeLabel?: string;
   rangePrevLabel?: string;
   hasPrev?: boolean;
   hasNext?: boolean;
 }) {
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-[var(--border)] bg-[var(--card)]/95 backdrop-blur supports-[backdrop-filter]:bg-[var(--card)]/80 shadow-[0_-2px_10px_rgba(0,0,0,0.05)]">
-      <div className="px-16 py-3 ml-16">
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <button
-            onClick={onGridClick}
-            className="inline-flex items-center justify-center w-9 h-9 rounded-full border-[2px] border-[var(--border)] text-[var(--text-body)] hover:bg-[var(--background)] hover:text-[var(--foreground)] transition-colors font-bold text-xs"
-          >
-            Grid
-          </button>
-
-          <div className="flex items-center gap-2 justify-center">
+    <nav aria-label="Reading passages" className="z-40 shrink-0 border-t-[2px] border-[var(--border)] bg-white">
+      <div className="px-3 py-2 sm:px-8 sm:py-3">
+        <div className="flex items-center justify-between gap-2 sm:gap-3 flex-wrap">
+          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto max-w-full py-0.5">
             {passages.map((p, idx) => {
               const active = p.id === currentPassageId;
               return (
                 <button
                   key={`${p.id}-${idx}`}
                   onClick={() => onChangePassage(p.id)}
-                  className={`px-3 h-9 rounded-full border-[2px] text-sm font-medium transition-colors duration-150 ${
+                  className={`shrink-0 whitespace-nowrap px-3 h-9 rounded-full border-[2px] text-sm font-medium transition-colors duration-150 ${
                     active
-                      ? "bg-[var(--primary)] text-[var(--card)] border-[var(--primary)] shadow-sm"
-                      : "bg-[var(--card)] text-[var(--text-body)] border-[var(--border)] hover:bg-[var(--background)] hover:border-[var(--primary)]"
+                      ? "bg-[var(--primary)] text-white border-[var(--primary-dark)]"
+                      : "bg-white text-[var(--text-body)] border-[var(--border)] hover:bg-slate-50 hover:border-[var(--primary)]"
                   }`}
                   title={`${p.label} (${p.done}/${p.total})`}
+                  aria-current={active ? "true" : undefined}
                 >
                   {p.label}{" "}
                 </button>
@@ -58,9 +50,9 @@ export default function PassageFooter({
             <button
               onClick={() => onJumpRange("prev")}
               disabled={!hasPrev}
-              className={`inline-flex items-center gap-1 h-9 px-3 rounded-full border-[2px] border-[var(--border)] text-[var(--text-body)] transition-colors font-bold text-sm ${
+              className={`inline-flex items-center gap-1 h-9 px-3 rounded-full border-[2px] border-[var(--border)] bg-white text-[var(--text-body)] transition-colors font-bold text-sm ${
                 hasPrev
-                  ? "hover:bg-[var(--background)] hover:text-[var(--foreground)]"
+                  ? "hover:bg-slate-50 hover:text-[var(--foreground)]"
                   : "opacity-40 cursor-not-allowed pointer-events-none"
               }`}
             >
@@ -69,9 +61,9 @@ export default function PassageFooter({
             <button
               onClick={() => onJumpRange("next")}
               disabled={!hasNext}
-              className={`inline-flex items-center gap-1 h-9 px-3 rounded-full border-[2px] border-[var(--border)] text-[var(--text-body)] transition-colors font-bold text-sm ${
+              className={`inline-flex items-center gap-1 h-9 px-3 rounded-full border-[2px] border-[var(--border)] bg-white text-[var(--text-body)] transition-colors font-bold text-sm ${
                 hasNext
-                  ? "hover:bg-[var(--background)] hover:text-[var(--foreground)]"
+                  ? "hover:bg-slate-50 hover:text-[var(--foreground)]"
                   : "opacity-40 cursor-not-allowed pointer-events-none"
               }`}
             >
@@ -80,6 +72,6 @@ export default function PassageFooter({
           </div>
         </div>
       </div>
-    </div>
+    </nav>
   );
 }

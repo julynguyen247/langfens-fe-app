@@ -73,15 +73,15 @@ function PillRow<T extends string>({
             onClick={() => onChange(opt.key)}
             className={
               size === "sm"
-                ? `px-3 py-1.5 rounded-full text-xs font-bold border-b-[3px] transition-all duration-150 ${
+                ? `px-3 py-1.5 rounded-full text-xs font-bold border-[2px] transition-all duration-150 ${
                     isActive
                       ? "bg-[var(--primary)] text-white border-[var(--primary-dark)] hover:-translate-y-0.5"
-                      : "bg-white text-[var(--text-body)] border-[var(--border)] hover:-translate-y-0.5"
+                      : "bg-white text-[var(--text-body)] border-[var(--border)] hover:border-[var(--primary)] hover:-translate-y-0.5"
                   }`
-                : `px-4 py-2 rounded-full text-sm font-bold border-b-[4px] transition-all duration-150 ${
+                : `px-4 py-2 rounded-full text-sm font-bold border-[2px] transition-all duration-150 ${
                     isActive
                       ? "bg-[var(--primary)] text-white border-[var(--primary-dark)] hover:-translate-y-0.5"
-                      : "bg-white text-[var(--text-body)] border-[var(--border)] hover:-translate-y-0.5"
+                      : "bg-white text-[var(--text-body)] border-[var(--border)] hover:border-[var(--primary)] hover:-translate-y-0.5"
                   }`
             }
             style={{ fontFamily: "var(--font-heading)" }}
@@ -119,10 +119,10 @@ export function FilterBar({
               key={tab.key}
               type="button"
               onClick={() => onSkillChange(tab.key)}
-              className={`px-4 py-2 rounded-full text-sm font-bold border-b-[4px] transition-all duration-150 ${
+              className={`px-4 py-2 rounded-full text-sm font-bold border-[2px] transition-all duration-150 ${
                 isActive
                   ? "bg-[var(--primary)] text-white border-[var(--primary-dark)] hover:-translate-y-0.5"
-                  : "bg-white text-[var(--text-body)] border-[var(--border)] hover:-translate-y-0.5"
+                  : "bg-white text-[var(--text-body)] border-[var(--border)] hover:border-[var(--primary)] hover:-translate-y-0.5"
               }`}
               style={{ fontFamily: "var(--font-heading)" }}
             >

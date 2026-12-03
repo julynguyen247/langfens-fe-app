@@ -92,7 +92,7 @@ export default function GoogleLoginButton({
       <div className={className}>
         <div ref={btnRef} className="flex items-center justify-center" />
         {loading && (
-          <p className="mt-2 text-sm text-gray-600 text-center">
+          <p className="mt-2 text-sm text-slate-600 text-center">
             Signing in with Google…
           </p>
         )}

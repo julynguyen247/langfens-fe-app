@@ -1,18 +1,12 @@
 'use client';
 
-import { useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { GrammarExplainerCard } from './GrammarExplainerCard';
-import type { GrammarExplainResponse } from '@/types/writing';
+import type { GrammarAnalysisState } from '@/hooks/useGrammarAnalysis';
 import type { GrammarError } from '../../types';
 
 interface Props {
-  results: GrammarExplainResponse[];
-  errorTexts: string[];
-  isLoading: boolean;
-  isError: boolean;
-  failedCount: number;
-  totalCount: number;
+  analysis: GrammarAnalysisState;
   onRetry: () => void;
   graderComment?: string;
   graderBand?: number;
@@ -45,11 +39,11 @@ function EssayErrorsPanel({ errors }: { errors: GrammarError[] }) {
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, delay: 0.2, ease: 'easeOut' }}
-      className="rounded-[2rem] border-[3px] border-[var(--skill-writing-border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white p-6"
+      className="rounded-[2rem] border-[3px] border-[var(--skill-writing-border)] bg-white p-6"
     >
       <div className="flex items-center gap-2 mb-4">
         <span
-          className="w-8 h-8 rounded-lg bg-[var(--skill-writing)] text-white border-[2px] border-[#B45309] flex items-center justify-center font-bold text-sm"
+          className="w-8 h-8 rounded-lg bg-[var(--skill-writing)] text-white border-[2px] border-[var(--primary-dark)] flex items-center justify-center font-bold text-sm"
           style={{ fontFamily: 'var(--font-heading)' }}
         >
           !
@@ -77,7 +71,7 @@ function EssayErrorsPanel({ errors }: { errors: GrammarError[] }) {
           >
             <div className="flex items-center gap-2 flex-wrap">
               <span
-                className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[var(--skill-writing)] text-white text-[10px] font-bold uppercase tracking-wider"
+                className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[var(--skill-writing)] text-white border-[2px] border-[var(--primary-dark)] text-[10px] font-bold uppercase tracking-wider"
                 style={{ fontFamily: 'var(--font-heading)' }}
               >
                 {e.category || 'grammar'}
@@ -121,7 +115,7 @@ function GraderAnalysisPanel({ comment, band }: { comment: string; band?: number
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, delay: 0.1, ease: 'easeOut' }}
-      className="rounded-[2rem] border-[3px] border-[var(--skill-writing-border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white p-6"
+      className="rounded-[2rem] border-[3px] border-[var(--skill-writing-border)] bg-white p-6"
     >
       <div className="flex items-center justify-between mb-3">
         <p
@@ -132,7 +126,7 @@ function GraderAnalysisPanel({ comment, band }: { comment: string; band?: number
         </p>
         {typeof band === 'number' && (
           <span
-            className="px-3 py-1 rounded-full bg-[var(--skill-writing-light)] text-[var(--skill-writing)] text-xs font-bold"
+            className="px-3 py-1 rounded-full border-[2px] border-[var(--skill-writing-border)] bg-[var(--skill-writing-light)] text-[var(--skill-writing)] text-xs font-bold"
             style={{ fontFamily: 'var(--font-heading)' }}
           >
             Band {band}
@@ -150,31 +144,13 @@ function GraderAnalysisPanel({ comment, band }: { comment: string; band?: number
 }
 
 export function GrammarBatchView({
-  results,
-  errorTexts,
-  isLoading,
-  isError,
-  failedCount,
-  totalCount,
+  analysis,
   onRetry,
   graderComment,
   graderBand,
   essayErrors = [],
 }: Props) {
-  const categoryBreakdown = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const r of results) {
-      counts[r.category] = (counts[r.category] || 0) + 1;
-    }
-    return counts;
-  }, [results]);
-
-  // The grader also reports a "why this band" analysis and user-essay-
-  // specific issues. Surface those even when /grammar/detect returns 0,
-  // so the tab is never empty as long as the grading step produced a
-  // result.
-  const hasExtra = !!graderComment || essayErrors.length > 0;
-  const isEmpty = results.length === 0 && totalCount === 0 && !hasExtra;
+  const isLoading = analysis.phase === 'detecting' || analysis.phase === 'explaining';
 
   return (
     <div className="space-y-6">
@@ -185,7 +161,7 @@ export function GrammarBatchView({
         transition={{ duration: 0.4, ease: 'easeOut' }}
       >
         <span
-          className="w-9 h-9 rounded-lg bg-[var(--skill-writing)] text-white border-[2px] border-[#B45309] flex items-center justify-center font-bold text-base"
+          className="w-9 h-9 rounded-lg bg-[var(--skill-writing)] text-white border-[2px] border-[var(--primary-dark)] flex items-center justify-center font-bold text-base"
           style={{ fontFamily: 'var(--font-heading)' }}
         >
           G
@@ -210,15 +186,16 @@ export function GrammarBatchView({
 
       {isLoading && <LoadingSkeleton />}
 
-      {isError && !isLoading && (
-        <div className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white p-8 text-center">
-          <p className="text-[var(--destructive)] font-bold mb-4">Failed to load grammar error detection.</p>
+      {analysis.phase === 'error' && (
+        <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-8 text-center">
+          <p role="alert" className="text-[var(--destructive)] font-bold mb-4">Phân tích thất bại</p>
           <button
+            type="button"
             onClick={onRetry}
-            className="px-6 py-2.5 rounded-full bg-[var(--primary)] text-white font-bold text-sm border-b-[4px] border-[var(--primary-dark)] hover:-translate-y-0.5 active:translate-y-[2px] active:border-b-[2px] transition-all duration-150"
+            className="px-6 py-2.5 rounded-full bg-[var(--primary)] text-white font-bold text-sm border-[2px] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)] hover:-translate-y-0.5 transition-all duration-150"
             style={{ fontFamily: 'var(--font-heading)' }}
           >
-            Retry
+            Thử lại
           </button>
         </div>
       )}
@@ -226,7 +203,7 @@ export function GrammarBatchView({
       {graderComment && <GraderAnalysisPanel comment={graderComment} band={graderBand} />}
       {essayErrors.length > 0 && <EssayErrorsPanel errors={essayErrors} />}
 
-      {!isLoading && !isError && results.length > 0 && (
+      {analysis.phase === 'done' && analysis.rows.length > 0 && (
         <>
           <motion.div
             className="flex items-center justify-between flex-wrap gap-3"
@@ -238,13 +215,13 @@ export function GrammarBatchView({
               className="text-lg font-bold text-[var(--foreground)]"
               style={{ fontFamily: 'var(--font-heading)' }}
             >
-              {results.length} grammar {results.length === 1 ? 'issue' : 'issues'} found
+              {analysis.rows.length} grammar {analysis.rows.length === 1 ? 'issue' : 'issues'} found
             </h3>
             <div className="flex gap-2 flex-wrap">
-              {Object.entries(categoryBreakdown).map(([cat, count]) => (
+              {Object.entries(analysis.categoryCounts).map(([cat, count]) => (
                 <span
                   key={cat}
-                  className="px-3 py-1 rounded-full text-xs font-bold bg-[var(--primary-light)] text-[var(--primary)]"
+                  className="px-3 py-1 rounded-full text-xs font-bold border-[2px] border-blue-200 bg-[var(--primary-light)] text-[var(--primary)]"
                 >
                   {cat}: {count}
                 </span>
@@ -252,18 +229,18 @@ export function GrammarBatchView({
             </div>
           </motion.div>
 
-          {failedCount > 0 && (
+          {analysis.failedCount > 0 && (
             <p className="text-xs text-[var(--text-muted)]">
-              {failedCount} of {totalCount} errors could not be analyzed.
+              {analysis.failedCount} of {analysis.rows.length} issues could not be explained.
             </p>
           )}
 
           <div className="space-y-4">
-            {results.map((result, i) => (
+            {analysis.rows.map(({ key, errorText, explanation }, i) => (
               <GrammarExplainerCard
-                key={i}
-                data={result}
-                errorText={errorTexts[i] || ''}
+                key={key}
+                data={explanation}
+                errorText={errorText}
                 defaultExpanded={i < 2}
               />
             ))}
@@ -271,8 +248,19 @@ export function GrammarBatchView({
         </>
       )}
 
-      {isEmpty && !isLoading && !isError && (
-        <div className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white p-8 text-center">
+      {analysis.phase === 'done' && analysis.rows.length === 0 && (
+        <div role="status" className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-8 text-center">
+          <p className="text-[var(--text-muted)] font-bold">Không phát hiện lỗi ngữ pháp</p>
+          {essayErrors.length > 0 && (
+            <p className="mt-1 text-sm text-[var(--text-muted)]">
+              Kết quả của bộ kiểm tra AI độc lập với nhận xét chấm bài ở trên.
+            </p>
+          )}
+        </div>
+      )}
+
+      {analysis.phase === 'idle' && !graderComment && essayErrors.length === 0 && (
+        <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-8 text-center">
           <p className="text-[var(--text-muted)] font-bold">No grammar data available.</p>
         </div>
       )}

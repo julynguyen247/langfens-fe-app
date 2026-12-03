@@ -38,6 +38,75 @@ const BASE_URL: Record<ServiceKey, string> = {
   course: buildBase("/api-course"),
 };
 
+const DEFAULT_TIMEOUT_MS = 8_000;
+const AUTH_REFRESH_TIMEOUT_MS = 8_000;
+const SUBMIT_OR_INSIGHTS_TIMEOUT_MS = 30_000;
+const UPLOAD_OR_VOCAB_AI_TIMEOUT_MS = 60_000;
+const LONG_AI_TIMEOUT_MS = 90_000;
+const GRADING_OR_GENERATION_TIMEOUT_MS = 120_000;
+
+const SERVICE_DEFAULT_TIMEOUT: Record<ServiceKey, number> = {
+  auth: DEFAULT_TIMEOUT_MS,
+  exam: DEFAULT_TIMEOUT_MS,
+  attempt: DEFAULT_TIMEOUT_MS,
+  vocabulary: DEFAULT_TIMEOUT_MS,
+  speaking: DEFAULT_TIMEOUT_MS,
+  ai: LONG_AI_TIMEOUT_MS,
+  generation: GRADING_OR_GENERATION_TIMEOUT_MS,
+  writing: DEFAULT_TIMEOUT_MS,
+  dictionary: DEFAULT_TIMEOUT_MS,
+  gamification: DEFAULT_TIMEOUT_MS,
+  analytics: DEFAULT_TIMEOUT_MS,
+  notification: DEFAULT_TIMEOUT_MS,
+  studyplan: DEFAULT_TIMEOUT_MS,
+  course: DEFAULT_TIMEOUT_MS,
+};
+
+export function resolveRequestTimeout(service: ServiceKey, url?: string): number {
+  const path = (url ?? "").toLowerCase();
+
+  if (service === "generation") {
+    return GRADING_OR_GENERATION_TIMEOUT_MS;
+  }
+
+  if (service === "ai") {
+    if (path.includes("/scenarios")) return 10_000;
+    if (path.includes("/batch-explain")) return GRADING_OR_GENERATION_TIMEOUT_MS;
+    return LONG_AI_TIMEOUT_MS;
+  }
+
+  if (service === "writing") {
+    if (path.includes("/writing/grade")) return GRADING_OR_GENERATION_TIMEOUT_MS;
+    return DEFAULT_TIMEOUT_MS;
+  }
+
+  if (service === "speaking") {
+    if (path.includes("/speaking/grade")) return GRADING_OR_GENERATION_TIMEOUT_MS;
+    if (path.includes("/speaking/transcript")) return LONG_AI_TIMEOUT_MS;
+    if (path.includes("/upload/audio")) return UPLOAD_OR_VOCAB_AI_TIMEOUT_MS;
+    return DEFAULT_TIMEOUT_MS;
+  }
+
+  if (service === "vocabulary") {
+    if (path.includes("/vocabulary/enrich") || path.includes("/vocabulary/extract")) {
+      return UPLOAD_OR_VOCAB_AI_TIMEOUT_MS;
+    }
+    return DEFAULT_TIMEOUT_MS;
+  }
+
+  if (service === "attempt") {
+    if (path.includes("/attempt/submit")) return SUBMIT_OR_INSIGHTS_TIMEOUT_MS;
+    return DEFAULT_TIMEOUT_MS;
+  }
+
+  if (service === "analytics") {
+    if (path.includes("/analytics/ai-insights")) return SUBMIT_OR_INSIGHTS_TIMEOUT_MS;
+    return DEFAULT_TIMEOUT_MS;
+  }
+
+  return SERVICE_DEFAULT_TIMEOUT[service];
+}
+
 const getToken = () => getCookieToken();
 
 const setToken = (t: string | null) => {
@@ -47,6 +116,7 @@ const setToken = (t: string | null) => {
 // Raw axios instance for refresh — no interceptors, prevents infinite loop
 const rawAuthClient = axios.create({
   baseURL: BASE_URL.auth,
+  timeout: AUTH_REFRESH_TIMEOUT_MS,
   withCredentials: true,
   headers: { "Content-Type": "application/json" },
 });
@@ -86,18 +156,23 @@ async function refreshToken(): Promise<string | null> {
 
 const apis = Object.fromEntries(
   (Object.keys(BASE_URL) as (keyof typeof BASE_URL)[]).map((k) => {
+    const defaultTimeout = SERVICE_DEFAULT_TIMEOUT[k];
     const api = axios.create({
       baseURL: BASE_URL[k],
+      timeout: defaultTimeout,
       withCredentials: true,
       headers: { "Content-Type": "application/json" },
     });
 
-    // Attach token
+    // Attach token and endpoint-aware timeout
     api.interceptors.request.use((config) => {
       const tok = getToken();
       if (tok) {
         config.headers = config.headers ?? {};
         (config.headers as any).Authorization = `Bearer ${tok}`;
+      }
+      if (!config.timeout || config.timeout === defaultTimeout) {
+        config.timeout = resolveRequestTimeout(k, config.url);
       }
       return config;
     });

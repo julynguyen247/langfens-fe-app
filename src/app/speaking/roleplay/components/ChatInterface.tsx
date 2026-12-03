@@ -46,9 +46,9 @@ export function ChatInterface({
       >
         {messages.length === 0 ? (
           <div className="flex items-center justify-center h-full">
-            <div className="text-center text-gray-500">
+            <div className="text-center text-slate-500">
               <svg
-                className="w-12 h-12 mx-auto mb-3 text-gray-300"
+                className="w-12 h-12 mx-auto mb-3 text-slate-300"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -77,7 +77,7 @@ export function ChatInterface({
       </div>
 
       {/* Input area */}
-      <div className="border-t bg-gray-50">
+      <div className="border-t-[2px] border-[var(--border)] bg-slate-50">
         <ChatInput
           onSend={handleSend}
           onRecordingChange={onRecordingChange}

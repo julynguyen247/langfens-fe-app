@@ -10,7 +10,7 @@ export default function StudyHeader({
   onExit: () => void;
 }) {
   return (
-    <header className="flex items-center justify-between rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-4 shadow-[0_4px_0_rgba(0,0,0,0.08)]">
+    <header className="flex items-center justify-between rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-4">
       <div>
         <h2
           className="text-lg font-bold text-[var(--foreground)]"
@@ -27,7 +27,7 @@ export default function StudyHeader({
       </div>
       <button
         onClick={onExit}
-        className="inline-flex items-center gap-2 rounded-full border-[3px] border-[var(--border)] border-b-[5px] px-4 py-1.5 text-sm font-bold text-[var(--foreground)] hover:border-[var(--primary)] hover:text-[var(--primary)] hover:-translate-y-0.5 active:translate-y-[2px] active:border-b-[3px] transition-all"
+        className="inline-flex items-center gap-2 rounded-full border-[2px] border-[var(--border)] bg-white px-4 py-1.5 text-sm font-bold text-[var(--foreground)] hover:border-[var(--primary)] hover:text-[var(--primary)] active:scale-[0.98] transition-all"
       >
         Exit
       </button>

@@ -41,7 +41,7 @@ function StreakFlame({ streak, prefersReducedMotion }: { streak: number; prefers
   return (
     <motion.div
       whileHover={{ y: -2 }}
-      className="inline-flex items-center gap-2 bg-white border-[2px] border-[var(--accent-gold-border)] rounded-full px-4 py-2 shadow-[0_2px_0_rgba(0,0,0,0.06)]"
+      className="inline-flex items-center gap-2 bg-white border-[2px] border-blue-200 rounded-full px-4 py-2"
     >
       {/* CSS Flame */}
       <div className="relative w-5 h-5">
@@ -57,7 +57,7 @@ function StreakFlame({ streak, prefersReducedMotion }: { streak: number; prefers
           }}
           className="absolute inset-0"
           style={{
-            background: 'linear-gradient(to top, var(--accent-gold) 0%, #FCD34D 50%, #FEF3C7 100%)',
+            background: 'linear-gradient(to top, var(--primary) 0%, #60A5FA 50%, #DBEAFE 100%)',
             borderRadius: '50% 50% 50% 50% / 60% 60% 40% 40%',
             transformOrigin: 'bottom center',
           }}
@@ -73,12 +73,12 @@ function StreakFlame({ streak, prefersReducedMotion }: { streak: number; prefers
             ease: 'easeInOut',
           }}
           className="absolute bottom-0 left-1/2 -translate-x-1/2 w-2 h-2 rounded-full"
-          style={{ background: '#FFF7ED' }}
+          style={{ background: '#EFF6FF' }}
         />
       </div>
       <span
         className="text-base font-bold"
-        style={{ fontFamily: 'var(--font-mono)', color: 'var(--accent-gold)' }}
+        style={{ fontFamily: 'var(--font-mono)', color: 'var(--primary)' }}
       >
         {streak}
       </span>
@@ -124,7 +124,7 @@ export function HeroDashboard({ userName, streak, level, currentXP, dailyTarget 
       initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.6, ease: 'easeOut' }}
-      className="relative rounded-[2rem] bg-gradient-to-b from-[var(--primary-light)] to-white border-[3px] border-[var(--border)] shadow-[0_6px_0_rgba(0,0,0,0.08)] overflow-hidden"
+      className="relative rounded-[2rem] bg-gradient-to-b from-[var(--primary-light)] to-white border-[3px] border-[var(--border)] overflow-hidden"
     >
       {/* Decorative blobs */}
       <div
@@ -163,7 +163,7 @@ export function HeroDashboard({ userName, streak, level, currentXP, dailyTarget 
               {level > 0 && (
                 <motion.div
                   whileHover={{ y: -2 }}
-                  className="inline-flex items-center gap-2 bg-[var(--primary)] text-white rounded-full px-4 py-2 border-b-[3px] border-[var(--primary-dark)] shadow-[0_2px_0_rgba(0,0,0,0.1)]"
+                  className="inline-flex items-center gap-2 bg-[var(--primary)] text-white rounded-full px-4 py-2 border-[2px] border-[var(--primary-dark)]"
                 >
                   <span className="text-xs font-bold">Lv.</span>
                   <span
@@ -234,8 +234,8 @@ export function HeroDashboard({ userName, streak, level, currentXP, dailyTarget 
                 </div>
               </ProgressRing>
               {/* XP ring label */}
-              <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 bg-[var(--accent-gold-bg)] border-[2px] border-[var(--accent-gold-border)] rounded-full px-3 py-0.5">
-                <span className="text-[10px] font-bold text-[var(--accent-gold)]">Daily Goal</span>
+              <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 bg-blue-50 border-[2px] border-blue-200 rounded-full px-3 py-0.5">
+                <span className="text-[10px] font-bold text-blue-600">Daily Goal</span>
               </div>
             </motion.div>
 
@@ -248,7 +248,7 @@ export function HeroDashboard({ userName, streak, level, currentXP, dailyTarget 
             >
               <BouncingPenguin message={getPenguinMessage(xpProgress)} />
               {/* Penguin message bubble */}
-              <div className="bg-white border-[2px] border-[var(--border)] rounded-2xl px-3 py-1.5 shadow-[0_2px_0_rgba(0,0,0,0.04)] max-w-[120px]">
+              <div className="bg-white border-[2px] border-[var(--border)] rounded-2xl px-3 py-1.5 max-w-[120px]">
                 <p className="text-[10px] text-center text-[var(--text-muted)] leading-tight">
                   {getPenguinMessage(xpProgress)}
                 </p>

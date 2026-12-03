@@ -110,7 +110,7 @@ function AudioPlayer({ src }: { src: string }) {
         <button
           onClick={togglePlay}
           aria-label={playing ? "Pause" : "Play"}
-          className="shrink-0 w-14 h-14 rounded-full bg-[var(--skill-listening)] text-white border-b-[4px] border-[var(--skill-listening-dark)] hover:-translate-y-0.5 hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px] transition-all duration-150 flex items-center justify-center"
+          className="shrink-0 w-14 h-14 rounded-full bg-[var(--skill-listening)] text-white border-[2px] border-[var(--skill-listening-dark)] hover:opacity-90 transition-all duration-150 flex items-center justify-center"
         >
           {playing ? (
             <span className="flex gap-1.5">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -9,8 +9,8 @@ import {
   getAchievements,
   dailyCheckin,
 } from "@/services/gamification";
-import { getMe } from "@/services/auth";
 import { getAnalyticsSummary } from "@/services/analytics";
+import { useUserStore } from "@/stores/userStore";
 import { SkillProgressBar } from "@/components/ui/SkillProgressBar";
 import { SkillBadge } from "@/components/ui/SkillBadge";
 
@@ -32,12 +32,13 @@ import {
 
 export default function ProfilePage() {
   const router = useRouter();
+  const user = useUserStore((s) => s.user);
+  const fetchUser = useUserStore((s) => s.fetchUser);
   const [stats, setStats] = useState<UserStats | null>(null);
   const [xpHistory, setXpHistory] = useState<XpHistoryItem[]>([]);
   const [allAchievements, setAllAchievements] = useState<Achievement[]>([]);
-  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [analyticsSummary, setAnalyticsSummary] = useState<AnalyticsSummary | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loadingStats, setLoadingStats] = useState(true);
   const [checkinLoading, setCheckinLoading] = useState(false);
   const [checkinResult, setCheckinResult] = useState<{
     success: boolean;
@@ -46,38 +47,67 @@ export default function ProfilePage() {
   } | null>(null);
   const [activeTab, setActiveTab] = useState<TabKey>("overview");
 
-  useEffect(() => {
-    loadData();
-  }, []);
+  const loadData = useCallback((isCancelled?: () => boolean) => {
+    setLoadingStats(true);
 
-  async function loadData() {
-    setLoading(true);
-    try {
-      const [statsRes, historyRes, achievementsRes, meRes, analyticsRes] = await Promise.all([
-        getGamificationStats(),
-        getXpHistory(10),
-        getAchievements().catch(() => null),
-        getMe().catch(() => null),
-        getAnalyticsSummary().catch(() => null),
-      ]);
-
-      const statsData = (statsRes as any)?.data?.data ?? (statsRes as any)?.data;
-      const historyData = (historyRes as any)?.data?.data ?? (historyRes as any)?.data ?? [];
-      const achievementsData = (achievementsRes as any)?.data?.data ?? (achievementsRes as any)?.data ?? [];
-      const meData = (meRes as any)?.data?.data ?? (meRes as any)?.data;
-      const analyticsData = (analyticsRes as any)?.data?.data ?? (analyticsRes as any)?.data;
-
-      setStats(normaliseUserStats(statsData));
-      setXpHistory(Array.isArray(historyData) ? historyData : []);
-      setAllAchievements(Array.isArray(achievementsData) ? achievementsData : []);
-      if (meData) setUserProfile(meData);
-      setAnalyticsSummary(normaliseAnalyticsSummary(analyticsData));
-    } catch (error) {
-      console.error("Failed to load gamification data:", error);
-    } finally {
-      setLoading(false);
+    if (!useUserStore.getState().user) {
+      void fetchUser();
     }
-  }
+
+    getGamificationStats()
+      .then((statsRes) => {
+        if (isCancelled?.()) return;
+        const statsData = (statsRes as any)?.data?.data ?? (statsRes as any)?.data;
+        setStats(normaliseUserStats(statsData));
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!isCancelled?.()) setLoadingStats(false);
+      });
+
+    getXpHistory(10)
+      .then((historyRes) => {
+        if (isCancelled?.()) return;
+        const historyData = (historyRes as any)?.data?.data ?? (historyRes as any)?.data ?? [];
+        setXpHistory(Array.isArray(historyData) ? historyData : []);
+      })
+      .catch(() => {});
+
+    getAchievements()
+      .then((achievementsRes) => {
+        if (isCancelled?.()) return;
+        const achievementsData = (achievementsRes as any)?.data?.data ?? (achievementsRes as any)?.data ?? [];
+        setAllAchievements(Array.isArray(achievementsData) ? achievementsData : []);
+      })
+      .catch(() => {});
+
+    getAnalyticsSummary()
+      .then((analyticsRes) => {
+        if (isCancelled?.()) return;
+        const analyticsData = (analyticsRes as any)?.data?.data ?? (analyticsRes as any)?.data;
+        setAnalyticsSummary(normaliseAnalyticsSummary(analyticsData));
+      })
+      .catch(() => {});
+  }, [fetchUser]);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadData(() => cancelled);
+    return () => {
+      cancelled = true;
+    };
+  }, [loadData]);
+
+  const userProfile: UserProfile | null = user
+    ? {
+        id: user.id,
+        email: user.email,
+        username: user.username,
+        displayName: user.displayName || user.name,
+        createdAt: user.createdAt,
+      }
+    : null;
+  const loading = loadingStats && !userProfile;
 
   async function handleCheckin() {
     setCheckinLoading(true);
@@ -92,7 +122,7 @@ export default function ProfilePage() {
           message: "Check-in successful!",
           xpEarned: data.xpEarned,
         });
-        await loadData();
+        loadData();
       } else {
         setCheckinResult({
           success: false,
@@ -163,13 +193,13 @@ export default function ProfilePage() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, ease: "easeOut" }}
-          className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white overflow-hidden"
+          className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white overflow-hidden"
         >
           <div className="relative p-8 sm:p-10 flex flex-col items-center text-center">
             {/* Edit button */}
             <button
               onClick={() => router.push("/settings")}
-              className="absolute top-5 right-5 text-[var(--text-muted)] hover:text-[var(--foreground)] px-3 py-1.5 rounded-full border-[2px] border-[var(--border)] hover:border-[var(--primary)] transition-colors font-bold text-sm"
+              className="absolute top-5 right-5 text-[var(--text-muted)] hover:text-[var(--foreground)] px-3 py-1.5 rounded-full border-[2px] border-[var(--border)] hover:border-[var(--primary)] active:scale-[0.98] transition-all font-bold text-sm"
             >
               Edit
             </button>
@@ -210,13 +240,12 @@ export default function ProfilePage() {
                 </span>
               </div>
 
-              {/* Level badge — 3D pill */}
+              {/* Level badge */}
               <div
-                className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full border-b-[3px] text-white text-xs font-bold whitespace-nowrap"
+                className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full border-[2px] border-[var(--primary-dark)] text-white text-xs font-bold whitespace-nowrap"
                 style={{
                   fontFamily: "var(--font-mono)",
                   backgroundColor: "var(--primary)",
-                  borderBottomColor: "var(--primary-dark)",
                 }}
               >
                 Lv. {stats?.level ?? 1}
@@ -233,7 +262,7 @@ export default function ProfilePage() {
 
             {/* Title badge */}
             <div className="flex items-center justify-center gap-2 mb-5 flex-wrap">
-              <span className="text-xs font-bold text-[var(--primary)] bg-[var(--primary-light)] px-3 py-1 rounded-full border-[2px] border-[var(--border)] border-b-[3px]">
+              <span className="text-xs font-bold text-[var(--primary)] bg-[var(--primary-light)] px-3 py-1 rounded-full border-[2px] border-[var(--border)]">
                 {level >= 20 ? "Advanced" : level >= 10 ? "Intermediate" : "Beginner"}
               </span>
               <span className="text-xs text-[var(--text-muted)] font-bold">
@@ -267,7 +296,7 @@ export default function ProfilePage() {
               <button
                 onClick={handleCheckin}
                 disabled={checkinLoading}
-                className="rounded-full bg-[var(--primary)] text-white font-bold border-b-[4px] border-[var(--primary-dark)] hover:-translate-y-0.5 hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px] px-6 py-2.5 text-sm transition-all disabled:opacity-50"
+                className="rounded-full bg-[var(--primary)] text-white font-bold border-[2px] border-[var(--primary-dark)] active:scale-[0.98] px-6 py-2.5 text-sm transition-all disabled:opacity-50"
               >
                 {checkinLoading ? "Checking in..." : "Daily check-in"}
               </button>
@@ -316,7 +345,7 @@ export default function ProfilePage() {
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.15 + idx * 0.06, duration: 0.4, ease: "easeOut" }}
-              className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white p-5 text-center"
+              className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-5 text-center"
             >
               <div
                 className="text-2xl font-bold text-[var(--foreground)] mb-1"
@@ -345,10 +374,10 @@ export default function ProfilePage() {
               <button
                 key={tab.key}
                 onClick={() => setActiveTab(tab.key)}
-                className={`px-5 py-2 rounded-full font-bold text-sm transition-all border-b-[3px] ${
+                className={`px-5 py-2 rounded-full font-bold text-sm transition-all border-[2px] active:scale-[0.98] ${
                   activeTab === tab.key
                     ? "bg-[var(--primary)] text-white border-[var(--primary-dark)]"
-                    : "bg-white text-[var(--text-muted)] border-[var(--border)] hover:text-[var(--foreground)] hover:border-[var(--primary-light)]"
+                    : "bg-white text-[var(--text-muted)] border-[var(--border)] hover:text-[var(--foreground)] hover:border-[var(--primary)]"
                 }`}
               >
                 {tab.label}
@@ -368,7 +397,7 @@ export default function ProfilePage() {
                 className="space-y-6"
               >
                 {/* Skill Progress Bars */}
-                <div className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white p-6 sm:p-8">
+                <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6 sm:p-8">
                   <h3
                     className="font-bold text-lg text-[var(--foreground)] mb-5"
                     style={{ fontFamily: "var(--font-heading)" }}
@@ -399,7 +428,7 @@ export default function ProfilePage() {
                 </div>
 
                 {/* Recent Activity Timeline */}
-                <div className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white p-6 sm:p-8">
+                <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6 sm:p-8">
                   <h3
                     className="font-bold text-lg text-[var(--foreground)] mb-5"
                     style={{ fontFamily: "var(--font-heading)" }}
@@ -461,7 +490,7 @@ export default function ProfilePage() {
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.3 }}
               >
-                <div className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white p-6 sm:p-8">
+                <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6 sm:p-8">
                   <div className="flex items-center justify-between mb-6">
                     <h3
                       className="font-bold text-lg text-[var(--foreground)]"
@@ -486,7 +515,7 @@ export default function ProfilePage() {
                           className="flex flex-col items-center gap-2"
                         >
                           <div
-                            className={`w-14 h-14 rounded-full flex items-center justify-center border-[2px] border-b-[3px] ${
+                            className={`w-14 h-14 rounded-full flex items-center justify-center border-[2px] ${
                               achievement.isUnlocked
                                 ? "bg-[var(--accent-gold-bg)] border-[var(--accent-gold-border)]"
                                 : "bg-[var(--background)] border-[var(--border)] opacity-50"
@@ -516,7 +545,7 @@ export default function ProfilePage() {
                           whileHover={{ y: -3 }}
                           className="flex flex-col items-center gap-2"
                         >
-                          <div className="w-14 h-14 rounded-full flex items-center justify-center border-[2px] border-b-[3px] bg-[var(--accent-gold-bg)] border-[var(--accent-gold-border)]">
+                          <div className="w-14 h-14 rounded-full flex items-center justify-center border-[2px] bg-[var(--accent-gold-bg)] border-[var(--accent-gold-border)]">
                             <span className="text-lg font-bold text-[var(--accent-gold)]">A</span>
                           </div>
                           <span className="text-[10px] font-bold text-[var(--text-muted)] text-center leading-tight max-w-[72px] truncate">
@@ -543,7 +572,7 @@ export default function ProfilePage() {
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.3 }}
               >
-                <div className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white p-6 sm:p-8">
+                <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6 sm:p-8">
                   <h3
                     className="font-bold text-lg text-[var(--foreground)] mb-6"
                     style={{ fontFamily: "var(--font-heading)" }}
@@ -559,7 +588,7 @@ export default function ProfilePage() {
                       <input
                         type="text"
                         defaultValue={displayName}
-                        className="w-full rounded-[1rem] border-[3px] border-[var(--border)] shadow-[0_3px_0_rgba(0,0,0,0.06)] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] transition-colors"
+                        className="w-full rounded-[1rem] border-[2px] border-[var(--border)] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] transition-colors"
                         style={{ fontFamily: "var(--font-heading)" }}
                       />
                     </div>
@@ -572,7 +601,7 @@ export default function ProfilePage() {
                         type="email"
                         defaultValue={userProfile?.email ?? ""}
                         disabled
-                        className="w-full rounded-[1rem] border-[3px] border-[var(--border)] shadow-[0_3px_0_rgba(0,0,0,0.06)] bg-[var(--background)] px-4 py-2.5 text-sm font-semibold text-[var(--text-muted)] focus:outline-none cursor-not-allowed"
+                        className="w-full rounded-[1rem] border-[2px] border-[var(--border)] bg-[var(--background)] px-4 py-2.5 text-sm font-semibold text-[var(--text-muted)] focus:outline-none cursor-not-allowed"
                         style={{ fontFamily: "var(--font-heading)" }}
                       />
                     </div>
@@ -583,7 +612,7 @@ export default function ProfilePage() {
                       </label>
                       <select
                         defaultValue="7.0"
-                        className="w-full rounded-[1rem] border-[3px] border-[var(--border)] shadow-[0_3px_0_rgba(0,0,0,0.06)] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] transition-colors appearance-none"
+                        className="w-full rounded-[1rem] border-[2px] border-[var(--border)] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] transition-colors appearance-none"
                         style={{ fontFamily: "var(--font-heading)" }}
                       >
                         {["5.0", "5.5", "6.0", "6.5", "7.0", "7.5", "8.0", "8.5", "9.0"].map(
@@ -597,7 +626,7 @@ export default function ProfilePage() {
                     </div>
 
                     <button
-                      className="rounded-full bg-[var(--primary)] text-white font-bold border-b-[4px] border-[var(--primary-dark)] hover:-translate-y-0.5 hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px] px-6 py-2.5 text-sm transition-all"
+                      className="rounded-full bg-[var(--primary)] text-white font-bold border-[2px] border-[var(--primary-dark)] active:scale-[0.98] px-6 py-2.5 text-sm transition-all"
                     >
                       Save changes
                     </button>
@@ -612,7 +641,7 @@ export default function ProfilePage() {
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.35, duration: 0.4, ease: "easeOut" }}
-            className="mt-6 rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white divide-y-[2px] divide-[var(--border)] overflow-hidden"
+            className="mt-6 rounded-[2rem] border-[3px] border-[var(--border)] bg-white divide-y-[2px] divide-[var(--border)] overflow-hidden"
           >
             <button
               onClick={() => router.push("/leaderboard")}

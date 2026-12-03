@@ -59,11 +59,10 @@ export function SkillBandCard({
 
   return (
     <div
-      className="rounded-[2rem] border-[3px] p-5 shadow-[0_4px_0_rgba(0,0,0,0.08)] transition-all duration-150 hover:-translate-y-0.5 hover:shadow-[0_6px_0_rgba(0,0,0,0.08)]"
+      className="rounded-[2rem] border-[3px] p-5 transition-all duration-150 hover:-translate-y-0.5"
       style={{
         backgroundColor: light,
         borderColor: border,
-        boxShadow: `0 4px 0 rgba(0,0,0,0.08), inset 0 0 0 1px rgba(255,255,255,0.5)`,
       }}
     >
       <div className="flex items-baseline justify-between mb-3">

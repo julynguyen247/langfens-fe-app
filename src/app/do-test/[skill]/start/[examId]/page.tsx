@@ -13,14 +13,11 @@ type Skill = "reading" | "listening" | "writing" | "speaking";
 
 const SKILL_META: Record<
   Skill,
-  { label: string; duration: string; questions: string; description: string }
+  { label: string; duration?: string; questions?: string; description: string }
 > = {
   reading: {
-    label: "Reading",
-    duration: "60 min",
-    questions: "40 questions",
-    description:
-      "Read passages carefully and answer comprehension questions. Manage your time across all sections.",
+    label: "Practice",
+    description: "Follow the instructions for each question.",
   },
   listening: {
     label: "Listening",
@@ -121,12 +118,12 @@ export default function StartAttemptPage() {
         className="w-full max-w-lg"
       >
         <div
-          className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-8 bg-[var(--surface)]"
+          className="rounded-[2rem] border-[3px] border-[var(--border)] p-8 bg-white"
         >
           {/* Skill badge */}
-          <div className="mb-6">
+          {skill !== "reading" && <div className="mb-6">
             <SkillBadge skill={skill} size="lg" />
-          </div>
+          </div>}
 
           {/* Exam title */}
           <h1
@@ -145,7 +142,7 @@ export default function StartAttemptPage() {
           </p>
 
           {/* Duration + question count */}
-          <div className="flex items-center gap-6 mb-6">
+          {meta.duration && <div className="flex items-center gap-6 mb-6">
             <div>
               <p className="text-sm text-[var(--text-muted)] mb-0.5">
                 Duration
@@ -172,14 +169,14 @@ export default function StartAttemptPage() {
                 {meta.questions}
               </p>
             </div>
-          </div>
+          </div>}
 
           {/* Rules / instructions - collapsible */}
           <div className="mb-8">
             <button
               type="button"
               onClick={() => setRulesOpen((prev) => !prev)}
-              className="w-full flex items-center justify-between text-left py-3 px-4 rounded-xl bg-[var(--primary-light)] text-[var(--primary-dark)] font-semibold text-sm transition-colors hover:bg-[var(--primary-light)]/80"
+              className="w-full flex items-center justify-between text-left py-3 px-4 rounded-xl border-[2px] border-[var(--border)] bg-[var(--primary-light)] text-[var(--primary-dark)] font-semibold text-sm transition-colors hover:bg-[var(--primary-light)]/80"
               style={{ fontFamily: "var(--font-body)" }}
             >
               <span>Rules and instructions</span>
@@ -229,16 +226,16 @@ export default function StartAttemptPage() {
               disabled={loading}
               whileHover={loading ? {} : { y: -2 }}
               whileTap={loading ? {} : { scale: 0.98 }}
-              className={`px-12 py-4 text-lg rounded-full bg-[var(--primary)] text-white border-b-[4px] border-[var(--primary-dark)] font-bold transition-all duration-150 ${
+              className={`px-12 py-4 text-lg rounded-full bg-[var(--primary)] text-white border-[2px] border-[var(--primary-dark)] font-bold transition-all duration-150 ${
                 loading
                   ? "opacity-70 cursor-not-allowed"
-                  : "hover:bg-[var(--primary-hover)] hover:-translate-y-0.5 active:translate-y-[2px] active:border-b-[2px]"
+                  : "hover:bg-[var(--primary-hover)]"
               }`}
               style={{ fontFamily: "var(--font-heading)" }}
             >
               {loading ? (
                 <span className="flex items-center gap-3">
-                  <span className="h-5 w-5 animate-spin rounded-full border-[3px] border-white/30 border-t-white" />
+                  <span className="h-5 w-5 animate-spin rounded-full border-[3px] border-blue-200 border-t-white" />
                   Starting...
                 </span>
               ) : (

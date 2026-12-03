@@ -121,9 +121,9 @@ export default function Modal({
         <div
           ref={panelRef}
           tabIndex={-1}
-          className={`w-full max-w-md rounded-[2rem] border-[3px] shadow-[0_4px_0_rgba(0,0,0,0.08)] animate-in fade-in zoom-in slide-in-from-top duration-150 ${className}`}
+          className={`w-full max-w-md rounded-[2rem] border-[3px] animate-in fade-in zoom-in slide-in-from-top duration-150 ${className}`}
           style={{
-            backgroundColor: "var(--background)",
+            backgroundColor: "var(--card)",
             color: "var(--foreground)",
             borderColor: "var(--border)",
           }}

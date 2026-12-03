@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { getQuestionTypes } from "@/utils/api";
+import { getQuestionTypes } from "@/services/exams";
 import type { SkillId } from "./practice/colors";
 import { PracticeCard } from "./practice/PracticeCard";
 import { PracticeToolbar, type SortKey } from "./practice/PracticeToolbar";
@@ -261,7 +261,7 @@ export default function PracticeBank({
 
       {/* Pagination */}
       {total > pageSize && (
-        <div className="mt-10 flex items-center justify-center gap-2">
+        <div className="mt-8 sm:mt-10 flex flex-wrap items-center justify-center gap-2">
           <button
             onClick={() => goPage(currentPage - 1)}
             disabled={currentPage === 1}
@@ -280,10 +280,10 @@ export default function PracticeBank({
               <button
                 key={pageNum}
                 onClick={() => goPage(pageNum)}
-                className={`w-10 h-10 rounded-full text-sm font-bold transition flex items-center justify-center ${
+                className={`w-10 h-10 rounded-full text-sm font-bold transition flex items-center justify-center border-[2px] ${
                   pageNum === currentPage
-                    ? "bg-[var(--primary)] text-white border-b-[3px] border-[var(--primary-dark)]"
-                    : "bg-white border-[2px] border-[var(--border)] text-[var(--text-body)] hover:border-[var(--primary)]"
+                    ? "bg-[var(--primary)] text-white border-[var(--primary-dark)]"
+                    : "bg-white border-[var(--border)] text-[var(--text-body)] hover:border-[var(--primary)]"
                 }`}
               >
                 {pageNum}

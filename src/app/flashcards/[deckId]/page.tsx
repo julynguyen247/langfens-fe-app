@@ -355,7 +355,7 @@ export default function StudyPage() {
     return (
       <main className="min-h-screen w-full bg-[var(--background)]">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 text-center">
-          <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-8">
+          <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-8">
             <p className="text-[var(--text-muted)] font-bold">Loading cards...</p>
           </div>
         </div>
@@ -367,7 +367,7 @@ export default function StudyPage() {
     return (
       <main className="min-h-screen w-full bg-[var(--background)]">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 text-center">
-          <div className="bg-white border-[3px] border-[var(--destructive)]/30 rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-8">
+          <div className="bg-white border-[3px] border-[var(--destructive)]/30 rounded-[2rem] p-8">
             <p className="text-[var(--destructive)] font-bold">{error}</p>
           </div>
         </div>
@@ -379,7 +379,7 @@ export default function StudyPage() {
     return (
       <main className="min-h-screen w-full bg-[var(--background)]">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 text-center">
-          <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-8">
+          <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-8">
             <p className="text-[var(--text-muted)] font-bold">
               No cards due for review (or this deck has no cards yet).
             </p>
@@ -409,9 +409,9 @@ export default function StudyPage() {
           <ProgressBar value={Math.min(progressPct, 100)} />
         </div>
 
-        <section className="mt-6">
+        <section className="mt-6 sm:mt-8">
           {finished ? (
-            <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-8 text-center">
+            <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-8 text-center">
               <div
                 className="text-2xl font-bold text-[var(--foreground)]"
                 style={{ fontFamily: "var(--font-heading)" }}
@@ -427,7 +427,7 @@ export default function StudyPage() {
                     SM-2 Review Schedule
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] px-4 py-3">
+                    <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] px-4 py-3">
                       <div className="text-xs font-bold text-[var(--text-muted)]">
                         Repetition
                       </div>
@@ -438,7 +438,7 @@ export default function StudyPage() {
                         {lastReview.repetition ?? 0}
                       </div>
                     </div>
-                    <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] px-4 py-3">
+                    <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] px-4 py-3">
                       <div className="text-xs font-bold text-[var(--text-muted)]">
                         Ease Factor
                       </div>
@@ -449,7 +449,7 @@ export default function StudyPage() {
                         {formatEaseFactor(lastReview.easeFactor)}
                       </div>
                     </div>
-                    <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] px-4 py-3">
+                    <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] px-4 py-3">
                       <div className="text-xs font-bold text-[var(--text-muted)]">
                         Interval
                       </div>
@@ -460,7 +460,7 @@ export default function StudyPage() {
                         {lastReview.intervalDays ?? 0} days
                       </div>
                     </div>
-                    <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] px-4 py-3">
+                    <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] px-4 py-3">
                       <div className="text-xs font-bold text-[var(--text-muted)]">
                         Card ID
                       </div>
@@ -473,7 +473,7 @@ export default function StudyPage() {
                     </div>
                   </div>
                   {formatNextDue(lastReview.nextDue) && (
-                    <div className="mt-3 bg-white border-[3px] border-[var(--border)] rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] px-4 py-3 text-sm text-[var(--text-body)]">
+                    <div className="mt-3 bg-white border-[3px] border-[var(--border)] rounded-[2rem] px-4 py-3 text-sm text-[var(--text-body)]">
                       Next due:{" "}
                       <span
                         className="font-bold"
@@ -488,20 +488,20 @@ export default function StudyPage() {
               <div className="mt-6 flex items-center justify-center gap-3">
                 <button
                   onClick={() => window.location.reload()}
-                  className="px-6 py-2.5 rounded-full bg-white text-[var(--foreground)] font-bold border-[3px] border-[var(--border)] hover:-translate-y-0.5 hover:border-[var(--primary)] active:translate-y-[2px] transition-all"
+                  className="px-6 py-2.5 rounded-full bg-white text-[var(--foreground)] font-bold border-[2px] border-[var(--border)] hover:border-[var(--primary)] active:scale-[0.98] transition-all"
                 >
                   Reload
                 </button>
                 <button
                   onClick={study.handleExit}
-                  className="px-6 py-2.5 rounded-full bg-[var(--primary)] text-white font-bold border-b-[4px] border-[var(--primary-dark)] hover:-translate-y-0.5 hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px] transition-all"
+                  className="px-6 py-2.5 rounded-full bg-[var(--primary)] text-white font-bold border-[2px] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)] active:scale-[0.98] transition-all"
                 >
                   Exit
                 </button>
               </div>
             </div>
           ) : booting ? (
-            <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-6">
+            <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-6">
               <div className="h-5 w-28 animate-pulse rounded-full bg-[var(--border)]" />
               <div className="mt-4 h-8 w-3/5 animate-pulse rounded-full bg-[var(--border)]" />
               <div className="mt-2 h-8 w-2/5 animate-pulse rounded-full bg-[var(--border)]" />
@@ -515,7 +515,7 @@ export default function StudyPage() {
           ) : hasCard ? (
             <div className="relative">
               {!study.flipped && (
-                <div className="absolute inset-x-0 -top-6 mx-auto w-max rounded-full bg-white px-4 py-1.5 text-xs font-bold text-[var(--text-muted)] border-[2px] border-[var(--border)] shadow-[0_2px_0_rgba(0,0,0,0.05)]">
+                <div className="hidden sm:block absolute inset-x-0 -top-6 mx-auto w-max rounded-full bg-white px-4 py-1.5 text-xs font-bold text-[var(--text-muted)] border-[2px] border-[var(--border)]">
                   Press{" "}
                   <kbd className="rounded-md border-[2px] border-[var(--border)] px-1.5 py-0.5 text-[10px] font-bold bg-[var(--background)]">
                     Space
@@ -531,7 +531,7 @@ export default function StudyPage() {
               />
             </div>
           ) : (
-            <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-6 text-center">
+            <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-6 text-center">
               <p className="text-[var(--text-muted)] font-bold">
                 No valid cards found.
               </p>

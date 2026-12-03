@@ -119,7 +119,7 @@ export default function AchievementsPage() {
         >
           <button
             onClick={() => router.push("/profile")}
-            className="px-4 py-2.5 rounded-full bg-white border-[2px] border-[var(--border)] text-[var(--text-body)] font-bold shadow-[0_3px_0_rgba(0,0,0,0.06)] hover:-translate-y-0.5 hover:border-[var(--primary)] transition-all"
+            className="px-4 py-2.5 rounded-full bg-white border-[2px] border-[var(--border)] text-[var(--text-body)] font-bold hover:border-[var(--primary)] active:scale-[0.98] transition-all"
           >
             Back
           </button>
@@ -140,7 +140,7 @@ export default function AchievementsPage() {
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="bg-white rounded-[1.5rem] border-[3px] border-[var(--border)] p-5 shadow-[0_4px_0_rgba(0,0,0,0.08)]"
+          className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] p-5"
         >
           <div className="flex items-center justify-between mb-3">
             <span className="text-sm font-bold text-[var(--text-body)]">Collection Progress</span>
@@ -176,8 +176,8 @@ export default function AchievementsPage() {
               onClick={() => setFilter(cat)}
               className={`px-5 py-2.5 rounded-full text-sm font-bold whitespace-nowrap transition-all ${
                 filter === cat
-                  ? "bg-[var(--primary)] text-white border-b-[4px] border-[var(--primary-dark)] hover:-translate-y-0.5 active:translate-y-[2px] active:border-b-[2px]"
-                  : "bg-white text-[var(--text-body)] border-[2px] border-[var(--border)] shadow-[0_3px_0_rgba(0,0,0,0.06)] hover:-translate-y-0.5 hover:border-[var(--primary)]"
+                  ? "bg-[var(--primary)] text-white border-[2px] border-[var(--primary-dark)] active:scale-[0.98]"
+                  : "bg-white text-[var(--text-body)] border-[2px] border-[var(--border)] hover:border-[var(--primary)] active:scale-[0.98]"
               }`}
             >
               {cat === "all" ? "All" : CATEGORY_LABELS[cat] || cat}
@@ -227,16 +227,16 @@ function AchievementCard({
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: index * 0.04 }}
-      className={`relative group rounded-[1.5rem] p-6 border-[3px] transition-all duration-300 flex flex-col items-center text-center
+      className={`relative group rounded-[2rem] p-6 border-[3px] transition-all duration-300 flex flex-col items-center text-center
         ${isUnlocked
-          ? 'bg-white border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] hover:-translate-y-[3px] hover:border-[var(--primary)] hover:shadow-[0_6px_0_rgba(0,0,0,0.08)] cursor-pointer'
-          : 'bg-[var(--background)] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.04)]'}
+          ? 'bg-white border-[var(--border)] hover:border-[var(--primary)] cursor-pointer'
+          : 'bg-[var(--background)] border-[var(--border)]'}
       `}
     >
       {/* THE BADGE (Icon Container) */}
       <div className="relative mb-4">
         {/* Main Circle */}
-        <div className={`w-20 h-20 rounded-full flex items-center justify-center shadow-[0_4px_0_rgba(0,0,0,0.12)] border-b-[4px] transition-all duration-300
+        <div className={`w-20 h-20 rounded-full flex items-center justify-center border-[2px] transition-all duration-300
           ${isUnlocked ? `${style.iconBg} ${style.iconBorder}` : 'bg-[var(--border)] border-[var(--border)]'}
           ${isUnlocked ? 'group-hover:scale-110' : ''}
         `}>
@@ -250,7 +250,7 @@ function AchievementCard({
 
         {/* Locked Overlay Badge */}
         {!isUnlocked && (
-          <div className="absolute -bottom-1 -right-1 w-8 h-8 bg-[var(--background)] rounded-full border-[2px] border-white flex items-center justify-center shadow-[0_2px_0_rgba(0,0,0,0.08)]">
+          <div className="absolute -bottom-1 -right-1 w-8 h-8 bg-[var(--background)] rounded-full border-[2px] border-white flex items-center justify-center">
             <span className="text-xs font-bold text-[var(--text-muted)]">
               Locked
             </span>
@@ -259,7 +259,7 @@ function AchievementCard({
 
         {/* Unlocked Checkmark Badge */}
         {isUnlocked && (
-          <div className="absolute -bottom-1 -right-1 w-8 h-8 bg-[var(--skill-speaking)] rounded-full border-[2px] border-white flex items-center justify-center shadow-[0_2px_0_rgba(0,0,0,0.12)]">
+          <div className="absolute -bottom-1 -right-1 w-8 h-8 bg-[var(--skill-speaking)] rounded-full border-[2px] border-white flex items-center justify-center">
             <span className="text-white text-xs font-bold">OK</span>
           </div>
         )}
@@ -303,7 +303,7 @@ function SkeletonAchievements() {
           <div className="h-4 w-48 bg-[var(--border)] rounded-full" />
         </div>
       </div>
-      <div className="h-16 bg-[var(--border)] rounded-[1.5rem]" />
+      <div className="h-16 bg-[var(--border)] rounded-[2rem]" />
       <div className="flex gap-2">
         {[1, 2, 3, 4].map((i) => (
           <div key={i} className="h-10 w-24 bg-[var(--border)] rounded-full" />
@@ -311,7 +311,7 @@ function SkeletonAchievements() {
       </div>
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
         {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
-          <div key={i} className="h-56 bg-[var(--border)] rounded-[1.5rem]" />
+          <div key={i} className="h-56 bg-[var(--border)] rounded-[2rem]" />
         ))}
       </div>
     </div>

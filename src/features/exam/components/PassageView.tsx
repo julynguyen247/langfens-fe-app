@@ -1,9 +1,22 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import React, { memo, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import ReadingToolbar, { ToolMode } from "@/components/ReadingToolbar";
-import VocabularyExtractor from "@/components/VocabularyExtractor";
+
+const VocabularyExtractor = dynamic(
+  () => import("@/components/VocabularyExtractor"),
+  {
+    ssr: false,
+    loading: () => (
+      <span className="inline-block px-3 py-1.5 text-sm font-medium text-[var(--text-muted)]">
+        Trích xuất từ vựng
+      </span>
+    ),
+  }
+);
 
 // Custom title components - Clean sans style
 const titleComponents = {
@@ -16,27 +29,27 @@ const titleComponents = {
 const contentComponents = {
   p: ({ node, children, ...props }: any) => {
     // Check if the paragraph starts with a paragraph label like [A], [B], etc.
-    const text = String(children);
-    const labelMatch = text.match(/^\s*\[([A-Z])\]\s*/);
+    const [first, ...remaining] = React.Children.toArray(children);
+    const labelMatch = typeof first === "string" ? first.match(/^\s*\[([A-Z])\]\s*/) : null;
 
     if (labelMatch) {
       const label = labelMatch[1];
-      const restContent = text.replace(/^\s*\[([A-Z])\]\s*/, '');
+      const restContent = (first as string).slice(labelMatch[0].length);
       return (
         <div className="relative my-6" {...props}>
           {/* Marginal paragraph label */}
-          <span className="absolute -left-10 top-0 font-sans text-sm font-bold text-[var(--text-muted)] select-none">
+          <span className="inline-block mr-2 sm:mr-0 sm:absolute sm:-left-10 sm:top-1 font-sans text-sm font-bold text-[var(--primary-dark)] sm:text-[var(--text-muted)] bg-[var(--primary-light)] sm:bg-transparent px-2 py-0.5 sm:p-0 rounded-md select-none">
             [{label}]
           </span>
-          <p className="font-sans text-lg leading-loose text-[var(--foreground)] text-justify">
-            {restContent}
+          <p className="font-sans text-lg leading-[1.85] tracking-[0.01em] text-[var(--foreground)] text-left">
+            {restContent}{remaining}
           </p>
         </div>
       );
     }
 
     return (
-      <p className="font-sans text-lg leading-loose text-[var(--foreground)] my-4 text-justify" {...props}>
+      <p className="font-sans text-lg leading-[1.85] tracking-[0.01em] text-[var(--foreground)] my-4 text-left" {...props}>
         {children}
       </p>
     );
@@ -46,7 +59,7 @@ const contentComponents = {
       <img
         src={src}
         alt={alt || ""}
-        className="max-w-full h-auto rounded-[1.5rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] mx-auto block"
+        className="max-w-full h-auto rounded-2xl border-[2px] border-[var(--border)] mx-auto block"
         style={{ maxHeight: "400px" }}
         {...props}
       />
@@ -117,10 +130,12 @@ const PassageView = memo(function PassageView({
     () => passage.title.replace(/\\n/g, "\n"),
     [passage.title]
   );
-  const content = useMemo(
-    () => passage.content.replace(/\\n/g, "\n"),
-    [passage.content]
-  );
+  const content = useMemo(() => {
+    const markdown = passage.content.replace(/\\n/g, "\n").trim();
+    const heading = markdown.match(/^#{1,6}\s+([^\n]+)\n+/);
+    const passageTitle = title.replace(/^Reading Passage \d+:\s*/i, "").trim();
+    return heading?.[1].trim() === passageTitle ? markdown.slice(heading[0].length) : markdown;
+  }, [passage.content, title]);
 
   const fontSizeClass = {
     normal: "text-lg",
@@ -155,7 +170,8 @@ const PassageView = memo(function PassageView({
 
       try {
         const mark = document.createElement("mark");
-        mark.style.backgroundColor = "#FEF08A"; // Yellow-200
+        mark.style.backgroundColor = "#DBEAFE";
+        mark.style.color = "#1E3A8A";
         mark.style.borderRadius = "2px";
         mark.style.padding = "0 2px";
         mark.style.cursor = "pointer";
@@ -194,8 +210,8 @@ const PassageView = memo(function PassageView({
   };
 
   return (
-    <div className="flex h-full bg-[var(--card)] overflow-hidden">
-      {/* Reading Toolbar - Left sidebar */}
+    <div className="flex flex-col sm:flex-row h-full bg-white overflow-hidden">
+      {/* Reading Toolbar - Left sidebar on desktop, top bar on mobile */}
       <ReadingToolbar
         onAddToFlashcard={handleAddToFlashcard}
         activeMode={activeMode}
@@ -207,32 +223,32 @@ const PassageView = memo(function PassageView({
       {/* Main content area */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
         {/* Sticky Toolbar - Focus Mode Tools */}
-        <div className="sticky top-0 z-10 bg-[var(--card)]/95 backdrop-blur-sm border-b border-[var(--border-light)] px-6 py-3 flex items-center justify-between">
+        <div className="sticky top-0 z-10 bg-white/95 border-b-[2px] border-[var(--border)] px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2">
           {/* Title */}
           <div className="flex-1 min-w-0">
-            <div className="font-sans text-xl font-bold text-[var(--foreground)] truncate">
+            <div className="font-sans text-lg sm:text-xl font-bold text-[var(--foreground)] truncate">
               <ReactMarkdown components={titleComponents}>{title}</ReactMarkdown>
             </div>
           </div>
 
           {/* Toolbar Actions */}
-          <div className="flex items-center gap-1 ml-4">
+          <div className="flex items-center gap-1 ml-2 sm:ml-4 shrink-0">
             {/* Zoom Controls */}
             <button
               onClick={handleZoomOut}
               disabled={fontSize === "normal"}
-              className="p-2 rounded-lg text-[var(--text-muted)] hover:bg-[var(--background)] hover:text-[var(--text-body)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              className="p-2 rounded-lg border-[2px] border-transparent hover:border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--background)] hover:text-[var(--foreground)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               title="Decrease font size"
             >
-              <span className="text-sm font-bold" style={{ color: 'var(--text-muted)' }}>A-</span>
+              <span className="text-sm font-bold">A-</span>
             </button>
             <button
               onClick={handleZoomIn}
               disabled={fontSize === "xlarge"}
-              className="p-2 rounded-lg text-[var(--text-muted)] hover:bg-[var(--background)] hover:text-[var(--text-body)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              className="p-2 rounded-lg border-[2px] border-transparent hover:border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--background)] hover:text-[var(--foreground)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               title="Increase font size"
             >
-              <span className="text-sm font-bold" style={{ color: 'var(--text-muted)' }}>A+</span>
+              <span className="text-sm font-bold">A+</span>
             </button>
 
             <div className="w-px h-6 bg-[var(--border)] mx-2" />
@@ -257,14 +273,14 @@ const PassageView = memo(function PassageView({
           `}
         >
           {/* Content container with proper margins */}
-          <div className={`max-w-3xl mx-auto px-8 py-8 pl-16 ${fontSizeClass}`}>
+          <div className={`max-w-3xl mx-auto px-4 sm:px-8 sm:pl-16 py-5 sm:py-8 ${fontSizeClass}`}>
             {/* Main Image */}
             {imageUrl && (
               <figure className="mb-8">
                 <img
                   src={imageUrl}
                   alt={passage.title}
-                  className="max-w-full h-auto rounded-[1.5rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] object-contain mx-auto"
+                  className="max-w-full h-auto rounded-2xl border-[2px] border-[var(--border)] object-contain mx-auto"
                   style={{ maxHeight: "500px" }}
                 />
               </figure>
@@ -275,7 +291,7 @@ const PassageView = memo(function PassageView({
               className="prose-passage"
               onMouseUp={handleMouseUp}
             >
-              <ReactMarkdown components={contentComponents}>
+              <ReactMarkdown components={contentComponents} remarkPlugins={[remarkGfm]}>
                 {content}
               </ReactMarkdown>
             </article>

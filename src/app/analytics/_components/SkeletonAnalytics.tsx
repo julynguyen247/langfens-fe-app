@@ -9,7 +9,6 @@ export function SkeletonAnalytics() {
       {/* Header band */}
       <div
         className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] p-5 sm:p-6"
-        style={{ boxShadow: "0 4px 0 rgba(0,0,0,0.08)" }}
       >
         <div className="flex flex-col lg:flex-row gap-4 lg:gap-8">
           <div className="lg:flex-1 space-y-3">

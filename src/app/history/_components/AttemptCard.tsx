@@ -38,7 +38,7 @@ const SKILL_PILL: Record<SkillKey, string> = {
 const STATUS_STYLE: Record<string, string> = {
   graded: "bg-[var(--skill-speaking-light)] text-[var(--skill-speaking)] border-[var(--skill-speaking-border)]",
   submitted: "bg-[var(--primary-light)] text-[var(--primary-dark)] border-[var(--skill-reading-border)]",
-  in_progress: "bg-amber-50 text-amber-700 border-amber-200",
+  in_progress: "bg-blue-50 text-blue-700 border-blue-200",
   expired: "bg-red-50 text-[var(--destructive)] border-red-200",
   unknown: "bg-slate-50 text-slate-600 border-slate-200",
 };
@@ -86,7 +86,7 @@ export function AttemptCard({ attempt, source, index }: AttemptCardProps) {
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, delay: stagger, ease: "easeOut" }}
-      className="w-full text-left bg-white rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-5 sm:p-6 hover:-translate-y-0.5 hover:shadow-[0_6px_0_rgba(0,0,0,0.08)] hover:border-[var(--primary)] transition-all duration-150 cursor-pointer"
+      className="w-full text-left bg-white rounded-[2rem] border-[3px] border-[var(--border)] p-5 sm:p-6 hover:-translate-y-0.5 hover:border-[var(--primary)] transition-all duration-150 cursor-pointer"
     >
       <div className="flex flex-col sm:flex-row sm:items-center gap-4">
         {/* Left cluster: skill pill + title + meta */}
@@ -99,14 +99,14 @@ export function AttemptCard({ attempt, source, index }: AttemptCardProps) {
               {SKILL_LABEL[source]}
             </span>
             <span
-              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold border-[1px] ${statusStyle}`}
+              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold border-[2px] ${statusStyle}`}
               style={{ fontFamily: "var(--font-heading)" }}
             >
               {status.label}
             </span>
             {band != null && (
               <span
-                className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold border-[1px] bg-slate-50 text-slate-600 border-slate-200"
+                className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold border-[2px] bg-slate-100 text-slate-700 border-slate-200"
                 style={{ fontFamily: "var(--font-heading)" }}
               >
                 CEFR {cefr}
@@ -114,7 +114,7 @@ export function AttemptCard({ attempt, source, index }: AttemptCardProps) {
             )}
             {examType && (
               <span
-                className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold border-[1px] bg-white text-[var(--text-muted)] border-[var(--border)]"
+                className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold border-[2px] bg-white text-[var(--text-muted)] border-[var(--border)]"
                 style={{ fontFamily: "var(--font-heading)" }}
               >
                 {examType}

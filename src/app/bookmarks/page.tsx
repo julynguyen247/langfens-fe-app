@@ -111,8 +111,8 @@ export default function BookmarksPage() {
               onClick={() => setFilter(f.id)}
               className={`px-5 py-2.5 text-sm font-bold rounded-full transition-all whitespace-nowrap ${
                 filter === f.id
-                  ? "bg-[var(--primary)] text-white border-b-[4px] border-[var(--primary-dark)]"
-                  : "bg-white text-[var(--text-body)] border-[2px] border-[var(--border)] hover:border-[var(--primary)] hover:-translate-y-0.5"
+                  ? "bg-[var(--primary)] text-white border-[2px] border-[var(--primary-dark)] active:scale-[0.98]"
+                  : "bg-white text-[var(--text-body)] border-[2px] border-[var(--border)] hover:border-[var(--primary)] active:scale-[0.98]"
               }`}
             >
               {f.label}
@@ -126,7 +126,7 @@ export default function BookmarksPage() {
             {[1, 2, 3].map((i) => (
               <div
                 key={i}
-                className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-6 animate-pulse"
+                className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-6 animate-pulse"
               >
                 <div className="flex gap-4">
                   <div className="w-10 h-10 bg-[var(--border)] rounded-full" />
@@ -142,7 +142,7 @@ export default function BookmarksPage() {
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-12 text-center"
+            className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-12 text-center"
           >
             <div className="w-16 h-16 mx-auto bg-[var(--primary-light)] rounded-full flex items-center justify-center mb-4">
               <span
@@ -163,7 +163,7 @@ export default function BookmarksPage() {
             </p>
             <button
               onClick={() => router.push("/practice")}
-              className="rounded-full bg-[var(--primary)] text-white font-bold px-8 py-3 border-b-[4px] border-[var(--primary-dark)] hover:-translate-y-0.5 hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px] transition-all"
+              className="rounded-full bg-[var(--primary)] text-white font-bold px-8 py-3 border-[2px] border-[var(--primary-dark)] active:scale-[0.98] transition-all"
             >
               Start Practicing
             </button>
@@ -177,7 +177,7 @@ export default function BookmarksPage() {
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, x: -20 }}
-                  className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-5 transition-all hover:-translate-y-[3px] hover:border-[var(--primary)] hover:shadow-[0_6px_0_rgba(0,0,0,0.08)] group"
+                  className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-5 transition-all hover:border-[var(--primary)] group"
                 >
                   <div className="flex items-start gap-4">
                     {/* Content */}
@@ -207,14 +207,14 @@ export default function BookmarksPage() {
                     <div className="flex items-center gap-2 shrink-0">
                       <button
                         onClick={() => router.push(`/attempts/${bookmark.attemptId}`)}
-                        className="px-4 py-2 text-sm font-bold text-[var(--primary)] bg-[var(--primary-light)] rounded-full border-[2px] border-[var(--skill-reading-border)] hover:bg-[var(--primary)] hover:text-white hover:border-[var(--primary-dark)] transition-all"
+                        className="px-4 py-2 text-sm font-bold text-[var(--primary)] bg-[var(--primary-light)] rounded-full border-[2px] border-[var(--skill-reading-border)] hover:bg-[var(--primary)] hover:text-white hover:border-[var(--primary-dark)] active:scale-[0.98] transition-all"
                       >
                         View
                       </button>
                       <button
                         onClick={() => handleDelete(bookmark.questionId)}
                         disabled={deletingId === bookmark.questionId}
-                        className="px-4 py-2 text-sm font-bold text-[var(--destructive)] bg-red-50 rounded-full border-[2px] border-red-200 hover:bg-[var(--destructive)] hover:text-white hover:border-red-700 transition-all disabled:opacity-50"
+                        className="px-4 py-2 text-sm font-bold text-[var(--destructive)] bg-red-50 rounded-full border-[2px] border-red-200 hover:bg-[var(--destructive)] hover:text-white hover:border-red-700 active:scale-[0.98] transition-all disabled:opacity-50"
                       >
                         {deletingId === bookmark.questionId ? "..." : "Remove"}
                       </button>

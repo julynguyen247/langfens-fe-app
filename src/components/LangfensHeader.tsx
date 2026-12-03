@@ -1,6 +1,6 @@
 "use client";
 
-import { getMe, logout } from "@/services/auth";
+import { logout } from "@/services/auth";
 import { removeTokenCookie } from "@/utils/cookie";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -11,6 +11,7 @@ import { NotificationBell } from "./NotificationBell";
 const NAV_ITEMS = [
   { label: "Home", href: "/home" },
   { label: "Practice", href: "/practice" },
+  { label: "Grammar", href: "/grammar" },
   { label: "Vocabulary", href: "/flashcards" },
   { label: "Dictionary", href: "/dictionary" },
   { label: "History", href: "/history" },
@@ -24,24 +25,24 @@ export default function LangfensHeader() {
   const router = useRouter();
 
   const [userOpen, setUserOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [routeLoading, setRouteLoading] = useState(false);
   const closeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  const { user, setUser } = useUserStore();
-  const fetchingRef = useRef(false);
+  const user = useUserStore((s) => s.user);
+  const fetchUser = useUserStore((s) => s.fetchUser);
+  const clearUser = useUserStore((s) => s.clearUser);
 
   useEffect(() => {
-    if (user || fetchingRef.current) return;
-    (async () => {
-      try {
-        fetchingRef.current = true;
-        const res = await getMe();
-        setUser(res.data?.data ?? null);
-      } finally {
-        fetchingRef.current = false;
-      }
-    })();
-  }, [user, setUser]);
+    if (user) return;
+    void fetchUser();
+  }, [user, fetchUser]);
+
+  useEffect(() => {
+    setMobileNavOpen(false);
+    setUserOpen(false);
+    setRouteLoading(false);
+  }, [pathname]);
 
   useEffect(() => {
     return () => {
@@ -81,6 +82,7 @@ export default function LangfensHeader() {
       await logout();
       localStorage.removeItem("access_token");
       removeTokenCookie();
+      clearUser();
       router.replace("/auth/login");
     } catch {
       setRouteLoading(false);
@@ -97,7 +99,7 @@ export default function LangfensHeader() {
       )}
 
       {/* Header */}
-      <header className="fixed inset-x-0 top-0 z-50 bg-[var(--background)] border-b-[3px] border-[var(--border)]">
+      <header className="fixed inset-x-0 top-0 z-50 bg-white border-b-[3px] border-[var(--border)]">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="h-16 flex items-center justify-between">
             {/* Left: Logo */}
@@ -114,8 +116,8 @@ export default function LangfensHeader() {
               </span>
             </Link>
 
-            {/* Center: Text-only Navigation */}
-            <nav className="hidden md:flex items-center gap-1">
+            {/* Center: Text-only Navigation (desktop 1024px+) */}
+            <nav className="hidden lg:flex items-center gap-0.5 xl:gap-1">
               {NAV_ITEMS.map((item) => {
                 const isActive = pathname.startsWith(item.href);
                 return (
@@ -123,10 +125,10 @@ export default function LangfensHeader() {
                     key={item.href}
                     href={item.href}
                     onClick={() => !isActive && setRouteLoading(true)}
-                    className={`px-4 py-2 rounded-full text-sm font-semibold transition-all duration-150 ${
+                    className={`px-2.5 xl:px-3.5 py-1.5 rounded-full text-xs xl:text-sm font-semibold whitespace-nowrap transition-all duration-150 border-[2px] ${
                       isActive
-                        ? "bg-[var(--primary)] text-[var(--card)] shadow-[0_3px_0_var(--primary-dark)]"
-                        : "text-[var(--text-muted)] hover:text-[var(--foreground)] hover:bg-[var(--border-light)]"
+                        ? "bg-[var(--primary)] text-white border-[var(--primary-dark)]"
+                        : "border-transparent text-[var(--text-muted)] hover:text-[var(--foreground)] hover:bg-[var(--border-light)]"
                     }`}
                   >
                     {item.label}
@@ -135,8 +137,8 @@ export default function LangfensHeader() {
               })}
             </nav>
 
-            {/* Right: Notification Bell + User Avatar */}
-            <div className="flex items-center gap-3">
+            {/* Right: Notification Bell + User Avatar + Mobile/Tablet Menu Toggle */}
+            <div className="flex items-center gap-2 sm:gap-3">
               <NotificationBell />
 
               <div
@@ -144,7 +146,13 @@ export default function LangfensHeader() {
                 onMouseEnter={handleMouseEnter}
                 onMouseLeave={handleMouseLeave}
               >
-                <button className="inline-flex items-center justify-center w-10 h-10 rounded-full border-[2px] border-[var(--border)] bg-[var(--primary-light)] hover:border-[var(--primary)] transition-all duration-150 shadow-[0_3px_0_rgba(0,0,0,0.06)]">
+                <button
+                  type="button"
+                  onClick={() => setUserOpen((v) => !v)}
+                  aria-expanded={userOpen}
+                  aria-label="User account menu"
+                  className="inline-flex items-center justify-center w-10 h-10 rounded-full border-[2px] border-[var(--border)] bg-[var(--primary-light)] hover:border-[var(--primary)] transition-all duration-150"
+                >
                   {avatarUrl ? (
                     <img src={avatarUrl} className="w-10 h-10 rounded-full object-cover" alt="Avatar" />
                   ) : (
@@ -160,7 +168,7 @@ export default function LangfensHeader() {
                 {/* Dropdown Menu */}
                 {userOpen && (
                   <div
-                    className="absolute right-0 top-full mt-2 w-60 rounded-[2rem] bg-[var(--card)] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] overflow-hidden"
+                    className="absolute right-0 top-full mt-2 w-60 rounded-[2rem] bg-white border-[3px] border-[var(--border)] overflow-hidden"
                     onMouseEnter={handleMouseEnter}
                     onMouseLeave={handleMouseLeave}
                   >
@@ -210,9 +218,56 @@ export default function LangfensHeader() {
                   </div>
                 )}
               </div>
+
+              <button
+                type="button"
+                onClick={() => setMobileNavOpen((v) => !v)}
+                aria-expanded={mobileNavOpen}
+                aria-label="Toggle navigation menu"
+                className="lg:hidden inline-flex items-center justify-center w-10 h-10 rounded-full border-[2px] border-[var(--border)] bg-white text-[var(--foreground)] hover:border-[var(--primary)] transition-all duration-150"
+              >
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.25}>
+                  {mobileNavOpen ? (
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  ) : (
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                  )}
+                </svg>
+              </button>
             </div>
           </div>
         </div>
+
+        {/* Mobile / Tablet Navigation Panel */}
+        {mobileNavOpen && (
+          <nav
+            aria-label="Mobile navigation"
+            className="lg:hidden border-t-[2px] border-[var(--border)] bg-white px-4 py-3"
+          >
+            <div className="mx-auto max-w-7xl grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {NAV_ITEMS.map((item) => {
+                const isActive = pathname.startsWith(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => {
+                      setMobileNavOpen(false);
+                      if (!isActive) setRouteLoading(true);
+                    }}
+                    className={`px-3 py-2.5 rounded-full text-sm font-semibold text-center whitespace-nowrap transition-all duration-150 border-[2px] ${
+                      isActive
+                        ? "bg-[var(--primary)] text-white border-[var(--primary-dark)]"
+                        : "bg-[var(--background)] border-[var(--border)] text-[var(--text-body)] hover:border-[var(--primary)] hover:text-[var(--primary)]"
+                    }`}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </div>
+          </nav>
+        )}
       </header>
 
       {/* Header spacer */}

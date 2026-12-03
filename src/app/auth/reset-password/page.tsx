@@ -55,7 +55,7 @@ export default function ResetPassword() {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.1 }}
-          className="w-full max-w-md rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-8 flex flex-col gap-6"
+          className="w-full max-w-md rounded-[2rem] bg-white border-[3px] border-[var(--border)] p-8 flex flex-col gap-6"
         >
           <div className="flex flex-col items-center gap-2">
             <h1
@@ -88,7 +88,7 @@ export default function ResetPassword() {
               onKeyDown={(e) => {
                 if (e.key === "Enter") submit();
               }}
-              className="w-full px-4 py-3 rounded-xl border-[3px] border-[var(--border)] border-b-[5px] focus:border-[var(--primary)] focus:outline-none transition-colors bg-[var(--surface)] text-[var(--text-heading)]"
+              className="w-full px-4 py-3 rounded-xl border-[3px] border-[var(--border)] focus:border-[var(--primary)] focus:outline-none transition-colors bg-[var(--surface)] text-[var(--text-heading)]"
             />
             {error && (
               <div className="text-[var(--destructive)] text-sm font-medium mt-2 bg-[var(--destructive)]/10 border-[2px] border-[var(--destructive)]/20 rounded-xl px-4 py-2.5">
@@ -100,14 +100,14 @@ export default function ResetPassword() {
           <button
             onClick={submit}
             disabled={!canSubmit}
-            className="w-full py-3 rounded-full font-semibold text-white bg-[var(--primary)] border-b-[4px] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)] hover:-translate-y-0.5 active:translate-y-[2px] active:border-b-[2px] transition-all focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none"
+            className="w-full py-3 rounded-full font-semibold text-white bg-[var(--primary)] border-[2px] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)] active:scale-[0.98] transition-all focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none"
           >
             {loading ? "Sending..." : "Send OTP Code"}
           </button>
 
           <div className="relative flex items-center justify-center">
             <div className="w-full border-t-[2px] border-[var(--border)]"></div>
-            <span className="absolute bg-[var(--background)] px-3 text-xs text-[var(--text-muted)] font-medium">
+            <span className="absolute bg-white px-3 text-xs text-[var(--text-muted)] font-medium">
               or
             </span>
           </div>

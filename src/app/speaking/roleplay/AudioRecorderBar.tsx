@@ -54,11 +54,11 @@ export default function AudioRecorderBar({
   const isRecording = status === "recording";
   const canSubmitRecording = Boolean(mediaBlobUrl) && !isRecording && !submitting;
   const statusText = useMemo(() => {
-    if (submitting) return "Transcribing...";
+    if (submitting) return onSendAudio ? "Processing audio..." : "Transcribing...";
     if (isRecording) return "Recording";
     if (mediaBlobUrl) return "Recorded";
     return "Ready";
-  }, [isRecording, mediaBlobUrl, submitting]);
+  }, [isRecording, mediaBlobUrl, onSendAudio, submitting]);
 
   useEffect(() => {
     if (!isRecording) return;
@@ -117,14 +117,14 @@ export default function AudioRecorderBar({
 
   return (
     <div
-      className={`rounded-xl border p-3 transition-colors duration-300 ${
+      className={`rounded-2xl border-[2px] p-3.5 transition-colors duration-300 ${
         isRecording
-          ? "border-blue-300 bg-gradient-to-br from-blue-50 to-slate-50"
-          : "border-slate-200 bg-slate-50"
+          ? "border-blue-300 bg-[#EFF6FF]"
+          : "border-[var(--border)] bg-white"
       }`}
     >
       {/* Sound wave visualizer */}
-      <div className="mb-3 overflow-hidden rounded-lg">
+      <div className="mb-3 overflow-hidden rounded-xl border-[2px] border-[var(--border)] bg-slate-50">
         <VoiceWaveAnimation
           isRecording={isRecording}
           barCount={52}
@@ -140,11 +140,11 @@ export default function AudioRecorderBar({
           type="button"
           onClick={handleRecordToggle}
           disabled={disabled || submitting}
-          className={`relative flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-white transition-all duration-200 ${
+          className={`relative flex items-center gap-2 rounded-xl border-[2px] px-3.5 py-2 text-xs font-semibold text-white transition-colors duration-200 ${
             isRecording
-              ? "bg-red-500 hover:bg-red-600 shadow-md shadow-red-200"
-              : "bg-[#2563EB] hover:bg-[#1D4ED8] shadow-sm"
-          } disabled:cursor-not-allowed disabled:bg-slate-300`}
+              ? "border-red-600 bg-red-500 hover:bg-red-600"
+              : "border-[#1D4ED8] bg-[#2563EB] hover:bg-[#1D4ED8]"
+          } disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-300`}
         >
           {isRecording && (
             <span className="h-2 w-2 rounded-full bg-white animate-pulse" />
@@ -156,16 +156,16 @@ export default function AudioRecorderBar({
           type="button"
           onClick={handleSendRecording}
           disabled={disabled || !canSubmitRecording}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
+          className="rounded-xl border-[2px] border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
         >
           {onSendAudio ? "Send Voice" : "Use Recording"}
         </button>
 
         <span
-          className={`ml-auto inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-xs font-medium tabular-nums ${
+          className={`ml-auto inline-flex items-center gap-1.5 rounded-full border-[2px] px-2.5 py-1 text-xs font-medium tabular-nums ${
             isRecording
               ? "border-blue-200 bg-blue-50 text-blue-700"
-              : "border-slate-200 bg-white text-slate-500"
+              : "border-[var(--border)] bg-slate-50 text-slate-600"
           }`}
         >
           {isRecording && (

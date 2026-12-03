@@ -61,7 +61,7 @@ export function VocabularySuggestions({
           {vocabItems.map((item, i) => (
             <motion.div
               key={i}
-              className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white p-5 hover:-translate-y-[2px] hover:border-[var(--primary)] hover:shadow-[0_6px_0_rgba(0,0,0,0.08)] transition-all duration-150"
+              className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-5 hover:-translate-y-[2px] hover:border-[var(--primary)] transition-all duration-150"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.4, delay: i * 0.1, ease: 'easeOut' }}
@@ -90,7 +90,7 @@ export function VocabularySuggestions({
 
       {keyImprovements.length > 0 && (
         <motion.div
-          className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white p-5"
+          className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-5"
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, delay: 0.2, ease: 'easeOut' }}

@@ -167,7 +167,7 @@ export default function DictionaryPage() {
         <div className="relative" style={{ zIndex: 20 }}>
           <input
             ref={inputRef}
-            className="w-full text-xl rounded-[2rem] border-[3px] border-[var(--border)] border-b-[5px] focus:border-[var(--primary)] px-6 py-4 bg-white text-[var(--foreground)] placeholder:text-[var(--text-muted)] outline-none font-bold transition-colors"
+            className="w-full text-xl rounded-[2rem] border-[2px] border-[var(--border)] focus:border-[var(--primary)] px-6 py-4 bg-white text-[var(--foreground)] placeholder:text-[var(--text-muted)] outline-none font-bold transition-colors"
             style={{ fontFamily: "var(--font-heading)" }}
             placeholder="Type a word (e.g., 'mitigate')..."
             value={query}
@@ -180,7 +180,7 @@ export default function DictionaryPage() {
           {/* Suggestions Dropdown */}
           {isFocused && suggestions.length > 0 && (
             <div
-              className="absolute top-full mt-2 left-0 w-full bg-white rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] overflow-hidden py-2"
+              className="absolute top-full mt-2 left-0 w-full bg-white rounded-[2rem] border-[3px] border-[var(--border)] overflow-hidden py-2"
               style={{ zIndex: 20 }}
             >
               {suggestions.map((s, i) => (
@@ -207,7 +207,7 @@ export default function DictionaryPage() {
         <button
           onClick={() => doSearch(query)}
           disabled={loading}
-          className="mt-4 h-12 px-8 rounded-full bg-[var(--primary)] text-white font-bold border-b-[4px] border-[var(--primary-dark)] hover:-translate-y-0.5 hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px] transition-all disabled:opacity-50"
+          className="mt-4 h-12 px-8 rounded-full bg-[var(--primary)] text-white font-bold border-[2px] border-[var(--primary-dark)] active:scale-[0.98] transition-all disabled:opacity-50"
         >
           {loading ? (
             <div className="w-6 h-6 border-2 border-white/30 border-t-white rounded-full animate-spin mx-auto" />
@@ -222,7 +222,7 @@ export default function DictionaryPage() {
 
         {/* Loading State */}
         {loading && (
-          <div className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white p-12 text-center">
+          <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-12 text-center">
             <div className="w-14 h-14 border-4 border-[var(--border)] border-t-[var(--primary)] rounded-full animate-spin mx-auto mb-6" />
             <p className="text-[var(--text-muted)] font-bold text-lg">Looking up the word...</p>
           </div>
@@ -230,7 +230,7 @@ export default function DictionaryPage() {
 
         {/* Error State */}
         {error && !loading && (
-          <div className="rounded-[2rem] border-[3px] border-[var(--destructive)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white p-12 text-center">
+          <div className="rounded-[2rem] border-[3px] border-[var(--destructive)] bg-white p-12 text-center">
             <h3
               className="text-xl font-bold text-[var(--foreground)] mb-2"
               style={{ fontFamily: "var(--font-heading)" }}
@@ -249,7 +249,7 @@ export default function DictionaryPage() {
 
         {/* Empty State: Word of the Day */}
         {!result && !loading && !error && (
-          <div className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white p-12 text-center relative overflow-hidden transition-all hover:-translate-y-[3px] hover:border-[var(--primary)] hover:shadow-[0_6px_0_rgba(0,0,0,0.08)]">
+          <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-12 text-center relative overflow-hidden transition-all hover:border-[var(--primary)]">
             <div className="absolute top-0 left-0 w-full h-[4px] bg-[var(--primary)]"></div>
             <div className="inline-flex items-center gap-2 bg-[var(--primary-light)] text-[var(--primary)] px-4 py-1.5 rounded-full mb-6 mt-2 border-[2px] border-[var(--skill-reading-border)]">
               <span className="text-xs font-bold">Word of the Day</span>
@@ -274,7 +274,7 @@ export default function DictionaryPage() {
 
         {/* Result Card */}
         {result && !loading && (
-          <div className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white p-8 md:p-10">
+          <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-8 md:p-10">
 
             {/* Word Header */}
             <div className="border-b-[2px] border-[var(--border)] pb-8 mb-8 flex flex-col md:flex-row md:items-end justify-between gap-6">
@@ -295,7 +295,7 @@ export default function DictionaryPage() {
                   {ukPronunciation && (
                     <button
                       onClick={() => speakWord(result.word, 'UK')}
-                      className="flex items-center gap-2 px-4 py-2 rounded-full border-[2px] border-[var(--border)] border-b-[4px] bg-[var(--background)] hover:border-[var(--primary)] hover:bg-[var(--primary-light)] active:translate-y-[2px] active:border-b-[2px] transition-all group"
+                      className="flex items-center gap-2 px-4 py-2 rounded-full border-[2px] border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] hover:bg-[var(--primary-light)] active:scale-[0.98] transition-all group"
                     >
                       <span className="text-[10px] font-bold text-[var(--primary)]">UK</span>
                       <span
@@ -310,23 +310,23 @@ export default function DictionaryPage() {
                   {usPronunciation && (
                     <button
                       onClick={() => speakWord(result.word, 'US')}
-                      className="flex items-center gap-2 px-4 py-2 rounded-full border-[2px] border-[var(--border)] border-b-[4px] bg-[var(--background)] hover:border-[var(--destructive)] hover:bg-red-50 active:translate-y-[2px] active:border-b-[2px] transition-all group"
+                      className="flex items-center gap-2 px-4 py-2 rounded-full border-[2px] border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] hover:bg-[var(--primary-light)] active:scale-[0.98] transition-all group"
                     >
-                      <span className="text-[10px] font-bold text-[var(--destructive)]">US</span>
+                      <span className="text-[10px] font-bold text-blue-700">US</span>
                       <span
-                        className="text-[var(--text-muted)] text-sm group-hover:text-[var(--destructive)]"
+                        className="text-[var(--text-muted)] text-sm group-hover:text-[var(--primary)]"
                         style={{ fontFamily: "var(--font-mono)" }}
                       >
                         {usPronunciation.ipa}
                       </span>
-                      <span className="text-[var(--text-muted)] text-xs font-bold group-hover:text-[var(--destructive)]">Play</span>
+                      <span className="text-[var(--text-muted)] text-xs font-bold group-hover:text-[var(--primary)]">Play</span>
                     </button>
                   )}
                 </div>
               </div>
               <button
                 onClick={toggleSave}
-                className={`flex items-center gap-2 text-sm font-bold px-4 py-2 rounded-full transition-all border-[2px] border-b-[4px] active:translate-y-[2px] active:border-b-[2px] ${
+                className={`flex items-center gap-2 text-sm font-bold px-4 py-2 rounded-full transition-all border-[2px] active:scale-[0.98] ${
                   isSaved
                     ? 'text-[var(--skill-writing)] bg-[var(--skill-writing-light)] border-[var(--skill-writing-border)] hover:bg-[var(--skill-writing-light)]'
                     : 'text-[var(--primary)] border-[var(--border)] hover:border-[var(--primary)] hover:bg-[var(--primary-light)]'
@@ -344,7 +344,7 @@ export default function DictionaryPage() {
                     <div className="flex gap-4">
                       {/* Index Number */}
                       <span
-                        className="shrink-0 flex items-center justify-center w-7 h-7 rounded-full bg-[var(--primary)] text-white text-xs font-bold mt-1 border-b-[2px] border-[var(--primary-dark)]"
+                        className="shrink-0 flex items-center justify-center w-7 h-7 rounded-full bg-[var(--primary)] text-white text-xs font-bold mt-1 border-[2px] border-[var(--primary-dark)]"
                         style={{ fontFamily: "var(--font-mono)" }}
                       >
                         {idx + 1}
@@ -413,7 +413,7 @@ export default function DictionaryPage() {
         {(history.length > 0 || saved.length > 0) && (
           <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6">
             {history.length > 0 && (
-              <div className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white p-6">
+              <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6">
                 <h3
                   className="font-bold text-[var(--text-body)] mb-4 text-sm"
                   style={{ fontFamily: "var(--font-heading)" }}
@@ -435,7 +435,7 @@ export default function DictionaryPage() {
             )}
 
             {saved.length > 0 && (
-              <div className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white p-6">
+              <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6">
                 <h3
                   className="font-bold text-[var(--text-body)] mb-4 flex items-center gap-2 text-sm"
                   style={{ fontFamily: "var(--font-heading)" }}

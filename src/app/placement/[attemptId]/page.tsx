@@ -325,7 +325,7 @@ export default function MultiSkillAttemptPage() {
     <div className="flex flex-col h-screen bg-[var(--background)] overflow-hidden">
 
       {/* EXAM HEADER */}
-      <header className="shrink-0 h-16 bg-white border-b-[3px] border-[var(--border)] flex items-center justify-between px-6 shadow-[0_4px_0_rgba(0,0,0,0.08)] z-50">
+      <header className="shrink-0 h-16 bg-white border-b-[2px] border-[var(--border)] flex items-center justify-between px-6 z-50">
 
         {/* Left: Title + Level badge */}
         <div className="flex items-center gap-3">
@@ -347,10 +347,10 @@ export default function MultiSkillAttemptPage() {
               <button
                 key={t.id}
                 onClick={() => setActiveTab(t.id)}
-                className={`px-5 py-2 text-xs font-bold rounded-full transition-all ${
+                className={`px-5 py-2 text-xs font-bold rounded-full border-[2px] transition-all ${
                   active
-                    ? "bg-[var(--primary)] text-white border-b-[3px] border-[var(--primary-dark)]"
-                    : "text-[var(--text-muted)] bg-white border-[2px] border-[var(--border)] hover:border-[var(--primary)] hover:-translate-y-0.5"
+                    ? "bg-[var(--primary)] text-white border-[var(--primary-dark)]"
+                    : "text-[var(--text-muted)] bg-white border-[var(--border)] hover:border-[var(--primary)]"
                 }`}
               >
                 {t.label}
@@ -370,10 +370,10 @@ export default function MultiSkillAttemptPage() {
           <button
             onClick={() => handleSubmit(false)}
             disabled={submitting}
-            className={`px-6 py-2 rounded-full text-sm font-bold transition-all ${
+            className={`px-6 py-2 rounded-full text-sm font-bold border-[2px] transition-all ${
               submitting
-                ? "bg-[var(--border)] text-[var(--text-muted)] cursor-not-allowed border-b-[4px] border-[var(--border)]"
-                : "bg-[var(--primary)] text-white border-b-[4px] border-[var(--primary-dark)] hover:-translate-y-0.5 hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px]"
+                ? "bg-[var(--border)] text-[var(--text-muted)] cursor-not-allowed border-[var(--border)]"
+                : "bg-[var(--primary)] text-white border-[var(--primary-dark)] hover:bg-[var(--primary-hover)]"
             }`}
           >
             {submitting ? "Submitting..." : "Finish Test"}
@@ -467,7 +467,7 @@ export default function MultiSkillAttemptPage() {
                   </div>
                   <div className="flex-1 min-h-0 overflow-y-auto p-5">
                     {listeningSection?.passageMd && (
-                      <div className="p-5 bg-white rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)]">
+                      <div className="p-5 bg-white rounded-[2rem] border-[3px] border-[var(--border)]">
                         <div className="prose prose-sm max-w-none
                           [&_h1]:text-[var(--foreground)] [&_h1]:font-bold [&_h1]:text-xl [&_h1]:mb-4
                           [&_h2]:text-[var(--foreground)] [&_h2]:font-bold [&_h2]:text-lg [&_h2]:mt-5 [&_h2]:mb-3
@@ -521,12 +521,12 @@ export default function MultiSkillAttemptPage() {
         {activeTab === "writing" && (
           <div className="flex h-full overflow-hidden">
             <div className="w-1/2 h-full overflow-y-auto bg-[var(--background)] border-r-[2px] border-[var(--border)] p-6">
-              <div className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-8 min-h-full">
+              <div className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] p-8 min-h-full">
                 <div className="flex items-center justify-between mb-6">
                   <span className="font-bold text-xs text-white bg-[var(--foreground)] px-4 py-1.5 rounded-full">
                     Writing Task
                   </span>
-                  <span className="text-xs font-bold text-[var(--skill-writing)] bg-[var(--skill-writing-light)] px-3 py-1 rounded-full border-[2px] border-[var(--skill-writing-border)]">
+                  <span className="text-xs font-bold text-[var(--primary-dark)] bg-[var(--primary-light)] px-3 py-1 rounded-full border-[2px] border-blue-200">
                     Optional
                   </span>
                 </div>
@@ -600,13 +600,13 @@ export default function MultiSkillAttemptPage() {
               <motion.div
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-8 text-center"
+                className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] p-8 text-center"
               >
                 <div className="flex items-center justify-center gap-2 mb-6">
                   <span className="font-bold text-xs text-white bg-[var(--foreground)] px-4 py-1.5 rounded-full">
                     Speaking Task
                   </span>
-                  <span className="text-xs font-bold text-[var(--skill-writing)] bg-[var(--skill-writing-light)] px-3 py-1 rounded-full border-[2px] border-[var(--skill-writing-border)]">
+                  <span className="text-xs font-bold text-[var(--primary-dark)] bg-[var(--primary-light)] px-3 py-1 rounded-full border-[2px] border-blue-200">
                     Optional
                   </span>
                 </div>
@@ -637,7 +637,7 @@ export default function MultiSkillAttemptPage() {
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.1 }}
-                className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-8"
+                className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] p-8"
               >
                 {/* Timer & Status */}
                 <div className="flex items-center justify-center gap-6 mb-8">
@@ -678,12 +678,12 @@ export default function MultiSkillAttemptPage() {
                   <button
                     onClick={isRecording ? handleStopRecording : handleStartRecording}
                     disabled={uploading || speakingSource === "upload"}
-                    className={`w-32 h-32 rounded-full flex items-center justify-center transition-all font-extrabold text-3xl text-white ${
+                    className={`w-32 h-32 rounded-full flex items-center justify-center transition-all font-extrabold text-3xl text-white border-[3px] ${
                       isRecording
-                        ? "bg-[var(--destructive)] border-b-[6px] border-red-700 animate-pulse"
+                        ? "bg-[var(--destructive)] border-red-700 animate-pulse"
                         : uploading || speakingSource === "upload"
-                        ? "bg-[var(--border)] cursor-not-allowed border-b-[6px] border-[var(--border)] text-[var(--text-muted)]"
-                        : "bg-[var(--primary)] border-b-[6px] border-[var(--primary-dark)] hover:-translate-y-1 hover:border-b-[8px] active:translate-y-[3px] active:border-b-[3px]"
+                        ? "bg-[var(--border)] cursor-not-allowed border-[var(--border)] text-[var(--text-muted)]"
+                        : "bg-[var(--primary)] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)]"
                     }`}
                   >
                     {isRecording ? "STOP" : "REC"}
@@ -709,7 +709,7 @@ export default function MultiSkillAttemptPage() {
                     className={`w-full px-4 py-3 rounded-full font-bold text-sm text-center transition-all flex items-center justify-center gap-2 ${
                       speakingSource === "record" || uploading
                         ? "bg-[var(--background)] text-[var(--text-muted)] cursor-not-allowed border-[2px] border-[var(--border)]"
-                        : "bg-white text-[var(--text-body)] border-[2px] border-[var(--border)] hover:border-[var(--primary)] hover:-translate-y-0.5 cursor-pointer"
+                        : "bg-white text-[var(--text-body)] border-[2px] border-[var(--border)] hover:border-[var(--primary)] cursor-pointer"
                     }`}
                   >
                     Upload mp3 / wav
@@ -719,10 +719,10 @@ export default function MultiSkillAttemptPage() {
                     type="button"
                     onClick={handleGrade}
                     disabled={!mediaBlobUrl || uploading}
-                    className={`w-full px-4 py-3 rounded-full font-bold text-sm transition-all flex items-center justify-center gap-2 ${
+                    className={`w-full px-4 py-3 rounded-full font-bold text-sm border-[2px] transition-all flex items-center justify-center gap-2 ${
                       mediaBlobUrl && !uploading
-                        ? "bg-[var(--skill-speaking)] text-white border-b-[4px] border-[var(--skill-speaking)] hover:-translate-y-0.5 hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px]"
-                        : "bg-[var(--background)] text-[var(--text-muted)] cursor-not-allowed border-[2px] border-[var(--border)]"
+                        ? "bg-[var(--skill-speaking)] text-white border-[var(--skill-speaking)] hover:opacity-90"
+                        : "bg-[var(--background)] text-[var(--text-muted)] cursor-not-allowed border-[var(--border)]"
                     }`}
                   >
                     {uploading

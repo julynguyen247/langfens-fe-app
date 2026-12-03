@@ -86,7 +86,7 @@ export default function DictionaryDetailPage() {
   if (loading) {
     return (
       <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white p-8">
+        <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-8">
           <div className="h-8 w-48 animate-pulse rounded-full bg-[var(--border)]" />
           <div className="mt-4 h-4 w-72 animate-pulse rounded-full bg-[var(--background)]" />
           <div className="mt-8 h-24 w-full animate-pulse rounded-[1rem] bg-[var(--background)]" />
@@ -99,7 +99,7 @@ export default function DictionaryDetailPage() {
   if (err) {
     return (
       <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="rounded-[2rem] border-[3px] border-[var(--destructive)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white p-8 text-center">
+        <div className="rounded-[2rem] border-[3px] border-[var(--destructive)] bg-white p-8 text-center">
           <h3
             className="text-xl font-bold text-[var(--foreground)] mb-2"
             style={{ fontFamily: "var(--font-heading)" }}
@@ -120,7 +120,7 @@ export default function DictionaryDetailPage() {
         initial={{ opacity: 0, y: 30 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, ease: "easeOut" }}
-        className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white p-8 md:p-10"
+        className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-8 md:p-10"
       >
         {/* Word Header */}
         <div className="border-b-[2px] border-[var(--border)] pb-6 mb-8">
@@ -144,12 +144,12 @@ export default function DictionaryDetailPage() {
             )}
           </div>
 
-          {/* Pronunciation: phonetic text + play 3D pill buttons */}
+          {/* Pronunciation: phonetic text + play pill buttons */}
           <div className="flex flex-wrap gap-3">
             {pronunciationsByRegion.uk && pronunciationsByRegion.uk.ipa && (
               <button
                 onClick={() => speakWord(data.word, "UK")}
-                className="flex items-center gap-2 px-4 py-2 rounded-full border-[2px] border-[var(--border)] border-b-[4px] bg-[var(--background)] hover:border-[var(--primary)] hover:bg-[var(--primary-light)] active:translate-y-[2px] active:border-b-[2px] transition-all group"
+                className="flex items-center gap-2 px-4 py-2 rounded-full border-[2px] border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] hover:bg-[var(--primary-light)] active:scale-[0.98] transition-all group"
               >
                 <span className="text-[10px] font-bold text-[var(--primary)]">UK</span>
                 <span
@@ -166,16 +166,16 @@ export default function DictionaryDetailPage() {
             {pronunciationsByRegion.us && pronunciationsByRegion.us.ipa && (
               <button
                 onClick={() => speakWord(data.word, "US")}
-                className="flex items-center gap-2 px-4 py-2 rounded-full border-[2px] border-[var(--border)] border-b-[4px] bg-[var(--background)] hover:border-[var(--destructive)] hover:bg-red-50 active:translate-y-[2px] active:border-b-[2px] transition-all group"
+                className="flex items-center gap-2 px-4 py-2 rounded-full border-[2px] border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] hover:bg-[var(--primary-light)] active:scale-[0.98] transition-all group"
               >
-                <span className="text-[10px] font-bold text-[var(--destructive)]">US</span>
+                <span className="text-[10px] font-bold text-blue-700">US</span>
                 <span
-                  className="text-[var(--text-muted)] text-sm group-hover:text-[var(--destructive)]"
+                  className="text-[var(--text-muted)] text-sm group-hover:text-[var(--primary)]"
                   style={{ fontFamily: "var(--font-mono)" }}
                 >
                   {pronunciationsByRegion.us.ipa}
                 </span>
-                <span className="text-[var(--text-muted)] text-xs font-bold group-hover:text-[var(--destructive)]">
+                <span className="text-[var(--text-muted)] text-xs font-bold group-hover:text-[var(--primary)]">
                   Play
                 </span>
               </button>
@@ -218,7 +218,7 @@ export default function DictionaryDetailPage() {
                 <div className="flex gap-4">
                   {/* Numbered badge */}
                   <span
-                    className="shrink-0 w-7 h-7 rounded-full bg-[var(--primary)] text-white flex items-center justify-center text-xs font-bold border-b-[2px] border-[var(--primary-dark)] mt-0.5"
+                    className="shrink-0 w-7 h-7 rounded-full bg-[var(--primary)] text-white flex items-center justify-center text-xs font-bold border-[2px] border-[var(--primary-dark)] mt-0.5"
                     style={{ fontFamily: "var(--font-mono)" }}
                   >
                     {idx + 1}

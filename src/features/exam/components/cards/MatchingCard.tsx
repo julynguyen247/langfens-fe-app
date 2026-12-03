@@ -194,7 +194,7 @@ export function MatchingCard({
     <div className="space-y-5">
       {/* Available choice pool reference box */}
       {choices.length > 0 && (
-        <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 border-2 border-slate-200 shadow-2xs">
+        <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 border-2 border-slate-200">
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-3">
             List of Available Choices:
           </span>
@@ -207,7 +207,7 @@ export function MatchingCard({
               return (
                 <div
                   key={c.key}
-                  className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-700"
+                  className="flex items-start gap-2.5 rounded-xl border-[2px] border-slate-200 bg-white px-3 py-2 text-slate-700"
                 >
                   <span className="inline-flex shrink-0 items-center justify-center min-w-[2.25rem] px-2 py-0.5 rounded-md font-mono text-xs font-bold text-[#2563EB] bg-blue-50 border border-blue-200">
                     [{c.key}]
@@ -233,7 +233,7 @@ export function MatchingCard({
           return (
             <div
               key={target.key}
-              className="p-3.5 sm:p-4 rounded-2xl border-2 border-slate-200 bg-white space-y-2 transition-all shadow-2xs"
+              className="p-3.5 sm:p-4 rounded-2xl border-2 border-slate-200 bg-white space-y-2 transition-all"
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
@@ -250,7 +250,7 @@ export function MatchingCard({
                     aria-label={`Item ${target.key}`}
                     value={selectedVal}
                     onChange={(e) => handleSelect(target.key, e.target.value)}
-                    className="bg-white border-2 border-slate-300 rounded-xl px-3.5 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:border-[#2563EB] min-w-48 max-w-xs shadow-2xs cursor-pointer"
+                    className="bg-white border-2 border-slate-300 rounded-xl px-3.5 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:border-[#2563EB] min-w-48 max-w-xs cursor-pointer"
                   >
                     <option value="">-- Select choice --</option>
                     {choices.map((c) => {

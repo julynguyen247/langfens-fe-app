@@ -123,7 +123,7 @@ export function ResultHeader({
         {metrics.slice(0, 4).map((m, idx) => (
           <motion.div
             key={`${m.label}-${idx}`}
-            className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-[var(--background)] p-4 flex flex-col items-center justify-center text-center hover:-translate-y-[3px] hover:border-[var(--primary)] hover:shadow-[0_6px_0_rgba(0,0,0,0.08)] transition-all duration-150"
+            className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-4 flex flex-col items-center justify-center text-center hover:border-[var(--primary)] transition-colors duration-150"
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{

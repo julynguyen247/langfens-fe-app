@@ -21,7 +21,7 @@ const STATS_CONFIG = [
   { key: 'tests', label: 'Tests Taken', suffix: '', accent: 'var(--primary)' },
   { key: 'avg', label: 'Avg Score', suffix: '%', accent: 'var(--skill-speaking)' },
   { key: 'time', label: 'Study Time', suffix: '', accent: 'var(--skill-listening)', isTime: true },
-  { key: 'streak', label: 'Day Streak', suffix: 'd', accent: 'var(--accent-gold)' },
+  { key: 'streak', label: 'Day Streak', suffix: 'd', accent: 'var(--primary)' },
 ];
 
 // Animated counter hook
@@ -75,7 +75,7 @@ function StatCard({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, delay: index * 0.08, ease: 'easeOut' }}
       whileHover={{ y: -2, transition: { duration: 0.15 } }}
-      className="flex flex-col items-center p-5 rounded-[2rem] bg-white/80 backdrop-blur-sm border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] hover:shadow-[0_6px_0_rgba(0,0,0,0.1)] cursor-default"
+      className="flex flex-col items-center p-5 rounded-[2rem] bg-white/80 backdrop-blur-sm border-[3px] border-[var(--border)] cursor-default"
     >
       <span
         className="text-2xl sm:text-3xl font-bold"

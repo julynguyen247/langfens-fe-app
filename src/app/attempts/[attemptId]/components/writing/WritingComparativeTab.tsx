@@ -47,14 +47,14 @@ export function WritingComparativeTab({ submissionId }: Props) {
   if (isTimeout) {
     return (
       <div
-        className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white p-8 text-center"
+        className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-8 text-center"
         data-testid="writing-comparative-timeout"
       >
         <p className="text-[var(--text-body)] font-bold mb-2">Phân tích so sánh is mất nhiều thời gian hơn dự kiến.</p>
         <p className="text-sm text-[var(--text-muted)] mb-4">Vui lòng thử lai sau giây lát.</p>
         <button
           onClick={refetch}
-          className="px-6 py-2.5 rounded-full bg-[var(--primary)] text-white font-bold text-sm border-b-[4px] border-[var(--primary-dark)] hover:-translate-y-0.5 active:translate-y-[2px] active:border-b-[2px] transition-all duration-150"
+          className="px-6 py-2.5 rounded-full bg-[var(--primary)] text-white font-bold text-sm border-[2px] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)] hover:-translate-y-0.5 transition-all duration-150"
           style={{ fontFamily: 'var(--font-heading)' }}
         >
           Thử lai
@@ -65,11 +65,11 @@ export function WritingComparativeTab({ submissionId }: Props) {
 
   if (isError) {
     return (
-      <div className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white p-8 text-center">
+      <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-8 text-center">
         <p className="text-[var(--destructive)] font-bold mb-4">Failed to load comparison data.</p>
         <button
           onClick={refetch}
-          className="px-6 py-2.5 rounded-full bg-[var(--primary)] text-white font-bold text-sm border-b-[4px] border-[var(--primary-dark)] hover:-translate-y-0.5 active:translate-y-[2px] active:border-b-[2px] transition-all duration-150"
+          className="px-6 py-2.5 rounded-full bg-[var(--primary)] text-white font-bold text-sm border-[2px] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)] hover:-translate-y-0.5 transition-all duration-150"
           style={{ fontFamily: 'var(--font-heading)' }}
         >
           Retry
@@ -80,7 +80,7 @@ export function WritingComparativeTab({ submissionId }: Props) {
 
   if (!data || data.no_references_found) {
     return (
-      <div className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white p-8 text-center">
+      <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-8 text-center">
         <p className="text-[var(--text-muted)] font-bold">No comparative analysis available yet.</p>
         <p className="text-sm text-[var(--text-muted)] mt-1">Check back after your submission has been reviewed.</p>
       </div>
@@ -109,7 +109,7 @@ export function WritingComparativeTab({ submissionId }: Props) {
 
       {data.overall_analysis && (
         <motion.div
-          className="rounded-[2rem] border-[3px] border-[var(--primary)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-[var(--primary-light)] p-6"
+          className="rounded-[2rem] border-[3px] border-[var(--primary)] bg-[var(--primary-light)] p-6"
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, delay: 0.1, ease: 'easeOut' }}

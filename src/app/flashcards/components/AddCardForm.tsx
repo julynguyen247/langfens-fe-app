@@ -41,7 +41,7 @@ export default function AddCardForm({
   };
 
   return (
-    <div className="space-y-4 p-5 rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)]">
+    <div className="space-y-4 p-5 rounded-[2rem] border-[3px] border-[var(--border)] bg-white">
       <div>
         <label className="block text-sm font-bold text-[var(--foreground)]">
           Front
@@ -49,7 +49,7 @@ export default function AddCardForm({
         <textarea
           value={front}
           onChange={(e) => setFront(e.target.value)}
-          className="mt-1 w-full rounded-xl border-[3px] border-b-[5px] border-[var(--border)] p-3 text-sm outline-none focus:border-[var(--primary)] transition-colors"
+          className="mt-1 w-full rounded-xl border-[2px] border-[var(--border)] bg-white p-3 text-sm outline-none focus:border-[var(--primary)] transition-colors"
           rows={3}
         />
       </div>
@@ -61,7 +61,7 @@ export default function AddCardForm({
         <textarea
           value={back}
           onChange={(e) => setBack(e.target.value)}
-          className="mt-1 w-full rounded-xl border-[3px] border-b-[5px] border-[var(--border)] p-3 text-sm outline-none focus:border-[var(--primary)] transition-colors"
+          className="mt-1 w-full rounded-xl border-[2px] border-[var(--border)] bg-white p-3 text-sm outline-none focus:border-[var(--primary)] transition-colors"
           rows={3}
         />
       </div>
@@ -73,7 +73,7 @@ export default function AddCardForm({
         <textarea
           value={hint}
           onChange={(e) => setHint(e.target.value)}
-          className="mt-1 w-full rounded-xl border-[3px] border-b-[5px] border-[var(--border)] p-3 text-sm outline-none focus:border-[var(--primary)] transition-colors"
+          className="mt-1 w-full rounded-xl border-[2px] border-[var(--border)] bg-white p-3 text-sm outline-none focus:border-[var(--primary)] transition-colors"
           rows={2}
         />
       </div>
@@ -81,7 +81,7 @@ export default function AddCardForm({
       <button
         onClick={handleCreate}
         disabled={loading}
-        className="w-full rounded-full bg-[var(--primary)] border-b-[4px] border-[var(--primary-dark)] px-4 py-2.5 text-white font-bold hover:-translate-y-0.5 hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px] transition-all disabled:opacity-60"
+        className="w-full rounded-full bg-[var(--primary)] border-[2px] border-[var(--primary-dark)] px-4 py-2.5 text-white font-bold hover:bg-[var(--primary-hover)] active:scale-[0.98] transition-all disabled:opacity-60"
       >
         {loading ? "Adding..." : "Add card"}
       </button>

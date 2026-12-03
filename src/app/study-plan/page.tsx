@@ -145,7 +145,7 @@ export default function StudyPlanPage() {
     switch (status) {
       case "AHEAD": return "bg-[var(--skill-speaking-light)] text-[var(--skill-speaking)] border-[var(--skill-speaking-border)]";
       case "ON_TRACK": return "bg-[var(--skill-reading-light)] text-[var(--skill-reading)] border-[var(--skill-reading-border)]";
-      case "BEHIND": return "bg-orange-50 text-orange-700 border-orange-200";
+      case "BEHIND": return "bg-red-50 text-red-700 border-red-200";
       default: return "bg-[var(--background)] text-[var(--text-body)] border-[var(--border)]";
     }
   }
@@ -162,7 +162,7 @@ export default function StudyPlanPage() {
         <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
           <div className="animate-pulse space-y-6">
             <div className="h-12 w-64 bg-[var(--border)] rounded-full" />
-            <div className="h-64 bg-[var(--border)] rounded-[1.5rem]" />
+            <div className="h-64 bg-[var(--border)] rounded-[2rem]" />
           </div>
         </main>
       </div>
@@ -177,7 +177,7 @@ export default function StudyPlanPage() {
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className="bg-white border-[3px] border-[var(--border)] rounded-[1.5rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] overflow-hidden"
+            className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] overflow-hidden"
           >
             {/* Header */}
             <div className="p-8 border-b-[2px] border-[var(--border)]">
@@ -227,7 +227,7 @@ export default function StudyPlanPage() {
                   value={targetDate}
                   onChange={(e) => setTargetDate(e.target.value)}
                   min={new Date().toISOString().split("T")[0]}
-                  className="w-full border-[3px] border-[var(--border)] px-5 py-3 rounded-full text-[var(--foreground)] font-bold focus:outline-none focus:border-[var(--primary)] transition-all"
+                  className="w-full border-[2px] border-[var(--border)] px-5 py-3 rounded-full text-[var(--foreground)] font-bold focus:outline-none focus:border-[var(--primary)] transition-all"
                 />
               </div>
 
@@ -241,10 +241,10 @@ export default function StudyPlanPage() {
                     <button
                       key={skill.id}
                       onClick={() => toggleSkill(skill.id)}
-                      className={`flex items-center justify-center gap-2 px-4 py-3 rounded-full border-[3px] font-bold transition-all ${
+                      className={`flex items-center justify-center gap-2 px-4 py-3 rounded-full border-[2px] font-bold transition-all active:scale-[0.98] ${
                         focusSkills.includes(skill.id)
-                          ? "bg-[var(--primary)] text-white border-[var(--primary-dark)] border-b-[5px]"
-                          : "bg-white text-[var(--text-body)] border-[var(--border)] hover:border-[var(--primary)] hover:-translate-y-0.5"
+                          ? "bg-[var(--primary)] text-white border-[var(--primary-dark)]"
+                          : "bg-white text-[var(--text-body)] border-[var(--border)] hover:border-[var(--primary)]"
                       }`}
                     >
                       {skill.label}
@@ -263,10 +263,10 @@ export default function StudyPlanPage() {
                     <button
                       key={hrs}
                       onClick={() => setStudyHours(hrs)}
-                      className={`flex-1 py-3 rounded-full border-[3px] text-center font-bold transition-all ${
+                      className={`flex-1 py-3 rounded-full border-[2px] text-center font-bold transition-all active:scale-[0.98] ${
                         studyHours === hrs
-                          ? "bg-[var(--primary)] text-white border-[var(--primary-dark)] border-b-[5px]"
-                          : "bg-white text-[var(--text-body)] border-[var(--border)] hover:border-[var(--primary)] hover:-translate-y-0.5"
+                          ? "bg-[var(--primary)] text-white border-[var(--primary-dark)]"
+                          : "bg-white text-[var(--text-body)] border-[var(--border)] hover:border-[var(--primary)]"
                       }`}
                     >
                       <span style={{ fontFamily: "var(--font-mono)" }}>{hrs}</span>h
@@ -279,7 +279,7 @@ export default function StudyPlanPage() {
               <button
                 onClick={handleCreate}
                 disabled={saving || !targetDate}
-                className="w-full rounded-full bg-[var(--primary)] text-white py-4 font-bold border-b-[4px] border-[var(--primary-dark)] hover:-translate-y-0.5 hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px] transition-all disabled:opacity-50"
+                className="w-full rounded-full bg-[var(--primary)] text-white py-4 font-bold border-[2px] border-[var(--primary-dark)] active:scale-[0.98] transition-all disabled:opacity-50"
               >
                 {saving ? "Creating..." : "Create Plan"}
               </button>
@@ -303,7 +303,7 @@ export default function StudyPlanPage() {
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          className="bg-white border-[3px] border-[var(--border)] rounded-[1.5rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] overflow-hidden"
+          className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] overflow-hidden"
         >
 
           {/* HEADER: GAP ANALYSIS */}
@@ -348,7 +348,7 @@ export default function StudyPlanPage() {
 
               {/* Right: Stats Grid */}
               <div className="flex gap-6 lg:border-l-[2px] lg:border-[var(--border)] lg:pl-8">
-                <div className="bg-white border-[3px] border-[var(--border)] rounded-[1.5rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] px-5 py-4 text-center">
+                <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] px-5 py-4 text-center">
                   <div
                     className={`text-3xl font-extrabold ${daysRemaining < 7 ? 'text-[var(--destructive)]' : 'text-[var(--foreground)]'}`}
                     style={{ fontFamily: "var(--font-mono)" }}
@@ -357,7 +357,7 @@ export default function StudyPlanPage() {
                   </div>
                   <div className="text-xs font-bold text-[var(--text-muted)] mt-1">Remaining</div>
                 </div>
-                <div className="bg-white border-[3px] border-[var(--border)] rounded-[1.5rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] px-5 py-4 text-center">
+                <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] px-5 py-4 text-center">
                   <div
                     className="text-3xl font-extrabold text-[var(--foreground)]"
                     style={{ fontFamily: "var(--font-mono)" }}
@@ -366,7 +366,7 @@ export default function StudyPlanPage() {
                   </div>
                   <div className="text-xs font-bold text-[var(--text-muted)] mt-1">Adherence</div>
                 </div>
-                <div className="bg-white border-[3px] border-[var(--border)] rounded-[1.5rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] px-5 py-4 text-center">
+                <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] px-5 py-4 text-center">
                   <div
                     className="text-3xl font-extrabold text-[var(--foreground)]"
                     style={{ fontFamily: "var(--font-mono)" }}
@@ -382,14 +382,14 @@ export default function StudyPlanPage() {
             <div className="flex justify-end gap-3 mt-6 pt-6 border-t-[2px] border-[var(--border)]">
               <button
                 onClick={() => setShowCreate(true)}
-                className="text-sm font-bold text-[var(--primary)] bg-[var(--primary-light)] px-5 py-2 rounded-full border-[2px] border-[var(--skill-reading-border)] hover:bg-[var(--primary)] hover:text-white hover:border-[var(--primary-dark)] transition-all"
+                className="text-sm font-bold text-[var(--primary)] bg-[var(--primary-light)] px-5 py-2 rounded-full border-[2px] border-[var(--skill-reading-border)] hover:bg-[var(--primary)] hover:text-white hover:border-[var(--primary-dark)] active:scale-[0.98] transition-all"
               >
                 Edit Plan
               </button>
               <button
                 onClick={handleDelete}
                 disabled={deleting}
-                className="text-sm font-bold text-[var(--destructive)] bg-red-50 px-5 py-2 rounded-full border-[2px] border-red-200 hover:bg-[var(--destructive)] hover:text-white hover:border-red-700 transition-all disabled:opacity-50"
+                className="text-sm font-bold text-[var(--destructive)] bg-red-50 px-5 py-2 rounded-full border-[2px] border-red-200 hover:bg-[var(--destructive)] hover:text-white hover:border-red-700 active:scale-[0.98] transition-all disabled:opacity-50"
               >
                 {deleting ? "..." : "Delete"}
               </button>
@@ -407,7 +407,7 @@ export default function StudyPlanPage() {
               >
                 Study Rhythm
               </h3>
-              <div className="bg-[var(--primary-light)] rounded-[1.5rem] p-6 border-[3px] border-[var(--skill-reading-border)]">
+              <div className="bg-[var(--primary-light)] rounded-[2rem] p-6 border-[3px] border-[var(--skill-reading-border)]">
                 <div className="flex flex-wrap gap-1.5">
                   {heatmapData.map((intensity, i) => (
                     <div
@@ -426,7 +426,7 @@ export default function StudyPlanPage() {
                   <div className="flex items-center gap-1 text-xs text-[var(--text-muted)]">
                     <span>Less</span>
                     <div className="flex gap-0.5">
-                      <div className="w-2.5 h-2.5 bg-white rounded-sm border border-[var(--skill-reading-border)]" />
+                      <div className="w-2.5 h-2.5 bg-white rounded-sm border-[2px] border-[var(--skill-reading-border)]" />
                       <div className="w-2.5 h-2.5 bg-[var(--skill-reading-light)] rounded-sm" />
                       <div className="w-2.5 h-2.5 bg-[var(--skill-reading-border)] rounded-sm" />
                       <div className="w-2.5 h-2.5 bg-[var(--primary)] rounded-sm" />
@@ -438,7 +438,7 @@ export default function StudyPlanPage() {
 
               {/* Quick Stats */}
               <div className="mt-6 space-y-3">
-                <div className="flex justify-between items-center p-4 bg-white border-[3px] border-[var(--border)] rounded-[1.5rem] shadow-[0_4px_0_rgba(0,0,0,0.08)]">
+                <div className="flex justify-between items-center p-4 bg-white border-[3px] border-[var(--border)] rounded-[2rem]">
                   <span className="text-sm font-bold text-[var(--text-body)]">Tests Completed</span>
                   <span
                     className="font-extrabold text-[var(--foreground)]"
@@ -447,7 +447,7 @@ export default function StudyPlanPage() {
                     {progress.current.testsCompleted}
                   </span>
                 </div>
-                <div className="flex justify-between items-center p-4 bg-white border-[3px] border-[var(--border)] rounded-[1.5rem] shadow-[0_4px_0_rgba(0,0,0,0.08)]">
+                <div className="flex justify-between items-center p-4 bg-white border-[3px] border-[var(--border)] rounded-[2rem]">
                   <span className="text-sm font-bold text-[var(--text-body)]">Study Hours</span>
                   <span
                     className="font-extrabold text-[var(--foreground)]"
@@ -468,7 +468,7 @@ export default function StudyPlanPage() {
                 >
                   Critical Focus Areas
                 </h3>
-                <button className="text-xs font-bold text-[var(--primary)] bg-[var(--primary-light)] px-4 py-1.5 rounded-full border-[2px] border-[var(--skill-reading-border)] hover:bg-[var(--primary)] hover:text-white hover:border-[var(--primary-dark)] transition-all">
+                <button className="text-xs font-bold text-[var(--primary)] bg-[var(--primary-light)] px-4 py-1.5 rounded-full border-[2px] border-[var(--skill-reading-border)] hover:bg-[var(--primary)] hover:text-white hover:border-[var(--primary-dark)] active:scale-[0.98] transition-all">
                   View Full Plan
                 </button>
               </div>
@@ -477,7 +477,7 @@ export default function StudyPlanPage() {
                 {FOCUS_AREAS.map((area) => (
                   <div
                     key={area.id}
-                    className="group flex items-center justify-between p-4 bg-white border-[3px] border-[var(--border)] rounded-[1.5rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] transition-all hover:-translate-y-[3px] hover:border-[var(--primary)] hover:shadow-[0_6px_0_rgba(0,0,0,0.08)]"
+                    className="group flex items-center justify-between p-4 bg-white border-[3px] border-[var(--border)] rounded-[2rem] transition-all hover:border-[var(--primary)]"
                   >
                     <div>
                       <h4
@@ -491,13 +491,13 @@ export default function StudyPlanPage() {
                     <div className="flex items-center gap-4">
                       <span className={`text-xs font-bold px-3 py-1 rounded-full border-[2px] ${
                         area.gap <= -0.5 ? 'text-red-700 bg-red-50 border-red-200' :
-                        area.gap <= -0.2 ? 'text-orange-700 bg-orange-50 border-orange-200' : 'text-[var(--text-muted)] bg-[var(--background)] border-[var(--border)]'
+                        area.gap <= -0.2 ? 'text-blue-700 bg-blue-50 border-blue-200' : 'text-[var(--text-muted)] bg-[var(--background)] border-[var(--border)]'
                       }`}>
                         {area.gap.toFixed(1)} Gap
                       </span>
                       <button
                         onClick={() => router.push("/practice")}
-                        className="text-sm font-bold text-[var(--primary)] opacity-0 group-hover:opacity-100 transition-opacity bg-[var(--primary-light)] px-4 py-1.5 rounded-full border-[2px] border-[var(--skill-reading-border)] hover:bg-[var(--primary)] hover:text-white hover:border-[var(--primary-dark)]"
+                        className="text-sm font-bold text-[var(--primary)] opacity-0 group-hover:opacity-100 transition-opacity bg-[var(--primary-light)] px-4 py-1.5 rounded-full border-[2px] border-[var(--skill-reading-border)] hover:bg-[var(--primary)] hover:text-white hover:border-[var(--primary-dark)] active:scale-[0.98]"
                       >
                         Start
                       </button>

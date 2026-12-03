@@ -20,8 +20,8 @@ export function ChatBubble({ message }: Props) {
       {/* Avatar */}
       <div
         className={cn(
-          "w-8 h-8 rounded-full flex items-center justify-center shrink-0",
-          isAgent ? "bg-blue-100 text-blue-600" : "bg-gray-100 text-gray-600"
+          "w-8 h-8 rounded-full border-[2px] flex items-center justify-center shrink-0",
+          isAgent ? "bg-blue-100 border-blue-200 text-blue-600" : "bg-slate-100 border-slate-200 text-slate-600"
         )}
       >
         {isAgent ? (
@@ -38,10 +38,10 @@ export function ChatBubble({ message }: Props) {
       {/* Message bubble */}
       <div
         className={cn(
-          "max-w-[80%] rounded-2xl px-4 py-3",
+          "max-w-[80%] rounded-2xl border-[2px] px-4 py-3",
           isAgent
-            ? "bg-blue-50 text-gray-900 rounded-tl-sm"
-            : "bg-blue-600 text-white rounded-tr-sm"
+            ? "bg-[#EFF6FF] border-blue-200 text-slate-900 rounded-tl-sm"
+            : "bg-[#2563EB] border-[#1D4ED8] text-white rounded-tr-sm"
         )}
       >
         <p className="text-sm leading-relaxed whitespace-pre-wrap">
@@ -50,7 +50,7 @@ export function ChatBubble({ message }: Props) {
         <div
           className={cn(
             "text-xs mt-1",
-            isAgent ? "text-gray-500" : "text-blue-100"
+            isAgent ? "text-slate-500" : "text-blue-100"
           )}
         >
           {message.timestamp.toLocaleTimeString([], {

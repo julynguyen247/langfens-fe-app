@@ -9,6 +9,7 @@ interface CompletionCardProps {
   blankAcceptTexts?: Record<string, string[] | null> | null;
   blankAcceptRegex?: Record<string, string[] | null> | null;
   promptMd?: string | null;
+  questionNumber?: number;
   imageUrl?: string | null;
   value?: UserAnswerValue;
   onChange: (val: UserAnswerValue) => void;
@@ -88,6 +89,7 @@ export function CompletionCard({
   blankAcceptTexts,
   blankAcceptRegex,
   promptMd,
+  questionNumber,
   imageUrl,
   value,
   onChange,
@@ -117,29 +119,12 @@ export function CompletionCard({
     }
   }
 
-  // Render contract enforcement (Sprint 7 Phase 10): if a completion-family
-  // question arrives with no BlankAccepts AND no `[N]` AND no Diagram/Map
-  // marker, the prompt likely escaped the S32 DB migration. Throw in production
-  // so the regression surfaces immediately; warn in dev for friendlier DX.
-  if (blankKeys.length === 0) {
-    if (process.env.NODE_ENV === "development") {
-      console.warn(
-        "[CompletionCard] no blank keys derived from promptMd; check that the row uses `[N]` placeholders or a `[Diagram/Map: ...]` word-bank marker.",
-        { promptMd: promptMd?.slice(0, 200) },
-      );
-      blankKeys = [">>> AUTO-FILL DEBUG: " + (promptMd?.slice(0, 100) ?? "")];
-    } else {
-      // Production path — throw to surface the render contract violation.
-      throw new Error(
-        "[CompletionCard] render contract violated: PromptMd has no [N] placeholders and no [Diagram/Map: ...] word-bank marker. This question was rejected at save time by Sprint 7 Phase 10 validation; investigate data integrity.",
-      );
-    }
-  }
-
   const lines = useMemo(
     () => computeBlankLines(promptMd, blankKeys),
     [promptMd, blankKeys.join("|")],
   );
+  if (lines.length === 0) return <p role="alert">No answer fields are available for this question.</p>;
+  const localBlank = questionNumber !== undefined && lines.length === 1 && lines[0].key === "1";
 
   // Word bank for DIAGRAM_LABEL / MAP_LABEL (live-snapshot path).
   const wordBank: string[] = (() => {
@@ -172,22 +157,22 @@ export function CompletionCard({
           <img
             src={imageUrl}
             alt="Question diagram"
-            className="max-w-full max-h-96 rounded-2xl border-2 border-[var(--border)] shadow-2xs"
+            className="max-w-full max-h-96 rounded-2xl border-[2px] border-[var(--border)] bg-white"
             loading="lazy"
           />
         </div>
       )}
 
       {wordBank.length > 0 && (
-        <div className="p-4 rounded-2xl bg-blue-50/40 border-2 border-blue-200">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-blue-700 mb-3">
+        <div className="p-4 rounded-2xl bg-blue-50 border-[2px] border-blue-200">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--primary-dark)] mb-3">
             Word List — Choose from:
           </div>
           <div className="flex flex-wrap gap-2">
             {wordBank.map((label, i) => (
               <span
                 key={i}
-                className="px-3 py-1.5 text-xs font-semibold bg-white border border-blue-300 text-slate-800 rounded-lg shadow-2xs"
+                className="px-3 py-1.5 text-xs font-semibold bg-white border-[2px] border-blue-200 text-[var(--foreground)] rounded-lg"
               >
                 {label}
               </span>
@@ -200,24 +185,24 @@ export function CompletionCard({
       <div className="space-y-2.5">
         {lines.map((line) => {
           const userVal = userDict[line.key] || "";
-          const hasLabel = line.label.length > 0;
+          const hasLabel = !localBlank && line.label.length > 0;
           return (
             <div
               key={line.key}
-              className="group flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 p-3 sm:p-3.5 rounded-2xl border-2 border-slate-200 bg-white shadow-2xs transition-all hover:border-[#2563EB]/30"
+              className="group flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 p-3 sm:p-3.5 rounded-2xl border-[2px] border-[var(--border)] bg-white transition-all hover:border-slate-300"
             >
-              <span className="inline-flex w-12 shrink-0 items-center justify-center px-3 py-1.5 rounded-xl font-mono text-xs font-bold text-[#2563EB] bg-blue-50 border border-blue-200">
-                [{line.displayNumber}]
+              <span className="inline-flex w-12 shrink-0 items-center justify-center px-3 py-1.5 rounded-xl font-mono text-xs font-bold text-[var(--primary-dark)] bg-[var(--primary-light)] border-[2px] border-blue-200">
+                [{localBlank ? questionNumber : line.displayNumber}]
               </span>
               <div className="flex-1 min-w-0">
                 {hasLabel && (
-                  <div className="text-xs sm:text-sm font-medium text-slate-700 leading-snug mb-1.5 sm:mb-0 sm:mr-3 sm:inline-block sm:align-middle">
+                  <div className="text-xs sm:text-sm font-medium text-[var(--text-body)] leading-snug mb-1.5 sm:mb-0 sm:mr-3 sm:inline-block sm:align-middle">
                     {line.label}
                   </div>
                 )}
                 <input
                   type="text"
-                  aria-label={`Blank [${line.key}]`}
+                  aria-label={`Blank [${localBlank ? questionNumber : line.key}]`}
                   value={userVal}
                   onChange={(e) => handleInputChange(line.key, e.target.value)}
                   placeholder={
@@ -225,7 +210,7 @@ export function CompletionCard({
                       ? `Type the answer for ${line.label.toLowerCase()}`
                       : line.placeholder
                   }
-                  className={`w-full rounded-xl border-2 px-4 py-2.5 text-xs sm:text-sm bg-white border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-[#2563EB] focus:outline-none transition-all shadow-2xs ${hasLabel ? "sm:w-auto sm:min-w-[12rem]" : ""}`}
+                  className={`w-full rounded-xl border-[2px] px-4 py-2.5 text-xs sm:text-sm bg-white border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] focus:outline-none transition-all ${hasLabel ? "sm:w-auto sm:min-w-[12rem]" : ""}`}
                 />
               </div>
             </div>

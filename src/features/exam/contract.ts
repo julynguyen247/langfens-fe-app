@@ -26,6 +26,15 @@ export function getBlankKeys(q: Pick<InternalDeliveryQuestion, "promptMd" | "bla
   return sortAnswerKeys([...markers, ...Object.keys(q.blankAcceptTexts ?? {}), ...Object.keys(q.blankAcceptRegex ?? {})]);
 }
 
+export function getTargetKeys(q: Pick<InternalDeliveryQuestion, "promptMd" | "matchPairs">): string[] {
+  const fromPairs = Object.keys(q.matchPairs ?? {});
+  if (fromPairs.length) return sortAnswerKeys(fromPairs);
+  const text = (q.promptMd || "").replace(/\\n/g, "\n");
+  const statementKeys = Array.from(text.matchAll(/^(\d+)[\.\)]\s+(.+)$/gm), m => m[1]);
+  if (statementKeys.length) return sortAnswerKeys(statementKeys);
+  return [];
+}
+
 /** Convert both REST dictionaries and protobuf repeated fields at the boundary. */
 export function normalizeDeliveryQuestion(q: InternalDeliveryQuestion): InternalDeliveryQuestion {
   const raw = q as InternalDeliveryQuestion & {
@@ -80,6 +89,7 @@ export function decodeAnswer(answer?: WireAnswer, question?: InternalDeliveryQue
   if (!answer) return "";
   if (answer.selectedOptionIds?.length) return answer.selectedOptionIds;
   const raw = answer.textAnswer ?? answer.selectedAnswerText ?? "";
+  if (question?.type === "SHORT_ANSWER") return raw;
   if (/^\s*[\[{]/.test(raw)) {
     try {
       const value = JSON.parse(raw);
@@ -93,7 +103,7 @@ export function decodeAnswer(answer?: WireAnswer, question?: InternalDeliveryQue
   }
   if (!raw.trim()) return "";
   if (question && MATCHING_ANSWER_TYPES.has(question.type)) {
-    const matchKeys = sortAnswerKeys(Object.keys(question.matchPairs ?? {}));
+    const matchKeys = getTargetKeys(question);
     if (raw.includes("\n")) {
       const lines = raw.replace(/\r\n/g, "\n").split("\n").map(line => line.trim());
       const targetKeys = matchKeys.length ? matchKeys : lines.map((_, i) => String(i + 1));
@@ -116,8 +126,8 @@ export function encodeAnswer(value: UserAnswerValue): string {
   return typeof value === "string" ? value : JSON.stringify(value);
 }
 
-export function hasAnswer(answer?: WireAnswer): boolean {
-  const value = decodeAnswer(answer);
+export function hasAnswer(answer?: WireAnswer, question?: InternalDeliveryQuestion): boolean {
+  const value = decodeAnswer(answer, question);
   const nonempty = (v: unknown): boolean => typeof v === "string" ? !!v.trim() :
     !!v && typeof v === "object" && Object.values(v).some(nonempty);
   return nonempty(value);

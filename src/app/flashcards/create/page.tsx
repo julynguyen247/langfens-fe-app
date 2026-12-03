@@ -142,7 +142,7 @@ export default function CreateDeckPage() {
         </div>
 
         {/* Deck Info */}
-        <section className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-6 mb-6">
+        <section className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-6 mb-6">
           <h2
             className="text-xl font-bold text-[var(--foreground)] mb-4"
             style={{ fontFamily: "var(--font-heading)" }}
@@ -155,7 +155,7 @@ export default function CreateDeckPage() {
                 Deck Name *
               </label>
               <input
-                className={`w-full rounded-xl border-[3px] border-b-[5px] px-4 py-2.5 text-[var(--foreground)] font-medium outline-none transition-colors focus:border-[var(--primary)] ${
+                className={`w-full rounded-xl border-[2px] px-4 py-2.5 text-[var(--foreground)] font-medium outline-none transition-colors focus:border-[var(--primary)] bg-white ${
                   titleErr
                     ? "border-[var(--destructive)]"
                     : "border-[var(--border)]"
@@ -171,7 +171,7 @@ export default function CreateDeckPage() {
                 Category *
               </label>
               <select
-                className={`w-full rounded-xl border-[3px] border-b-[5px] px-4 py-2.5 text-[var(--foreground)] font-medium outline-none transition-colors focus:border-[var(--primary)] bg-white ${
+                className={`w-full rounded-xl border-[2px] px-4 py-2.5 text-[var(--foreground)] font-medium outline-none transition-colors focus:border-[var(--primary)] bg-white ${
                   categoryErr
                     ? "border-[var(--destructive)]"
                     : "border-[var(--border)]"
@@ -191,7 +191,7 @@ export default function CreateDeckPage() {
                 Status
               </label>
               <select
-                className="w-full rounded-xl border-[3px] border-b-[5px] border-[var(--border)] px-4 py-2.5 text-[var(--foreground)] font-medium outline-none transition-colors focus:border-[var(--primary)] bg-white"
+                className="w-full rounded-xl border-[2px] border-[var(--border)] px-4 py-2.5 text-[var(--foreground)] font-medium outline-none transition-colors focus:border-[var(--primary)] bg-white"
                 value={status}
                 onChange={(e) =>
                   setStatus(e.target.value as "draft" | "published")
@@ -207,7 +207,7 @@ export default function CreateDeckPage() {
                 Description
               </label>
               <textarea
-                className="min-h-[90px] w-full rounded-xl border-[3px] border-b-[5px] border-[var(--border)] px-4 py-2.5 text-[var(--foreground)] font-medium outline-none transition-colors focus:border-[var(--primary)]"
+                className="min-h-[90px] w-full rounded-xl border-[2px] border-[var(--border)] bg-white px-4 py-2.5 text-[var(--foreground)] font-medium outline-none transition-colors focus:border-[var(--primary)]"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Describe this deck..."
@@ -217,7 +217,7 @@ export default function CreateDeckPage() {
         </section>
 
         {/* Cards */}
-        <section className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-6 mb-6">
+        <section className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-6 mb-6">
           <div className="mb-4 flex items-center justify-between">
             <h2
               className="text-xl font-bold text-[var(--foreground)]"
@@ -227,7 +227,7 @@ export default function CreateDeckPage() {
             </h2>
             <button
               onClick={addCard}
-              className="px-5 py-2 rounded-full bg-[var(--primary)] text-white text-sm font-bold border-b-[4px] border-[var(--primary-dark)] hover:-translate-y-0.5 hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px] transition-all"
+              className="px-5 py-2 rounded-full bg-[var(--primary)] text-white text-sm font-bold border-[2px] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)] active:scale-[0.98] transition-all"
             >
               + Add card
             </button>
@@ -241,7 +241,7 @@ export default function CreateDeckPage() {
               return (
                 <div
                   key={i}
-                  className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-4"
+                  className="rounded-[2rem] border-[3px] border-[var(--border)] p-4"
                 >
                   <div className="mb-3 flex justify-between items-center">
                     <span
@@ -263,7 +263,7 @@ export default function CreateDeckPage() {
                   <div className="grid gap-3 md:grid-cols-2">
                     <input
                       placeholder="Term *"
-                      className={`rounded-xl border-[3px] border-b-[5px] px-4 py-2.5 text-[var(--foreground)] font-medium outline-none transition-colors focus:border-[var(--primary)] ${
+                      className={`rounded-xl border-[2px] bg-white px-4 py-2.5 text-[var(--foreground)] font-medium outline-none transition-colors focus:border-[var(--primary)] ${
                         termErr
                           ? "border-[var(--destructive)]"
                           : "border-[var(--border)]"
@@ -273,7 +273,7 @@ export default function CreateDeckPage() {
                     />
                     <input
                       placeholder="Meaning *"
-                      className={`rounded-xl border-[3px] border-b-[5px] px-4 py-2.5 text-[var(--foreground)] font-medium outline-none transition-colors focus:border-[var(--primary)] ${
+                      className={`rounded-xl border-[2px] bg-white px-4 py-2.5 text-[var(--foreground)] font-medium outline-none transition-colors focus:border-[var(--primary)] ${
                         meaningErr
                           ? "border-[var(--destructive)]"
                           : "border-[var(--border)]"
@@ -285,7 +285,7 @@ export default function CreateDeckPage() {
                     />
                     <textarea
                       placeholder="Example (optional)"
-                      className="md:col-span-2 rounded-xl border-[3px] border-b-[5px] border-[var(--border)] px-4 py-2.5 text-[var(--foreground)] font-medium outline-none transition-colors focus:border-[var(--primary)]"
+                      className="md:col-span-2 rounded-xl border-[2px] border-[var(--border)] bg-white px-4 py-2.5 text-[var(--foreground)] font-medium outline-none transition-colors focus:border-[var(--primary)]"
                       value={card.example || ""}
                       onChange={(e) =>
                         updateCard(i, { example: e.target.value })
@@ -299,7 +299,7 @@ export default function CreateDeckPage() {
         </section>
 
         {/* Footer */}
-        <section className="sticky bottom-0 bg-white/90 backdrop-blur border-[3px] border-[var(--border)] rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-4">
+        <section className="sticky bottom-0 bg-white/90 backdrop-blur border-[3px] border-[var(--border)] rounded-[2rem] p-4">
           {error && (
             <div className="mb-3 rounded-xl bg-red-50 border-[2px] border-[var(--destructive)]/30 p-3 text-sm font-bold text-[var(--destructive)]">
               {error}
@@ -315,8 +315,8 @@ export default function CreateDeckPage() {
               disabled={!canSubmit}
               className={`px-6 py-2.5 rounded-full text-sm font-bold transition-all ${
                 canSubmit
-                  ? "bg-[var(--primary)] text-white border-b-[4px] border-[var(--primary-dark)] hover:-translate-y-0.5 hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px]"
-                  : "bg-[var(--border)] text-[var(--text-muted)] cursor-not-allowed"
+                  ? "bg-[var(--primary)] text-white border-[2px] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)] active:scale-[0.98]"
+                  : "bg-[var(--border)] text-[var(--text-muted)] border-[2px] border-[var(--border)] cursor-not-allowed"
               }`}
             >
               {submitting ? "Creating..." : "Save Deck"}

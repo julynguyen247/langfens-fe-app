@@ -89,13 +89,13 @@ export function MistakeReview({
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1.5 mb-1.5 flex-wrap">
                     <span
-                      className={`text-[11px] px-2 py-0.5 rounded-full font-bold border-[1px] ${pillForSkill(err.skill)}`}
+                      className={`text-[11px] px-2 py-0.5 rounded-full font-bold border-[2px] ${pillForSkill(err.skill)}`}
                       style={{ fontFamily: "var(--font-heading)" }}
                     >
                       {err.skill || "Reading"}
                     </span>
                     <span
-                      className="text-[11px] px-2 py-0.5 rounded-full font-bold bg-[var(--skill-writing-light)] text-[var(--skill-writing)] border-[1px] border-[var(--skill-writing-border)]"
+                      className="text-[11px] px-2 py-0.5 rounded-full font-bold bg-slate-100 text-slate-700 border-[2px] border-slate-200"
                       style={{ fontFamily: "var(--font-heading)" }}
                     >
                       {formatQuestionType(err.questionType)}

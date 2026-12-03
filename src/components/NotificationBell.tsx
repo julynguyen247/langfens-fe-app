@@ -8,6 +8,7 @@ import {
   markNotificationAsRead,
   markAllNotificationsAsRead,
 } from "@/services/notifications";
+import { getToken } from "@/utils/cookie";
 
 type NotificationItem = {
   id: string;
@@ -26,9 +27,22 @@ export function NotificationBell() {
   const [loading, setLoading] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  // Fetch unread count on mount
+  // Fetch unread count on mount (non-blocking, only when authenticated)
   useEffect(() => {
-    fetchUnreadCount();
+    if (!getToken()) return;
+    let cancelled = false;
+    getUnreadNotificationCount()
+      .then((res) => {
+        if (cancelled) return;
+        const count = (res as any)?.data?.data?.count ?? (res as any)?.data?.count ?? 0;
+        setUnreadCount(count);
+      })
+      .catch(() => {
+        // Non-critical header badge: degrade quietly if notification service is slow/unavailable.
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Close dropdown when clicking outside
@@ -41,16 +55,6 @@ export function NotificationBell() {
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
-
-  async function fetchUnreadCount() {
-    try {
-      const res = await getUnreadNotificationCount();
-      const count = (res as any)?.data?.data?.count ?? (res as any)?.data?.count ?? 0;
-      setUnreadCount(count);
-    } catch (e) {
-      console.error("Failed to fetch unread count:", e);
-    }
-  }
 
   async function fetchNotifications() {
     setLoading(true);
@@ -99,13 +103,13 @@ export function NotificationBell() {
   function getNotificationLabel(type: string) {
     switch (type) {
       case "ACHIEVEMENT":
-        return <span className="w-4 h-4 flex items-center justify-center text-xs font-bold text-yellow-500">A</span>;
+        return <span className="w-4 h-4 flex items-center justify-center text-xs font-bold text-blue-600">A</span>;
       case "STREAK":
-        return <span className="w-4 h-4 flex items-center justify-center text-xs font-bold text-orange-500">S</span>;
+        return <span className="w-4 h-4 flex items-center justify-center text-xs font-bold text-blue-500">S</span>;
       case "GOAL_PROGRESS":
-        return <span className="w-4 h-4 flex items-center justify-center text-xs font-bold text-green-500">G</span>;
+        return <span className="w-4 h-4 flex items-center justify-center text-xs font-bold text-sky-600">G</span>;
       case "STUDY_REMINDER":
-        return <span className="w-4 h-4 flex items-center justify-center text-xs font-bold text-blue-500">R</span>;
+        return <span className="w-4 h-4 flex items-center justify-center text-xs font-bold text-blue-700">R</span>;
       case "INACTIVITY":
         return <span className="w-4 h-4 flex items-center justify-center text-xs font-bold" style={{ color: "var(--destructive)" }}>!</span>;
       default:
@@ -157,9 +161,8 @@ export function NotificationBell() {
             initial={{ opacity: 0, y: -10, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -10, scale: 0.95 }}
-            className="absolute right-0 top-full mt-2 w-80 sm:w-96 rounded-[2rem] border-[3px] overflow-hidden z-50 shadow-[0_4px_0_rgba(0,0,0,0.08)]"
+            className="absolute right-0 top-full mt-2 w-80 sm:w-96 rounded-[2rem] border-[3px] overflow-hidden z-50 bg-white"
             style={{
-              backgroundColor: "var(--background)",
               borderColor: "var(--border)",
             }}
           >

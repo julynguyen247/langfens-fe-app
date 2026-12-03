@@ -51,4 +51,30 @@ describe("one exam answer session", () => {
     await expect(session.submit()).rejects.toThrow("Answers have not loaded yet");
     expect(submitAttempt).not.toHaveBeenCalled();
   });
+  it("preserves exact error message when attempt is already submitted", async () => {
+    detail.mockResolvedValueOnce({ data: { isSuccess: true, data: { status: "SUBMITTED", answers: [] } } });
+    await mount();
+    expect(session.ready).toBe(false);
+    expect(session.error).toBe("This attempt has already been submitted. Open it from history.");
+  });
+  it.each([
+    Object.assign(new Error("conflict"), { response: { status: 409, data: { message: "Attempt is already submitted" } } }),
+    new Error("expired connection"),
+  ])("retains the draft and blocks submit for a non-expiry final-save error: %s", async saveError => {
+    await mount();
+    await React.act(async () => session.changeAnswers({ q1: '{"5":"latest"}' }));
+    saveNow.mockRejectedValueOnce(saveError);
+    await expect(session.submit()).rejects.toBe(saveError);
+    expect(submitAttempt).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem("attempt-answers:attempt")).toContain("latest");
+  });
+  it("proceeds to submit when final save fails specifically with 409 Expired", async () => {
+    await mount();
+    const expiredError = Object.assign(new Error("Attempt is expired"), {
+      response: { status: 409, data: { message: "Expired" } },
+    });
+    saveNow.mockRejectedValueOnce(expiredError);
+    await session.submit();
+    expect(submitAttempt).toHaveBeenCalledWith("attempt");
+  });
 });

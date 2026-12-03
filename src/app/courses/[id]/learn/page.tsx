@@ -153,7 +153,7 @@ export default function CourseLearnPage() {
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] overflow-hidden"
+            className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] overflow-hidden"
           >
             {/* Header: progress + actions */}
             <div className="flex items-center justify-between px-5 py-3 border-b-[2px] border-[var(--border)] bg-[var(--background)]">
@@ -193,7 +193,7 @@ export default function CourseLearnPage() {
                   className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold transition-all ${
                     completed.includes(current.id)
                       ? "bg-green-50 text-green-700 border-[2px] border-green-200 cursor-default"
-                      : "bg-[var(--primary)] text-white border-b-[4px] border-[var(--primary-dark)] hover:-translate-y-0.5 hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px]"
+                      : "bg-[var(--primary)] text-white border-[2px] border-[var(--primary-dark)] active:scale-[0.98]"
                   }`}
                 >
                   {completed.includes(current.id)
@@ -235,7 +235,7 @@ export default function CourseLearnPage() {
 
               {/* Transcript */}
               {current.transcript?.length ? (
-                <div className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] overflow-hidden">
+                <div className="rounded-[2rem] border-[3px] border-[var(--border)] overflow-hidden">
                   <button
                     onClick={() => setShowTranscript((v) => !v)}
                     className="flex w-full items-center justify-between px-5 py-3 text-left font-bold text-sm text-[var(--foreground)] bg-[var(--background)] hover:bg-[var(--primary-light)] transition-colors"
@@ -268,7 +268,7 @@ export default function CourseLearnPage() {
               ) : null}
 
               {/* Notes (saved per lesson) */}
-              <div className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-5">
+              <div className="rounded-[2rem] border-[3px] border-[var(--border)] p-5">
                 <div className="flex items-center justify-between">
                   <h3
                     className="font-bold text-[var(--foreground)] text-sm"
@@ -294,7 +294,7 @@ export default function CourseLearnPage() {
 
               {/* Resources */}
               {current.resources?.length ? (
-                <div className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-5">
+                <div className="rounded-[2rem] border-[3px] border-[var(--border)] p-5">
                   <h3
                     className="font-bold text-[var(--foreground)] text-sm"
                     style={{ fontFamily: "var(--font-heading)" }}
@@ -309,7 +309,7 @@ export default function CourseLearnPage() {
                           className="inline-flex items-center gap-2 rounded-full border-[2px] border-[var(--border)] px-4 py-2 font-bold text-[var(--text-body)] hover:border-[var(--primary)] hover:text-[var(--primary)] hover:bg-[var(--primary-light)] transition-all"
                         >
                           <span>{r.label}</span>
-                          <span className="text-xs text-[var(--text-muted)] bg-[var(--background)] px-2 py-0.5 rounded-full border border-[var(--border)]">
+                          <span className="text-xs text-[var(--text-muted)] bg-[var(--background)] px-2 py-0.5 rounded-full border-[2px] border-[var(--border)]">
                             {r.type === "file" ? "File" : "Link"}
                           </span>
                         </a>
@@ -324,14 +324,14 @@ export default function CourseLearnPage() {
                 <button
                   onClick={goPrev}
                   disabled={currentIdx === 0}
-                  className="px-6 py-3 rounded-full font-bold text-sm text-[var(--text-body)] bg-white border-[2px] border-[var(--border)] hover:border-[var(--primary)] hover:text-[var(--primary)] hover:-translate-y-0.5 disabled:opacity-40 disabled:hover:translate-y-0 disabled:hover:border-[var(--border)] disabled:hover:text-[var(--text-body)] transition-all"
+                  className="px-6 py-3 rounded-full font-bold text-sm text-[var(--text-body)] bg-white border-[2px] border-[var(--border)] hover:border-[var(--primary)] hover:text-[var(--primary)] active:scale-[0.98] disabled:opacity-40 disabled:hover:border-[var(--border)] disabled:hover:text-[var(--text-body)] transition-all"
                 >
                   Previous Lesson
                 </button>
                 <button
                   onClick={goNext}
                   disabled={currentIdx === LESSONS.length - 1}
-                  className="px-6 py-3 rounded-full bg-[var(--primary)] border-b-[4px] border-[var(--primary-dark)] text-white font-bold text-sm hover:-translate-y-0.5 hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px] disabled:opacity-40 disabled:hover:translate-y-0 transition-all"
+                  className="px-6 py-3 rounded-full bg-[var(--primary)] border-[2px] border-[var(--primary-dark)] text-white font-bold text-sm active:scale-[0.98] disabled:opacity-40 transition-all"
                 >
                   Next Lesson
                 </button>
@@ -346,7 +346,7 @@ export default function CourseLearnPage() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.1 }}
-            className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] overflow-hidden sticky top-12"
+            className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] overflow-hidden sticky top-12"
           >
             <button
               onClick={() => setShowList((v) => !v)}

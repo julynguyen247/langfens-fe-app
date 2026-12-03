@@ -1,14 +1,38 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { getAttemptDetail } from "@/services/attempts";
 import { useAttemptStore } from "@/stores/useAttemptStore";
 
-import { ReadingScreen } from "./screens/ReadingScreen";
-import { ListeningScreen } from "./screens/ListeningScreen";
-import { SpeakingScreen } from "./screens/SpeakingScreen";
-import { WritingScreen } from "./screens/WritingScreen";
+function ScreenLoading() {
+  return (
+    <div className="min-h-screen bg-[var(--background)] flex flex-col items-center justify-center gap-4">
+      <div className="h-10 w-10 animate-spin rounded-full border-[4px] border-[var(--border)] border-t-[var(--primary)]" />
+      <p className="text-sm text-[var(--text-muted)] font-bold" style={{ fontFamily: "var(--font-heading)" }}>
+        Loading test...
+      </p>
+    </div>
+  );
+}
+
+const ReadingScreen = dynamic(
+  () => import("./screens/ReadingScreen").then((m) => m.ReadingScreen),
+  { ssr: false, loading: () => <ScreenLoading /> }
+);
+const ListeningScreen = dynamic(
+  () => import("./screens/ListeningScreen").then((m) => m.ListeningScreen),
+  { ssr: false, loading: () => <ScreenLoading /> }
+);
+const SpeakingScreen = dynamic(
+  () => import("./screens/SpeakingScreen").then((m) => m.SpeakingScreen),
+  { ssr: false, loading: () => <ScreenLoading /> }
+);
+const WritingScreen = dynamic(
+  () => import("./screens/WritingScreen").then((m) => m.WritingScreen),
+  { ssr: false, loading: () => <ScreenLoading /> }
+);
 
 type Skill = "reading" | "listening" | "writing" | "speaking";
 
@@ -34,22 +58,13 @@ export default function DoTestAttemptPage() {
 
   if (error) return <p role="alert" className="p-6">{error}</p>;
   if (!attempt) {
-    return (
-      <div className="min-h-screen bg-[var(--background)] flex flex-col items-center justify-center gap-4">
-        <div className="h-10 w-10 animate-spin rounded-full border-[4px] border-[var(--border)] border-t-[var(--primary)]" />
-        <p className="text-sm text-[var(--text-muted)] font-bold" style={{ fontFamily: "var(--font-heading)" }}>
-          Loading test...
-        </p>
-      </div>
-    );
+    return <ScreenLoading />;
   }
 
   if (skill === "reading") return <ReadingScreen key={attemptId} attemptId={attemptId} />;
   if (skill === "listening") return <ListeningScreen key={attemptId} attemptId={attemptId} />;
-  if (skill === "speaking") return <SpeakingScreen attemptId={attemptId} />;
+  if (skill === "speaking") return <SpeakingScreen key={attemptId} attemptId={attemptId} />;
   if (skill === "writing") return <WritingScreen attemptId={attemptId} />;
 
   return <div className="p-6 text-[var(--text-muted)]">Unknown skill: {String(skill)}</div>;
 }
-
-export { ReadingScreen } from "./screens/ReadingScreen";

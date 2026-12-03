@@ -18,39 +18,50 @@ export default function ExploreDecksPage() {
   const status = "PUBLISHED";
 
   useEffect(() => {
-    const fetchDecks = async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const [pubRes, subRes] = await Promise.all([
-          getPublicHandler({ status, category: category || undefined }),
-          user?.id ? getUserSubscriptions(user.id) : Promise.resolve({ data: [] }),
-        ]);
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
 
+    const subsPromise = user?.id
+      ? getUserSubscriptions(user.id).catch(() => ({ data: [] }))
+      : Promise.resolve({ data: [] });
+
+    getPublicHandler({ status, category: category || undefined })
+      .then((pubRes) => {
+        if (cancelled) return;
         const rawDecks = Array.isArray(pubRes.data)
           ? pubRes.data
           : pubRes.data?.data ?? [];
-        const subsPayload = Array.isArray(subRes.data)
-          ? subRes.data
-          : subRes.data?.data ?? [];
-        const subscribedIds: Record<string, true> = {};
-        for (const s of (subsPayload as Array<{ deckId?: string; id?: string }>)) {
-          const key = String(s.deckId ?? s.id ?? "");
-          if (key) subscribedIds[key] = true;
-        }
+        setDecks(rawDecks as PublicDeck[]);
+        setLoading(false);
 
-        const visible = (rawDecks as PublicDeck[]).filter(
-          (d) => !subscribedIds[String(d.id)]
-        );
-        setDecks(visible);
-      } catch (e: unknown) {
+        return subsPromise.then((subRes) => {
+          if (cancelled) return;
+          const subsPayload = Array.isArray(subRes.data)
+            ? subRes.data
+            : subRes.data?.data ?? [];
+          const subscribedIds: Record<string, true> = {};
+          for (const s of subsPayload as Array<{ deckId?: string; id?: string }>) {
+            const key = String(s.deckId ?? s.id ?? "");
+            if (key) subscribedIds[key] = true;
+          }
+          if (Object.keys(subscribedIds).length > 0) {
+            setDecks((prev) =>
+              prev.filter((d) => !subscribedIds[String(d.id)])
+            );
+          }
+        });
+      })
+      .catch((e: unknown) => {
+        if (cancelled) return;
         const errMessage = e instanceof Error ? e.message : "Failed to load decks.";
         setError(errMessage);
-      } finally {
         setLoading(false);
-      }
+      });
+
+    return () => {
+      cancelled = true;
     };
-    fetchDecks();
   }, [status, category, user?.id]);
 
   const filteredDecks = decks.filter((d) =>
@@ -64,7 +75,7 @@ export default function ExploreDecksPage() {
         <div className="mb-8 flex flex-col sm:flex-row sm:items-center gap-4">
           <button
             onClick={() => router.back()}
-            className="inline-flex items-center self-start px-5 py-2.5 rounded-full bg-white text-[var(--foreground)] font-bold border-[3px] border-[var(--border)] hover:-translate-y-0.5 hover:border-[var(--primary)] active:translate-y-[2px] transition-all"
+            className="inline-flex items-center self-start px-5 py-2.5 rounded-full bg-white text-[var(--foreground)] font-bold border-[2px] border-[var(--border)] hover:border-[var(--primary)] active:scale-[0.98] transition-all"
           >
             Back
           </button>
@@ -84,14 +95,14 @@ export default function ExploreDecksPage() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search decks..."
-              className="w-full rounded-xl border-[3px] border-b-[5px] border-[var(--border)] bg-white py-2.5 px-4 text-[var(--foreground)] font-medium outline-none transition-colors focus:border-[var(--primary)]"
+              className="w-full rounded-xl border-[2px] border-[var(--border)] bg-white py-2.5 px-4 text-[var(--foreground)] font-medium outline-none transition-colors focus:border-[var(--primary)]"
             />
           </div>
 
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="rounded-xl border-[3px] border-b-[5px] border-[var(--border)] bg-white px-4 py-2.5 text-[var(--foreground)] font-medium outline-none transition-colors focus:border-[var(--primary)]"
+            className="rounded-xl border-[2px] border-[var(--border)] bg-white px-4 py-2.5 text-[var(--foreground)] font-medium outline-none transition-colors focus:border-[var(--primary)]"
           >
             <option value="">All categories</option>
             <option value="study">Study</option>
@@ -106,7 +117,7 @@ export default function ExploreDecksPage() {
             {Array.from({ length: 6 }).map((_, i) => (
               <div
                 key={i}
-                className="animate-pulse bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-6 shadow-[0_4px_0_rgba(0,0,0,0.08)]"
+                className="animate-pulse bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-6"
               >
                 <div className="h-5 bg-[var(--border)] rounded-full w-3/4 mb-3" />
                 <div className="h-4 bg-[var(--background)] rounded-full w-full mb-2" />
@@ -120,11 +131,11 @@ export default function ExploreDecksPage() {
             ))}
           </div>
         ) : error ? (
-          <div className="bg-white border-[3px] border-[var(--destructive)]/30 rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-8 text-center">
+          <div className="bg-white border-[3px] border-[var(--destructive)]/30 rounded-[2rem] p-8 text-center">
             <p className="text-[var(--destructive)] font-bold">{error}</p>
           </div>
         ) : filteredDecks.length === 0 ? (
-          <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-8 text-center">
+          <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-8 text-center">
             <p className="text-[var(--text-muted)] font-bold">
               No matching decks found (or all are already subscribed).
             </p>

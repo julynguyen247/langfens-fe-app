@@ -33,7 +33,7 @@ export function LeaderboardWidget({
   }
 
   return (
-    <div className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white p-5">
+    <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-5">
       {/* Header */}
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-lg font-semibold text-[var(--foreground)]">
@@ -89,7 +89,7 @@ function LeaderboardRow({
       className={`flex items-center gap-3 p-2 rounded-lg transition-colors ${
         isHighlighted
           ? "bg-[var(--primary-light)] border border-[var(--primary)]"
-          : "hover:bg-gray-50"
+          : "hover:bg-slate-50"
       }`}
     >
       {/* Medal */}
@@ -122,21 +122,21 @@ function LeaderboardRow({
 function Medal({ rank }: { rank: number }) {
   if (rank === 1) {
     return (
-      <div className="w-5 h-5 rounded-full bg-amber-400 flex items-center justify-center text-[10px] font-bold text-white shadow-sm">
+      <div className="w-5 h-5 rounded-full bg-blue-600 flex items-center justify-center text-[10px] font-bold text-white">
         1
       </div>
     );
   }
   if (rank === 2) {
     return (
-      <div className="w-5 h-5 rounded-full bg-gray-400 flex items-center justify-center text-[10px] font-bold text-white shadow-sm">
+      <div className="w-5 h-5 rounded-full bg-slate-500 flex items-center justify-center text-[10px] font-bold text-white">
         2
       </div>
     );
   }
   if (rank === 3) {
     return (
-      <div className="w-5 h-5 rounded-full bg-orange-600 flex items-center justify-center text-[10px] font-bold text-white shadow-sm">
+      <div className="w-5 h-5 rounded-full bg-sky-500 flex items-center justify-center text-[10px] font-bold text-white">
         3
       </div>
     );

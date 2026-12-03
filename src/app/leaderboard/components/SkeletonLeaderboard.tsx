@@ -15,7 +15,7 @@ export function SkeletonLeaderboard() {
         <div className="w-24 h-52 bg-[var(--border)] rounded-t-xl" />
         <div className="w-24 h-32 bg-[var(--border)] rounded-t-xl" />
       </div>
-      <div className="bg-[var(--border)] rounded-[1.5rem] h-96" />
+      <div className="bg-[var(--border)] rounded-[2rem] h-96" />
     </div>
   );
 }

@@ -61,11 +61,10 @@ export function SkillProgressCard({
       transition={{ duration: 0.4, ease: 'easeOut' }}
       whileHover={{ y: -4, transition: { duration: 0.15 } }}
       whileTap={{ scale: 0.97 }}
-      className="relative flex flex-col items-center gap-3 p-6 rounded-[2rem] border-[3px] text-center transition-shadow cursor-pointer"
+      className="relative flex flex-col items-center gap-3 p-6 rounded-[2rem] border-[3px] text-center transition-all cursor-pointer"
       style={{
         background: config.lightBg,
         borderColor: config.border,
-        boxShadow: `0 4px 0 ${config.border}`,
       }}
     >
       {/* Progress Ring */}

@@ -28,12 +28,12 @@ const references = [
 
 function Chip({ label }: { label: string }) {
   const color: Record<string, string> = {
-    grammar: "bg-amber-100 text-amber-800",
-    vocabulary: "bg-emerald-100 text-emerald-800",
-    coherence: "bg-sky-100 text-sky-800",
-    structure: "bg-violet-100 text-violet-800",
+    grammar: "bg-blue-50 text-blue-700 border-[2px] border-blue-200",
+    vocabulary: "bg-blue-100 text-blue-800 border-[2px] border-blue-300",
+    coherence: "bg-sky-50 text-sky-700 border-[2px] border-sky-200",
+    structure: "bg-slate-100 text-slate-700 border-[2px] border-slate-200",
   };
-  return <span className={`rounded-full px-3 py-1 text-xs font-semibold uppercase ${color[label] ?? "bg-slate-100 text-slate-700"}`}>{label}</span>;
+  return <span className={`rounded-full px-3 py-1 text-xs font-semibold uppercase ${color[label] ?? "bg-slate-100 text-slate-700 border-[2px] border-slate-200"}`}>{label}</span>;
 }
 
 export default function WritingComparativePage() {
@@ -42,7 +42,7 @@ export default function WritingComparativePage() {
       <h1 className="font-serif text-3xl font-black text-slate-900">Writing Comparative Results</h1>
       <p className="mt-2 max-w-3xl text-slate-600">Mockup with placeholder data for side-by-side comparison, sentence-level upgrades, and reference essays.</p>
 
-      <section className="mt-6 grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 sm:grid-cols-3">
+      <section className="mt-6 grid gap-4 rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-5 sm:grid-cols-3">
         <Metric label="Estimated Band" value="6.0 -> 7.0" />
         <Metric label="Priority Focus" value="Grammar Precision" />
         <Metric label="Reference Matches" value="2 Similar Essays" />
@@ -59,10 +59,10 @@ export default function WritingComparativePage() {
         />
       </section>
 
-      <section className="mt-8 space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
+      <section className="mt-8 space-y-4 rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6">
         <h2 className="font-serif text-2xl font-bold text-slate-900">Sentence-Level Comparison</h2>
         {sentenceComparisons.map((item) => (
-          <article key={item.original} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <article key={item.original} className="rounded-2xl border-[2px] border-[var(--border)] bg-slate-50 p-4">
             <div className="mb-3 flex items-center justify-between">
               <Chip label={item.category} />
             </div>
@@ -75,11 +75,11 @@ export default function WritingComparativePage() {
         ))}
       </section>
 
-      <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-6">
+      <section className="mt-8 rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6">
         <h2 className="font-serif text-2xl font-bold text-slate-900">Reference Essays</h2>
         <div className="mt-4 space-y-3">
           {references.map((ref) => (
-            <article key={ref.snippet} className="rounded-xl border border-slate-200 p-4">
+            <article key={ref.snippet} className="rounded-2xl border-[2px] border-[var(--border)] bg-slate-50/50 p-4">
               <p className="text-sm font-semibold text-slate-700">Band {ref.band} · Similarity {(ref.score * 100).toFixed(0)}%</p>
               <p className="mt-2 text-sm text-slate-600">{ref.snippet}</p>
             </article>
@@ -92,7 +92,7 @@ export default function WritingComparativePage() {
 
 function Metric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+    <div className="rounded-2xl border-[2px] border-[var(--border)] bg-slate-50 p-4">
       <p className="text-xs uppercase tracking-wide text-slate-500">{label}</p>
       <p className="mt-2 text-lg font-bold text-slate-900">{value}</p>
     </div>
@@ -101,7 +101,7 @@ function Metric({ label, value }: { label: string; value: string }) {
 
 function EssayPanel({ title, text }: { title: string; text: string }) {
   return (
-    <article className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <article className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6">
       <h2 className="font-serif text-2xl font-bold text-slate-900">{title}</h2>
       <p className="mt-4 text-[15px] leading-7 text-slate-700">{text}</p>
     </article>

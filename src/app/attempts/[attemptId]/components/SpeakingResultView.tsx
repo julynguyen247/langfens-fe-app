@@ -1,6 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { PronunciationAnalysisPanel } from "@/components/result/PronunciationAnalysisPanel";
 import { motion } from "framer-motion";
 import { ScoreCounter } from "@/components/ui/ScoreCounter";
 import { SkillProgressBar } from "@/components/ui/SkillProgressBar";
@@ -22,6 +23,8 @@ export function SpeakingResultView({
   headerTitle,
 }: Props) {
   const router = useRouter();
+  // shortcut: the exam-to-analysis link lives in this URL; persist it when grading/history contracts are versioned.
+  const pronunciationId = useSearchParams().get("pronunciationId");
 
   const speakingBandBreakdowns = [
     speakingDetail?.fluencyAndCoherence && {
@@ -30,7 +33,7 @@ export function SpeakingResultView({
       score: speakingDetail.fluencyAndCoherence.band,
     },
     speakingDetail?.pronunciation && {
-      skill: "Pronunciation",
+      skill: "Transcript proxy",
       colorKey: "LISTENING",
       score: speakingDetail.pronunciation.band,
     },
@@ -102,6 +105,13 @@ export function SpeakingResultView({
           )}
         </motion.div>
 
+        <section aria-label="Audio pronunciation analysis" className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6 space-y-2">
+          <h2 className="text-xl font-semibold">Pronunciation on your recording</h2>
+          <p className="text-sm text-[var(--text-muted)]">The band and legacy pronunciation proxy come from the transcript, not a sound-by-sound audio diagnosis. Audio-backed findings are shown below and do not change that band.</p>
+          {!pronunciationId && <p className="text-sm">No audio analysis is linked to this older result.</p>}
+        </section>
+        {pronunciationId && <PronunciationAnalysisPanel key={pronunciationId} analysisId={pronunciationId} />}
+
         {/* Band Breakdown Bars */}
         <div className="max-w-md mx-auto space-y-3">
           {speakingBandBreakdowns.map((b, idx) => (
@@ -130,7 +140,7 @@ export function SpeakingResultView({
           {speakingBandBreakdowns.map((b, idx) => (
             <motion.div
               key={`card-${b.skill}`}
-              className="p-4 rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white text-center hover:-translate-y-[3px] hover:border-[var(--primary)] hover:shadow-[0_6px_0_rgba(0,0,0,0.08)] transition-all duration-150"
+              className="p-4 rounded-[2rem] border-[3px] border-[var(--border)] bg-white text-center hover:-translate-y-[3px] hover:border-[var(--primary)] transition-all duration-150"
               initial={{ opacity: 0, y: 15 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{
@@ -155,7 +165,7 @@ export function SpeakingResultView({
         {/* Transcript */}
         {(speakingDetail?.transcriptNormalized ?? speakingDetail?.transcriptRaw) && (
           <motion.div
-            className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white overflow-hidden"
+            className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white overflow-hidden"
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, delay: 0.8, ease: "easeOut" }}
@@ -214,7 +224,7 @@ export function SpeakingResultView({
           )}
           {speakingDetail?.pronunciation && (
             <CriterionCard
-              title="Pronunciation"
+              title="Pronunciation proxy (transcript only)"
               criterion={speakingDetail.pronunciation}
             />
           )}
@@ -224,7 +234,7 @@ export function SpeakingResultView({
         {speakingDetail?.suggestions &&
           speakingDetail.suggestions.length > 0 && (
             <motion.div
-              className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white overflow-hidden"
+              className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white overflow-hidden"
               initial={{ opacity: 0, y: 15 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.4, delay: 1.0, ease: "easeOut" }}
@@ -258,7 +268,7 @@ export function SpeakingResultView({
         {/* Model Answer */}
         {speakingDetail?.improvedAnswer && (
           <motion.div
-            className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white overflow-hidden"
+            className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white overflow-hidden"
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, delay: 1.1, ease: "easeOut" }}
@@ -282,7 +292,7 @@ export function SpeakingResultView({
         <div className="flex justify-center gap-4 pb-10">
           <button
             onClick={() => router.push("/home")}
-            className="px-8 py-3 rounded-full bg-[var(--primary)] text-white font-bold border-b-[4px] border-[var(--primary-dark)] hover:-translate-y-0.5 hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px] transition-all duration-150"
+            className="px-8 py-3 rounded-full bg-[var(--primary)] text-white font-bold border-[2px] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)] hover:-translate-y-0.5 transition-all duration-150"
             style={{ fontFamily: "var(--font-heading)" }}
           >
             Back to Home

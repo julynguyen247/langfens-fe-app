@@ -109,7 +109,7 @@ export default function CourseDetailPage() {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.05 }}
-          className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-8 sm:p-10 mb-8"
+          className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] p-8 sm:p-10 mb-8"
         >
           <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6">
             <div className="flex-1">
@@ -139,7 +139,7 @@ export default function CourseDetailPage() {
             <div className="flex-shrink-0">
               <button
                 onClick={() => router.push(`/courses/${slug}/learn`)}
-                className="rounded-full bg-[var(--primary)] border-b-[4px] border-[var(--primary-dark)] text-white font-bold px-8 py-4 text-lg hover:-translate-y-0.5 hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px] transition-all"
+                className="rounded-full bg-[var(--primary)] border-[2px] border-[var(--primary-dark)] text-white font-bold px-8 py-4 text-lg active:scale-[0.98] transition-all"
               >
                 Start Course
               </button>
@@ -154,7 +154,7 @@ export default function CourseDetailPage() {
           transition={{ delay: 0.1 }}
           className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8"
         >
-          <div className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-6 text-center">
+          <div className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] p-6 text-center">
             <span
               className="text-3xl font-extrabold text-[var(--foreground)] block mb-1"
               style={{ fontFamily: "var(--font-mono)" }}
@@ -163,7 +163,7 @@ export default function CourseDetailPage() {
             </span>
             <span className="text-sm font-bold text-[var(--text-muted)]">Lessons</span>
           </div>
-          <div className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-6 text-center">
+          <div className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] p-6 text-center">
             <span
               className="text-3xl font-extrabold text-[var(--foreground)] block mb-1"
               style={{ fontFamily: "var(--font-mono)" }}
@@ -172,7 +172,7 @@ export default function CourseDetailPage() {
             </span>
             <span className="text-sm font-bold text-[var(--text-muted)]">Minutes estimated</span>
           </div>
-          <div className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-6 text-center">
+          <div className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] p-6 text-center">
             <span
               className="text-3xl font-extrabold text-[var(--foreground)] block mb-1"
               style={{ fontFamily: "var(--font-mono)" }}
@@ -203,7 +203,7 @@ export default function CourseDetailPage() {
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.15 + idx * 0.03 }}
-                className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-5 flex items-center gap-4 hover:-translate-y-[2px] hover:border-[var(--primary)] hover:shadow-[0_6px_0_rgba(0,0,0,0.08)] transition-all"
+                className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] p-5 flex items-center gap-4 hover:border-[var(--primary)] transition-all"
               >
                 {/* Number circle */}
                 <span className="flex-shrink-0 w-10 h-10 rounded-full bg-[var(--primary-light)] border-[2px] border-[var(--border)] flex items-center justify-center text-sm font-bold text-[var(--primary)]"
@@ -226,7 +226,7 @@ export default function CourseDetailPage() {
                       </span>
                     )}
                     {lesson.quizExamId && (
-                      <span className="text-xs font-bold text-[var(--skill-writing)] bg-[var(--skill-writing-light)] px-2 py-0.5 rounded-full border border-[var(--skill-writing-border)]">
+                      <span className="text-xs font-bold text-[var(--skill-writing)] bg-[var(--skill-writing-light)] px-2 py-0.5 rounded-full border-[2px] border-[var(--skill-writing-border)]">
                         Quiz
                       </span>
                     )}
@@ -247,7 +247,7 @@ export default function CourseDetailPage() {
           >
             <button
               onClick={() => router.push(`/courses/${slug}/learn`)}
-              className="rounded-full bg-[var(--primary)] border-b-[4px] border-[var(--primary-dark)] text-white font-bold px-10 py-4 text-lg hover:-translate-y-0.5 hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px] transition-all"
+              className="rounded-full bg-[var(--primary)] border-[2px] border-[var(--primary-dark)] text-white font-bold px-10 py-4 text-lg active:scale-[0.98] transition-all"
             >
               Start Course
             </button>

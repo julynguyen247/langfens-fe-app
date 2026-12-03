@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Group, Panel } from "react-resizable-panels";
 import PassageView from "@/features/exam/components/PassageView";
 import QuestionPanel from "@/features/exam/components/QuestionPanel";
 import { normalizeExamPaper, sectionQuestions } from "@/features/exam/contract";
@@ -37,25 +36,36 @@ export function ReadingScreen({ attemptId }: { attemptId: string }) {
   }, [attemptId, session.ready, session.error, doSubmit, setSubmitHandler]);
 
   if (session.error) return <p role="alert" className="p-6 text-red-600">{session.error}</p>;
-  if (!paper || !activeSection || !session.ready) return <p role="status" className="p-6">Loading test and saved answers...</p>;
-  const title = activeSection.title || paper.title;
-  const passageContent = <div className="h-full overflow-hidden bg-white"><PassageView passage={{ title, content: activeSection.passageMd ?? "" }} imageUrl={paper.imageUrl ?? undefined} attemptId={attemptId} sectionId={activeSection.id} /></div>;
-  const questionsContent = (
-    <div className="h-full flex flex-col overflow-hidden bg-[var(--background)]">
-      <div className="hidden lg:flex items-center justify-between bg-white border-b-2 border-[var(--border)] px-6 py-4"><h2 className="font-bold">Questions</h2><span className="text-sm">{panelQuestions.length} questions</span></div>
-      <div className="flex-1 min-h-0 overflow-auto p-4 lg:p-6">
-        <QuestionPanel attemptId={attemptId} skill="reading" questions={panelQuestions} questionGroups={activeSection.questionGroups} answers={session.answers} onAnswersChange={session.changeAnswers} />
-      </div>
-    </div>
-  );
+  if (!paper || !activeSection || !session.ready) return <p role="status" className="p-6 text-[var(--text-muted)]">Loading test and saved answers...</p>;
+  const passage = activeSection.passageMd?.trim();
+  const isGrammar = paper.category === "GRAMMAR";
+  const hasPassage = Boolean(passage || (!isGrammar && paper.imageUrl));
+  const questionCount = panelQuestions.length;
+
   return (
     <div className="h-full flex flex-col overflow-hidden">
-      <div className="lg:hidden flex border-b-2 border-[var(--border)] bg-white">
-        {(["passage", "questions"] as const).map(tab => <button key={tab} type="button" onClick={() => setMobileTab(tab)} aria-pressed={mobileTab === tab} className={`flex-1 px-4 py-3 font-bold ${mobileTab === tab ? "text-[var(--primary)]" : "text-[var(--text-muted)]"}`}>{tab === "passage" ? "Passage" : `Questions (${panelQuestions.length})`}</button>)}
-      </div>
-      <div className="lg:hidden flex-1 min-h-0 overflow-hidden">{mobileTab === "passage" ? passageContent : questionsContent}</div>
-      <div className="hidden lg:flex flex-1 min-h-0 overflow-hidden">
-        <Group orientation="horizontal"><Panel defaultSize={55} minSize={35}><div className="h-full border-r-2 border-[var(--border)]">{passageContent}</div></Panel><Panel defaultSize={45} minSize={30}>{questionsContent}</Panel></Group>
+      {hasPassage && (
+        <div className="lg:hidden flex shrink-0 border-b-[2px] border-[var(--border)] bg-white">
+          {(["passage", "questions"] as const).map(tab => <button key={tab} type="button" onClick={() => setMobileTab(tab)} aria-pressed={mobileTab === tab} className={`flex-1 px-4 py-3 font-bold ${mobileTab === tab ? "text-[var(--primary)] border-b-[2px] border-[var(--primary)] bg-[var(--primary-light)]" : "text-[var(--text-muted)]"}`}>{tab === "passage" ? "Passage" : `Questions (${questionCount})`}</button>)}
+        </div>
+      )}
+      <div className={`grid flex-1 min-h-0 grid-rows-[minmax(0,1fr)] overflow-hidden ${hasPassage ? "lg:grid-cols-[minmax(0,11fr)_minmax(0,9fr)]" : ""}`}>
+        {hasPassage && (
+          <div className={`min-h-0 overflow-hidden bg-white lg:block lg:border-r-[2px] lg:border-[var(--border)] ${mobileTab === "passage" ? "" : "hidden"}`}>
+            <PassageView passage={{ title: activeSection.title || paper.title, content: passage ?? "" }} imageUrl={paper.imageUrl ?? undefined} attemptId={attemptId} sectionId={activeSection.id} />
+          </div>
+        )}
+        <div className={`min-h-0 flex-col overflow-hidden bg-[var(--background)] lg:flex ${!hasPassage || mobileTab === "questions" ? "flex" : "hidden"}`}>
+          <div className={`items-center justify-between bg-white border-b-[2px] border-[var(--border)] text-[var(--foreground)] px-6 py-4 ${hasPassage ? "hidden lg:flex" : "flex"}`}>
+            <h2 className="font-bold">{isGrammar ? "Grammar questions" : "Questions"}</h2>
+            <span className="text-sm text-[var(--text-muted)]">{questionCount} questions</span>
+          </div>
+          <div className="flex-1 min-h-0 overflow-auto p-4 lg:p-6">
+            <div className={hasPassage ? undefined : "mx-auto max-w-3xl"}>
+              <QuestionPanel attemptId={attemptId} skill="reading" questions={panelQuestions} questionGroups={activeSection.questionGroups} sectionInstructions={activeSection.instructionsMd} answers={session.answers} onAnswersChange={session.changeAnswers} />
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );

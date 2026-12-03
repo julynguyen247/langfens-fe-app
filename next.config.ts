@@ -24,11 +24,14 @@ const nextConfig: NextConfig = {
   experimental: {
     // Optimize package imports for faster builds
     optimizePackageImports: [
-      "react-icons",
-      "lucide-react",
       "framer-motion",
+      "@base-ui/react",
       "three",
       "@react-three/drei",
+      "@react-three/fiber",
+      "gsap",
+      "react-resizable-panels",
+      "lottie-react",
     ],
   },
   

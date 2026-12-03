@@ -85,8 +85,8 @@ export default function DeckCardsModal({
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-2xl rounded-[2rem] border-[3px] border-[var(--border)] bg-white shadow-lg">
-        <div className="flex items-center justify-between border-b-[3px] border-[var(--border)] px-5 py-3 gap-2">
+      <div className="w-full max-w-2xl rounded-[2rem] border-[3px] border-[var(--border)] bg-white">
+        <div className="flex items-center justify-between border-b-[2px] border-[var(--border)] px-5 py-3 gap-2">
           <h3
             className="text-base font-bold flex-1 text-[var(--foreground)]"
             style={{ fontFamily: "var(--font-heading)" }}
@@ -107,14 +107,14 @@ export default function DeckCardsModal({
                 hintMd: "",
               })
             }
-            className="rounded-full border-b-[4px] border-[var(--primary-dark)] bg-[var(--primary)] px-3 py-1.5 text-sm font-bold text-white hover:-translate-y-0.5 hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px] transition-all"
+            className="rounded-full border-[2px] border-[var(--primary-dark)] bg-[var(--primary)] px-3 py-1.5 text-sm font-bold text-white hover:bg-[var(--primary-hover)] active:scale-[0.98] transition-all"
           >
             + Add card
           </button>
 
           <button
             onClick={editingCard ? () => setEditingCard(null) : onClose}
-            className="rounded-full px-3 py-1.5 text-[var(--text-muted)] font-bold border-[3px] border-[var(--border)] hover:bg-[var(--background)] hover:border-[var(--primary)] transition-all"
+            className="rounded-full px-3 py-1.5 text-[var(--text-muted)] font-bold border-[2px] border-[var(--border)] bg-white hover:bg-[var(--background)] hover:border-[var(--primary)] active:scale-[0.98] transition-all"
           >
             Close
           </button>
@@ -147,7 +147,7 @@ export default function DeckCardsModal({
               return (
                 <div
                   key={c.id}
-                  className="rounded-[2rem] border-[3px] border-[var(--border)] p-4 flex items-start justify-between gap-3 shadow-[0_4px_0_rgba(0,0,0,0.08)]"
+                  className="rounded-[2rem] border-[3px] border-[var(--border)] p-4 flex items-start justify-between gap-3"
                 >
                   <div className="min-w-0">
                     <div
@@ -167,7 +167,7 @@ export default function DeckCardsModal({
                   <div className="flex shrink-0 items-center gap-2">
                     <button
                       onClick={() => setEditingCard(c)}
-                      className="rounded-full border-[3px] border-[var(--border)] border-b-[5px] px-3 py-1.5 text-sm font-bold text-[var(--primary)] hover:border-[var(--primary)] hover:bg-[var(--primary-light)] hover:-translate-y-0.5 active:translate-y-[2px] active:border-b-[3px] transition-all"
+                      className="rounded-full border-[2px] border-[var(--border)] bg-white px-3 py-1.5 text-sm font-bold text-[var(--primary)] hover:border-[var(--primary)] hover:bg-[var(--primary-light)] active:scale-[0.98] transition-all"
                     >
                       Edit
                     </button>
@@ -175,7 +175,7 @@ export default function DeckCardsModal({
                     <button
                       onClick={() => setConfirmDeleteId(c.id)}
                       disabled={deletingId === c.id}
-                      className="rounded-full border-[3px] border-[var(--destructive)]/30 border-b-[5px] px-3 py-1.5 text-sm font-bold text-[var(--destructive)] hover:bg-red-50 hover:-translate-y-0.5 active:translate-y-[2px] active:border-b-[3px] transition-all disabled:opacity-60"
+                      className="rounded-full border-[2px] border-red-200 bg-white px-3 py-1.5 text-sm font-bold text-[var(--destructive)] hover:bg-red-50 active:scale-[0.98] transition-all disabled:opacity-60"
                     >
                       {deletingId === c.id ? "Deleting..." : "Delete"}
                     </button>
@@ -189,7 +189,7 @@ export default function DeckCardsModal({
 
       {confirmDeleteId && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4">
-          <div className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] shadow-lg p-6 w-full max-w-sm space-y-4">
+          <div className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] p-6 w-full max-w-sm space-y-4">
             <h2
               className="text-lg font-bold text-[var(--foreground)]"
               style={{ fontFamily: "var(--font-heading)" }}
@@ -203,7 +203,7 @@ export default function DeckCardsModal({
             <div className="flex justify-end gap-3 pt-2">
               <button
                 onClick={() => setConfirmDeleteId(null)}
-                className="px-4 py-2 rounded-full border-[3px] border-[var(--border)] border-b-[5px] font-bold text-[var(--foreground)] hover:bg-[var(--background)] hover:-translate-y-0.5 active:translate-y-[2px] active:border-b-[3px] transition-all"
+                className="px-4 py-2 rounded-full border-[2px] border-[var(--border)] bg-white font-bold text-[var(--foreground)] hover:bg-[var(--background)] hover:border-[var(--primary)] active:scale-[0.98] transition-all"
               >
                 Cancel
               </button>
@@ -213,7 +213,7 @@ export default function DeckCardsModal({
                   await handleDelete(confirmDeleteId);
                   setConfirmDeleteId(null);
                 }}
-                className="px-4 py-2 rounded-full border-b-[4px] border-red-700 bg-[var(--destructive)] text-white font-bold hover:-translate-y-0.5 hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px] transition-all"
+                className="px-4 py-2 rounded-full border-[2px] border-red-700 bg-[var(--destructive)] text-white font-bold hover:bg-red-600 active:scale-[0.98] transition-all"
               >
                 Delete
               </button>

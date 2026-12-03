@@ -200,9 +200,8 @@ export default function VocabularyExtractor({ passageText, onAddWords }: Vocabul
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -20, scale: 0.95 }}
               transition={{ type: "spring", damping: 25, stiffness: 300 }}
-              className="fixed top-20 right-8 z-50 w-[400px] rounded-[2rem] border-[3px] shadow-[0_4px_0_rgba(0,0,0,0.08)] flex flex-col max-h-[80vh] overflow-hidden"
+              className="fixed top-20 right-8 z-50 w-[400px] rounded-[2rem] border-[3px] bg-white flex flex-col max-h-[80vh] overflow-hidden"
               style={{
-                backgroundColor: "var(--background)",
                 borderColor: "var(--border)",
               }}
             >
@@ -358,14 +357,14 @@ export default function VocabularyExtractor({ passageText, onAddWords }: Vocabul
                     <button
                       onClick={handleSave}
                       disabled={selectedWords.size === 0 || saving}
-                      className={`w-full py-2.5 font-medium rounded-full flex items-center justify-center gap-2 transition-all active:scale-[0.98] ${
+                      className={`w-full py-2.5 font-medium rounded-full flex items-center justify-center gap-2 transition-all active:scale-[0.98] border-[2px] ${
                         selectedWords.size > 0 && !saving
-                          ? "text-white border-b-[4px]"
-                          : "cursor-not-allowed"
+                          ? "text-white"
+                          : "cursor-not-allowed border-transparent"
                       }`}
                       style={
                         selectedWords.size > 0 && !saving
-                          ? { backgroundColor: "var(--primary)", borderBottomColor: "var(--primary-dark)" }
+                          ? { backgroundColor: "var(--primary)", borderColor: "var(--primary-dark)" }
                           : { backgroundColor: "var(--border)", color: "var(--text-muted)" }
                       }
                     >

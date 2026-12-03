@@ -1,28 +1,33 @@
 "use client";
-import { useEffect, useState, useRef, useCallback } from "react";
+import { useEffect, useState, useRef, useCallback, useMemo } from "react";
+import { getAttemptDeadline } from "@/features/exam/deadline";
 
 interface TimerDisplayProps {
   startedAt?: string | Date;
   durationSec?: number;
+  timeLeft?: number;
   onTimeUp?: () => void;
 }
 
 export default function TimerDisplay({
   startedAt,
   durationSec = 40 * 60,
+  timeLeft,
   onTimeUp,
 }: TimerDisplayProps) {
   const [seconds, setSeconds] = useState<number | null>(null);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
   const hasCalledTimeUp = useRef(false);
 
+  const deadline = useMemo(() => {
+    const started = startedAt instanceof Date ? startedAt.toISOString() : startedAt;
+    return getAttemptDeadline(started, durationSec, timeLeft);
+  }, [startedAt, durationSec, timeLeft]);
+
   const calculateTimeLeft = useCallback(() => {
-    if (!startedAt) return durationSec;
-    const start = new Date(startedAt).getTime();
-    const now = Date.now();
-    const elapsed = Math.floor((now - start) / 1000);
-    return Math.max(0, durationSec - elapsed);
-  }, [startedAt, durationSec]);
+    if (deadline === null) return null;
+    return Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+  }, [deadline]);
 
   useEffect(() => {
     // Initial calculation
@@ -32,7 +37,7 @@ export default function TimerDisplay({
       const remaining = calculateTimeLeft();
       setSeconds(remaining);
 
-      if (remaining <= 0 && !hasCalledTimeUp.current) {
+      if (remaining !== null && remaining <= 0 && !hasCalledTimeUp.current) {
         hasCalledTimeUp.current = true;
         clearInterval(intervalRef.current!);
         onTimeUp?.();
@@ -50,19 +55,19 @@ export default function TimerDisplay({
   const ss = String(seconds % 60).padStart(2, "0");
 
   // Color thresholds
-  const isWarning = seconds <= 5 * 60; // < 5 min = orange
+  const isWarning = seconds <= 5 * 60; // < 5 min = blue warning
   const isCritical = seconds <= 60; // < 1 min = red + pulse
 
-  let colorClass = "border-[var(--skill-speaking-border)] bg-[var(--skill-speaking-light)] text-[var(--skill-speaking)]";
+  let colorClass = "border-[var(--border)] bg-white text-[var(--foreground)]";
   if (isCritical) {
-    colorClass = "border-red-300 bg-red-50 text-red-600 animate-pulse";
+    colorClass = "border-red-300 bg-red-50 text-red-700 animate-pulse";
   } else if (isWarning) {
-    colorClass = "border-orange-300 bg-orange-50 text-orange-600";
+    colorClass = "border-blue-400 bg-blue-100 text-blue-800";
   }
 
   return (
     <div
-      className={`flex items-center gap-2 px-3 py-1 rounded-lg border ${colorClass} transition-colors duration-500`}
+      className={`flex items-center gap-2 px-3 py-1 rounded-lg border-[2px] ${colorClass} transition-colors duration-500`}
     >
       <span className="text-xs font-bold" style={{ color: 'var(--text-muted)' }}>Time</span>
       <span className="font-semibold tabular-nums">

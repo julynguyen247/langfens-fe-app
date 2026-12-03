@@ -1,13 +1,18 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { getWrongAnswers } from "@/services/analytics";
 import { getQuestionTypes } from "@/services/exams";
-import ReactMarkdown from "react-markdown";
 import PenguinLottie from "@/components/PenguinLottie";
 import { RagFeedbackCard } from "@/components/rag/RagFeedbackCard";
+
+const ReactMarkdown = dynamic(() => import("react-markdown"), {
+  ssr: false,
+  loading: () => <div className="h-6 w-3/4 rounded bg-[var(--border)] animate-pulse" />,
+});
 
 import { type WrongAnswersResult, type WrongAnswer } from "./types";
 import {
@@ -101,7 +106,7 @@ export default function ErrorReviewPage() {
                 Review wrong answers to avoid repeating mistakes
               </p>
             </div>
-            <div className="bg-red-50 border-[3px] border-red-200 rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] px-5 py-3 text-center">
+            <div className="bg-red-50 border-[3px] border-red-200 rounded-[2rem] px-5 py-3 text-center">
               <div
                 className="text-2xl font-extrabold text-[var(--destructive)]"
                 style={{ fontFamily: "var(--font-mono)" }}
@@ -119,7 +124,7 @@ export default function ErrorReviewPage() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.05 }}
-            className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-5 mb-6"
+            className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-5 mb-6"
           >
             <span className="text-sm font-bold text-[var(--text-body)] mb-3 block">Errors by Type</span>
             <div className="flex flex-wrap gap-2">
@@ -146,7 +151,7 @@ export default function ErrorReviewPage() {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1 }}
-          className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-5 mb-6"
+          className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-5 mb-6"
         >
           <div className="flex flex-wrap items-center gap-4">
             <span className="text-sm font-bold text-[var(--text-muted)]">Filters:</span>
@@ -154,7 +159,7 @@ export default function ErrorReviewPage() {
             <select
               value={skillFilter}
               onChange={(e) => { setSkillFilter(e.target.value); setPage(1); }}
-              className="rounded-full border-[3px] border-[var(--border)] px-4 py-2 text-sm font-bold text-[var(--text-body)] focus:outline-none focus:border-[var(--primary)] bg-white transition-all"
+              className="rounded-full border-[2px] border-[var(--border)] px-4 py-2 text-sm font-bold text-[var(--text-body)] focus:outline-none focus:border-[var(--primary)] bg-white transition-all"
             >
               <option value="">All Skills</option>
               {SKILLS.map((s) => (
@@ -165,7 +170,7 @@ export default function ErrorReviewPage() {
             <select
               value={typeFilter}
               onChange={(e) => { setTypeFilter(e.target.value); setPage(1); }}
-              className="rounded-full border-[3px] border-[var(--border)] px-4 py-2 text-sm font-bold text-[var(--text-body)] focus:outline-none focus:border-[var(--primary)] bg-white transition-all"
+              className="rounded-full border-[2px] border-[var(--border)] px-4 py-2 text-sm font-bold text-[var(--text-body)] focus:outline-none focus:border-[var(--primary)] bg-white transition-all"
             >
               <option value="">All Types</option>
               {questionTypes.map((t: any) => {
@@ -179,7 +184,7 @@ export default function ErrorReviewPage() {
             <select
               value={dateRange}
               onChange={(e) => { setDateRange(Number(e.target.value)); setPage(1); }}
-              className="rounded-full border-[3px] border-[var(--border)] px-4 py-2 text-sm font-bold text-[var(--text-body)] focus:outline-none focus:border-[var(--primary)] bg-white transition-all"
+              className="rounded-full border-[2px] border-[var(--border)] px-4 py-2 text-sm font-bold text-[var(--text-body)] focus:outline-none focus:border-[var(--primary)] bg-white transition-all"
             >
               {DATE_RANGES.map((r) => (
                 <option key={r.days} value={r.days}>{r.label}</option>
@@ -206,7 +211,7 @@ export default function ErrorReviewPage() {
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-12 text-center"
+            className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-12 text-center"
           >
             <div className="w-32 h-32 mx-auto mb-6">
               <PenguinLottie />
@@ -237,7 +242,7 @@ export default function ErrorReviewPage() {
                     exit={{ opacity: 0, x: -50 }}
                     transition={{ delay: index * 0.03 }}
                     onClick={() => setSelectedAnswer(item)}
-                    className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-5 cursor-pointer transition-all hover:-translate-y-[3px] hover:border-[var(--destructive)] hover:shadow-[0_6px_0_rgba(0,0,0,0.08)]"
+                    className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-5 cursor-pointer transition-all hover:border-[var(--destructive)]"
                   >
                     <div className="flex items-start justify-between gap-4">
                       <div className="flex-1 min-w-0">
@@ -246,7 +251,7 @@ export default function ErrorReviewPage() {
                           <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold border-[2px] ${SKILL_BADGE_STYLES[item.skill] || "bg-[var(--background)] text-[var(--text-body)] border-[var(--border)]"}`}>
                             {item.skill}
                           </span>
-                          <span className="inline-flex rounded-full bg-orange-50 px-3 py-1 text-xs font-bold text-orange-700 border-[2px] border-orange-200">
+                          <span className="inline-flex rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700 border-[2px] border-blue-200">
                             {formatQuestionType(item.questionType)}
                           </span>
                         </div>
@@ -294,7 +299,7 @@ export default function ErrorReviewPage() {
                 <button
                   onClick={() => setPage(Math.max(1, page - 1))}
                   disabled={page === 1}
-                  className="px-5 py-2.5 rounded-full bg-white border-[2px] border-[var(--border)] text-[var(--text-body)] font-bold hover:border-[var(--primary)] hover:-translate-y-0.5 disabled:opacity-40 transition-all"
+                  className="px-5 py-2.5 rounded-full bg-white border-[2px] border-[var(--border)] text-[var(--text-body)] font-bold hover:border-[var(--primary)] active:scale-[0.98] disabled:opacity-40 transition-all"
                 >
                   Prev
                 </button>
@@ -313,8 +318,8 @@ export default function ErrorReviewPage() {
                         onClick={() => setPage(pageNum)}
                         className={`w-10 h-10 rounded-full text-sm font-bold transition-all ${
                           pageNum === page
-                            ? "bg-[var(--primary)] text-white border-b-[4px] border-[var(--primary-dark)]"
-                            : "bg-white border-[2px] border-[var(--border)] text-[var(--text-body)] hover:border-[var(--primary)] hover:-translate-y-0.5"
+                            ? "bg-[var(--primary)] text-white border-[2px] border-[var(--primary-dark)] active:scale-[0.98]"
+                            : "bg-white border-[2px] border-[var(--border)] text-[var(--text-body)] hover:border-[var(--primary)] active:scale-[0.98]"
                         }`}
                       >
                         <span style={{ fontFamily: "var(--font-mono)" }}>{pageNum}</span>
@@ -326,7 +331,7 @@ export default function ErrorReviewPage() {
                 <button
                   onClick={() => setPage(Math.min(maxPage, page + 1))}
                   disabled={page === maxPage}
-                  className="px-5 py-2.5 rounded-full bg-white border-[2px] border-[var(--border)] text-[var(--text-body)] font-bold hover:border-[var(--primary)] hover:-translate-y-0.5 disabled:opacity-40 transition-all"
+                  className="px-5 py-2.5 rounded-full bg-white border-[2px] border-[var(--border)] text-[var(--text-body)] font-bold hover:border-[var(--primary)] active:scale-[0.98] disabled:opacity-40 transition-all"
                 >
                   Next
                 </button>
@@ -349,7 +354,7 @@ export default function ErrorReviewPage() {
                 initial={{ scale: 0.95, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.95, opacity: 0 }}
-                className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] shadow-lg max-w-2xl w-full max-h-[85vh] overflow-hidden"
+                className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] max-w-2xl w-full max-h-[85vh] overflow-hidden"
                 onClick={(e) => e.stopPropagation()}
               >
                 {/* Modal Header */}
@@ -376,7 +381,7 @@ export default function ErrorReviewPage() {
                       <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold border-[2px] ${SKILL_BADGE_STYLES[selectedAnswer.skill] || "bg-[var(--background)] text-[var(--text-body)] border-[var(--border)]"}`}>
                         {selectedAnswer.skill}
                       </span>
-                      <span className="inline-flex rounded-full bg-orange-50 px-3 py-1 text-xs font-bold text-orange-700 border-[2px] border-orange-200">
+                      <span className="inline-flex rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700 border-[2px] border-blue-200">
                         {formatQuestionType(selectedAnswer.questionType)}
                       </span>
                     </div>

@@ -18,8 +18,8 @@ export function TrueFalseCard({ questionType, options, value, onChange }: {
   const selected = Array.isArray(value) ? value : typeof value === "string" && value ? [value] : [];
   return <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
     {choices.map(option => {
-      const active = selected.some(id => option.id ? id === option.id || normalizeStatement(id) === normalizeStatement(option.contentMd) : normalizeStatement(id) === normalizeStatement(option.contentMd));
-      return <button key={option.id || option.idx} type="button" aria-pressed={active} aria-label={`Select ${option.contentMd}`} onClick={() => onChange(option.id || option.contentMd)} className={`rounded-2xl border-2 px-4 py-4 text-sm font-bold ${active ? "border-blue-600 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-700"}`}>{option.contentMd}</button>;
+      const active = selected.some(id => (option.id && id.toLowerCase() === option.id.toLowerCase()) || normalizeStatement(id) === normalizeStatement(option.contentMd));
+      return <button key={option.id || option.idx} type="button" aria-pressed={active} aria-label={`Select ${option.contentMd}`} onClick={() => onChange(option.id || option.contentMd)} className={`rounded-2xl border-[2px] px-4 py-4 text-sm font-bold transition-colors ${active ? "border-[var(--primary)] bg-[var(--primary-light)] text-[var(--primary-dark)]" : "border-[var(--border)] bg-white hover:border-[var(--primary)] hover:bg-slate-50 text-[var(--text-body)]"}`}>{option.contentMd}</button>;
     })}
   </div>;
 }

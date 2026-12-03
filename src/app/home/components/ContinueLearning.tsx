@@ -57,7 +57,7 @@ export function ContinueLearning({
   return (
     <motion.div
       whileHover={prefersReducedMotion ? {} : { y: -3, transition: { duration: 0.15 } }}
-      className="relative rounded-[2rem] border-[3px] overflow-hidden cursor-pointer shadow-[0_4px_0_rgba(0,0,0,0.08)] transition-shadow hover:shadow-[0_6px_0_rgba(0,0,0,0.1)]"
+      className="relative rounded-[2rem] border-[3px] overflow-hidden cursor-pointer transition-colors"
       style={{
         background: colors.bg,
         borderColor: colors.border,
@@ -88,10 +88,9 @@ export function ContinueLearning({
             e.stopPropagation();
             router.push(href);
           }}
-          className="text-white px-6 py-2.5 rounded-full font-bold border-b-[4px] transition-all duration-150 hover:-translate-y-0.5 active:translate-y-[2px] active:border-b-[2px] active:duration-[50ms]"
+          className="text-white px-6 py-2.5 rounded-full font-bold border-[2px] border-[var(--primary-dark)] transition-all duration-150 active:scale-[0.98]"
           style={{
             background: colors.color,
-            borderBottomColor: colors.color,
             filter: 'brightness(1)',
           }}
           onMouseEnter={(e) => (e.currentTarget.style.filter = 'brightness(1.1)')}

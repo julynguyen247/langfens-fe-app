@@ -14,6 +14,7 @@ import { motion } from "framer-motion";
 import { getAttempt } from "@/services/attempts";
 import { getWritingHistory } from "@/services/writing";
 import { getSpeakingHistory } from "@/services/speaking";
+import { RoleplayHistory } from "@/components/roleplay/RoleplayHistory";
 import { getAnalyticsSummary, getScoreTrend, getPredictedBand } from "@/services/analytics";
 import { AttemptCard } from "./_components/AttemptCard";
 import { BandRuler } from "./_components/BandRuler";
@@ -69,47 +70,112 @@ export default function HistoryPage() {
   const [examType, setExamType] = useState<ExamTypeFilter>("all");
   const [sort, setSort] = useState<SortKey>("newest");
 
-  // Lifecycle
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  // Lifecycle (per-service progressive loading so one hung service never blocks the page)
+  const [loadingReading, setLoadingReading] = useState(true);
+  const [loadingWriting, setLoadingWriting] = useState(true);
+  const [loadingSpeaking, setLoadingSpeaking] = useState(true);
+  const [loadingTrend, setLoadingTrend] = useState(true);
+  const [loadingSummary, setLoadingSummary] = useState(true);
+  const [loadingPredicted, setLoadingPredicted] = useState(true);
+  const [tabErrors, setTabErrors] = useState<Partial<Record<SkillTabKey, string>>>({});
+
+  function fetchSkillTab(skill: SkillTabKey, isCancelled?: () => boolean) {
+    if (skill === "reading") {
+      setLoadingReading(true);
+      setTabErrors((prev) => ({ ...prev, reading: undefined }));
+      getAttempt(1, 50)
+        .then((res) => {
+          if (isCancelled?.()) return;
+          setReadingAttempts(parseReading(res));
+        })
+        .catch(() => {
+          if (isCancelled?.()) return;
+          setTabErrors((prev) => ({
+            ...prev,
+            reading: "Could not load reading & listening attempts right now.",
+          }));
+        })
+        .finally(() => {
+          if (!isCancelled?.()) setLoadingReading(false);
+        });
+      return;
+    }
+
+    if (skill === "writing") {
+      setLoadingWriting(true);
+      setTabErrors((prev) => ({ ...prev, writing: undefined }));
+      getWritingHistory()
+        .then((res) => {
+          if (isCancelled?.()) return;
+          setWritingAttempts(parseWriting(res));
+        })
+        .catch(() => {
+          if (isCancelled?.()) return;
+          setTabErrors((prev) => ({
+            ...prev,
+            writing: "Could not load writing history right now.",
+          }));
+        })
+        .finally(() => {
+          if (!isCancelled?.()) setLoadingWriting(false);
+        });
+      return;
+    }
+
+    setLoadingSpeaking(true);
+    setTabErrors((prev) => ({ ...prev, speaking: undefined }));
+    getSpeakingHistory()
+      .then((res) => {
+        if (isCancelled?.()) return;
+        setSpeakingAttempts(parseSpeaking(res));
+      })
+      .catch(() => {
+        if (isCancelled?.()) return;
+        setTabErrors((prev) => ({
+          ...prev,
+          speaking: "Speaking history is temporarily unavailable.",
+        }));
+      })
+      .finally(() => {
+        if (!isCancelled?.()) setLoadingSpeaking(false);
+      });
+  }
 
   useEffect(() => {
     let cancelled = false;
-    async function load() {
-      setLoading(true);
-      setError(null);
-      try {
-        const [readingRes, writingRes, speakingRes, trendRes, summaryRes, predictedRes] =
-          await Promise.all([
-            getAttempt(1, 50).catch(() => null),
-            getWritingHistory().catch(() => null),
-            getSpeakingHistory().catch(() => null),
-            getScoreTrend(30).catch(() => null),
-            getAnalyticsSummary().catch(() => null),
-            getPredictedBand().catch(() => null),
-          ]);
+    const isCancelled = () => cancelled;
 
-        if (cancelled) return;
+    fetchSkillTab("reading", isCancelled);
+    fetchSkillTab("writing", isCancelled);
+    fetchSkillTab("speaking", isCancelled);
 
-        setReadingAttempts(parseReading(readingRes));
-        setWritingAttempts(parseWriting(writingRes));
-        setSpeakingAttempts(parseSpeaking(speakingRes));
-        setTrend(parseTrend(trendRes));
-        setSummaryCounts(parseSummary(summaryRes));
-        setPredictedBand(parsePredicted(predictedRes));
-      } catch (e) {
-        if (!cancelled) {
-          const msg =
-            e && typeof e === "object" && "message" in e
-              ? String(e.message ?? "Failed to load history")
-              : "Failed to load history";
-          setError(msg);
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-    load();
+    getScoreTrend(30)
+      .then((res) => {
+        if (!cancelled) setTrend(parseTrend(res));
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingTrend(false);
+      });
+
+    getAnalyticsSummary()
+      .then((res) => {
+        if (!cancelled) setSummaryCounts(parseSummary(res));
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingSummary(false);
+      });
+
+    getPredictedBand()
+      .then((res) => {
+        if (!cancelled) setPredictedBand(parsePredicted(res));
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingPredicted(false);
+      });
+
     return () => {
       cancelled = true;
     };
@@ -197,6 +263,14 @@ export default function HistoryPage() {
   // Render
   // -------------------------------------------------------------------------
   const headerSkill = activeSkill; // for AttemptCard `source` prop
+  const statsLoading = loadingSummary && loadingReading;
+  const activeTabLoading =
+    activeSkill === "reading"
+      ? loadingReading
+      : activeSkill === "writing"
+        ? loadingWriting
+        : loadingSpeaking;
+  const activeTabError = tabErrors[activeSkill];
 
   return (
     <div className="min-h-screen bg-[var(--background)]">
@@ -206,7 +280,7 @@ export default function HistoryPage() {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, ease: "easeOut" }}
-          className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-5 sm:p-6"
+          className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] p-5 sm:p-6"
         >
           <div className="flex flex-col lg:flex-row lg:items-center gap-4 lg:gap-8">
             <div className="lg:flex-1">
@@ -242,7 +316,7 @@ export default function HistoryPage() {
                     : "No prediction yet"}
                 </p>
               </div>
-              {loading ? (
+              {loadingPredicted ? (
                 <div className="h-10 w-full rounded-full bg-[var(--border)] animate-pulse" />
               ) : (
                 <BandRuler predictedBand={predictedBand} />
@@ -257,9 +331,9 @@ export default function HistoryPage() {
             label="Total attempts"
             value={stats.totalAttempts}
             numeric
-            loading={loading}
+            loading={statsLoading}
             subLabel={
-              !loading && summaryCounts?.totalAttempts != null
+              !statsLoading && summaryCounts?.totalAttempts != null
                 ? `Across all skills`
                 : undefined
             }
@@ -268,27 +342,27 @@ export default function HistoryPage() {
             label="Average band"
             value={stats.avgBand != null ? formatBand(stats.avgBand) : "—"}
             numeric
-            loading={loading}
-            subLabel={!loading && stats.avgBand != null ? bandDescriptorShort(stats.avgBand) : undefined}
+            loading={statsLoading}
+            subLabel={!statsLoading && stats.avgBand != null ? bandDescriptorShort(stats.avgBand) : undefined}
           />
           <StatCard
             label="Best band"
             value={stats.bestBand != null ? formatBand(stats.bestBand) : "—"}
             numeric
-            loading={loading}
-            subLabel={!loading && stats.bestBand != null ? bandDescriptorShort(stats.bestBand) : undefined}
+            loading={statsLoading}
+            subLabel={!statsLoading && stats.bestBand != null ? bandDescriptorShort(stats.bestBand) : undefined}
           />
           <StatCard
             label="Tests this week"
             value={stats.testsThisWeek}
             numeric
-            loading={loading}
-            subLabel={!loading ? "Past 7 days" : undefined}
+            loading={statsLoading}
+            subLabel={!statsLoading ? "Past 7 days" : undefined}
           />
         </section>
 
         {/* 3. SCORE TREND */}
-        <section className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-5 sm:p-6">
+        <section className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] p-5 sm:p-6">
           <div className="flex items-baseline justify-between mb-3">
             <h2
               className="text-xl font-bold text-[var(--foreground)]"
@@ -297,7 +371,7 @@ export default function HistoryPage() {
               Score trend — last 30 days
             </h2>
           </div>
-          {loading ? (
+          {loadingTrend ? (
             <div className="h-[160px] w-full rounded-2xl bg-[var(--border)] animate-pulse" />
           ) : (
             <ScoreTrendChart series={trend} />
@@ -305,7 +379,7 @@ export default function HistoryPage() {
         </section>
 
         {/* 4. FILTER BAR */}
-        <section className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-5 sm:p-6">
+        <section className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] p-5 sm:p-6">
           <FilterBar
             activeSkill={activeSkill}
             counts={counts}
@@ -323,19 +397,24 @@ export default function HistoryPage() {
 
         {/* 5. TEST LIST */}
         <section className="space-y-4">
-          {error && !loading && (
-            <div className="bg-red-50 border-[3px] border-red-200 rounded-[2rem] p-6 text-center">
+          {activeTabLoading ? (
+            <SkeletonList />
+          ) : activeTabError && allForCurrentTab.length === 0 ? (
+            <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-8 text-center space-y-3">
               <p
-                className="text-sm font-bold text-[var(--destructive)]"
+                className="text-sm font-bold text-[var(--foreground)]"
                 style={{ fontFamily: "var(--font-heading)" }}
               >
-                {error}
+                {activeTabError}
               </p>
+              <button
+                type="button"
+                onClick={() => fetchSkillTab(activeSkill)}
+                className="px-5 py-2 rounded-full bg-[var(--primary)] text-white text-sm font-bold border-[2px] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)] active:scale-[0.98] transition-all"
+              >
+                Retry
+              </button>
             </div>
-          )}
-
-          {loading ? (
-            <SkeletonList />
           ) : filtered.length === 0 ? (
             <EmptyState
               variant={allForCurrentTab.length === 0 ? "no-data" : "no-matches"}
@@ -353,6 +432,8 @@ export default function HistoryPage() {
             </div>
           )}
         </section>
+
+        <RoleplayHistory title="AI Roleplay Sessions" />
       </div>
     </div>
   );

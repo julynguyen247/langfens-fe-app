@@ -70,7 +70,7 @@ export function HeaderBand({
             <div className="flex items-center gap-2">
               {confidence && (
                 <span
-                  className={`text-[11px] px-2.5 py-0.5 rounded-full font-bold border ${confidenceStyle}`}
+                  className={`text-[11px] px-2.5 py-0.5 rounded-full font-bold border-[2px] ${confidenceStyle}`}
                   style={{ fontFamily: "var(--font-heading)" }}
                 >
                   {confidence}

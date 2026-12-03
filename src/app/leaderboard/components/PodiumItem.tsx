@@ -43,7 +43,7 @@ export function PodiumItem({
     <div className="flex flex-col items-center">
       {/* Avatar Circle */}
       <div
-        className={`${config.size} rounded-full ${config.bg} flex items-center justify-center text-white font-bold shadow-[0_4px_0_rgba(0,0,0,0.15)] border-b-[4px] ${config.borderColor} mb-2 ${
+        className={`${config.size} rounded-full ${config.bg} flex items-center justify-center text-white font-bold border-[2px] ${config.borderColor} mb-2 ${
           isCurrentUser ? "ring-4 ring-[var(--primary)]" : ""
         }`}
       >
@@ -64,7 +64,7 @@ export function PodiumItem({
 
       {/* Podium Block */}
       <div
-        className={`mt-2 w-24 ${config.height} rounded-t-xl ${config.bg} border-b-[4px] ${config.borderColor} flex items-center justify-center`}
+        className={`mt-2 w-24 ${config.height} rounded-t-xl ${config.bg} border-[3px] ${config.borderColor} flex items-center justify-center`}
       >
         <span
           className="text-3xl font-bold text-white/80"

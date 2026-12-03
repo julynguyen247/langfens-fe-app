@@ -55,7 +55,7 @@ export function RagFeedbackCard({
 }) {
   return (
     <div
-      className="rounded-[2rem] border-[3px] border-slate-200 bg-white p-2 shadow-[0_4px_0_rgba(0,0,0,0.08)]"
+      className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-2"
       style={{ fontFamily: "var(--font-heading)" }}
     >
       <div className="p-6">
@@ -64,7 +64,7 @@ export function RagFeedbackCard({
             Feedback ({envelope.domain})
           </h2>
           {envelope.overall_band != null && (
-            <span className="inline-flex items-center rounded-full border-b-[2px] border-blue-700 bg-blue-600 px-3 py-1 text-xs font-semibold text-white">
+            <span className="inline-flex items-center rounded-full border-[2px] border-blue-700 bg-blue-600 px-3 py-1 text-xs font-semibold text-white">
               Overall {formatBand(envelope.overall_band)}
             </span>
           )}

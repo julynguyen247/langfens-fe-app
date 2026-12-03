@@ -3,26 +3,30 @@
 import { motion } from "framer-motion";
 import type { Skill, SkillCardProps } from "../types";
 
-const skillConfig: Record<Skill, { color: string; bg: string; text: string }> = {
+const skillConfig: Record<Skill, { color: string; bg: string; text: string; stroke: string }> = {
   Reading: {
+    color: "border-blue-600",
+    bg: "bg-blue-50",
+    text: "text-blue-700",
+    stroke: "var(--skill-reading)",
+  },
+  Listening: {
     color: "border-blue-500",
     bg: "bg-blue-50",
     text: "text-blue-700",
-  },
-  Listening: {
-    color: "border-purple-500",
-    bg: "bg-purple-50",
-    text: "text-purple-700",
+    stroke: "var(--skill-listening)",
   },
   Writing: {
-    color: "border-amber-500",
-    bg: "bg-amber-50",
-    text: "text-amber-700",
+    color: "border-sky-600",
+    bg: "bg-sky-50",
+    text: "text-sky-700",
+    stroke: "var(--skill-writing)",
   },
   Speaking: {
-    color: "border-emerald-500",
-    bg: "bg-emerald-50",
-    text: "text-emerald-700",
+    color: "border-sky-500",
+    bg: "bg-sky-50",
+    text: "text-sky-700",
+    stroke: "var(--skill-speaking)",
   },
 };
 
@@ -41,7 +45,7 @@ export default function SkillCard({
   return (
     <motion.button
       onClick={onClick}
-      className={`relative bg-white border-[3px] border-slate-100 rounded-[1.5rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-6 text-left transition-all duration-200 hover:-translate-y-[2px] hover:shadow-[0_6px_0_rgba(0,0,0,0.1)] hover:border-blue-300`}
+      className={`relative bg-white border-[3px] border-slate-100 rounded-[1.5rem] p-6 text-left transition-all duration-200 hover:-translate-y-[2px] hover:border-blue-300`}
       whileHover={{ y: -2 }}
       whileTap={{ scale: 0.98 }}
     >
@@ -64,7 +68,7 @@ export default function SkillCard({
               cy="40"
               r="35"
               fill="none"
-              stroke={skillConfig[skill].color.replace("border-", "#").replace("-500", "")}
+              stroke={config.stroke}
               strokeWidth="6"
               strokeLinecap="round"
               strokeDasharray={circumference}

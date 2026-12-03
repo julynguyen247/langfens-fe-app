@@ -1,4 +1,4 @@
-import { Fredoka, JetBrains_Mono } from "next/font/google";
+import { Fredoka, JetBrains_Mono, Nunito } from "next/font/google";
 import "./globals.css";
 import AppShell from "./AppShell";
 import { Suspense } from "react";
@@ -8,6 +8,13 @@ const fredoka = Fredoka({
   variable: "--font-fredoka",
   subsets: ["latin", "latin-ext"],
   weight: ["300", "400", "500", "600", "700"],
+  display: "swap",
+});
+
+const nunito = Nunito({
+  variable: "--font-nunito",
+  subsets: ["latin", "vietnamese"],
+  weight: ["400", "500", "600", "700", "800"],
   display: "swap",
 });
 
@@ -31,7 +38,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${fredoka.variable} ${jetbrainsMono.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${fredoka.variable} ${nunito.variable} ${jetbrainsMono.variable}`}>
       <head />
       <body
         className="antialiased font-sans text-[var(--foreground)] bg-[var(--background)]"

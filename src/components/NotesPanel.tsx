@@ -125,9 +125,8 @@ export default function NotesPanel({ attemptId, className = "" }: NotesPanelProp
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95 }}
-            className="border rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] overflow-hidden"
+            className="border-[3px] rounded-[2rem] overflow-hidden bg-white"
             style={{
-              backgroundColor: "var(--background)",
               borderColor: "var(--border)",
             }}
           >

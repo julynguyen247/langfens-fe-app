@@ -42,7 +42,7 @@ export function McqCard({
           <img
             src={imageUrl}
             alt="Question illustration"
-            className="max-w-full max-h-96 rounded-2xl border-2 border-slate-200 bg-white object-contain shadow-2xs"
+            className="max-w-full max-h-96 rounded-2xl border-2 border-slate-200 bg-white object-contain"
             loading="lazy"
           />
         </div>
@@ -58,7 +58,7 @@ export function McqCard({
         });
 
         const borderClass = isSelected
-          ? "border-[#2563EB] bg-blue-50/70 text-slate-900 font-semibold shadow-xs"
+          ? "border-[#2563EB] bg-blue-50/70 text-slate-900 font-semibold"
           : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70 text-slate-800";
 
         return (
@@ -68,7 +68,7 @@ export function McqCard({
             aria-pressed={isSelected}
             aria-label={opt.contentMd || `Option ${opt.idx}`}
             onClick={() => handleSelect(opt.id || opt.contentMd)}
-            className={`w-full text-left p-4 rounded-2xl border-2 flex items-start gap-3.5 transition-all shadow-2xs ${borderClass}`}
+            className={`w-full text-left p-4 rounded-2xl border-2 flex items-start gap-3.5 transition-all ${borderClass}`}
           >
             {/* Indicator Circle */}
             <div
@@ -76,7 +76,7 @@ export function McqCard({
                 isMultiple ? "rounded-md" : "rounded-full"
               } ${
                 isSelected
-                  ? "bg-[#2563EB] text-white font-bold shadow-xs"
+                  ? "bg-[#2563EB] text-white font-bold"
                   : "border-2 border-slate-300 bg-white"
               }`}
             >

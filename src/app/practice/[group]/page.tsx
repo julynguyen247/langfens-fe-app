@@ -157,7 +157,7 @@ export default function GroupPage() {
   if (!user?.id && !loading) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center">
-        <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-8 text-center max-w-sm">
+        <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-8 text-center max-w-sm">
           <div
             className="w-14 h-14 rounded-full bg-[var(--primary-light)] flex items-center justify-center mx-auto mb-4"
           >

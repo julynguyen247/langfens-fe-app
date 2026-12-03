@@ -53,7 +53,7 @@ export default function EditCardForm({
         <textarea
           value={front}
           onChange={(e) => setFront(e.target.value)}
-          className="mt-1 w-full rounded-xl border-[3px] border-b-[5px] border-[var(--border)] p-3 text-sm focus:border-[var(--primary)] outline-none transition-colors"
+          className="mt-1 w-full rounded-xl border-[2px] border-[var(--border)] bg-white p-3 text-sm focus:border-[var(--primary)] outline-none transition-colors"
           rows={4}
         />
       </div>
@@ -63,7 +63,7 @@ export default function EditCardForm({
         <textarea
           value={back}
           onChange={(e) => setBack(e.target.value)}
-          className="mt-1 w-full rounded-xl border-[3px] border-b-[5px] border-[var(--border)] p-3 text-sm focus:border-[var(--primary)] outline-none transition-colors"
+          className="mt-1 w-full rounded-xl border-[2px] border-[var(--border)] bg-white p-3 text-sm focus:border-[var(--primary)] outline-none transition-colors"
           rows={4}
         />
       </div>
@@ -73,7 +73,7 @@ export default function EditCardForm({
         <textarea
           value={hint}
           onChange={(e) => setHint(e.target.value)}
-          className="mt-1 w-full rounded-xl border-[3px] border-b-[5px] border-[var(--border)] p-3 text-sm focus:border-[var(--primary)] outline-none transition-colors"
+          className="mt-1 w-full rounded-xl border-[2px] border-[var(--border)] bg-white p-3 text-sm focus:border-[var(--primary)] outline-none transition-colors"
           rows={3}
         />
       </div>
@@ -81,7 +81,7 @@ export default function EditCardForm({
       <button
         onClick={handleSave}
         disabled={loading}
-        className="w-full rounded-full bg-[var(--primary)] border-b-[4px] border-[var(--primary-dark)] px-4 py-2.5 text-white font-bold hover:-translate-y-0.5 hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px] transition-all disabled:opacity-60"
+        className="w-full rounded-full bg-[var(--primary)] border-[2px] border-[var(--primary-dark)] px-4 py-2.5 text-white font-bold hover:bg-[var(--primary-hover)] active:scale-[0.98] transition-all disabled:opacity-60"
       >
         {loading ? "Saving..." : "Save card"}
       </button>

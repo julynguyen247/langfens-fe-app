@@ -37,7 +37,7 @@ export function RecentActivityTimeline({ attempts }: RecentActivityTimelineProps
 
   if (displayAttempts.length === 0) {
     return (
-      <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6 shadow-[0_4px_0_rgba(0,0,0,0.08)]">
+      <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6">
         <h3 className="text-sm font-bold text-[var(--foreground)] mb-4">Recent Activity</h3>
         <p className="text-sm text-[var(--text-muted)] text-center py-8">
           No activity yet. Start your first test to see your progress here!
@@ -47,7 +47,7 @@ export function RecentActivityTimeline({ attempts }: RecentActivityTimelineProps
   }
 
   return (
-    <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6 shadow-[0_4px_0_rgba(0,0,0,0.08)]">
+    <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6">
       <div className="flex items-center justify-between mb-6">
         <h3 className="text-sm font-bold text-[var(--foreground)]">Recent Activity</h3>
         <button
@@ -78,7 +78,7 @@ export function RecentActivityTimeline({ attempts }: RecentActivityTimelineProps
                 {/* Content card */}
                 <button
                   onClick={() => router.push(attempt.href)}
-                  className="flex-1 flex items-center gap-3 p-4 rounded-[2rem] border-[3px] border-[var(--border)] bg-white shadow-[0_4px_0_rgba(0,0,0,0.08)] text-left transition-all duration-150 hover:-translate-y-[2px] hover:shadow-[0_6px_0_rgba(0,0,0,0.08)]"
+                  className="flex-1 flex items-center gap-3 p-4 rounded-[2rem] border-[3px] border-[var(--border)] bg-white text-left transition-all duration-150 hover:-translate-y-[2px] hover:border-blue-300"
                 >
                   <SkillBadge skill={attempt.skill} size="sm" />
                   <span className="flex-1 text-sm font-semibold text-[var(--foreground)] truncate">

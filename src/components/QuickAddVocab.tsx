@@ -113,9 +113,8 @@ export default function QuickAddVocab({ isOpen, onClose, initialWord = "", onAdd
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 20 }}
           transition={{ duration: 0.2 }}
-          className="relative w-full max-w-md mx-4 rounded-[2rem] border-[3px] shadow-[0_4px_0_rgba(0,0,0,0.08)]"
+          className="relative w-full max-w-md mx-4 rounded-[2rem] border-[3px] bg-white"
           style={{
-            backgroundColor: "var(--background)",
             borderColor: "var(--border)",
           }}
         >
@@ -183,7 +182,7 @@ export default function QuickAddVocab({ isOpen, onClose, initialWord = "", onAdd
                     </span>
                   )}
                   {enrichedData.level && (
-                    <span className="text-xs px-1.5 py-0.5 bg-amber-100 text-amber-700 rounded">
+                    <span className="text-xs px-1.5 py-0.5 bg-blue-50 text-blue-700 border border-blue-200 rounded">
                       {enrichedData.level}
                     </span>
                   )}
@@ -234,18 +233,18 @@ export default function QuickAddVocab({ isOpen, onClose, initialWord = "", onAdd
             <button
               onClick={handleAdd}
               disabled={!enrichedData || loading || added}
-              className={`w-full py-2.5 font-medium rounded-full transition flex items-center justify-center gap-2 ${
+              className={`w-full py-2.5 font-medium rounded-full transition flex items-center justify-center gap-2 border-[2px] ${
                 added
-                  ? "bg-emerald-500 text-white"
+                  ? "bg-emerald-500 border-emerald-600 text-white"
                   : enrichedData && !loading
-                  ? "text-white border-b-[4px]"
-                  : "cursor-not-allowed"
+                  ? "text-white"
+                  : "cursor-not-allowed border-transparent"
               }`}
               style={
                 added
                   ? {}
                   : enrichedData && !loading
-                  ? { backgroundColor: "var(--primary)", borderBottomColor: "var(--primary-dark)" }
+                  ? { backgroundColor: "var(--primary)", borderColor: "var(--primary-dark)" }
                   : { backgroundColor: "var(--border)", color: "var(--text-muted)" }
               }
             >

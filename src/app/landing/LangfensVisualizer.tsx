@@ -44,7 +44,7 @@ export default function LangfensVisualizer({ onCTA }: LangfensVisualizerProps) {
   }, []);
 
   return (
-    <div className="relative w-full h-screen overflow-hidden bg-[#06070d]">
+    <div className="relative w-full h-screen overflow-hidden bg-[#6fa8e2]">
       {/* Inline Boot Cover matching exact original pixel-perfect engine */}
       <style dangerouslySetInnerHTML={{ __html: `
         #boot-cover {
@@ -88,7 +88,7 @@ export default function LangfensVisualizer({ onCTA }: LangfensVisualizerProps) {
           top: calc(26px + env(safe-area-inset-top, 0px));
           left: calc(28px + env(safe-area-inset-left, 0px));
           width: min(285px, 44vw); height: 30px;
-          border-radius: 999px; background: #FF9D2C;
+          border-radius: 999px; background: #2563EB;
         }
         .boot-bar i {
           position: absolute; top: 4px; left: 4px; bottom: 4px;
@@ -177,7 +177,7 @@ export default function LangfensVisualizer({ onCTA }: LangfensVisualizerProps) {
       <div className="langfens-cta-container fixed top-4 right-6 z-[300] pointer-events-auto">
         <button
           onClick={handleCTA}
-          className="bg-[#3B82F6] hover:bg-[#2563EB] text-white font-bold text-sm border-2 border-[#1D4ED8] border-b-[4px] active:border-b-2 active:translate-y-[2px] rounded-full px-6 py-2 cursor-pointer shadow-lg transition-all duration-150"
+          className="bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-sm border-[3px] border-[#1D4ED8] rounded-full px-6 py-2 cursor-pointer transition-colors duration-150"
           style={{ fontFamily: "var(--font-heading, inherit)" }}
         >
           Start Free

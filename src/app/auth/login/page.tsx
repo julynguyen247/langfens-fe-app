@@ -2,15 +2,15 @@
 
 import GoogleLoginButton from "@/app/components/GoogleButton";
 import { useLoadingStore } from "@/stores/loading";
+import { useUserStore } from "@/stores/userStore";
 import { AuthBrandPanel } from "../components/AuthBrandPanel";
 import { login } from "@/services/auth";
 import { setTokenCookie } from "@/utils/cookie";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 
 export default function Login() {
   const router = useRouter();
@@ -19,7 +19,12 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const { setLoading } = useLoadingStore();
+
+  useEffect(() => {
+    router.prefetch("/home");
+  }, [router]);
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   const isEmailValid = emailRegex.test(email);
@@ -36,18 +41,21 @@ export default function Login() {
   };
 
   const loginHandler = async () => {
-    setLoading(true);
+    if (submitting) return;
     if (!isEmailValid) {
       setError("Enter a valid email address");
-      setLoading(false);
       return;
     }
 
+    setSubmitting(true);
     try {
       const res = await login(email, password);
       const token = res?.data?.data;
       if (typeof token === "string" && token.length > 0) {
         setTokenCookie(token);
+        // Pre-warm user profile in parallel with navigation (deduplicated with Header & Home)
+        void useUserStore.getState().fetchUser(true);
+        setLoading(false);
         router.replace("/home");
         return;
       }
@@ -72,6 +80,7 @@ export default function Login() {
       }
       setError("Something went wrong. Please try again.");
     } finally {
+      setSubmitting(false);
       setLoading(false);
     }
   };
@@ -87,7 +96,7 @@ export default function Login() {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.1 }}
-          className="w-full max-w-md rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-8"
+          className="w-full max-w-md rounded-[2rem] bg-white border-[3px] border-[var(--border)] p-8"
         >
           <h1
             className="text-2xl xl:text-3xl font-bold text-[var(--primary)] text-center"
@@ -174,17 +183,17 @@ export default function Login() {
             </div>
 
             <button
-              disabled={!isFormValid}
+              disabled={!isFormValid || submitting}
               type="submit"
-              className="w-full mt-6 py-3 rounded-full font-bold text-base text-white bg-[var(--primary)] border-b-[4px] border-[var(--primary-dark)] hover:-translate-y-0.5 hover:bg-[var(--primary-hover)] hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px] active:duration-[50ms] transition-all disabled:opacity-50 disabled:pointer-events-none"
+              className="w-full mt-6 py-3 rounded-full font-bold text-base text-white bg-[var(--primary)] border-[2px] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)] active:scale-[0.98] transition-all disabled:opacity-50 disabled:pointer-events-none"
             >
-              Sign in
+              {submitting ? "Signing in..." : "Sign in"}
             </button>
           </form>
 
           <div className="relative w-full flex items-center justify-center my-6">
             <div className="w-full border-t-[2px] border-[var(--border)]"></div>
-            <span className="absolute bg-[var(--background)] px-3 text-[var(--text-muted)] text-sm font-medium">
+            <span className="absolute bg-white px-3 text-[var(--text-muted)] text-sm font-medium">
               or
             </span>
           </div>

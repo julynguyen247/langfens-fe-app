@@ -40,7 +40,7 @@ const SETTINGS_CONFIG = [
     key: "enableStreak" as const,
     label: "Streak Reminders",
     description: "Don't lose your learning streak.",
-    badgeColor: "bg-orange-50 text-orange-700 border-orange-200",
+    badgeColor: "bg-blue-50 text-blue-700 border-blue-200",
   },
   {
     key: "enableGoalProgress" as const,
@@ -58,7 +58,7 @@ const SETTINGS_CONFIG = [
 
 const NOTIFICATION_TYPE_STYLES: Record<string, string> = {
   ACHIEVEMENT: "bg-[var(--skill-writing-light)] text-[var(--skill-writing)] border-[var(--skill-writing-border)]",
-  STREAK: "bg-orange-50 text-orange-700 border-orange-200",
+  STREAK: "bg-blue-50 text-blue-700 border-blue-200",
   GOAL_PROGRESS: "bg-[var(--skill-listening-light)] text-[var(--skill-listening)] border-[var(--skill-listening-border)]",
   STUDY_REMINDER: "bg-[var(--skill-reading-light)] text-[var(--skill-reading)] border-[var(--skill-reading-border)]",
   INACTIVITY: "bg-[var(--background)] text-[var(--text-body)] border-[var(--border)]",
@@ -71,7 +71,8 @@ export default function NotificationsPage() {
   const initialTab = searchParams.get("tab") === "settings" ? "settings" : "all";
   const [tab, setTab] = useState<"all" | "settings">(initialTab);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loadingNotifications, setLoadingNotifications] = useState(true);
+  const [loadingSettings, setLoadingSettings] = useState(true);
   const [settings, setSettings] = useState<NotificationSettings>({
     dailyReminderTime: null,
     enableStreak: true,
@@ -82,38 +83,46 @@ export default function NotificationsPage() {
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
-    loadData();
+    let cancelled = false;
+
+    getNotifications(1, 50)
+      .then((notifRes) => {
+        if (cancelled) return;
+        const notifData = (notifRes as any)?.data?.data ?? (notifRes as any)?.data;
+        if (notifData?.items) {
+          setNotifications(notifData.items);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingNotifications(false);
+      });
+
+    getNotificationSettings()
+      .then((settingsRes) => {
+        if (cancelled) return;
+        const settingsData = (settingsRes as any)?.data?.data ?? (settingsRes as any)?.data;
+        if (settingsData) {
+          setSettings({
+            dailyReminderTime: settingsData.dailyReminderTime ?? null,
+            enableStreak: settingsData.enableStreak ?? true,
+            enableGoalProgress: settingsData.enableGoalProgress ?? true,
+            enableAchievement: settingsData.enableAchievement ?? true,
+            enableInactivity: settingsData.enableInactivity ?? true,
+          });
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingSettings(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  async function loadData() {
-    setLoading(true);
-    try {
-      const [notifRes, settingsRes] = await Promise.all([
-        getNotifications(1, 50).catch(() => null),
-        getNotificationSettings().catch(() => null),
-      ]);
-
-      const notifData = (notifRes as any)?.data?.data ?? (notifRes as any)?.data;
-      if (notifData?.items) {
-        setNotifications(notifData.items);
-      }
-
-      const settingsData = (settingsRes as any)?.data?.data ?? (settingsRes as any)?.data;
-      if (settingsData) {
-        setSettings({
-          dailyReminderTime: settingsData.dailyReminderTime ?? null,
-          enableStreak: settingsData.enableStreak ?? true,
-          enableGoalProgress: settingsData.enableGoalProgress ?? true,
-          enableAchievement: settingsData.enableAchievement ?? true,
-          enableInactivity: settingsData.enableInactivity ?? true,
-        });
-      }
-    } catch (e) {
-      console.error("Failed to load notifications:", e);
-    } finally {
-      setLoading(false);
-    }
-  }
+  const loading = tab === "all" ? loadingNotifications : loadingSettings;
 
   const saveSettings = useCallback(async (newSettings: NotificationSettings) => {
     try {
@@ -178,7 +187,7 @@ export default function NotificationsPage() {
             <div className="h-10 w-48 bg-[var(--border)] rounded-full" />
             <div className="h-4 w-64 bg-[var(--background)] rounded-full" />
             <div className="h-12 bg-[var(--border)] rounded-full w-64" />
-            <div className="bg-white border-[3px] border-[var(--border)] rounded-[1.5rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-6 space-y-4">
+            <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-6 space-y-4">
               <div className="h-16 bg-[var(--background)] rounded-[1rem]" />
               <div className="h-16 bg-[var(--background)] rounded-[1rem]" />
               <div className="h-16 bg-[var(--background)] rounded-[1rem]" />
@@ -198,7 +207,7 @@ export default function NotificationsPage() {
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
-            className="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 bg-[var(--foreground)] text-white text-sm font-bold rounded-full shadow-[0_4px_0_rgba(0,0,0,0.2)]"
+            className="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 bg-[var(--primary)] text-white text-sm font-bold rounded-full border-[2px] border-[var(--primary-dark)]"
           >
             {toast}
           </motion.div>
@@ -234,8 +243,8 @@ export default function NotificationsPage() {
             onClick={() => setTab("all")}
             className={`px-6 py-2.5 text-sm font-bold rounded-full transition-all ${
               tab === "all"
-                ? "bg-[var(--primary)] text-white border-b-[4px] border-[var(--primary-dark)]"
-                : "bg-white text-[var(--text-body)] border-[2px] border-[var(--border)] hover:border-[var(--primary)] hover:-translate-y-0.5"
+                ? "bg-[var(--primary)] text-white border-[2px] border-[var(--primary-dark)] active:scale-[0.98]"
+                : "bg-white text-[var(--text-body)] border-[2px] border-[var(--border)] hover:border-[var(--primary)] active:scale-[0.98]"
             }`}
           >
             All Notifications
@@ -249,8 +258,8 @@ export default function NotificationsPage() {
             onClick={() => setTab("settings")}
             className={`px-6 py-2.5 text-sm font-bold rounded-full transition-all ${
               tab === "settings"
-                ? "bg-[var(--primary)] text-white border-b-[4px] border-[var(--primary-dark)]"
-                : "bg-white text-[var(--text-body)] border-[2px] border-[var(--border)] hover:border-[var(--primary)] hover:-translate-y-0.5"
+                ? "bg-[var(--primary)] text-white border-[2px] border-[var(--primary-dark)] active:scale-[0.98]"
+                : "bg-white text-[var(--text-body)] border-[2px] border-[var(--border)] hover:border-[var(--primary)] active:scale-[0.98]"
             }`}
           >
             Settings
@@ -272,7 +281,7 @@ export default function NotificationsPage() {
                 <div className="flex justify-end">
                   <button
                     onClick={handleMarkAllAsRead}
-                    className="text-sm font-bold text-[var(--primary)] bg-[var(--primary-light)] px-4 py-2 rounded-full border-[2px] border-[var(--skill-reading-border)] hover:bg-[var(--primary)] hover:text-white hover:border-[var(--primary-dark)] transition-all"
+                    className="text-sm font-bold text-[var(--primary)] bg-[var(--primary-light)] px-4 py-2 rounded-full border-[2px] border-[var(--skill-reading-border)] hover:bg-[var(--primary)] hover:text-white hover:border-[var(--primary-dark)] active:scale-[0.98] transition-all"
                   >
                     Mark all as read
                   </button>
@@ -281,7 +290,7 @@ export default function NotificationsPage() {
 
               {/* Notification List */}
               {notifications.length === 0 ? (
-                <div className="bg-white border-[3px] border-[var(--border)] rounded-[1.5rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-16 text-center">
+                <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-16 text-center">
                   <div className="w-16 h-16 mx-auto mb-4 bg-[var(--primary-light)] rounded-full flex items-center justify-center">
                     <span
                       className="text-2xl font-extrabold text-[var(--primary)]"
@@ -294,7 +303,7 @@ export default function NotificationsPage() {
                   <p className="text-[var(--text-muted)] text-sm mt-1">We will let you know when something happens.</p>
                 </div>
               ) : (
-                <div className="bg-white border-[3px] border-[var(--border)] rounded-[1.5rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] overflow-hidden divide-y-[2px] divide-[var(--border)]">
+                <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] overflow-hidden divide-y-[2px] divide-[var(--border)]">
                   {notifications.map((notification, index) => {
                     const badgeStyle = NOTIFICATION_TYPE_STYLES[notification.type] || NOTIFICATION_TYPE_STYLES.default;
 
@@ -345,7 +354,7 @@ export default function NotificationsPage() {
               exit={{ opacity: 0, x: -20 }}
             >
               {/* Settings Card */}
-              <div className="bg-white border-[3px] border-[var(--border)] rounded-[1.5rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] overflow-hidden divide-y-[2px] divide-[var(--border)]">
+              <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] overflow-hidden divide-y-[2px] divide-[var(--border)]">
                 {SETTINGS_CONFIG.map((setting) => (
                   <div
                     key={setting.key}
@@ -375,7 +384,7 @@ export default function NotificationsPage() {
                       }`}
                     >
                       <span
-                        className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-[0_2px_0_rgba(0,0,0,0.1)] transition-transform ${
+                        className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform ${
                           settings[setting.key] ? "translate-x-5" : ""
                         }`}
                       />

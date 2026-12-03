@@ -32,7 +32,7 @@ export function DeckCard({
   const isRemoving = removingId != null && removingId === deck.id;
 
   return (
-    <div className="group bg-white border-[3px] border-[var(--border)] rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] hover:-translate-y-[3px] hover:border-[var(--primary)] hover:shadow-[0_6px_0_rgba(0,0,0,0.08)] transition-all duration-200 h-full flex flex-col overflow-hidden">
+    <div className="group bg-white border-[3px] border-[var(--border)] rounded-[2rem] hover:border-[var(--primary)] transition-all duration-200 h-full flex flex-col overflow-hidden">
       {/* Content */}
       <div className="p-6 flex flex-col flex-1">
         {/* Top row: Title + Mastery Ring */}
@@ -95,13 +95,13 @@ export function DeckCard({
         <div className="mt-auto pt-5 flex items-center gap-2">
           <button
             onClick={() => router.push(`/flashcards/${deck.id}`)}
-            className="flex-1 h-10 rounded-full bg-[var(--primary)] text-white text-sm font-bold border-b-[4px] border-[var(--primary-dark)] hover:-translate-y-0.5 hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px] transition-all flex items-center justify-center"
+            className="flex-1 h-10 rounded-full bg-[var(--primary)] text-white text-sm font-bold border-[2px] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)] active:scale-[0.98] transition-all flex items-center justify-center"
           >
             Study Now
           </button>
           <button
             onClick={() => router.push(`/flashcards/${deck.id}?view=cards`)}
-            className="h-10 px-4 rounded-full bg-white text-[var(--text-body)] text-sm font-bold border-[2px] border-[var(--border)] hover:border-[var(--primary)] hover:text-[var(--primary)] active:translate-y-[1px] transition-all flex items-center justify-center"
+            className="h-10 px-4 rounded-full bg-white text-[var(--text-body)] text-sm font-bold border-[2px] border-[var(--border)] hover:border-[var(--primary)] hover:text-[var(--primary)] active:scale-[0.98] transition-all flex items-center justify-center"
           >
             View
           </button>
@@ -109,7 +109,7 @@ export function DeckCard({
             <button
               onClick={() => onRemove(deck.id)}
               disabled={isRemoving}
-              className="h-10 px-4 rounded-full bg-white text-[var(--destructive)] text-sm font-bold border-[2px] border-[var(--border)] hover:border-[var(--destructive)] active:translate-y-[1px] transition-all flex items-center justify-center disabled:opacity-60"
+              className="h-10 px-4 rounded-full bg-white text-[var(--destructive)] text-sm font-bold border-[2px] border-red-200 hover:border-[var(--destructive)] hover:bg-red-50 active:scale-[0.98] transition-all flex items-center justify-center disabled:opacity-60"
             >
               {isRemoving ? "..." : "Remove"}
             </button>

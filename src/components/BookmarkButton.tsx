@@ -61,7 +61,7 @@ export default function BookmarkButton({
         loading ? "opacity-50 cursor-not-allowed" : ""
       } ${className}`}
       style={{
-        color: bookmarked ? "#ca8a04" : "var(--text-muted)",
+        color: bookmarked ? "var(--primary)" : "var(--text-muted)",
       }}
       title={bookmarked ? "Remove bookmark" : "Bookmark this question"}
     >

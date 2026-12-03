@@ -27,7 +27,7 @@ export function StatCard({
     : { fontFamily: "var(--font-heading)" };
 
   return (
-    <div className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] p-5 shadow-[0_4px_0_rgba(0,0,0,0.08)] hover:-translate-y-0.5 hover:shadow-[0_6px_0_rgba(0,0,0,0.08)] transition-all duration-150">
+    <div className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] p-5 hover:border-[var(--primary)] transition-colors duration-150">
       <p
         className="text-xs font-bold text-[var(--text-muted)] tracking-wide mb-2"
         style={{ fontFamily: "var(--font-heading)" }}

@@ -3,13 +3,17 @@
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import LangfensHeader from "@/components/LangfensHeader";
-import AuthWrapper from "@/components/AuthWrapper";
+import AuthWrapper, { markAuthClientHydrated } from "@/components/AuthWrapper";
 import { cn } from "@/lib/utils";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
   const isLanding = pathname === "/";
+
+  useEffect(() => {
+    markAuthClientHydrated();
+  }, []);
 
   // Load Material Symbols font only on non-landing routes (saves ~100KB on landing page)
   useEffect(() => {
@@ -26,6 +30,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const hideHeader =
     isLanding ||
     pathname.startsWith("/do-test") ||
+    pathname.startsWith("/grammar/practice") ||
     pathname.startsWith("/auth") ||
     pathname.startsWith("/placement") ||
     pathname.startsWith("/admin");

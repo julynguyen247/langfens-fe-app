@@ -58,7 +58,7 @@ export default function LeaderboardPage() {
         >
           <button
             onClick={() => router.push("/profile")}
-            className="px-4 py-2.5 rounded-full bg-white border-[2px] border-[var(--border)] text-[var(--text-body)] font-bold shadow-[0_3px_0_rgba(0,0,0,0.06)] hover:-translate-y-0.5 hover:border-[var(--primary)] transition-all"
+            className="px-4 py-2.5 rounded-full bg-white border-[2px] border-[var(--border)] text-[var(--text-body)] font-bold hover:border-[var(--primary)] active:scale-[0.98] transition-all"
           >
             Back
           </button>
@@ -97,7 +97,7 @@ export default function LeaderboardPage() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.2 }}
-          className="bg-white rounded-[1.5rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] overflow-hidden"
+          className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] overflow-hidden"
         >
           <div className="p-5 border-b-[2px] border-[var(--border)]">
             <h2
