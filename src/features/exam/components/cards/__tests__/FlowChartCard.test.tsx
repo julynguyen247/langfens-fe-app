@@ -206,4 +206,36 @@ D. Press the fibres into a [3]`;
     expect(input?.disabled).toBe(true);
     expect(input?.readOnly).toBe(true);
   });
+
+  it("renders inline underline blanks directly inside flowchart step boxes matching blank numbers", async () => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+
+    const nodes = [
+      { key: "step-1", label: "Locate rare orchids in Madagascar" },
+      { key: "step-2", label: "Fit sealed [8] bell jar over intact blossom" },
+      { key: "step-3", label: "Trap [9] fragrance molecules inside headspace" },
+    ];
+    const onChange = vi.fn();
+
+    await React.act(async () => {
+      root?.render(
+        <FlowChartCard
+          flowChartNodes={nodes}
+          promptMd="Complete the flowchart."
+          orderCorrects={null}
+          blankAcceptTexts={{ "8": ["glass"], "9": ["volatile"] }}
+          onChange={onChange}
+        />
+      );
+    });
+
+    const input8 = container.querySelector<HTMLInputElement>('input[aria-label="Blank [8]"]');
+    const input9 = container.querySelector<HTMLInputElement>('input[aria-label="Blank [9]"]');
+    expect(input8?.closest("li")?.textContent).toContain("bell jar");
+    expect(input9?.closest("li")?.textContent).toContain("fragrance molecules");
+    // No fallback inputs rendered outside the ordered list
+    expect(container.querySelectorAll("input")).toHaveLength(2);
+  });
 });

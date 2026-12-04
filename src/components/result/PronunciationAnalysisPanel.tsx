@@ -3,8 +3,16 @@
 import { isAxiosError } from "axios";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { deletePronunciation, getPronunciation, getPronunciationAudio, type PronunciationAnalysis } from "@/services/pronunciation";
+import { deletePronunciation, getPronunciation, getPronunciationAudio, type PronunciationAnalysis, type PronunciationStatus } from "@/services/pronunciation";
 import { PronunciationReportView } from "./PronunciationReportView";
+
+const statusLabels: Record<PronunciationStatus, string> = {
+  queued: "Queued",
+  processing: "Processing",
+  completed: "Completed",
+  partial: "Partial",
+  failed: "Failed",
+};
 
 export function PronunciationAnalysisPanel({ analysisId, onDeleted }: { analysisId: string; onDeleted?: () => void }) {
   const [loaded, setLoaded] = useState<PronunciationAnalysis | null>(null);
@@ -82,15 +90,15 @@ export function PronunciationAnalysisPanel({ analysisId, onDeleted }: { analysis
 
   return (
     <section aria-label="Pronunciation feedback on this recording" className="space-y-4">
-      <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6 space-y-3">
-        <h2 className="text-xl font-semibold">Pronunciation feedback</h2>
+      <div className="duo-card p-6 space-y-3">
+        <h2 className="text-lg font-bold text-[#0F172A]">Pronunciation feedback</h2>
         <p role="status">{!analysis ? error ? "Pronunciation feedback is currently unavailable." : "Loading your recording analysis…" : active
           ? analysis.status === "queued" ? "Your recording is queued for pronunciation analysis." : "Analyzing the words and sounds in your recording…"
-          : `Pronunciation processing finished: ${analysis.status}. This is not a guarantee of correct pronunciation.`}</p>
+          : `Pronunciation processing finished: ${statusLabels[analysis.status] ?? "Completed"}. This is not a guarantee of correct pronunciation.`}</p>
         {analysis?.error && <p role="alert" className="text-sm text-red-700">{analysis.error}</p>}
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
         {audioError && <p role="alert" className="text-sm text-red-700">{audioError}</p>}
-        {analysis && <p className="text-xs text-[var(--text-muted)]">Private audio and findings expire {new Date(analysis.expiresAt).toLocaleString()}. You can delete them here sooner.</p>}
+        {analysis && <p className="text-xs text-[var(--text-muted)]">Private audio and findings expire {new Date(analysis.expiresAt).toLocaleString("en-US")}. You can delete them here sooner.</p>}
         <div className="flex flex-wrap gap-3">
           {(error || audioError) && <Button variant="outline" size="sm" disabled={deleting} onClick={() => setRetry(value => value + 1)}>Retry loading feedback</Button>}
           <Button variant="destructive" size="sm" disabled={deleting} onClick={() => void remove()}>{deleting ? "Deleting…" : active ? "Cancel and delete pronunciation analysis" : "Delete private audio and pronunciation analysis"}</Button>

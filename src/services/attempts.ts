@@ -46,11 +46,6 @@ export async function submitAttempt(
   return enqueueAttemptSave(attemptId, () => apisAttempt.post(`/attempt/submit/${attemptId}`, {}));
 }
 
-export async function getAttemptResult(attemptId: string) {
-  const res = await apisAttempt.get(`/attempt/getresult/${attemptId}`);
-  return res;
-}
-
 export interface NavigatorEntry {
   questionId: string;
   idx: number;
@@ -69,14 +64,6 @@ export async function getQuestionNavigator(attemptId: string): Promise<Navigator
   return res.data?.data;
 }
 
-export async function toggleQuestionFlag(
-  attemptId: string,
-  questionId: string
-): Promise<{ flagged: boolean }> {
-  const res = await apisAttempt.patch(`/attempt/${attemptId}/question/${questionId}/flag`);
-  return res.data?.data;
-}
-
 export async function getAttempt(
   page: number,
   pageSize: number,
@@ -86,6 +73,8 @@ export async function getAttempt(
     params: {
       page,
       pageSize,
+      category: opts?.category,
+      level: opts?.level,
     },
   });
   return res;

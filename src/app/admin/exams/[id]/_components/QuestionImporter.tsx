@@ -3,12 +3,20 @@
 import { useState, useMemo } from "react";
 import { AdminQuestionUpsert } from "@/app/admin/_lib/types";
 import { QUESTION_TYPE_REGISTRY } from "@/app/admin/_lib/questionTypeRegistry";
-import { createQuestion } from "@/app/admin/_lib/adminApi";
+import { createOption, createQuestion } from "@/app/admin/_lib/adminApi";
 import { validateQuestionPayload } from "@/app/admin/_lib/validation";
 interface QuestionImporterProps {
   sectionId: string;
   onImported?: (count: number) => void;
   onCancel: () => void;
+}
+
+interface ParsedOption {
+  idx: number;
+  contentMd: string;
+  isCorrect: boolean;
+  imageUrl?: string | null;
+  altText?: string | null;
 }
 
 interface ParsedQuestion {
@@ -18,6 +26,7 @@ interface ParsedQuestion {
   isValid: boolean;
   errors: string[];
   upsert: AdminQuestionUpsert | null;
+  options?: ParsedOption[];
 }
 
 function validateAndCoerce(raw: unknown, index: number, sectionId: string): ParsedQuestion {
@@ -45,17 +54,24 @@ function validateAndCoerce(raw: unknown, index: number, sectionId: string): Pars
   const promptMd = typeof obj.promptMd === "string" ? obj.promptMd : "";
   if (!promptMd.trim()) errors.push("promptMd is required");
 
-  let options: Array<{ contentMd: string; isCorrect?: boolean }> | undefined;
+  let options: ParsedOption[] | undefined;
   if (Array.isArray(obj.options)) {
-    options = obj.options.map((o: unknown) => {
+    options = obj.options.map((o: unknown, optIdx: number) => {
       if (o && typeof o === "object") {
         const oo = o as Record<string, unknown>;
         return {
+          idx: typeof oo.idx === "number" ? oo.idx : optIdx + 1,
           contentMd: String(oo.contentMd || ""),
           isCorrect: Boolean(oo.isCorrect),
+          ...(typeof oo.imageUrl === "string" && oo.imageUrl.trim()
+            ? { imageUrl: oo.imageUrl.trim() }
+            : {}),
+          ...(typeof oo.altText === "string" && oo.altText.trim()
+            ? { altText: oo.altText.trim() }
+            : {}),
         };
       }
-      return { contentMd: String(o || "") };
+      return { idx: optIdx + 1, contentMd: String(o || ""), isCorrect: false };
     });
   }
 
@@ -151,6 +167,7 @@ function validateAndCoerce(raw: unknown, index: number, sectionId: string): Pars
     isValid: errors.length === 0,
     errors,
     upsert: errors.length === 0 ? upsert : null,
+    options: errors.length === 0 ? options : undefined,
   };
 }
 
@@ -160,21 +177,28 @@ export function QuestionImporter({
   onCancel,
 }: QuestionImporterProps) {
   const [text, setText] = useState("");
-  const [parseError, setParseError] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const [importResults, setImportResults] = useState<{ index: number; ok: boolean; message: string }[]>(
     []
   );
 
-  const parsed: ParsedQuestion[] = useMemo(() => {
-    if (!text.trim()) return [];
+  const { parsed, parseError } = useMemo<{
+    parsed: ParsedQuestion[];
+    parseError: string | null;
+  }>(() => {
+    if (!text.trim()) return { parsed: [], parseError: null };
     try {
       const json = JSON.parse(text);
       const arr = Array.isArray(json) ? json : [json];
-      return arr.map((q, i) => validateAndCoerce(q, i, sectionId));
+      return {
+        parsed: arr.map((q, i) => validateAndCoerce(q, i, sectionId)),
+        parseError: null,
+      };
     } catch (e) {
-      setParseError((e as Error).message);
-      return [];
+      return {
+        parsed: [],
+        parseError: e instanceof Error ? e.message : "Invalid JSON",
+      };
     }
   }, [text, sectionId]);
 
@@ -189,7 +213,22 @@ export function QuestionImporter({
     for (const p of parsed) {
       if (!p.isValid || !p.upsert) continue;
       try {
-        await createQuestion(p.upsert);
+        const created = await createQuestion(p.upsert);
+        if (!created?.id) {
+          throw new Error("Server did not return a valid question ID.");
+        }
+        if (p.options && p.options.length > 0) {
+          for (const opt of p.options) {
+            await createOption({
+              QuestionId: created.id,
+              Idx: opt.idx,
+              ContentMd: opt.contentMd,
+              IsCorrect: opt.isCorrect,
+              ...(opt.imageUrl ? { ImageUrl: opt.imageUrl } : {}),
+              ...(opt.altText ? { AltText: opt.altText } : {}),
+            });
+          }
+        }
         results.push({ index: p.index, ok: true, message: "Created" });
       } catch (e) {
         results.push({
@@ -206,17 +245,24 @@ export function QuestionImporter({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-white backdrop-blur-sm p-4">
-      <div className="w-full max-w-3xl rounded-2xl bg-white border border-slate-200 shadow-2xl max-h-[90vh] flex flex-col">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 shrink-0">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4">
+      <div className="w-full max-w-3xl rounded-[14px] bg-white border border-[#E2E8F0] shadow-xl max-h-[90vh] flex flex-col">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#E2E8F0] shrink-0">
           <div>
-            <h2 className="text-base font-bold text-slate-900">Bulk Import Questions</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <h2 className="text-base font-bold text-[#0F172A]">Bulk Import Questions</h2>
+            <p className="text-xs text-[#64748B] mt-0.5">
               Paste a JSON array of question payloads. Each must follow the Langfens schema.
             </p>
           </div>
-          <button onClick={onCancel} className="text-slate-500 hover:text-slate-700 text-xl">
-            ✕
+          <button
+            type="button"
+            onClick={onCancel}
+            aria-label="Close modal"
+            className="h-8 w-8 rounded-[8px] inline-flex items-center justify-center text-[#64748B] hover:text-[#0F172A] hover:bg-[#F8FAFC] transition-colors cursor-pointer"
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
           </button>
         </div>
 
@@ -225,7 +271,6 @@ export function QuestionImporter({
             value={text}
             onChange={(e) => {
               setText(e.target.value);
-              setParseError(null);
               setImportResults([]);
             }}
             rows={10}
@@ -249,13 +294,19 @@ export function QuestionImporter({
                   Parsed <strong className="text-slate-800">{parsed.length}</strong> question(s)
                 </span>
                 {validCount > 0 && (
-                  <span className="text-emerald-600">
-                    ✓ {validCount} valid
+                  <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
+                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                    </svg>
+                    <span>{validCount} valid</span>
                   </span>
                 )}
                 {invalidCount > 0 && (
-                  <span className="text-rose-600">
-                    ✗ {invalidCount} invalid
+                  <span className="inline-flex items-center gap-1 text-rose-700 font-semibold">
+                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                    <span>{invalidCount} invalid</span>
                   </span>
                 )}
               </div>
@@ -264,9 +315,9 @@ export function QuestionImporter({
                 {parsed.map((p) => (
                   <div
                     key={p.index}
-                    className={`p-2 rounded-md text-[11px] border ${
+                    className={`p-2 rounded-[8px] text-[11px] border ${
                       p.isValid
-                        ? "bg-emerald-50 border-emerald-900/40 text-emerald-800"
+                        ? "bg-emerald-50 border-emerald-200 text-emerald-800"
                         : "bg-rose-50 border-rose-200 text-rose-800"
                     }`}
                   >
@@ -299,9 +350,17 @@ export function QuestionImporter({
                 {importResults.map((r, i) => (
                   <li
                     key={i}
-                    className={r.ok ? "text-emerald-700" : "text-rose-700"}
+                    className={`flex items-center gap-1.5 ${r.ok ? "text-emerald-700" : "text-rose-700"}`}
                   >
-                    #{r.index + 1}: {r.ok ? "✓" : "✗"} {r.message}
+                    <span className="tabular-nums font-semibold">#{r.index + 1}:</span>
+                    <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                      {r.ok ? (
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                      ) : (
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                      )}
+                    </svg>
+                    <span>{r.message}</span>
                   </li>
                 ))}
               </ul>
@@ -309,20 +368,12 @@ export function QuestionImporter({
           )}
         </div>
 
-        <div className="px-6 py-4 border-t border-slate-200 flex items-center justify-between shrink-0">
-          <a
-            href="https://github.com/your-org/langfens/blob/main/docs/question-schemas.md"
-            target="_blank"
-            rel="noreferrer"
-            className="text-[11px] text-[#2563EB] hover:text-[#1D4ED8]"
-          >
-            View schema reference →
-          </a>
-          <div className="flex items-center gap-2">
+        <div className="px-6 py-4 border-t border-slate-200 flex items-center justify-end shrink-0">
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={onCancel}
-              className="px-4 py-2 text-xs font-medium text-slate-500 hover:text-slate-800 rounded-lg transition"
+              className="h-9 px-4 inline-flex items-center justify-center text-xs font-semibold text-[#334155] bg-white border border-[#E2E8F0] hover:bg-[#F8FAFC] rounded-[10px] transition-colors cursor-pointer"
             >
               Cancel
             </button>
@@ -330,7 +381,7 @@ export function QuestionImporter({
               type="button"
               onClick={handleImport}
               disabled={importing || validCount === 0}
-              className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-slate-900 shadow-lg shadow-blue-600/20 transition active:scale-95 disabled:opacity-50"
+              className="h-9 px-4 inline-flex items-center justify-center text-xs font-semibold rounded-[10px] border border-transparent bg-[#2563EB] hover:bg-[#1D4ED8] text-white transition-colors cursor-pointer disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:border-[#E2E8F0] disabled:opacity-100 disabled:cursor-not-allowed"
             >
               {importing
                 ? "Importing…"

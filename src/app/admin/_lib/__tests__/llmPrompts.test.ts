@@ -57,8 +57,6 @@ describe("server-proxy round-trip (mocked fetch)", () => {
     try {
       const cfg: AiConfig = {
         provider: "server-proxy",
-        apiKey: "",
-        model: "",
         endpoint: "http://test-server:8092",
         maxTokens: 4096,
       };

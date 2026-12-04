@@ -1,10 +1,7 @@
 "use client";
 
-// Compact mistake-review list. Caps at 5 rows by default with a "View all"
-// link to `/error-review`. Each row shows skill + question-type pills, the
-// wrong → correct pair, and a deep link to the attempt.
-
 import Link from "next/link";
+import { normaliseSkill, SKILL_LABEL } from "@/lib/attemptDisplay";
 import {
   formatQuestionType,
   formatShortDate,
@@ -14,7 +11,6 @@ import {
 export interface MistakeReviewProps {
   errors: WrongAnswer[];
   total: number;
-  /** Maximum rows to show. Defaults to 5 per spec. */
   max?: number;
 }
 
@@ -30,6 +26,36 @@ function pillForSkill(raw: string): string {
   return SKILL_PILL[upper] ?? SKILL_PILL.READING;
 }
 
+function formatSkillLabel(raw: string): string {
+  const key = normaliseSkill(raw);
+  if (key) return SKILL_LABEL[key];
+  const trimmed = raw.trim();
+  if (!trimmed) return "Reading";
+  return trimmed.charAt(0).toUpperCase() + trimmed.slice(1).toLowerCase();
+}
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isUuidAnswer(value: string): boolean {
+  const parts = value
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean);
+  return parts.length > 0 && parts.every((p) => UUID_REGEX.test(p));
+}
+
+function formatAnswerText(
+  raw: string,
+  emptyFallback: string,
+  uuidFallback: string
+): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return emptyFallback;
+  if (isUuidAnswer(trimmed)) return uuidFallback;
+  return trimmed;
+}
+
 export function MistakeReview({
   errors,
   total,
@@ -41,40 +67,27 @@ export function MistakeReview({
     <div>
       <div className="flex items-center justify-between mb-4">
         <div>
-          <p
-            className="text-lg font-bold text-[var(--foreground)]"
-            style={{ fontFamily: "var(--font-heading)" }}
-          >
+          <h2 className="text-base font-bold text-[#0F172A]">
             Mistake review
-          </p>
-          <p
-            className="text-xs text-[var(--text-muted)] mt-0.5"
-            style={{ fontFamily: "var(--font-code)" }}
-          >
+          </h2>
+          <p className="text-xs tabular-nums text-[#64748B] mt-0.5">
             {total} {total === 1 ? "error" : "errors"} logged
           </p>
         </div>
         <Link
           href="/error-review"
-          className="text-sm font-bold text-[var(--primary)] hover:text-[var(--primary-hover)] transition-colors"
-          style={{ fontFamily: "var(--font-heading)" }}
+          className="text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] transition-colors"
         >
           View all
         </Link>
       </div>
 
       {visible.length === 0 ? (
-        <div className="rounded-2xl border-[2px] border-[var(--skill-speaking-border)] bg-[var(--skill-speaking-light)] p-5">
-          <p
-            className="text-sm font-bold text-[var(--skill-speaking)]"
-            style={{ fontFamily: "var(--font-heading)" }}
-          >
+        <div className="rounded-[16px] border-2 border-[#58CC02] bg-[#F0FDF4] p-4 shadow-[0_3px_0_#86EFAC]">
+          <p className="text-sm font-bold text-[#15803D]">
             All clear — no recent mistakes.
           </p>
-          <p
-            className="text-xs text-[var(--text-muted)] mt-1"
-            style={{ fontFamily: "var(--font-heading)" }}
-          >
+          <p className="text-xs text-[#334155] mt-1">
             Great work. Keep practising to maintain your streak.
           </p>
         </div>
@@ -83,59 +96,52 @@ export function MistakeReview({
           {visible.map((err) => (
             <div
               key={err.answerId}
-              className="p-3 rounded-2xl border-[2px] border-[var(--border)] bg-[var(--background)] hover:border-[var(--destructive)] transition-colors"
+              className="duo-card-sm p-3.5 bg-[#F8FAFC]"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1.5 mb-1.5 flex-wrap">
                     <span
-                      className={`text-[11px] px-2 py-0.5 rounded-full font-bold border-[2px] ${pillForSkill(err.skill)}`}
-                      style={{ fontFamily: "var(--font-heading)" }}
+                      className={`text-[11px] px-2 py-0.5 rounded-full font-bold border-2 ${pillForSkill(err.skill)}`}
                     >
-                      {err.skill || "Reading"}
+                      {formatSkillLabel(err.skill)}
                     </span>
-                    <span
-                      className="text-[11px] px-2 py-0.5 rounded-full font-bold bg-slate-100 text-slate-700 border-[2px] border-slate-200"
-                      style={{ fontFamily: "var(--font-heading)" }}
-                    >
+                    <span className="text-[11px] px-2 py-0.5 rounded-full font-bold bg-white text-[#334155] border-2 border-[#E2E8F0]">
                       {formatQuestionType(err.questionType)}
                     </span>
                     {err.attemptDate && (
-                      <span
-                        className="text-[11px] text-[var(--text-muted)]"
-                        style={{ fontFamily: "var(--font-code)" }}
-                      >
+                      <span className="text-[11px] tabular-nums text-[#64748B]">
                         {formatShortDate(err.attemptDate)}
                       </span>
                     )}
                   </div>
                   <p
-                    className="text-sm text-[var(--text-body)] line-clamp-1"
-                    style={{ fontFamily: "var(--font-heading)" }}
+                    className="text-sm font-semibold text-[#0F172A] line-clamp-1"
                     title={err.questionContent}
                   >
-                    {err.questionContent || "(no question text)"}
+                    {err.questionContent || "Question unavailable"}
                   </p>
                   <div className="flex items-center gap-2 mt-1 text-xs">
-                    <span
-                      className="text-[var(--destructive)] line-through font-bold"
-                      style={{ fontFamily: "var(--font-code)" }}
-                    >
-                      {err.userAnswer || "(empty)"}
+                    <span className="text-[#B91C1C] line-through font-bold">
+                      {formatAnswerText(
+                        err.userAnswer,
+                        "Not answered",
+                        "Option selected"
+                      )}
                     </span>
-                    <span className="text-[var(--text-muted)]">→</span>
-                    <span
-                      className="text-[var(--skill-speaking)] font-bold"
-                      style={{ fontFamily: "var(--font-code)" }}
-                    >
-                      {err.correctAnswer || "—"}
+                    <span className="text-[#64748B]">→</span>
+                    <span className="text-[#15803D] font-bold">
+                      {formatAnswerText(
+                        err.correctAnswer,
+                        "—",
+                        "Correct option"
+                      )}
                     </span>
                   </div>
                 </div>
                 <Link
                   href={`/attempts/${err.attemptId}`}
-                  className="flex-shrink-0 px-3 py-1.5 text-[var(--primary)] hover:bg-[var(--primary-light)] rounded-full font-bold text-xs transition-colors"
-                  style={{ fontFamily: "var(--font-heading)" }}
+                  className="duo-btn-secondary shrink-0 inline-flex items-center h-8 px-3 text-xs"
                 >
                   View
                 </Link>
@@ -147,5 +153,3 @@ export function MistakeReview({
     </div>
   );
 }
-
-export default MistakeReview;

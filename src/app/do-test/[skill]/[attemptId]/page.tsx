@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { getAttemptDetail } from "@/services/attempts";
@@ -8,9 +9,12 @@ import { useAttemptStore } from "@/stores/useAttemptStore";
 
 function ScreenLoading() {
   return (
-    <div className="min-h-screen bg-[var(--background)] flex flex-col items-center justify-center gap-4">
-      <div className="h-10 w-10 animate-spin rounded-full border-[4px] border-[var(--border)] border-t-[var(--primary)]" />
-      <p className="text-sm text-[var(--text-muted)] font-bold" style={{ fontFamily: "var(--font-heading)" }}>
+    <div className="flex h-full flex-col items-center justify-center gap-3 bg-[#F8FAFC] p-6">
+      <div
+        aria-hidden="true"
+        className="h-8 w-8 animate-spin rounded-full border-2 border-[#DBEAFE] border-t-[#2563EB]"
+      />
+      <p className="text-sm font-semibold text-[#64748B]">
         Loading test...
       </p>
     </div>
@@ -45,6 +49,7 @@ export default function DoTestAttemptPage() {
   const setAttempt = useAttemptStore(s => s.setAttempt);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
+    setError(null);
     if (attempt || (skill !== "reading" && skill !== "listening")) return;
     let cancelled = false;
     getAttemptDetail(attemptId).then(response => {
@@ -56,15 +61,48 @@ export default function DoTestAttemptPage() {
     return () => { cancelled = true; };
   }, [attempt, attemptId, skill, setAttempt]);
 
-  if (error) return <p role="alert" className="p-6">{error}</p>;
+  if (skill === "speaking") return <SpeakingScreen key={attemptId} attemptId={attemptId} />;
+  if (skill === "writing") return <WritingScreen key={attemptId} attemptId={attemptId} />;
+  if (skill !== "reading" && skill !== "listening") {
+    return (
+      <div className="flex h-full items-center justify-center bg-[#F8FAFC] p-6">
+        <div
+          role="alert"
+          className="duo-card w-full max-w-md p-6 text-center space-y-4"
+        >
+          <p className="text-base font-bold text-[#0F172A]">
+            This test type is not available
+          </p>
+          <p className="text-sm text-[#475569]">
+            Please return to Practice and select a Reading, Listening, Writing, or Speaking test.
+          </p>
+          <Link
+            href="/practice"
+            className="duo-btn-secondary inline-flex h-10 items-center justify-center px-5 text-sm"
+          >
+            Back to Practice
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex h-full items-center justify-center bg-[#F8FAFC] p-6">
+        <div
+          role="alert"
+          className="flex w-full max-w-md items-start gap-3 rounded-[14px] border border-[#E2E8F0] bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+        >
+          <p className="text-sm font-medium text-[#DC2626]">{error}</p>
+        </div>
+      </div>
+    );
+  }
   if (!attempt) {
     return <ScreenLoading />;
   }
 
   if (skill === "reading") return <ReadingScreen key={attemptId} attemptId={attemptId} />;
-  if (skill === "listening") return <ListeningScreen key={attemptId} attemptId={attemptId} />;
-  if (skill === "speaking") return <SpeakingScreen key={attemptId} attemptId={attemptId} />;
-  if (skill === "writing") return <WritingScreen attemptId={attemptId} />;
-
-  return <div className="p-6 text-[var(--text-muted)]">Unknown skill: {String(skill)}</div>;
+  return <ListeningScreen key={attemptId} attemptId={attemptId} />;
 }

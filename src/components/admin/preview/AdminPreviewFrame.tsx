@@ -17,21 +17,21 @@ export function AdminPreviewFrame({
 }: AdminPreviewFrameProps) {
   const isLight = variant === "light";
   return (
-    <div className="rounded-2xl border-2 border-dashed border-blue-200 bg-white overflow-hidden shadow-2xs">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-blue-50/80 border-b border-blue-200/80">
+    <div className="rounded-[14px] border border-[#BFDBFE] bg-white overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-[#EFF6FF] border-b border-[#BFDBFE]">
         <div className="flex items-center gap-2">
-          <span className="inline-block w-2 h-2 rounded-full bg-[#2563EB] animate-pulse" />
+          <span className="inline-block w-2 h-2 rounded-full bg-[#2563EB]" />
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#1D4ED8]">
             {title}
           </span>
         </div>
-        {hint && <span className="text-[11px] font-medium text-slate-500">{hint}</span>}
+        {hint && <span className="text-xs font-medium text-[#64748B]">{hint}</span>}
       </div>
       <div
         className={
           isLight
-            ? "p-5 bg-white text-slate-900 rounded-b-2xl"
-            : "p-5 bg-slate-950 text-slate-100 rounded-b-2xl"
+            ? "p-4 sm:p-5 bg-white text-[#0F172A]"
+            : "p-4 sm:p-5 bg-slate-950 text-slate-100"
         }
       >
         {children}

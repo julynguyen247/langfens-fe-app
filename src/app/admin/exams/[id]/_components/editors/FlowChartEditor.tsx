@@ -13,6 +13,7 @@ export function FlowChartEditor({
 }: FlowChartEditorProps) {
   const keys = orderCorrects || [];
   const [newKey, setNewKey] = useState("");
+  const [stepError, setStepError] = useState<string | null>(null);
 
   const handleAdd = () => {
     const raw = newKey.trim();
@@ -26,10 +27,11 @@ export function FlowChartEditor({
 
     if (!slugKey) return;
     if (keys.includes(slugKey)) {
-      alert(`Step "${slugKey}" is already in the flow chart`);
+      setStepError(`Step "${slugKey}" is already in the flow chart.`);
       return;
     }
 
+    setStepError(null);
     onChange([...keys, slugKey]);
     setNewKey("");
   };
@@ -63,19 +65,37 @@ export function FlowChartEditor({
       </div>
 
       {/* Add step form */}
+      {stepError && (
+        <div
+          role="alert"
+          className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center justify-between gap-2"
+        >
+          <span>{stepError}</span>
+          <button
+            type="button"
+            onClick={() => setStepError(null)}
+            className="text-rose-700 hover:text-rose-900 font-semibold shrink-0 cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
       <div className="flex items-center gap-2">
         <input
           type="text"
           placeholder="Add flowchart step (e.g. collect water samples)..."
           value={newKey}
-          onChange={(e) => setNewKey(e.target.value)}
+          onChange={(e) => {
+            setNewKey(e.target.value);
+            if (stepError) setStepError(null);
+          }}
           onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), handleAdd())}
           className="flex-1 bg-slate-50 border border-slate-200 rounded-md px-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-300"
         />
         <button
           type="button"
           onClick={handleAdd}
-          className="px-3 py-1.5 text-xs font-medium rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-slate-900 transition"
+          className="px-3 py-1.5 text-xs font-semibold rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white transition-colors cursor-pointer"
         >
           Add Step
         </button>

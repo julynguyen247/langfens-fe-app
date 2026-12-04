@@ -46,14 +46,14 @@ export function GenerationMonitor({
     switch (run.status) {
       case "running":
       case "queued":
-        return "bg-blue-50 text-[#1D4ED8] border-blue-200";
+        return "bg-[#EFF6FF] text-[#1D4ED8] border-[#93C5FD]";
       case "completed":
-        return "bg-emerald-50 text-emerald-700 border-emerald-200";
+        return "bg-[#F0FDF4] text-[#15803D] border-[#58CC02]";
       case "cancelled":
-        return "bg-amber-50 text-amber-700 border-amber-200";
+        return "bg-[#FFFBEB] text-[#B45309] border-[#FCD34D]";
       case "failed":
       default:
-        return "bg-rose-50 text-rose-700 border-rose-200";
+        return "bg-[#FFF1F2] text-[#B91C1C] border-[#FDA4AF]";
     }
   };
 
@@ -69,31 +69,31 @@ export function GenerationMonitor({
       : "Waiting for harness execution...");
 
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-2xs space-y-5">
+    <div className="duo-card p-5 sm:p-6 space-y-5">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b-2 border-[#E2E8F0]">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-xs text-slate-500">Run ID:</span>
-            <span className="font-mono text-xs font-bold text-slate-800 bg-slate-100 px-2.5 py-0.5 rounded-lg border border-slate-200">
+            <span className="text-xs font-semibold text-[#64748B]">Run ID:</span>
+            <span className="text-xs font-bold text-[#0F172A] bg-[#F1F5F9] px-2.5 py-0.5 rounded-full border-2 border-[#E2E8F0]">
               {run.id}
             </span>
-            <span className={`text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${statusColor()}`}>
+            <span className={`text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border-2 ${statusColor()}`}>
               {run.status}
             </span>
           </div>
-          <p className="text-sm text-slate-600 font-medium">
-            Topic: <span className="text-slate-900 font-bold">&ldquo;{run.configuration.topic}&rdquo;</span>
+          <p className="text-sm text-[#334155] font-medium">
+            Topic: <span className="text-[#0F172A] font-bold">&ldquo;{run.configuration.topic}&rdquo;</span>
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl">
-            <svg className="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="h-9 flex items-center gap-2 bg-[#F8FAFC] border-2 border-[#E2E8F0] px-3.5 rounded-[12px]">
+            <svg className="w-4 h-4 text-[#64748B]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
-            <span className="text-xs text-slate-500">Elapsed:</span>
-            <span className="font-mono text-xs font-bold text-slate-900">{formatDuration(elapsedSeconds)}</span>
+            <span className="text-xs text-[#64748B]">Elapsed:</span>
+            <span className="text-xs font-bold text-[#0F172A] tabular-nums">{formatDuration(elapsedSeconds)}</span>
           </div>
 
           {run.status === "running" && (
@@ -101,17 +101,17 @@ export function GenerationMonitor({
               type="button"
               onClick={onCancel}
               disabled={isCancelling}
-              className="px-3.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+              className="h-9 px-3.5 bg-[#FFF1F2] hover:bg-[#FFE4E6] text-[#B91C1C] border-2 border-[#FDA4AF] shadow-[0_3px_0_#FECDD3] active:translate-y-[2px] active:shadow-[0_1px_0_#FECDD3] rounded-[14px] text-xs font-bold transition-all inline-flex items-center justify-center gap-1.5 disabled:translate-y-0 disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:border-[#E2E8F0] disabled:shadow-none disabled:opacity-100 cursor-pointer disabled:cursor-not-allowed"
             >
               {isCancelling ? (
                 <>
-                  <div className="w-3 h-3 border-2 border-rose-300 border-t-rose-600 rounded-full animate-spin" />
+                  <div className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
                   <span>Cancelling...</span>
                 </>
               ) : (
                 <>
-                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
                   </svg>
                   <span>Cancel Run</span>
                 </>
@@ -123,10 +123,10 @@ export function GenerationMonitor({
             <button
               type="button"
               onClick={onViewResult}
-              className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm cursor-pointer"
+              className="duo-btn-primary h-9 px-4 text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
               <span>Inspect Generated Exam</span>
             </button>
@@ -135,7 +135,7 @@ export function GenerationMonitor({
       </div>
 
       {/* Active status banner */}
-      <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
+      <div className="duo-card-sm bg-[#F8FAFC] p-4">
         <div className="flex items-center gap-3">
           {run.status === "running" ? (
             <div className="relative flex items-center justify-center">
@@ -143,22 +143,22 @@ export function GenerationMonitor({
               <span className="w-2.5 h-2.5 rounded-full bg-[#2563EB] relative" />
             </div>
           ) : run.status === "completed" ? (
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#58CC02]" />
           ) : (
-            <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#FF4B4B]" />
           )}
 
           <div className="flex-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] block mb-0.5">
               Live Harness Status
             </span>
-            <p className="text-sm text-slate-900 font-semibold">{currentMessage}</p>
+            <p className="text-sm text-[#0F172A] font-bold">{currentMessage}</p>
           </div>
         </div>
       </div>
 
       {run.error && (
-        <div role="alert" className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700">
+        <div role="alert" className="p-3.5 bg-[#FFF1F2] border-2 border-[#FDA4AF] rounded-[14px] text-xs font-semibold text-[#B91C1C]">
           <span className="font-bold block mb-0.5">Execution Error:</span>
           {run.error}
         </div>
@@ -166,7 +166,7 @@ export function GenerationMonitor({
 
       {/* Milestones */}
       <div>
-        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
+        <h3 className="text-xs font-bold uppercase tracking-wider text-[#64748B] mb-3">
           Specialist Workflow Milestones
         </h3>
 
@@ -179,34 +179,34 @@ export function GenerationMonitor({
             return (
               <div
                 key={m.id}
-                className={`flex items-center justify-between p-3 rounded-xl border transition-all ${
+                className={`flex items-center justify-between p-3 rounded-[14px] border-2 transition-colors ${
                   isRunning
-                    ? "bg-blue-50/70 border-blue-200 shadow-2xs"
+                    ? "bg-[#EFF6FF] border-[#93C5FD]"
                     : isCompleted
-                    ? "bg-emerald-50/40 border-emerald-200 text-slate-800"
+                    ? "bg-[#F0FDF4] border-[#86EFAC] text-[#0F172A]"
                     : isFailed
-                    ? "bg-rose-50 border-rose-200 text-rose-800"
-                    : "bg-slate-50 border-slate-200 text-slate-500"
+                    ? "bg-[#FFF1F2] border-[#FDA4AF] text-[#B91C1C]"
+                    : "bg-[#F8FAFC] border-[#E2E8F0] text-[#64748B]"
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="shrink-0">
                     {isCompleted ? (
                       <div className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center">
-                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2} aria-hidden="true">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                         </svg>
                       </div>
                     ) : isRunning ? (
-                      <div className="w-5 h-5 rounded-full border-2 border-blue-200 border-t-[#2563EB] animate-spin" />
+                      <div className="w-5 h-5 rounded-full border-2 border-[#2563EB] border-t-transparent animate-spin" />
                     ) : isFailed ? (
                       <div className="w-5 h-5 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center">
-                        <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                        <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
                         </svg>
                       </div>
                     ) : (
-                      <div className="w-5 h-5 rounded-full bg-slate-200 text-slate-500 flex items-center justify-center text-[10px] font-bold">
+                      <div className="w-5 h-5 rounded-full bg-slate-200 text-[#64748B] flex items-center justify-center text-[10px] font-bold">
                         •
                       </div>
                     )}
@@ -221,10 +221,10 @@ export function GenerationMonitor({
                     isCompleted
                       ? "text-emerald-700 bg-emerald-100"
                       : isRunning
-                      ? "text-[#1D4ED8] bg-blue-100 animate-pulse"
+                      ? "text-[#1D4ED8] bg-[#DBEAFE] animate-pulse"
                       : isFailed
                       ? "text-rose-700 bg-rose-100"
-                      : "text-slate-500 bg-slate-200/70"
+                      : "text-[#64748B] bg-slate-200/70"
                   }`}
                 >
                   {m.status}
@@ -236,23 +236,23 @@ export function GenerationMonitor({
       </div>
 
       {/* Telemetry footer */}
-      <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-500">
-        <div className="flex flex-wrap items-center gap-4">
+      <div className="pt-4 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-4 text-xs text-[#64748B]">
+        <div className="flex flex-wrap items-center gap-4 tabular-nums">
           <div>
             <span className="mr-1.5">Prompt Tokens:</span>
-            <span className="font-mono font-semibold text-slate-800">{tokens.input?.toLocaleString() ?? 0}</span>
+            <span className="font-semibold text-[#0F172A]">{tokens.input?.toLocaleString("en-US") ?? 0}</span>
           </div>
           <div>
             <span className="mr-1.5">Output Tokens:</span>
-            <span className="font-mono font-semibold text-slate-800">{tokens.output?.toLocaleString() ?? 0}</span>
+            <span className="font-semibold text-[#0F172A]">{tokens.output?.toLocaleString("en-US") ?? 0}</span>
           </div>
           <div>
             <span className="mr-1.5">Total Tokens:</span>
-            <span className="font-mono font-bold text-[#1D4ED8]">{tokens.total?.toLocaleString() ?? 0}</span>
+            <span className="font-bold text-[#1D4ED8]">{tokens.total?.toLocaleString("en-US") ?? 0}</span>
           </div>
         </div>
 
-        <div className="text-[11px] font-medium text-slate-400">
+        <div className="text-xs font-medium text-[#64748B] tabular-nums">
           Domain: {run.domain === "grammar" ? "Grammar" : "Reading"} ({run.configuration.questionCount}Q) • Native Core Loop
         </div>
       </div>

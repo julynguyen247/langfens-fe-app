@@ -1,17 +1,17 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { GrammarExplainerCard } from '../grammar/GrammarExplainerCard';
-import { WordDiff } from '../WordDiff';
-import { useGrammarSingleExplain } from '@/hooks/useGrammarExplain';
-import type { SentenceComparison } from '@/types/writing';
+import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { GrammarExplainerCard } from "../grammar/GrammarExplainerCard";
+import { WordDiff } from "../WordDiff";
+import { useGrammarSingleExplain } from "@/hooks/useGrammarExplain";
+import type { SentenceComparison } from "@/types/writing";
 
 interface Props {
   comparisons: SentenceComparison[];
 }
 
-function ComparisonRow({ sc, index }: { sc: SentenceComparison; index: number }) {
+function ComparisonRow({ sc }: { sc: SentenceComparison }) {
   const [showExplain, setShowExplain] = useState(false);
   const { data, isLoading, isError, explain } = useGrammarSingleExplain();
 
@@ -31,64 +31,51 @@ function ComparisonRow({ sc, index }: { sc: SentenceComparison; index: number })
   };
 
   return (
-    <motion.div
-      className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6 space-y-3 hover:-translate-y-[2px] hover:border-[var(--primary)] transition-all duration-150"
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, delay: index * 0.1, ease: 'easeOut' }}
+    <div
+      className="duo-card p-5 space-y-3"
       data-testid="sentence-comparison-row"
     >
-      <div className="grid grid-cols-2 gap-4">
-        <div>
-          <p
-            className="text-xs font-bold text-[var(--destructive)] mb-1"
-            style={{ fontFamily: 'var(--font-heading)' }}
-          >
-            Original
-          </p>
-          <p className="text-sm text-[var(--text-body)] break-words">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="rounded-[14px] border-2 border-[#FDA4AF]/70 bg-[#FFF1F2]/50 p-3.5">
+          <p className="text-xs font-bold text-[#B91C1C] mb-1">Original</p>
+          <p className="text-sm text-[#1E293B] leading-relaxed break-words">
             <WordDiff original={sc.original} improved={sc.improved} side="left" />
           </p>
         </div>
-        <div>
-          <p
-            className="text-xs font-bold text-emerald-600 mb-1"
-            style={{ fontFamily: 'var(--font-heading)' }}
-          >
-            Improved
-          </p>
-          <p className="text-sm text-[var(--text-body)] break-words">
+        <div className="rounded-[14px] border-2 border-[#86EFAC] bg-[#F0FDF4]/60 p-3.5">
+          <p className="text-xs font-bold text-[#15803D] mb-1">Improved</p>
+          <p className="text-sm text-[#1E293B] leading-relaxed break-words">
             <WordDiff original={sc.original} improved={sc.improved} side="right" />
           </p>
         </div>
       </div>
 
-      <p className="text-sm text-[var(--text-muted)]">{sc.explanation}</p>
+      <p className="text-sm text-[#64748B] leading-relaxed">{sc.explanation}</p>
 
-      <div className="flex items-center gap-2">
-        <span className="px-3 py-1 rounded-full text-xs font-bold border-[2px] border-blue-200 bg-[var(--primary-light)] text-[var(--primary)]">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="inline-flex items-center h-6 px-2.5 rounded-full text-xs font-bold border-2 border-[#93C5FD] bg-[#EFF6FF] text-[#1D4ED8] capitalize">
           {sc.category}
         </span>
         {sc.severity && (
           <span
-            className={`px-3 py-1 rounded-full text-xs font-bold border-[2px] ${
-              sc.severity === 'high'
-                ? 'bg-red-100 text-red-700 border-red-200'
-                : sc.severity === 'medium'
-                ? 'bg-blue-100 text-blue-700 border-blue-200'
-                : 'bg-slate-100 text-slate-700 border-slate-200'
+            className={`inline-flex items-center h-6 px-2.5 rounded-full text-xs font-bold border-2 capitalize ${
+              sc.severity === "high"
+                ? "bg-[#FFF1F2] text-[#B91C1C] border-[#FDA4AF]"
+                : sc.severity === "medium"
+                  ? "bg-[#FFFBEB] text-[#B45309] border-[#FCD34D]"
+                  : "bg-[#F8FAFC] text-[#334155] border-[#E2E8F0]"
             }`}
           >
             {sc.severity}
           </span>
         )}
-        {sc.category === 'grammar' && (
+        {sc.category === "grammar" && (
           <button
+            type="button"
             onClick={handleExplain}
-            className="ml-auto px-4 py-1.5 rounded-full text-xs font-bold bg-[var(--foreground)] text-white border-[2px] border-slate-700 hover:-translate-y-0.5 transition-all duration-150"
-            style={{ fontFamily: 'var(--font-heading)' }}
+            className="duo-btn-primary ml-auto h-9 px-3.5 text-xs cursor-pointer"
           >
-            {showExplain ? 'Hide explanation' : 'Explain this error'}
+            {showExplain ? "Hide explanation" : "Explain this error"}
           </button>
         )}
       </div>
@@ -97,19 +84,19 @@ function ComparisonRow({ sc, index }: { sc: SentenceComparison; index: number })
         {showExplain && (
           <motion.div
             initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
+            animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.3 }}
+            transition={{ duration: 0.25 }}
             className="overflow-hidden pt-2"
           >
             {isLoading && (
-              <div className="rounded-[1.5rem] border-[2px] border-[var(--border)] p-4 animate-pulse">
-                <div className="h-4 w-3/4 bg-gray-200 rounded mb-2" />
-                <div className="h-4 w-1/2 bg-gray-200 rounded" />
+              <div className="rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-4 animate-pulse">
+                <div className="h-4 w-3/4 bg-[#E2E8F0] rounded-[6px] mb-2" />
+                <div className="h-4 w-1/2 bg-[#E2E8F0] rounded-[6px]" />
               </div>
             )}
             {isError && (
-              <p className="text-sm text-[var(--destructive)]">Failed to load explanation.</p>
+              <p className="text-sm text-[#DC2626]">Failed to load explanation.</p>
             )}
             {data && (
               <GrammarExplainerCard data={data} errorText={sc.original} defaultExpanded />
@@ -117,29 +104,28 @@ function ComparisonRow({ sc, index }: { sc: SentenceComparison; index: number })
           </motion.div>
         )}
       </AnimatePresence>
-    </motion.div>
+    </div>
   );
 }
 
 export function SentenceComparisonTable({ comparisons }: Props) {
   if (comparisons.length === 0) {
     return (
-      <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-8 text-center">
-        <p className="text-[var(--text-muted)] font-bold">No sentence comparisons available.</p>
+      <div className="duo-card p-8 text-center">
+        <p className="text-sm font-medium text-[#64748B]">
+          No sentence comparisons available.
+        </p>
       </div>
     );
   }
 
   return (
     <div className="space-y-4" data-testid="sentence-comparison-table">
-      <h3
-        className="text-lg font-bold text-[var(--foreground)]"
-        style={{ fontFamily: 'var(--font-heading)' }}
-      >
+      <h2 className="text-base font-bold text-[#0F172A]">
         Sentence-by-sentence improvements
-      </h3>
+      </h2>
       {comparisons.map((sc, i) => (
-        <ComparisonRow key={i} sc={sc} index={i} />
+        <ComparisonRow key={i} sc={sc} />
       ))}
     </div>
   );

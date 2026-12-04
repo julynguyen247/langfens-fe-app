@@ -20,40 +20,41 @@ type SingleCard = {
   example?: string;
 };
 
+const INPUT_BASE =
+  "duo-input w-full h-11 px-3.5 text-sm font-medium text-[#0F172A] placeholder:font-normal placeholder:text-[#64748B]";
+
+const TEXTAREA_BASE =
+  "duo-input w-full resize-none py-3 px-4 text-sm font-medium text-[#0F172A] placeholder:font-normal placeholder:text-[#64748B]";
+
 export default function CreateDeckPage() {
   const router = useRouter();
   const { user } = useUserStore();
 
-  /* ---------------- deck ---------------- */
   const [deckTitle, setDeckTitle] = useState("");
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState("");
   const [status, setStatus] = useState<"draft" | "published">("published");
 
-  /* ---------------- cards ---------------- */
   const [cards, setCards] = useState<SingleCard[]>([
     { term: "", meaning: "", example: "" },
   ]);
 
-  /* ---------------- ui state ---------------- */
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
-  /* ---------------- validate ---------------- */
-  const titleErr = deckTitle.trim().length < 3;
-  const categoryErr = !category.trim();
+  const titleErr = deckTitle.trim().length > 0 && deckTitle.trim().length < 3;
+  const titleReady = deckTitle.trim().length >= 3;
+  const categoryReady = Boolean(category.trim());
 
-  const isValidCard = (c: SingleCard) => c.term.trim() && c.meaning.trim();
+  const isValidCard = (c: SingleCard) => Boolean(c.term.trim() && c.meaning.trim());
 
   const totalValidCards = useMemo(
     () => cards.filter(isValidCard).length,
     [cards]
   );
 
-  const canSubmit =
-    !titleErr && !categoryErr && totalValidCards >= 1 && !submitting;
+  const canSubmit = titleReady && categoryReady && totalValidCards >= 1 && !submitting;
 
-  /* ---------------- handlers ---------------- */
   const addCard = () => {
     setCards((prev) => [...prev, { term: "", meaning: "", example: "" }]);
   };
@@ -75,9 +76,8 @@ export default function CreateDeckPage() {
     try {
       setSubmitting(true);
 
-      /* ---- create deck ---- */
       const deckRes = await createDeck({
-        slug: slugify(deckTitle.trim()),
+        slug: slugify(deckTitle.trim()) || `deck-${Date.now()}`,
         title: deckTitle.trim(),
         descriptionMd: description.trim(),
         category: category.trim(),
@@ -93,10 +93,9 @@ export default function CreateDeckPage() {
         resData?.data?.deckId;
 
       if (!deckId) {
-        throw new Error("Failed to get deckId from API");
+        throw new Error("Could not create deck. Please try again.");
       }
 
-      /* ---- create cards ---- */
       const validCards = cards.filter(isValidCard);
 
       await Promise.all(
@@ -111,219 +110,187 @@ export default function CreateDeckPage() {
 
       router.push("/flashcards");
     } catch (e: any) {
+      const status = e?.response?.status;
       setError(
-        e?.response?.data?.message ||
-          e?.message ||
-          "An error occurred. Please try again."
+        status === 409
+          ? "A deck with this name already exists. Please choose another name."
+          : "Could not create deck. Please try again."
       );
     } finally {
       setSubmitting(false);
     }
   };
 
-  /* ---------------- render ---------------- */
   return (
-    <main className="min-h-screen w-full bg-[var(--background)]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-8">
-          <h1
-            className="text-3xl sm:text-4xl font-extrabold text-[var(--foreground)]"
-            style={{ fontFamily: "var(--font-heading)" }}
-          >
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A]">
             Create Deck
           </h1>
-          <div
-            className="text-sm font-bold text-[var(--text-muted)] bg-white px-4 py-2 rounded-full border-[2px] border-[var(--border)]"
-            style={{ fontFamily: "var(--font-mono)" }}
-          >
-            Valid cards: {totalValidCards}/{cards.length}
+          <p className="mt-1 text-sm font-medium text-[#64748B]">
+            Add deck metadata and at least one flashcard to publish.
+          </p>
+        </div>
+        <span className="inline-flex items-center h-8 px-3.5 rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] text-xs font-bold tabular-nums text-[#1D4ED8] shadow-[0_2px_0_#DBEAFE]">
+          Valid cards: {totalValidCards}/{cards.length}
+        </span>
+      </div>
+
+      {/* Deck Info */}
+      <section className="duo-card p-5 sm:p-6">
+        <h2 className="text-base font-extrabold text-[#0F172A] mb-4">
+          Deck Details
+        </h2>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div>
+            <label className="block text-xs font-bold text-[#334155] mb-1.5">
+              Deck Name *
+            </label>
+            <input
+              className={`${INPUT_BASE} ${
+                titleErr ? "!border-[#DC2626]" : ""
+              }`}
+              value={deckTitle}
+              onChange={(e) => setDeckTitle(e.target.value)}
+              placeholder="Enter deck name (at least 3 characters)..."
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-[#334155] mb-1.5">
+              Category *
+            </label>
+            <select
+              className={INPUT_BASE}
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+            >
+              <option value="">Select category</option>
+              <option value="ielts">IELTS</option>
+              <option value="vocabulary">Vocabulary</option>
+              <option value="grammar">Grammar</option>
+              <option value="academic">Academic</option>
+              <option value="general">General</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-[#334155] mb-1.5">
+              Status
+            </label>
+            <select
+              className={INPUT_BASE}
+              value={status}
+              onChange={(e) =>
+                setStatus(e.target.value as "draft" | "published")
+              }
+            >
+              <option value="published">Published</option>
+              <option value="draft">Draft</option>
+            </select>
+          </div>
+
+          <div className="md:col-span-2">
+            <label className="block text-xs font-bold text-[#334155] mb-1.5">
+              Description
+            </label>
+            <textarea
+              className={`${TEXTAREA_BASE} min-h-[88px]`}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Describe this deck..."
+            />
           </div>
         </div>
+      </section>
 
-        {/* Deck Info */}
-        <section className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-6 mb-6">
-          <h2
-            className="text-xl font-bold text-[var(--foreground)] mb-4"
-            style={{ fontFamily: "var(--font-heading)" }}
+      {/* Cards */}
+      <section className="duo-card p-5 sm:p-6">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h2 className="text-base font-extrabold text-[#0F172A]">Cards</h2>
+          <button
+            type="button"
+            onClick={addCard}
+            className="duo-btn-secondary h-10 px-4 text-[13.5px]"
           >
-            Deck Details
-          </h2>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div>
-              <label className="text-sm font-bold text-[var(--text-body)] block mb-1">
-                Deck Name *
-              </label>
-              <input
-                className={`w-full rounded-xl border-[2px] px-4 py-2.5 text-[var(--foreground)] font-medium outline-none transition-colors focus:border-[var(--primary)] bg-white ${
-                  titleErr
-                    ? "border-[var(--destructive)]"
-                    : "border-[var(--border)]"
-                }`}
-                value={deckTitle}
-                onChange={(e) => setDeckTitle(e.target.value)}
-                placeholder="Enter deck name..."
-              />
-            </div>
+            + Add card
+          </button>
+        </div>
 
-            <div>
-              <label className="text-sm font-bold text-[var(--text-body)] block mb-1">
-                Category *
-              </label>
-              <select
-                className={`w-full rounded-xl border-[2px] px-4 py-2.5 text-[var(--foreground)] font-medium outline-none transition-colors focus:border-[var(--primary)] bg-white ${
-                  categoryErr
-                    ? "border-[var(--destructive)]"
-                    : "border-[var(--border)]"
-                }`}
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-              >
-                <option value="">-- Select --</option>
-                <option value="ielts">IELTS</option>
-                <option value="toeic">TOEIC</option>
-                <option value="general">General</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="text-sm font-bold text-[var(--text-body)] block mb-1">
-                Status
-              </label>
-              <select
-                className="w-full rounded-xl border-[2px] border-[var(--border)] px-4 py-2.5 text-[var(--foreground)] font-medium outline-none transition-colors focus:border-[var(--primary)] bg-white"
-                value={status}
-                onChange={(e) =>
-                  setStatus(e.target.value as "draft" | "published")
-                }
-              >
-                <option value="published">Published</option>
-                <option value="draft">Draft</option>
-              </select>
-            </div>
-
-            <div className="md:col-span-2">
-              <label className="text-sm font-bold text-[var(--text-body)] block mb-1">
-                Description
-              </label>
-              <textarea
-                className="min-h-[90px] w-full rounded-xl border-[2px] border-[var(--border)] bg-white px-4 py-2.5 text-[var(--foreground)] font-medium outline-none transition-colors focus:border-[var(--primary)]"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Describe this deck..."
-              />
-            </div>
-          </div>
-        </section>
-
-        {/* Cards */}
-        <section className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-6 mb-6">
-          <div className="mb-4 flex items-center justify-between">
-            <h2
-              className="text-xl font-bold text-[var(--foreground)]"
-              style={{ fontFamily: "var(--font-heading)" }}
+        <div className="space-y-4">
+          {cards.map((card, i) => (
+            <div
+              key={i}
+              className="duo-card-sm bg-[#F8FAFC] p-4"
             >
-              Cards
-            </h2>
-            <button
-              onClick={addCard}
-              className="px-5 py-2 rounded-full bg-[var(--primary)] text-white text-sm font-bold border-[2px] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)] active:scale-[0.98] transition-all"
-            >
-              + Add card
-            </button>
-          </div>
+              <div className="mb-3 flex justify-between items-center">
+                <span className="inline-flex items-center h-7 px-3 rounded-full border-2 border-[#E2E8F0] bg-white text-xs font-bold tabular-nums text-[#334155]">
+                  Card #{i + 1}
+                </span>
+                {cards.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => removeCard(i)}
+                    className="h-8 px-3 rounded-[10px] border-2 border-[#FDA4AF] bg-[#FFF1F2] text-xs font-bold text-[#B91C1C] hover:bg-[#DC2626] hover:border-[#B91C1C] hover:text-white transition-colors"
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
 
-          <div className="space-y-4">
-            {cards.map((card, i) => {
-              const termErr = !card.term.trim();
-              const meaningErr = !card.meaning.trim();
-
-              return (
-                <div
-                  key={i}
-                  className="rounded-[2rem] border-[3px] border-[var(--border)] p-4"
-                >
-                  <div className="mb-3 flex justify-between items-center">
-                    <span
-                      className="text-sm font-bold text-[var(--text-body)] bg-[var(--background)] px-3 py-1 rounded-full"
-                      style={{ fontFamily: "var(--font-mono)" }}
-                    >
-                      Card #{i + 1}
-                    </span>
-                    {cards.length > 1 && (
-                      <button
-                        onClick={() => removeCard(i)}
-                        className="text-sm font-bold text-[var(--destructive)] hover:underline"
-                      >
-                        Remove
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="grid gap-3 md:grid-cols-2">
-                    <input
-                      placeholder="Term *"
-                      className={`rounded-xl border-[2px] bg-white px-4 py-2.5 text-[var(--foreground)] font-medium outline-none transition-colors focus:border-[var(--primary)] ${
-                        termErr
-                          ? "border-[var(--destructive)]"
-                          : "border-[var(--border)]"
-                      }`}
-                      value={card.term}
-                      onChange={(e) => updateCard(i, { term: e.target.value })}
-                    />
-                    <input
-                      placeholder="Meaning *"
-                      className={`rounded-xl border-[2px] bg-white px-4 py-2.5 text-[var(--foreground)] font-medium outline-none transition-colors focus:border-[var(--primary)] ${
-                        meaningErr
-                          ? "border-[var(--destructive)]"
-                          : "border-[var(--border)]"
-                      }`}
-                      value={card.meaning}
-                      onChange={(e) =>
-                        updateCard(i, { meaning: e.target.value })
-                      }
-                    />
-                    <textarea
-                      placeholder="Example (optional)"
-                      className="md:col-span-2 rounded-xl border-[2px] border-[var(--border)] bg-white px-4 py-2.5 text-[var(--foreground)] font-medium outline-none transition-colors focus:border-[var(--primary)]"
-                      value={card.example || ""}
-                      onChange={(e) =>
-                        updateCard(i, { example: e.target.value })
-                      }
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* Footer */}
-        <section className="sticky bottom-0 bg-white/90 backdrop-blur border-[3px] border-[var(--border)] rounded-[2rem] p-4">
-          {error && (
-            <div className="mb-3 rounded-xl bg-red-50 border-[2px] border-[var(--destructive)]/30 p-3 text-sm font-bold text-[var(--destructive)]">
-              {error}
+              <div className="grid gap-3 md:grid-cols-2">
+                <input
+                  placeholder="Term *"
+                  className={INPUT_BASE}
+                  value={card.term}
+                  onChange={(e) => updateCard(i, { term: e.target.value })}
+                />
+                <input
+                  placeholder="Meaning *"
+                  className={INPUT_BASE}
+                  value={card.meaning}
+                  onChange={(e) => updateCard(i, { meaning: e.target.value })}
+                />
+                <textarea
+                  placeholder="Example (optional)"
+                  rows={2}
+                  className={`md:col-span-2 ${TEXTAREA_BASE}`}
+                  value={card.example || ""}
+                  onChange={(e) => updateCard(i, { example: e.target.value })}
+                />
+              </div>
             </div>
-          )}
+          ))}
+        </div>
+      </section>
 
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-bold text-[var(--text-muted)]">
-              Minimum 1 valid card required
-            </span>
-            <button
-              onClick={handleSubmit}
-              disabled={!canSubmit}
-              className={`px-6 py-2.5 rounded-full text-sm font-bold transition-all ${
-                canSubmit
-                  ? "bg-[var(--primary)] text-white border-[2px] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)] active:scale-[0.98]"
-                  : "bg-[var(--border)] text-[var(--text-muted)] border-[2px] border-[var(--border)] cursor-not-allowed"
-              }`}
-            >
-              {submitting ? "Creating..." : "Save Deck"}
-            </button>
+      {/* Footer */}
+      <section className="duo-card sticky bottom-4 bg-white/95 backdrop-blur p-4">
+        {error && (
+          <div
+            role="alert"
+            className="mb-3 rounded-[14px] bg-[#FFF1F2] border-2 border-[#FDA4AF] px-4 py-2.5 text-sm font-bold text-[#B91C1C]"
+          >
+            {error}
           </div>
-        </section>
-      </div>
-    </main>
+        )}
+
+        <div className="flex items-center justify-between gap-4">
+          <span className="text-xs font-bold text-[#64748B]">
+            Minimum 1 valid card required
+          </span>
+          <button
+            type="button"
+            onClick={handleSubmit}
+            disabled={!canSubmit}
+            className="duo-btn-primary h-10 px-6 text-sm"
+          >
+            {submitting ? "Creating..." : "Save Deck"}
+          </button>
+        </div>
+      </section>
+    </div>
   );
 }

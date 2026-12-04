@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { getCourses } from "@/services/courses";
-import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/EmptyState";
 
 type Course = {
   id: string;
@@ -13,8 +13,111 @@ type Course = {
   category?: string;
   level?: string;
   status: string;
+  lessonCount?: number;
   lessons?: { id: string; title: string }[];
 };
+
+const CATEGORIES = [
+  "ALL",
+  "GRAMMAR",
+  "IELTS_GENERAL",
+  "IELTS_ACADEMIC",
+  "GENERAL_ENGLISH",
+] as const;
+
+const CATEGORY_LABELS: Record<string, string> = {
+  ALL: "All",
+  GRAMMAR: "Grammar",
+  IELTS_GENERAL: "IELTS General",
+  IELTS_ACADEMIC: "IELTS Academic",
+  GENERAL_ENGLISH: "General English",
+  ACADEMIC_ENGLISH: "Academic English",
+  BUSINESS_ENGLISH: "Business English",
+  SKILL_READING: "Reading",
+  SKILL_LISTENING: "Listening",
+  SKILL_WRITING: "Writing",
+  SKILL_SPEAKING: "Speaking",
+  TOEIC: "TOEIC",
+  TOEFL: "TOEFL",
+};
+
+const ACRONYMS = new Set(["IELTS", "TOEIC", "TOEFL"]);
+
+function formatCategoryLabel(category?: string): string {
+  if (!category) return "Course";
+  const key = category.trim().toUpperCase();
+  if (CATEGORY_LABELS[key]) return CATEGORY_LABELS[key];
+  return key
+    .replace(/^SKILL_/, "")
+    .split(/[_\s-]+/)
+    .filter(Boolean)
+    .map((word) =>
+      ACRONYMS.has(word)
+        ? word
+        : word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
+    )
+    .join(" ");
+}
+
+function formatLevelLabel(level?: string): string {
+  if (!level) return "";
+  const trimmed = level.trim();
+  if (/^[ABC][12]$/i.test(trimmed)) return trimmed.toUpperCase();
+  return trimmed
+    .split(/[_\s-]+/)
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(" ");
+}
+
+function stripMarkdown(raw?: string | null): string {
+  if (!raw) return "";
+  return raw
+    .replace(/\\n/g, " ")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/(^|\s)[-*+]\s+/g, "$1")
+    .replace(/[#>*_`~]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function SearchIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-3.5-3.5" />
+    </svg>
+  );
+}
+
+function CourseBookIcon() {
+  return (
+    <svg
+      width="26"
+      height="26"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+      <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+    </svg>
+  );
+}
 
 export default function CoursesPage() {
   const [courses, setCourses] = useState<Course[]>([]);
@@ -23,8 +126,6 @@ export default function CoursesPage() {
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
   const [page, setPage] = useState(1);
   const pageSize = 12;
-
-  const categories = ["ALL", "GRAMMAR", "IELTS_GENERAL", "IELTS_ACADEMIC", "GENERAL_ENGLISH"];
 
   useEffect(() => {
     async function fetchCourses() {
@@ -46,18 +147,18 @@ export default function CoursesPage() {
   const filtered = useMemo(() => {
     let list = courses;
 
-    // Filter by category
     if (categoryFilter !== "ALL") {
-      list = list.filter((c) => c.category === categoryFilter);
+      list = list.filter(
+        (c) => c.category?.trim().toUpperCase() === categoryFilter
+      );
     }
 
-    // Filter by search query
     const q = query.trim().toLowerCase();
     if (q) {
       list = list.filter(
         (c) =>
           c.title.toLowerCase().includes(q) ||
-          (c.descriptionMd?.toLowerCase().includes(q))
+          stripMarkdown(c.descriptionMd).toLowerCase().includes(q)
       );
     }
 
@@ -74,34 +175,36 @@ export default function CoursesPage() {
 
   if (loading) {
     return (
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="flex items-center justify-center py-20">
-          <div className="animate-spin h-8 w-8 border-4 border-[var(--primary)] border-t-transparent rounded-full" />
-          <span className="ml-3 text-[var(--text-muted)] font-bold">Loading courses...</span>
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#2563EB] border-t-transparent" />
+          <span className="ml-3 text-sm font-semibold text-[#64748B]">
+            Loading courses...
+          </span>
         </div>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       {/* Header */}
-      <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-6">
+      <div className="duo-card p-5 sm:p-6">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
-            <h1
-              className="text-2xl font-bold text-[var(--foreground)]"
-              style={{ fontFamily: "var(--font-heading)" }}
-            >
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A]">
               Courses
             </h1>
-            <p className="text-sm text-[var(--text-muted)] font-bold mt-1">
+            <p className="mt-1 text-sm font-medium text-[#64748B]">
               Browse Grammar, IELTS, and General English courses.
             </p>
           </div>
 
           {/* Search */}
-          <div className="relative">
+          <div className="relative w-full md:w-72">
+            <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64748B]">
+              <SearchIcon />
+            </span>
             <input
               value={query}
               onChange={(e) => {
@@ -109,115 +212,150 @@ export default function CoursesPage() {
                 setQuery(e.target.value);
               }}
               placeholder="Search courses..."
-              className="w-72 rounded-full border-[2px] border-[var(--border)] bg-[var(--background)] pl-4 pr-3 py-2.5 text-sm outline-none focus:border-[var(--primary)] text-[var(--foreground)] font-bold placeholder:text-[var(--text-muted)] transition-colors"
+              className="duo-input h-11 w-full md:w-72 pl-10 pr-4 text-sm font-medium text-[#0F172A] placeholder:text-[#64748B]"
             />
           </div>
         </div>
 
         {/* Categories */}
-        <div className="mt-4 flex flex-wrap gap-2">
-          {categories.map((cat) => {
+        <div className="mt-4 flex flex-wrap gap-2.5">
+          {CATEGORIES.map((cat) => {
             const active = categoryFilter === cat;
-            const label = cat === "ALL" ? "All" : cat.replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+            const label = CATEGORY_LABELS[cat];
             return (
-              <Button
+              <button
+                type="button"
                 key={cat}
-                variant={active ? "category-active" : "category"}
-                size="category-sm"
                 onClick={() => {
                   setCategoryFilter(cat);
                   setPage(1);
                 }}
+                className={`inline-flex h-9 items-center rounded-[12px] border-2 px-4 text-sm font-bold transition-all active:translate-y-[2px] ${
+                  active
+                    ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_3px_0_#38BDF8] active:shadow-[0_1px_0_#38BDF8]"
+                    : "border-[#E2E8F0] bg-white text-[#334155] shadow-[0_3px_0_#E2E8F0] hover:border-[#7DD3FC] hover:bg-[#F8FAFC] active:shadow-[0_1px_0_#CBD5E1]"
+                }`}
               >
                 {label}
-              </Button>
+              </button>
             );
           })}
         </div>
       </div>
 
-      {/* Grid */}
-      <section className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {pageItems.map((c) => (
-          <article
-            key={c.id}
-            className="group overflow-hidden bg-white border-[3px] border-[var(--border)] rounded-[2rem] transition-all duration-150 hover:border-[var(--primary)]"
-          >
-            <Link href={`/courses/${c.slug}`} className="block">
-              <div className="h-32 bg-[var(--primary)] flex items-center justify-center">
-                <span className="text-4xl font-bold text-white/80" style={{ fontFamily: "var(--font-heading)" }}>
-                  {c.title.charAt(0)}
-                </span>
-              </div>
-              <div className="p-4">
-                <span className="inline-block rounded-full bg-[var(--primary-light)] px-2.5 py-0.5 text-xs font-bold text-[var(--primary)] mb-2 border-[2px] border-[var(--primary-light)]">
-                  {c.category?.replace(/_/g, " ") || "Course"}
-                </span>
-                <h3
-                  className="line-clamp-2 text-sm font-bold text-[var(--foreground)]"
-                  style={{ fontFamily: "var(--font-heading)" }}
+      {/* Grid (rendered only when total > 0 to avoid double empty gap) */}
+      {total > 0 && (
+        <section className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {pageItems.map((c) => {
+            const summary = stripMarkdown(c.descriptionMd);
+            const levelLabel = formatLevelLabel(c.level);
+            const lessonCount = Array.isArray(c.lessons)
+              ? c.lessons.length
+              : typeof c.lessonCount === "number"
+                ? c.lessonCount
+                : undefined;
+
+            return (
+              <article
+                key={c.id}
+                className="duo-card-interactive group flex h-full flex-col overflow-hidden"
+              >
+                <Link
+                  href={`/courses/${c.slug}`}
+                  className="flex h-full flex-col"
                 >
-                  {c.title}
-                </h3>
-                {c.descriptionMd && (
-                  <p className="mt-1 line-clamp-2 text-xs text-[var(--text-muted)]">
-                    {c.descriptionMd.slice(0, 100)}...
-                  </p>
-                )}
-                <div className="mt-3 flex items-center gap-3 text-xs text-[var(--text-muted)] font-bold">
-                  <span style={{ fontFamily: "var(--font-mono)" }}>
-                    {c.lessons?.length ?? 0} lessons
-                  </span>
-                  {c.level && (
-                    <span className="capitalize">{c.level}</span>
-                  )}
-                </div>
-              </div>
-            </Link>
-          </article>
-        ))}
-      </section>
+                  <div className="flex h-32 items-center justify-center border-b-2 border-[#E2E8F0] bg-gradient-to-br from-[#EFF6FF] to-[#F8FAFC]">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-[14px] border-2 border-[#93C5FD] bg-white text-[#2563EB] shadow-[0_3px_0_#BFDBFE]">
+                      <CourseBookIcon />
+                    </div>
+                  </div>
+                  <div className="flex flex-1 flex-col p-4">
+                    <div>
+                      <span className="mb-2 inline-block rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] px-2.5 py-0.5 text-xs font-extrabold text-[#1D4ED8]">
+                        {formatCategoryLabel(c.category)}
+                      </span>
+                      <h2 className="line-clamp-2 text-base font-extrabold text-[#0F172A]">
+                        {c.title}
+                      </h2>
+                      {summary && (
+                        <p className="mt-1.5 line-clamp-2 text-xs font-medium text-[#64748B]">
+                          {summary}
+                        </p>
+                      )}
+                    </div>
+                    <div className="mt-auto flex items-center justify-between gap-3 pt-3 text-xs font-bold text-[#64748B] tabular-nums">
+                      <div className="flex items-center gap-2.5">
+                        {typeof lessonCount === "number" && (
+                          <span>
+                            {lessonCount} {lessonCount === 1 ? "lesson" : "lessons"}
+                          </span>
+                        )}
+                        {levelLabel && (
+                          <span className="rounded-full border-2 border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 text-[11px] font-bold text-[#475569]">
+                            {levelLabel}
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-[#2563EB] group-hover:underline">
+                        Open &rarr;
+                      </span>
+                    </div>
+                  </div>
+                </Link>
+              </article>
+            );
+          })}
+        </section>
+      )}
 
       {/* Empty state */}
       {total === 0 && (
-        <div className="mt-10 bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-6 text-center text-[var(--text-muted)] font-bold">
-          {courses.length === 0
-            ? "No courses available yet."
-            : "No matching courses found."
-          }
+        <div className="duo-card mt-6">
+          <EmptyState
+            title={
+              courses.length === 0
+                ? "No courses available yet"
+                : "No matching courses found"
+            }
+            subtitle={
+              courses.length === 0
+                ? "Check back soon or practice IELTS tests directly."
+                : "Try adjusting your search query or category filter."
+            }
+            ctaText="Browse Practice Tests"
+            ctaHref="/practice"
+            icon={<CourseBookIcon />}
+          />
         </div>
       )}
 
       {/* Pagination */}
       {total > 0 && maxPage > 1 && (
-        <div className="mt-6 flex items-center justify-center gap-2 text-sm">
-          <Button
-            variant="outline"
-            size="sm"
+        <div className="mt-8 flex items-center justify-center gap-2.5 text-sm">
+          <button
+            type="button"
             onClick={() => go(current - 1)}
             disabled={current === 1}
+            className="duo-btn-secondary h-10 px-4 text-[13.5px] disabled:translate-y-0 disabled:border-[#E2E8F0] disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:shadow-none disabled:opacity-100"
           >
             Prev
-          </Button>
-          <span
-            className="inline-flex h-9 min-w-9 items-center justify-center rounded-full bg-[var(--primary)] px-3 text-white font-bold border-[2px] border-[var(--primary-dark)]"
-            style={{ fontFamily: "var(--font-mono)" }}
-          >
+          </button>
+          <span className="inline-flex h-10 min-w-10 items-center justify-center rounded-[12px] border-2 border-[#1D4ED8] bg-[#2563EB] px-3 text-[13.5px] font-extrabold leading-none pt-[1px] text-white shadow-[0_3px_0_#1D4ED8] tabular-nums">
             {current}
           </span>
-          <span className="text-[var(--text-muted)] font-bold" style={{ fontFamily: "var(--font-mono)" }}>
+          <span className="font-bold text-[#64748B] tabular-nums">
             / {maxPage}
           </span>
-          <Button
-            variant="outline"
-            size="sm"
+          <button
+            type="button"
             onClick={() => go(current + 1)}
             disabled={current === maxPage}
+            className="duo-btn-secondary h-10 px-4 text-[13.5px] disabled:translate-y-0 disabled:border-[#E2E8F0] disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:shadow-none disabled:opacity-100"
           >
             Next
-          </Button>
+          </button>
         </div>
       )}
-    </main>
+    </div>
   );
 }

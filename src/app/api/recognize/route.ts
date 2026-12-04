@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
 
 export async function POST() {
-  return NextResponse.json({
-    ok: true,
-    acrId: "langfens:rec:001",
-    offsetMs: 5000
-  });
+  return NextResponse.json(
+    {
+      ok: false,
+      reason: "not_configured",
+      acrId: null,
+      offsetMs: null,
+    },
+    { status: 503 }
+  );
 }

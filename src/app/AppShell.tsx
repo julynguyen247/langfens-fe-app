@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 import LangfensHeader from "@/components/LangfensHeader";
 import AuthWrapper, { markAuthClientHydrated } from "@/components/AuthWrapper";
@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
 
   const isLanding = pathname === "/";
 
@@ -15,20 +16,15 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     markAuthClientHydrated();
   }, []);
 
-  // Load Material Symbols font only on non-landing routes (saves ~100KB on landing page)
-  useEffect(() => {
-    if (isLanding) return;
-    const id = "material-symbols-css";
-    if (document.getElementById(id)) return;
-    const link = document.createElement("link");
-    link.id = id;
-    link.rel = "stylesheet";
-    link.href = "https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0";
-    document.head.appendChild(link);
-  }, [isLanding]);
+  const source = searchParams.get("source");
+  const isObjectiveAttemptReview =
+    pathname.startsWith("/attempts/") &&
+    source !== "writing" &&
+    source !== "speaking";
 
   const hideHeader =
     isLanding ||
+    isObjectiveAttemptReview ||
     pathname.startsWith("/do-test") ||
     pathname.startsWith("/grammar/practice") ||
     pathname.startsWith("/auth") ||
@@ -53,7 +49,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     pathname.startsWith("/leaderboard") ||
     pathname.startsWith("/analytics") ||
     pathname.startsWith("/notifications") ||
-    pathname.startsWith("/study-plan");
+    pathname.startsWith("/study-plan") ||
+    pathname.startsWith("/bookmarks") ||
+    pathname.startsWith("/notes") ||
+    pathname.startsWith("/error-review");
 
   const content = requireAuth ? (
     <AuthWrapper>{children}</AuthWrapper>
@@ -64,7 +63,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <>
       {!hideHeader && <LangfensHeader />}
-      <main className={cn("min-h-screen", !isLanding && "bg-[var(--background)]")}>
+      <main
+        className={cn(
+          hideHeader ? "min-h-screen" : "min-h-[calc(100vh-4rem)]",
+          !isLanding && "bg-[var(--background)]"
+        )}
+      >
         {content}
       </main>
     </>

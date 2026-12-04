@@ -11,55 +11,116 @@ import {
   getDeckCards,
   getDueFlashcards,
   reviewFlashcard,
-  getFlashcardProgress,
+  getOwnDecks,
+  getUserSubscriptions,
+  getPublicHandler,
 } from "@/services/vocabulary";
 import { useUserStore } from "@/stores/userStore";
+import { pickArray } from "../utils";
+import type { ApiDeck, Subscription } from "../types";
 
 type ApiCard = {
   id: string;
+  cardId?: string;
+  deckId?: string;
   idx: number;
   frontMd: string;
   backMd: string;
   hintMd?: string;
+  example?: string;
+  exampleSentence?: string;
 };
 
 type ReviewResult = {
-  cardId?: string;
-  repetition?: number;
-  easeFactor?: number;
-  intervalDays?: number;
   nextDue?: string;
 };
 
-type SRStats = {
-  new: number;
-  learning: number;
-  review: number;
-  dueToday: number;
-};
+function normaliseCards(payload: unknown): ApiCard[] {
+  if (!Array.isArray(payload)) return [];
+  return (payload as Array<Partial<ApiCard>>)
+    .map((c, idx) => ({
+      id: String(c.id ?? c.cardId ?? ""),
+      deckId: c.deckId ? String(c.deckId) : undefined,
+      idx: typeof c.idx === "number" ? c.idx : idx,
+      frontMd: c.frontMd ?? "",
+      backMd: c.backMd ?? "",
+      hintMd: c.hintMd,
+      example: typeof c.example === "string" ? c.example : undefined,
+      exampleSentence:
+        typeof c.exampleSentence === "string" ? c.exampleSentence : undefined,
+    }))
+    .filter((c) => Boolean(c.id))
+    .sort((a, b) => a.idx - b.idx);
+}
 
 export default function StudyPage() {
   const { deckId } = useParams<{ deckId: string }>();
   const { user } = useUserStore();
 
+  const [deckTitle, setDeckTitle] = useState("Flashcard Study");
   const [cards, setCards] = useState<ApiCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [sessionTotal, setSessionTotal] = useState(0);
   const [hadSession, setHadSession] = useState(false);
   const [lastReview, setLastReview] = useState<ReviewResult | null>(null);
-  const [stats, setStats] = useState<SRStats>({
-    new: 0,
-    learning: 0,
-    review: 0,
-    dueToday: 0,
-  });
 
   useEffect(() => {
     setSessionTotal(0);
     setHadSession(false);
     setLastReview(null);
+    setDeckTitle("Flashcard Study");
   }, [deckId]);
+
+  // Resolve deck title from owned, subscribed, or public decks
+  useEffect(() => {
+    if (!deckId) return;
+    let mounted = true;
+    const idStr = String(deckId);
+
+    async function resolveTitle() {
+      try {
+        if (user?.id) {
+          const [ownRes, subRes] = await Promise.all([
+            getOwnDecks(user.id).catch(() => null),
+            getUserSubscriptions(user.id).catch(() => null),
+          ]);
+          const ownMatch = ownRes
+            ? pickArray<ApiDeck>(ownRes).find((d) => String(d.id) === idStr)
+            : undefined;
+          if (ownMatch?.title && mounted) {
+            setDeckTitle(ownMatch.title);
+            return;
+          }
+          const subs = (subRes as { data?: { data?: Subscription[] } } | null)?.data?.data ?? [];
+          const subMatch = subs.find((s) => String(s.deckId) === idStr);
+          if (subMatch?.title && mounted) {
+            setDeckTitle(subMatch.title);
+            return;
+          }
+        }
+        const pubRes = await getPublicHandler({ status: "PUBLISHED", pageSize: 50 }).catch(() => null);
+        const rawPub = pubRes
+          ? Array.isArray(pubRes.data)
+            ? pubRes.data
+            : pubRes.data?.data ?? []
+          : [];
+        const pubMatch = (rawPub as Array<{ id?: string; title?: string }>).find(
+          (d) => String(d.id) === idStr
+        );
+        if (pubMatch?.title && mounted) {
+          setDeckTitle(pubMatch.title);
+        }
+      } catch {
+        // Fallback title already set
+      }
+    }
+
+    resolveTitle();
+    return () => {
+      mounted = false;
+    };
+  }, [deckId, user?.id]);
 
   useEffect(() => {
     let mounted = true;
@@ -69,26 +130,27 @@ export default function StudyPage() {
       setError(null);
 
       try {
+        const targetDeckId = deckId ? String(deckId) : "";
         let list: ApiCard[] = [];
 
-        if (user?.id) {
-          const res = await getDueFlashcards(user.id, 50);
-          const payload = Array.isArray(res.data)
-            ? res.data
-            : res.data?.data ?? [];
-          list = (payload ?? [])
-            .slice()
-            .sort((a: any, b: any) => (a.idx ?? 0) - (b.idx ?? 0));
+        if (user?.id && targetDeckId) {
+          const res = await getDueFlashcards(user.id, 50).catch(() => null);
+          const payload = res
+            ? Array.isArray(res.data)
+              ? res.data
+              : res.data?.data ?? []
+            : [];
+          list = normaliseCards(payload).filter(
+            (c) => c.deckId === targetDeckId
+          );
         }
 
-        if ((!list || list.length === 0) && deckId) {
-          const res = await getDeckCards(String(deckId));
+        if (list.length === 0 && targetDeckId) {
+          const res = await getDeckCards(targetDeckId);
           const payload = Array.isArray(res.data)
             ? res.data
             : res.data?.data ?? [];
-          list = (payload ?? [])
-            .slice()
-            .sort((a: any, b: any) => (a.idx ?? 0) - (b.idx ?? 0));
+          list = normaliseCards(payload);
         }
 
         if (mounted) {
@@ -98,26 +160,10 @@ export default function StudyPage() {
             setHadSession(true);
           }
         }
-
-        if (user?.id) {
-          try {
-            const sres = await getFlashcardProgress(user.id);
-            const sdata = Array.isArray(sres.data)
-              ? sres.data[0]
-              : sres.data?.data ?? sres.data;
-
-            const nextStats: SRStats = {
-              new: Number(sdata?.new ?? 0),
-              learning: Number(sdata?.learning ?? 0),
-              review: Number(sdata?.review ?? 0),
-              dueToday: Number(sdata?.dueToday ?? sdata?.due ?? 0),
-            };
-
-            if (mounted) setStats(nextStats);
-          } catch {}
+      } catch {
+        if (mounted) {
+          setError("Failed to load cards. Please try again.");
         }
-      } catch (e: any) {
-        if (mounted) setError(e?.message || "Failed to load cards.");
       } finally {
         if (mounted) setLoading(false);
       }
@@ -146,8 +192,8 @@ export default function StudyPage() {
     return cards.map((c) => {
       const backRaw = decodeMd(c.backMd);
       const hintRaw = decodeMd(c.hintMd);
+      const explicitExample = decodeMd(c.example || c.exampleSentence);
 
-      // Extract an example blockquote `> "..."` from the back text
       const blockquoteMatch = backRaw.match(/>\s*"?([\s\S]+?)"?\s*$/m);
       let definition = backRaw;
       let example: string | undefined;
@@ -158,7 +204,6 @@ export default function StudyPage() {
         example = blockquoteMatch[1].replace(/^["']|["']$/g, "").trim();
       }
 
-      // Also strip any "Example:" prefix the back text may carry
       const examplePrefixMatch = definition.match(
         /\bExample\s*[:\-]\s*([\s\S]+)$/i
       );
@@ -167,7 +212,16 @@ export default function StudyPage() {
         if (!example) example = examplePrefixMatch[1].trim();
       }
 
-      // Split definition into paragraphs on sentence boundaries
+      const usedHintAsExample = !example && !explicitExample && Boolean(hintRaw);
+      if (!example) {
+        example = explicitExample || hintRaw || undefined;
+      }
+
+      const hint =
+        !usedHintAsExample && hintRaw && hintRaw !== example
+          ? hintRaw
+          : undefined;
+
       definition = definition.replace(/([.!?])\s+(?=[A-Z])/g, "$1\n\n");
 
       return {
@@ -175,35 +229,18 @@ export default function StudyPage() {
         front: decodeMd(c.frontMd),
         back: definition,
         example,
-        hint: hintRaw || undefined,
+        hint,
       };
     });
   }, [cards]);
 
   const study = useDeckStudy(transformed);
 
-  const refreshProgress = useCallback(async () => {
-    if (!user?.id) return;
-
-    try {
-      const sres = await getFlashcardProgress(user.id);
-      const sdata = Array.isArray(sres.data)
-        ? sres.data[0]
-        : sres.data?.data ?? sres.data;
-
-      setStats({
-        new: Number(sdata?.new ?? 0),
-        learning: Number(sdata?.learning ?? 0),
-        review: Number(sdata?.review ?? 0),
-        dueToday: Number(sdata?.dueToday ?? sdata?.due ?? 0),
-      });
-    } catch {}
-  }, [user?.id]);
-
   const handleGrade = useCallback(
     async (g: "again" | "hard" | "good" | "easy") => {
       if (!study?.card) return;
 
+      const gradedCardId = study.card.id;
       const gradeMap: Record<"again" | "hard" | "good" | "easy", number> = {
         again: 0,
         hard: 1,
@@ -225,56 +262,49 @@ export default function StudyPage() {
         if (user?.id) {
           const res = await reviewFlashcard(
             user.id,
-            study.card.id,
+            gradedCardId,
             gradeMap[g]
           );
           const reviewData =
             (res as any)?.data?.data ?? (res as any)?.data ?? null;
           if (reviewData) {
-            setLastReview(reviewData);
+            setLastReview({ nextDue: reviewData.nextDue });
           }
-          refreshProgress();
         }
       } catch {}
 
-      if (isLastInQueue) {
+      if (isLastInQueue && user?.id && deckId) {
         try {
-          let list: ApiCard[] = [];
+          const targetDeckId = String(deckId);
+          const res = await getDueFlashcards(user.id, 50);
+          const payload = Array.isArray(res.data)
+            ? res.data
+            : res.data?.data ?? [];
+          const moreDue = normaliseCards(payload).filter(
+            (c) => c.deckId === targetDeckId && c.id !== gradedCardId
+          );
 
-          if (user?.id) {
-            const res = await getDueFlashcards(user.id, 50);
-            const payload = Array.isArray(res.data)
-              ? res.data
-              : res.data?.data ?? [];
-            list = (payload ?? [])
-              .slice()
-              .sort((a: any, b: any) => (a.idx ?? 0) - (b.idx ?? 0));
-          }
-
-          if ((!list || list.length === 0) && deckId) {
-            const res = await getDeckCards(String(deckId));
-            const payload = Array.isArray(res.data)
-              ? res.data
-              : res.data?.data ?? [];
-            list = (payload ?? [])
-              .slice()
-              .sort((a: any, b: any) => (a.idx ?? 0) - (b.idx ?? 0));
-          }
-
-          setCards(list);
-          if (list.length > 0) {
-            setSessionTotal(list.length);
+          if (moreDue.length > 0) {
+            setCards(moreDue);
+            setSessionTotal((prev) => prev + moreDue.length);
             setHadSession(true);
           }
         } catch {}
       }
     },
-    [study, user?.id, refreshProgress, deckId]
+    [study, user?.id, deckId]
   );
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!study) return;
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        e.target instanceof HTMLSelectElement
+      ) {
+        return;
+      }
 
       if (e.code === "Space") {
         e.preventDefault();
@@ -291,6 +321,7 @@ export default function StudyPage() {
         study.next();
         return;
       }
+      if (!study.flipped) return;
       if (e.key === "1") {
         e.preventDefault();
         handleGrade("again");
@@ -331,228 +362,172 @@ export default function StudyPage() {
     ? Math.round((currentCardNumber / totalForProgress) * 100)
     : 0;
 
-  const formatEaseFactor = (value?: number) => {
-    if (value === undefined || value === null) return "0.00";
-    const num = Number(value);
-    if (Number.isNaN(num)) return "0.00";
-    return num.toFixed(2);
-  };
-
   const formatNextDue = (value?: string) => {
     if (!value) return null;
     const dt = new Date(value);
     if (Number.isNaN(dt.getTime())) return null;
-    return dt.toLocaleString("vi-VN", {
+    return dt.toLocaleString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
       hour: "2-digit",
       minute: "2-digit",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
     });
   };
 
+  const nextReviewLabel = formatNextDue(lastReview?.nextDue);
+
   if (loading) {
     return (
-      <main className="min-h-screen w-full bg-[var(--background)]">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 text-center">
-          <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-8">
-            <p className="text-[var(--text-muted)] font-bold">Loading cards...</p>
-          </div>
+      <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+        <div className="duo-card p-8 text-center">
+          <p className="text-sm font-bold text-[#64748B]">Loading cards...</p>
         </div>
-      </main>
+      </div>
     );
   }
 
   if (error) {
     return (
-      <main className="min-h-screen w-full bg-[var(--background)]">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 text-center">
-          <div className="bg-white border-[3px] border-[var(--destructive)]/30 rounded-[2rem] p-8">
-            <p className="text-[var(--destructive)] font-bold">{error}</p>
-          </div>
+      <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+        <div className="rounded-[20px] border-2 border-[#FDA4AF] bg-[#FFF1F2] p-8 text-center shadow-[0_4px_0_#FECDD3]">
+          <p className="text-sm font-bold text-[#B91C1C]">{error}</p>
         </div>
-      </main>
+      </div>
     );
   }
 
   if (!cards.length && !finished) {
     return (
-      <main className="min-h-screen w-full bg-[var(--background)]">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 text-center">
-          <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-8">
-            <p className="text-[var(--text-muted)] font-bold">
-              No cards due for review (or this deck has no cards yet).
-            </p>
-          </div>
+      <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+        <div className="duo-card p-8 text-center">
+          <p className="text-sm font-bold text-[#64748B]">
+            No cards due for review (or this deck has no cards yet).
+          </p>
         </div>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="min-h-screen w-full bg-[var(--background)]">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        <StudyHeader
-          deckTitle={``}
-          current={currentCardNumber}
-          total={totalForProgress}
-          onExit={study.handleExit}
-        />
+    <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
+      <StudyHeader
+        deckTitle={deckTitle}
+        current={currentCardNumber}
+        total={totalForProgress}
+        onExit={study.handleExit}
+      />
 
-        <div className="mt-4">
-          <div className="flex items-center justify-between text-xs font-bold text-[var(--text-muted)] mb-1">
-            <span>Progress</span>
-            <span style={{ fontFamily: "var(--font-mono)" }}>
-              {currentCardNumber} / {totalForProgress}
-            </span>
-          </div>
-          <ProgressBar value={Math.min(progressPct, 100)} />
+      <div className="mt-4">
+        <div className="flex items-center justify-between text-xs font-bold text-[#64748B] mb-2">
+          <span>Progress</span>
+          <span className="tabular-nums text-[#15803D]">
+            {currentCardNumber} / {totalForProgress}
+          </span>
         </div>
+        <ProgressBar value={Math.min(progressPct, 100)} />
+      </div>
 
-        <section className="mt-6 sm:mt-8">
-          {finished ? (
-            <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-8 text-center">
-              <div
-                className="text-2xl font-bold text-[var(--foreground)]"
-                style={{ fontFamily: "var(--font-heading)" }}
-              >
-                Session Complete
+      <section className="mt-6">
+        {finished ? (
+          <div className="duo-card p-6 sm:p-8 text-center">
+            <span className="inline-flex items-center rounded-full border-2 border-[#86EFAC] bg-[#F0FDF4] px-3.5 py-1 text-xs font-bold text-[#15803D] mb-3">
+              Goal reached
+            </span>
+            <h2 className="text-2xl font-extrabold text-[#0F172A]">
+              Session Complete
+            </h2>
+            <p className="mt-1.5 text-sm font-medium text-[#475569]">
+              You have reviewed all cards in this session.
+            </p>
+            <div className="duo-card-sm mt-6 bg-[#F8FAFC] p-5 text-left">
+              <div className="text-xs font-extrabold uppercase tracking-wide text-[#64748B] mb-3">
+                Session Summary
               </div>
-              <div className="mt-2 text-sm text-[var(--text-muted)] font-medium">
-                You have reviewed all cards in this session.
-              </div>
-              {lastReview && (
-                <div className="mt-6 bg-[var(--background)] border-[3px] border-[var(--border)] rounded-[2rem] p-4 text-left">
-                  <div className="text-xs font-bold text-[var(--text-muted)] tracking-wide mb-3">
-                    SM-2 Review Schedule
+              <div className={`grid gap-3 ${nextReviewLabel ? "sm:grid-cols-2" : "grid-cols-1"}`}>
+                <div className="duo-card-sm px-4 py-3">
+                  <div className="text-xs font-bold text-[#64748B]">Cards Reviewed</div>
+                  <div className="text-xl font-extrabold tabular-nums text-[#2563EB] mt-0.5">
+                    {totalForProgress}
                   </div>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] px-4 py-3">
-                      <div className="text-xs font-bold text-[var(--text-muted)]">
-                        Repetition
-                      </div>
-                      <div
-                        className="text-lg font-bold text-[var(--foreground)]"
-                        style={{ fontFamily: "var(--font-mono)" }}
-                      >
-                        {lastReview.repetition ?? 0}
-                      </div>
-                    </div>
-                    <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] px-4 py-3">
-                      <div className="text-xs font-bold text-[var(--text-muted)]">
-                        Ease Factor
-                      </div>
-                      <div
-                        className="text-lg font-bold text-[var(--foreground)]"
-                        style={{ fontFamily: "var(--font-mono)" }}
-                      >
-                        {formatEaseFactor(lastReview.easeFactor)}
-                      </div>
-                    </div>
-                    <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] px-4 py-3">
-                      <div className="text-xs font-bold text-[var(--text-muted)]">
-                        Interval
-                      </div>
-                      <div
-                        className="text-lg font-bold text-[var(--foreground)]"
-                        style={{ fontFamily: "var(--font-mono)" }}
-                      >
-                        {lastReview.intervalDays ?? 0} days
-                      </div>
-                    </div>
-                    <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] px-4 py-3">
-                      <div className="text-xs font-bold text-[var(--text-muted)]">
-                        Card ID
-                      </div>
-                      <div
-                        className="text-lg font-bold text-[var(--foreground)] truncate"
-                        style={{ fontFamily: "var(--font-mono)" }}
-                      >
-                        {lastReview.cardId ?? "--"}
-                      </div>
+                </div>
+                {nextReviewLabel && (
+                  <div className="duo-card-sm px-4 py-3">
+                    <div className="text-xs font-bold text-[#64748B]">Next Review</div>
+                    <div className="text-sm font-extrabold tabular-nums text-[#15803D] mt-1">
+                      {nextReviewLabel}
                     </div>
                   </div>
-                  {formatNextDue(lastReview.nextDue) && (
-                    <div className="mt-3 bg-white border-[3px] border-[var(--border)] rounded-[2rem] px-4 py-3 text-sm text-[var(--text-body)]">
-                      Next due:{" "}
-                      <span
-                        className="font-bold"
-                        style={{ fontFamily: "var(--font-mono)" }}
-                      >
-                        {formatNextDue(lastReview.nextDue)}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              )}
-              <div className="mt-6 flex items-center justify-center gap-3">
-                <button
-                  onClick={() => window.location.reload()}
-                  className="px-6 py-2.5 rounded-full bg-white text-[var(--foreground)] font-bold border-[2px] border-[var(--border)] hover:border-[var(--primary)] active:scale-[0.98] transition-all"
-                >
-                  Reload
-                </button>
-                <button
-                  onClick={study.handleExit}
-                  className="px-6 py-2.5 rounded-full bg-[var(--primary)] text-white font-bold border-[2px] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)] active:scale-[0.98] transition-all"
-                >
-                  Exit
-                </button>
+                )}
               </div>
-            </div>
-          ) : booting ? (
-            <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-6">
-              <div className="h-5 w-28 animate-pulse rounded-full bg-[var(--border)]" />
-              <div className="mt-4 h-8 w-3/5 animate-pulse rounded-full bg-[var(--border)]" />
-              <div className="mt-2 h-8 w-2/5 animate-pulse rounded-full bg-[var(--border)]" />
-              <div className="mt-6 h-24 w-full animate-pulse rounded-xl bg-[var(--background)]" />
-              <div className="mt-6 flex gap-3">
-                <div className="h-10 w-24 animate-pulse rounded-full bg-[var(--border)]" />
-                <div className="h-10 w-24 animate-pulse rounded-full bg-[var(--border)]" />
-                <div className="h-10 w-24 animate-pulse rounded-full bg-[var(--border)]" />
-              </div>
-            </div>
-          ) : hasCard ? (
-            <div className="relative">
-              {!study.flipped && (
-                <div className="hidden sm:block absolute inset-x-0 -top-6 mx-auto w-max rounded-full bg-white px-4 py-1.5 text-xs font-bold text-[var(--text-muted)] border-[2px] border-[var(--border)]">
-                  Press{" "}
-                  <kbd className="rounded-md border-[2px] border-[var(--border)] px-1.5 py-0.5 text-[10px] font-bold bg-[var(--background)]">
-                    Space
-                  </kbd>{" "}
-                  to flip
-                </div>
-              )}
-              <Flashcard
-                key={study.card!.id}
-                card={study.card!}
-                flipped={study.flipped}
-                onFlip={study.flip}
-              />
-            </div>
-          ) : (
-            <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-6 text-center">
-              <p className="text-[var(--text-muted)] font-bold">
-                No valid cards found.
+              <p className="mt-3 text-xs font-semibold text-[#475569] leading-relaxed">
+                Great work! Consistent spaced repetition locks academic vocabulary into long-term memory.
               </p>
             </div>
-          )}
-        </section>
-
-        {hasCard && !finished && (
-          <SRFooter
-            flipped={study.flipped}
-            onFlip={study.flip}
-            onGrade={handleGrade}
-            onPrev={study.prev}
-            onNext={study.next}
-            index={currentCardNumber ? currentCardNumber - 1 : study.index}
-            total={totalForProgress}
-            shuffle={study.shuffle}
-            onToggleShuffle={study.toggleShuffle}
-          />
+            <div className="mt-6 flex items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="duo-btn-secondary h-10 px-5 text-[13.5px]"
+              >
+                Reload
+              </button>
+              <button
+                type="button"
+                onClick={study.handleExit}
+                className="duo-btn-primary h-10 px-5 text-[13.5px]"
+              >
+                Exit
+              </button>
+            </div>
+          </div>
+        ) : booting ? (
+          <div className="duo-card p-6 animate-pulse">
+            <div className="h-5 w-28 rounded-full bg-[#E2E8F0]" />
+            <div className="mt-4 h-7 w-3/5 rounded-[8px] bg-[#E2E8F0]" />
+            <div className="mt-2 h-7 w-2/5 rounded-[8px] bg-[#F1F5F9]" />
+            <div className="mt-6 h-24 w-full rounded-[14px] bg-[#F1F5F9]" />
+          </div>
+        ) : hasCard ? (
+          <div>
+            <Flashcard
+              key={study.card!.id}
+              card={study.card!}
+              flipped={study.flipped}
+              onFlip={study.flip}
+            />
+            {!study.flipped && (
+              <p className="mt-3.5 text-center text-xs font-semibold text-[#64748B]">
+                Press{" "}
+                <kbd className="rounded-[8px] border-2 border-[#CBD5E1] bg-white px-2 py-0.5 text-[11px] font-bold text-[#334155] shadow-[0_2px_0_#CBD5E1]">
+                  Space
+                </kbd>{" "}
+                to flip
+              </p>
+            )}
+          </div>
+        ) : (
+          <div className="duo-card p-6 text-center">
+            <p className="text-sm font-bold text-[#64748B]">
+              No valid cards found.
+            </p>
+          </div>
         )}
-      </div>
-    </main>
+      </section>
+
+      {hasCard && !finished && (
+        <SRFooter
+          flipped={study.flipped}
+          onFlip={study.flip}
+          onGrade={handleGrade}
+          onPrev={study.prev}
+          onNext={study.next}
+          index={currentCardNumber ? currentCardNumber - 1 : study.index}
+          total={totalForProgress}
+          shuffle={study.shuffle}
+          onToggleShuffle={study.toggleShuffle}
+        />
+      )}
+    </div>
   );
 }

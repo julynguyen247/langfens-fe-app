@@ -16,31 +16,40 @@ export function StreakCalendar({ days, streak }: StreakCalendarProps) {
   });
 
   return (
-    <motion.div
-      initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, x: 16 }}
-      animate={{ opacity: 1, x: 0 }}
-      transition={{ duration: 0.4, delay: 0.2 }}
-      className="rounded-[2rem] border-[3px] border-blue-200 bg-white p-6"
+    <motion.section
+      initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35, delay: 0.1 }}
+      className="duo-card p-6"
     >
-      <div className="flex items-center justify-between mb-1">
-        <h3 className="text-sm font-bold text-[var(--foreground)]">Streak</h3>
+      <div className="mb-1 flex items-center justify-between">
+        <h2 className="text-base font-extrabold text-[#0F172A]">Streak</h2>
         <div
-          className="flex items-center gap-1.5 bg-blue-50 rounded-full px-3 py-1 border-[2px] border-blue-200"
+          className={`inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-0.5 font-extrabold ${
+            streak > 0
+              ? 'border-[#FCD34D] bg-[#FFFBEB] text-[#B45309] shadow-[0_2px_0_#FDE68A]'
+              : 'border-[#E2E8F0] bg-[#F1F5F9] text-[#475569] shadow-[0_2px_0_#E2E8F0]'
+          }`}
         >
-          <span
-            className="w-3 h-3 rounded-full"
-            style={{ background: 'var(--primary)' }}
-          />
-          <span
-            className="text-sm font-bold"
-            style={{ fontFamily: 'var(--font-mono)', color: 'var(--primary)' }}
+          <svg
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            stroke="currentColor"
+            strokeWidth={1.5}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className={`h-3.5 w-3.5 ${streak > 0 ? 'text-[#FF9600]' : 'text-[#94A3B8]'}`}
+            aria-hidden="true"
           >
+            <path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4" />
+          </svg>
+          <span className="text-sm font-extrabold tabular-nums">
             {streak}
           </span>
         </div>
       </div>
-      <p className="text-xs text-[var(--text-muted)] mb-4">{monthLabel}</p>
+      <p className="mb-4 text-xs font-semibold text-[#64748B]">{monthLabel}</p>
       <ActivityCalendar days={days} compact />
-    </motion.div>
+    </motion.section>
   );
 }

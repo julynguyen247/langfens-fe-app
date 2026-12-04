@@ -6,6 +6,9 @@ import { useDebouncedAutoSave } from "@/hooks/useDebouncedAutoSave";
 import { decodeAnswer, encodeAnswer, OPTION_ANSWER_TYPES } from "./contract";
 import type { AnswerMap, InternalDeliveryQuestion, AttemptAnswerItem } from "./types";
 
+const ALREADY_SUBMITTED_MSG =
+  "This attempt has already been submitted. Open it from history.";
+
 function readDraft(key: string): AnswerMap {
   try { const draft = JSON.parse(sessionStorage.getItem(key) ?? "{}"); return Object.fromEntries(Object.entries(draft).filter((entry): entry is [string, string] => typeof entry[1] === "string")); }
   catch { return {}; }
@@ -32,7 +35,7 @@ export function useExamSession(attemptId: string, questions: InternalDeliveryQue
       if (cancelled) return;
       const data = response.data?.data;
       if (!data || response.data?.isSuccess === false) throw new Error("Unable to restore answers");
-      if (["SUBMITTED", "GRADED"].includes(String(data.status).toUpperCase())) throw new Error("This attempt has already been submitted. Open it from history.");
+      if (["SUBMITTED", "GRADED"].includes(String(data.status).toUpperCase())) throw new Error(ALREADY_SUBMITTED_MSG);
       const saved: AnswerMap = {};
       for (const answer of (data.answers ?? []) as AttemptAnswerItem[]) {
         const q = questionRef.current.find(q => q.id === answer.questionId);
@@ -43,7 +46,13 @@ export function useExamSession(attemptId: string, questions: InternalDeliveryQue
       const next = { ...saved, ...draft };
       answersRef.current = next; setAnswers(next); setReady(true);
     }).catch((err: unknown) => {
-      if (!cancelled) setError(err instanceof Error ? err.message : "Could not restore your saved answers. Reload before continuing.");
+      if (!cancelled) {
+        const message =
+          err instanceof Error && err.message === ALREADY_SUBMITTED_MSG
+            ? ALREADY_SUBMITTED_MSG
+            : "Could not restore your saved answers. Reload before continuing.";
+        setError(message);
+      }
     });
     return () => { cancelled = true; cancel(); };
   }, [attemptId, draftKey, enabled, cancel]);

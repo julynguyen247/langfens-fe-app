@@ -15,67 +15,70 @@ interface AchievementsWidgetProps {
 }
 
 export function AchievementsWidget({ achievements }: AchievementsWidgetProps) {
-  // Separate unlocked and in-progress achievements
   const unlocked = achievements.filter((a) => a.unlocked);
   const inProgress = achievements.filter((a) => !a.unlocked);
 
-  // Sort in-progress by progress descending (closest to unlock first)
-  const closestToUnlock = [...inProgress].sort((a, b) => b.progress - a.progress);
+  const closestToUnlock = [...inProgress].sort(
+    (a, b) => b.progress - a.progress
+  );
 
-  // Get 2 closest to unlock and 1 most recent unlocked
   const displayInProgress = closestToUnlock.slice(0, 2);
   const displayUnlocked = unlocked.slice(0, 1);
-
-  // Combine: in-progress first, then unlocked
-  const displayAchievements = [...displayInProgress, ...displayUnlocked];
-
-  if (displayAchievements.length === 0) {
-    return null;
-  }
+  const hasItems = displayInProgress.length + displayUnlocked.length > 0;
 
   return (
-    <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-5">
+    <section className="duo-card p-6">
       {/* Header */}
-      <div className="flex items-center justify-between mb-4">
-        <h3 className="text-lg font-semibold text-[var(--foreground)]">
-          Achievements
-        </h3>
+      <div className="mb-4 flex items-center justify-between">
+        <h2 className="text-base font-extrabold text-[#0F172A]">Achievements</h2>
         <Link
           href="/achievements"
-          className="text-sm font-medium text-[var(--primary)] hover:text-[var(--primary-hover)] transition-colors"
+          className="text-sm font-bold text-[#7C3AED] transition-colors hover:text-[#6D28D9]"
         >
           View All
         </Link>
       </div>
 
-      {/* Achievement List */}
-      <div className="space-y-3">
-        {displayInProgress.map((achievement) => (
-          <InProgressAchievement key={achievement.id} achievement={achievement} />
-        ))}
-        {displayUnlocked.map((achievement) => (
-          <UnlockedAchievement key={achievement.id} achievement={achievement} />
-        ))}
-      </div>
-    </div>
+      {!hasItems ? (
+        <div className="rounded-[14px] border-2 border-[#C4B5FD] bg-[#F5F3FF] p-4 text-center shadow-[0_3px_0_#DDD6FE]">
+          <p className="text-xs font-bold text-[#7C3AED]">
+            Start practicing to track milestones and unlock achievement badges.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {displayInProgress.map((achievement) => (
+            <InProgressAchievement
+              key={achievement.id}
+              achievement={achievement}
+            />
+          ))}
+          {displayUnlocked.map((achievement) => (
+            <UnlockedAchievement
+              key={achievement.id}
+              achievement={achievement}
+            />
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
 
 function InProgressAchievement({ achievement }: { achievement: Achievement }) {
   return (
-    <div className="p-3 rounded-xl bg-blue-50/40 border-[2px] border-blue-200">
-      <div className="flex items-center justify-between mb-2">
-        <span className="text-sm font-medium text-[var(--foreground)]">
+    <div className="rounded-[14px] border-2 border-[#DDD6FE] bg-[#F5F3FF]/60 p-3 shadow-[0_2px_0_#EDE9FE]">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <span className="truncate text-sm font-bold text-[#0F172A]">
           {achievement.title}
         </span>
-        <span className="text-xs text-[var(--text-muted)] font-mono">
+        <span className="shrink-0 text-xs font-extrabold text-[#7C3AED] tabular-nums">
           {achievement.progress}%
         </span>
       </div>
-      {/* Progress Bar */}
-      <div className="h-2 rounded-full bg-[var(--border)] overflow-hidden">
+      <div className="duo-progress-track h-2.5">
         <div
-          className="h-full rounded-full bg-[var(--primary)] transition-all duration-500"
+          className="duo-progress-shine h-full rounded-full bg-[#A855F7] transition-all duration-500"
           style={{ width: `${achievement.progress}%` }}
         />
       </div>
@@ -85,19 +88,25 @@ function InProgressAchievement({ achievement }: { achievement: Achievement }) {
 
 function UnlockedAchievement({ achievement }: { achievement: Achievement }) {
   return (
-    <div className="p-3 rounded-xl bg-blue-50 border-[2px] border-blue-200">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          {/* Badge */}
-          <div className="w-6 h-6 rounded-full bg-blue-600 flex items-center justify-center">
-            <span className="text-[10px] font-bold text-white">★</span>
+    <div className="rounded-[14px] border-2 border-[#C4B5FD] bg-[#F5F3FF] p-3 text-[#7C3AED] shadow-[0_3px_0_#DDD6FE]">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-[#7C3AED] bg-[#A855F7] text-white shadow-[0_2px_0_#7C3AED]">
+            <svg
+              className="h-3.5 w-3.5"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z" />
+            </svg>
           </div>
-          <span className="text-sm font-medium text-[var(--foreground)]">
+          <span className="truncate text-sm font-bold text-[#0F172A]">
             {achievement.title}
           </span>
         </div>
-        <span className="text-xs font-medium text-blue-600">
-          Unlocked!
+        <span className="shrink-0 rounded-full border-2 border-[#C4B5FD] bg-white px-2.5 py-0.5 text-[11px] font-extrabold text-[#7C3AED]">
+          Unlocked
         </span>
       </div>
     </div>

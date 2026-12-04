@@ -9,21 +9,21 @@ export function RoleplayReport({ report }: { report: Report }) {
   ] as const;
 
   return (
-    <section className="space-y-3 text-sm text-slate-700">
-      <h3 className="font-serif text-lg font-bold text-slate-900">
+    <section className="space-y-3 text-sm text-[#334155]">
+      <h3 className="text-base font-bold text-[#0F172A]">
         {report.status === "completed" ? "Post-Session Report" : "Coaching Summary (active session)"}
       </h3>
-      <p className="text-xs text-slate-600">{report.scoreNote}</p>
+      <p className="text-xs text-[#64748B]">{report.scoreNote}</p>
       <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {scores.map(([label, score]) => (
-          <div key={label} className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
-            <dt>{label}</dt>
-            <dd className="font-semibold">{score == null ? "Not assessed" : `${Math.round(score * 100)}%`}</dd>
+          <div key={label} className="rounded-[10px] border border-[#E2E8F0] bg-white p-2.5">
+            <dt className="text-xs font-medium text-[#64748B]">{label}</dt>
+            <dd className="font-semibold text-[#0F172A] tabular-nums">{score == null ? "Not assessed" : `${Math.round(score * 100)}%`}</dd>
           </div>
         ))}
       </dl>
-      <p>{report.userTurnCount} learner turns · {report.agentTurnCount} AI turns · {report.offTopicCount} off-topic</p>
-      <h4 className="font-semibold">Key coaching takeaways</h4>
+      <p className="tabular-nums">{report.userTurnCount} learner turns · {report.agentTurnCount} AI turns · {report.offTopicCount} off-topic</p>
+      <h4 className="font-semibold text-[#0F172A]">Key coaching takeaways</h4>
       {report.focusAreas.length ? (
         <ul className="list-disc space-y-1 pl-5">
           {report.focusAreas.map(({ criterion, note, count }) => (

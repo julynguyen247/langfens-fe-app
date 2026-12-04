@@ -20,36 +20,235 @@ import { RoleplayHistory } from "@/components/roleplay/RoleplayHistory";
 import { speakWord } from "@/lib/speech";
 import { startPronunciation } from "@/services/pronunciation";
 import Link from "next/link";
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import AudioRecorderBar from "./AudioRecorderBar";
 
 const difficultyClass: Record<RoleplayScenario["difficulty"], string> = {
-  BEGINNER: "bg-blue-50 text-blue-600 border-[2px] border-blue-200",
-  INTERMEDIATE: "bg-blue-100 text-blue-700 border-[2px] border-blue-300",
-  ADVANCED: "bg-slate-100 text-slate-800 border-[2px] border-slate-300",
+  BEGINNER: "border-2 border-[#58CC02] bg-[#F0FDF4] text-[#15803D]",
+  INTERMEDIATE: "border-2 border-[#93C5FD] bg-[#EFF6FF] text-[#1D4ED8]",
+  ADVANCED: "border-2 border-[#C4B5FD] bg-[#F5F3FF] text-[#7C3AED]",
 };
+
+const difficultyLabel: Record<string, string> = {
+  BEGINNER: "Beginner",
+  INTERMEDIATE: "Intermediate",
+  ADVANCED: "Advanced",
+};
+
+const ieltsPartLabel: Record<string, string> = {
+  PART_1: "Part 1",
+  PART_2: "Part 2",
+  PART_3: "Part 3",
+  SITUATIONAL: "Situational",
+};
+
+function formatDifficulty(value: string): string {
+  return (
+    difficultyLabel[value.toUpperCase()] ??
+    value
+      .replace(/[_-]+/g, " ")
+      .toLowerCase()
+      .replace(/\b\w/g, (c) => c.toUpperCase())
+  );
+}
+
+function formatIeltsPart(value: string): string {
+  return (
+    ieltsPartLabel[value.toUpperCase()] ??
+    value
+      .replace(/[_-]+/g, " ")
+      .toLowerCase()
+      .replace(/\b\w/g, (c) => c.toUpperCase())
+  );
+}
 
 function unwrapData<T>(payload: any): T {
   return (payload?.data ?? payload) as T;
 }
 
 function savedTurn(turn: RoleplayTurnMessage): SavedRoleplayTurn {
-  return { turnIndex: turn.turn_index, speaker: turn.speaker, text: turn.text, createdAt: turn.timestamp };
+  return {
+    turnIndex: turn.turn_index,
+    speaker: turn.speaker,
+    text: turn.text,
+    createdAt: turn.timestamp,
+  };
+}
+
+function MicIcon({ className = "h-5 w-5" }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+      <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+      <line x1="12" x2="12" y1="19" y2="22" />
+    </svg>
+  );
+}
+
+function PronunciationIcon() {
+  return (
+    <svg
+      className="h-4 w-4 text-[#64748B]"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+      <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+      <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+    </svg>
+  );
+}
+
+function FluencyIcon() {
+  return (
+    <svg
+      className="h-4 w-4 text-[#64748B]"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M2 12h2l3-7 4 14 4-10 3 3h4" />
+    </svg>
+  );
+}
+
+function LexicalIcon() {
+  return (
+    <svg
+      className="h-4 w-4 text-[#64748B]"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20" />
+    </svg>
+  );
+}
+
+function GrammarIcon() {
+  return (
+    <svg
+      className="h-4 w-4 text-[#64748B]"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <line x1="21" x2="14" y1="4" y2="4" />
+      <line x1="10" x2="3" y1="4" y2="4" />
+      <line x1="21" x2="12" y1="12" y2="12" />
+      <line x1="8" x2="3" y1="12" y2="12" />
+      <line x1="21" x2="16" y1="20" y2="20" />
+      <line x1="12" x2="3" y1="20" y2="20" />
+      <line x1="14" x2="14" y1="2" y2="6" />
+      <line x1="8" x2="8" y1="10" y2="14" />
+      <line x1="16" x2="16" y1="18" y2="22" />
+    </svg>
+  );
+}
+
+function RelevanceIcon() {
+  return (
+    <svg
+      className="h-4 w-4 text-[#64748B]"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="10" />
+      <circle cx="12" cy="12" r="6" />
+      <circle cx="12" cy="12" r="2" />
+    </svg>
+  );
+}
+
+function ChatBubbleIcon() {
+  return (
+    <svg
+      className="h-5 w-5"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+    </svg>
+  );
+}
+
+function ListIcon() {
+  return (
+    <svg
+      className="h-5 w-5"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <line x1="8" x2="21" y1="6" y2="6" />
+      <line x1="8" x2="21" y1="12" y2="12" />
+      <line x1="8" x2="21" y1="18" y2="18" />
+      <line x1="3" x2="3.01" y1="6" y2="6" />
+      <line x1="3" x2="3.01" y1="12" y2="12" />
+      <line x1="3" x2="3.01" y1="18" y2="18" />
+    </svg>
+  );
 }
 
 export default function SpeakingRoleplayPage() {
   const [scenarios, setScenarios] = useState<RoleplayScenario[]>([]);
   const [loadingScenarios, setLoadingScenarios] = useState(true);
   const [scenarioError, setScenarioError] = useState("");
-  const [selectedScenario, setSelectedScenario] = useState<RoleplayScenario | null>(null);
+  const [selectedScenario, setSelectedScenario] =
+    useState<RoleplayScenario | null>(null);
 
   const [session, setSession] = useState<RoleplaySessionSync | null>(null);
   const [draft, setDraft] = useState("");
   const [sessionError, setSessionError] = useState("");
   const [startingSession, setStartingSession] = useState(false);
   const [sendingTurn, setSendingTurn] = useState(false);
-  const [pronunciation, setPronunciation] = useState<{ requestId: string; id?: string; error?: string } | null>(null);
-  const [latestFeedback, setLatestFeedback] = useState<RoleplayTurnWithSpeechResponse | null>(null);
+  const [pronunciation, setPronunciation] = useState<{
+    requestId: string;
+    id?: string;
+    error?: string;
+  } | null>(null);
+  const [latestFeedback, setLatestFeedback] =
+    useState<RoleplayTurnWithSpeechResponse | null>(null);
   const [finishing, setFinishing] = useState(false);
   const [report, setReport] = useState<Report | null>(null);
   const [storageWarning, setStorageWarning] = useState("");
@@ -63,10 +262,13 @@ export default function SpeakingRoleplayPage() {
 
   const busy = startingSession || sendingTurn || finishing;
   const canSend = Boolean(session && !report && !busy);
-  const turns = session?.turns.filter((turn) => turn.speaker === "user").length ?? 0;
+  const turns =
+    session?.turns.filter((turn) => turn.speaker === "user").length ?? 0;
 
   useEffect(() => {
-    setTtsSupported(Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance));
+    setTtsSupported(
+      Boolean(window.speechSynthesis && window.SpeechSynthesisUtterance)
+    );
     return () => window.speechSynthesis?.cancel();
   }, []);
 
@@ -77,14 +279,15 @@ export default function SpeakingRoleplayPage() {
       try {
         setLoadingScenarios(true);
         const res = await getRoleplayScenarios();
-        const payload = (res.data?.scenarios ? res.data : res.data?.data) ?? {};
+        const payload =
+          (res.data?.scenarios ? res.data : res.data?.data) ?? {};
         const list = Array.isArray(payload.scenarios) ? payload.scenarios : [];
         if (!mounted) return;
         setScenarios(list);
         setSelectedScenario(list[0] ?? null);
       } catch {
         if (!mounted) return;
-        setScenarioError("Could not load scenarios from API.");
+        setScenarioError("Could not load roleplay scenarios.");
       } finally {
         if (mounted) setLoadingScenarios(false);
       }
@@ -99,14 +302,20 @@ export default function SpeakingRoleplayPage() {
   function sync(snapshot: RoleplaySessionSync) {
     // Re-send the transcript so the next successful save recovers any missed turns.
     const pending = saveQueue.current.then(() => syncRoleplaySession(snapshot));
-    saveQueue.current = pending.then(() => {
-      if (activeId.current === snapshot.externalSessionId) setStorageWarning("");
-      setHistoryRefresh((value) => value + 1);
-    }, () => {
-      if (activeId.current === snapshot.externalSessionId) {
-        setStorageWarning("History could not be saved yet. You can keep chatting; we’ll try again on the next turn or when you end the session.");
+    saveQueue.current = pending.then(
+      () => {
+        if (activeId.current === snapshot.externalSessionId)
+          setStorageWarning("");
+        setHistoryRefresh((value) => value + 1);
+      },
+      () => {
+        if (activeId.current === snapshot.externalSessionId) {
+          setStorageWarning(
+            "History could not be saved yet. You can keep chatting; we’ll try again on the next turn or when you end the session."
+          );
+        }
       }
-    });
+    );
     return pending;
   }
 
@@ -126,7 +335,9 @@ export default function SpeakingRoleplayPage() {
     resetSession();
     setStartingSession(true);
     try {
-      const response = await startRoleplaySession({ scenario_slug: scenario.slug });
+      const response = await startRoleplaySession({
+        scenario_slug: scenario.slug,
+      });
       const body = unwrapData<RoleplayStartResponse>(response.data);
       const snapshot = {
         externalSessionId: body.session_id,
@@ -146,17 +357,27 @@ export default function SpeakingRoleplayPage() {
     }
   }
 
-  function receiveTurn(current: RoleplaySessionSync, body: RoleplayTurnWithSpeechResponse) {
+  function receiveTurn(
+    current: RoleplaySessionSync,
+    body: RoleplayTurnWithSpeechResponse
+  ) {
     const { content, grammar, lexical, fluency } = body.feedback ?? {};
-    const snapshot = { ...current, turns: [...current.turns, {
-      ...savedTurn(body.user_message),
-      feedback: { content, grammar, lexical, fluency },
-      contentScore: body.content_score,
-      grammarScore: body.grammar_score,
-      lexicalScore: body.lexical_score,
-      fluencyScore: body.fluency_score,
-      offTopic: body.off_topic,
-    }, savedTurn(body.agent_message)] };
+    const snapshot = {
+      ...current,
+      turns: [
+        ...current.turns,
+        {
+          ...savedTurn(body.user_message),
+          feedback: { content, grammar, lexical, fluency },
+          contentScore: body.content_score,
+          grammarScore: body.grammar_score,
+          lexicalScore: body.lexical_score,
+          fluencyScore: body.fluency_score,
+          offTopic: body.off_topic,
+        },
+        savedTurn(body.agent_message),
+      ],
+    };
     setSession(snapshot);
     setLatestFeedback(body);
     void sync(snapshot);
@@ -174,13 +395,14 @@ export default function SpeakingRoleplayPage() {
       setReport(completed.report);
       setHistoryRefresh((value) => value + 1);
     } catch {
-      setSessionError("Could not complete the session or load the report. Try again.");
+      setSessionError(
+        "Could not complete the session or load the report. Try again."
+      );
     } finally {
       setFinishing(false);
     }
   }
 
-  // Text Submit turn using turn-with-speech for feedback
   const handleSend = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const text = draft.trim();
@@ -191,8 +413,14 @@ export default function SpeakingRoleplayPage() {
     setSessionError("");
 
     try {
-      const response = await sendRoleplayTurnWithSpeech({ session_id: session.externalSessionId, text });
-      receiveTurn(session, unwrapData<RoleplayTurnWithSpeechResponse>(response.data));
+      const response = await sendRoleplayTurnWithSpeech({
+        session_id: session.externalSessionId,
+        text,
+      });
+      receiveTurn(
+        session,
+        unwrapData<RoleplayTurnWithSpeechResponse>(response.data)
+      );
     } catch {
       setDraft(text);
       setSessionError("Could not send this turn. Please try again.");
@@ -201,7 +429,6 @@ export default function SpeakingRoleplayPage() {
     }
   };
 
-  // Audio Submit turn using turn-audio for acoustic scoring + feedback
   const handleSendAudio = async (audioFile: File) => {
     if (!session || !canSend) return;
     setSendingTurn(true);
@@ -209,14 +436,32 @@ export default function SpeakingRoleplayPage() {
 
     const requestId = crypto.randomUUID();
     setPronunciation({ requestId });
-    void startPronunciation(audioFile, "free_speech", "", requestId).then(row => {
-      setPronunciation(previous => previous?.requestId === requestId ? { requestId, id: row.id } : previous);
-    }).catch(() => {
-      setPronunciation(previous => previous?.requestId === requestId ? { requestId, error: "Whole-recording pronunciation analysis is unavailable. No sound-level diagnosis was produced." } : previous);
-    });
+    void startPronunciation(audioFile, "free_speech", "", requestId)
+      .then((row) => {
+        setPronunciation((previous) =>
+          previous?.requestId === requestId ? { requestId, id: row.id } : previous
+        );
+      })
+      .catch(() => {
+        setPronunciation((previous) =>
+          previous?.requestId === requestId
+            ? {
+                requestId,
+                error:
+                  "Whole-recording pronunciation analysis is unavailable. No sound-level diagnosis was produced.",
+              }
+            : previous
+        );
+      });
     try {
-      const response = await sendRoleplayTurnAudio({ sessionId: session.externalSessionId, audio: audioFile });
-      receiveTurn(session, unwrapData<RoleplayTurnWithSpeechResponse>(response.data));
+      const response = await sendRoleplayTurnAudio({
+        sessionId: session.externalSessionId,
+        audio: audioFile,
+      });
+      receiveTurn(
+        session,
+        unwrapData<RoleplayTurnWithSpeechResponse>(response.data)
+      );
     } catch (exc) {
       console.error("Failed to send audio turn:", exc);
       setSessionError("Could not submit your voice recording. Please try again.");
@@ -227,128 +472,292 @@ export default function SpeakingRoleplayPage() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <h1 className="font-serif text-3xl font-black text-slate-900">Speaking Roleplay</h1>
-      <p className="mt-2 max-w-3xl text-slate-600">
-        Practise a conversation by voice or text. Transcripts and coaching notes are saved to your history.
-        Feedback and scores are estimates, not IELTS results or phoneme-level diagnoses.
-      </p>
-      <Link href="/speaking/read-aloud" className="mt-3 inline-block text-sm font-semibold text-blue-700 underline">
-        Analyze a whole recording or reading text
-      </Link>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <span className="inline-flex items-center rounded-full border-2 border-[var(--skill-speaking-border)] bg-[var(--skill-speaking-light)] px-3 py-0.5 text-xs font-extrabold text-[var(--skill-speaking)] shadow-[0_2px_0_#DDD6FE]">
+            Speaking Studio
+          </span>
+          <h1 className="mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A]">
+            Speaking Roleplay
+          </h1>
+          <p className="mt-1.5 max-w-2xl text-sm font-medium text-[#64748B]">
+            Practice a conversation by voice or text. Transcripts and coaching
+            notes are saved to your history. Feedback and scores are estimates,
+            not IELTS results or phoneme-level diagnoses.
+          </p>
+        </div>
 
-      <div className="my-4 space-y-3">
-        <button type="button" aria-expanded={pastOpen} onClick={() => setPastOpen(!pastOpen)}
-          className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-blue-700">
-          {pastOpen ? "Hide Past Sessions" : "Past Sessions"}
-        </button>
-        {pastOpen && <RoleplayHistory title="Past Sessions" allowDelete
-          activeSessionId={report ? undefined : session?.externalSessionId} refresh={historyRefresh} />}
+        {/* Clean side-by-side action row */}
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            aria-expanded={pastOpen}
+            onClick={() => setPastOpen(!pastOpen)}
+            className="duo-btn-secondary inline-flex h-10 items-center justify-center px-4 text-sm"
+          >
+            {pastOpen ? "Hide Past Sessions" : "Past Sessions"}
+          </button>
+          <Link
+            href="/speaking/read-aloud"
+            className="inline-flex h-10 items-center justify-center rounded-[14px] border-2 border-[#C4B5FD] bg-[#F5F3FF] px-4 text-sm font-bold text-[#7C3AED] shadow-[0_4px_0_#DDD6FE] transition-all hover:border-[#A855F7] hover:bg-[#EDE9FE] active:translate-y-[2px] active:shadow-[0_2px_0_#DDD6FE]"
+          >
+            Read-Aloud Analysis
+          </Link>
+        </div>
       </div>
+
+      {pastOpen && (
+        <div className="mt-5">
+          <RoleplayHistory
+            title="Past Sessions"
+            allowDelete
+            activeSessionId={report ? undefined : session?.externalSessionId}
+            refresh={historyRefresh}
+          />
+        </div>
+      )}
 
       <section className="mt-6 grid gap-5 lg:grid-cols-[0.8fr_1.6fr_1.1fr]">
         {/* Column 1: Scenarios Selector */}
-        <aside className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-5 h-fit">
-          <div className="flex items-center justify-between px-1">
-            <h2 className="font-serif text-xl font-bold text-slate-900">Scenarios</h2>
-            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{scenarios.length} total</span>
+        <aside className="duo-card flex min-w-0 flex-col overflow-hidden lg:min-h-[560px]">
+          <div className="flex items-center justify-between border-b-2 border-[#E2E8F0] px-5 py-4">
+            <h2 className="text-base font-extrabold text-[#0F172A]">Scenarios</h2>
+            <span className="text-xs font-bold uppercase tracking-wide text-[#64748B] tabular-nums">
+              {scenarios.length} total
+            </span>
           </div>
 
-          {loadingScenarios && <p className="mt-4 text-sm text-slate-500">Loading scenarios...</p>}
-          {scenarioError && <p className="mt-4 rounded-xl border-[2px] border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{scenarioError}</p>}
+          <div className="flex flex-1 flex-col p-4">
+            {loadingScenarios && (
+              <div className="flex flex-1 items-center justify-center py-12">
+                <p className="text-sm font-medium text-[#64748B]">Loading scenarios...</p>
+              </div>
+            )}
 
-          <div className="mt-4 space-y-2.5 max-h-[500px] overflow-y-auto pr-1">
-            {scenarios.map((scenario) => {
-              const active = scenario.slug === selectedScenario?.slug;
-              return (
-                <button
-                  key={scenario.id}
-                  disabled={busy}
-                  aria-pressed={active}
-                  onClick={() => {
-                    if (active) return;
-                    resetSession();
-                    setSelectedScenario(scenario);
-                  }}
-                  className={`w-full rounded-2xl border-[2px] px-4 py-3 text-left transition ${active
-                      ? "border-[#2563EB] bg-[#EFF6FF]"
-                      : "border-[var(--border)] bg-slate-50 hover:border-blue-200 hover:bg-slate-100"
-                    }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-sm font-semibold text-slate-900">{scenario.title}</p>
-                    <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${difficultyClass[scenario.difficulty]}`}>
-                      {scenario.difficulty}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-xs uppercase tracking-wide text-slate-500">{scenario.ielts_part.replace("_", " ")}</p>
-                </button>
-              );
-            })}
+            {scenarioError && (
+              <p className="rounded-[14px] border-2 border-[#FDA4AF] bg-[#FFF1F2] px-3 py-2 text-sm font-semibold text-[#B91C1C]">
+                {scenarioError}
+              </p>
+            )}
+
+            {!loadingScenarios && !scenarioError && scenarios.length === 0 && (
+              <div className="flex flex-1 flex-col items-center justify-center py-12 text-center">
+                <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-[12px] border-2 border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B]">
+                  <ListIcon />
+                </div>
+                <p className="text-sm font-bold text-[#0F172A]">
+                  No scenarios available yet
+                </p>
+                <p className="mt-1 max-w-[200px] text-xs font-medium text-[#64748B]">
+                  Check back shortly or try Read-Aloud Analysis.
+                </p>
+              </div>
+            )}
+
+            {scenarios.length > 0 && (
+              <div className="max-h-[500px] space-y-2.5 overflow-y-auto pr-1 pb-1">
+                {scenarios.map((scenario) => {
+                  const active = scenario.slug === selectedScenario?.slug;
+                  return (
+                    <button
+                      type="button"
+                      key={scenario.id}
+                      disabled={busy}
+                      aria-pressed={active}
+                      onClick={() => {
+                        if (active) return;
+                        resetSession();
+                        setSelectedScenario(scenario);
+                      }}
+                      className={`w-full px-4 py-3 text-left ${
+                        active ? "duo-choice-active" : "duo-choice"
+                      } disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-sm font-bold text-[#0F172A]">
+                          {scenario.title}
+                        </p>
+                        <span
+                          className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${difficultyClass[scenario.difficulty]}`}
+                        >
+                          {formatDifficulty(scenario.difficulty)}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs font-semibold text-[#64748B]">
+                        {formatIeltsPart(scenario.ielts_part)}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </aside>
 
         {/* Column 2: Chat log */}
-        <article className="flex min-h-[560px] flex-col rounded-[2rem] border-[3px] border-[var(--border)] bg-white">
-          <div className="border-b-[2px] border-[var(--border)] px-5 py-4">
-            <h2 className="font-serif text-xl font-bold text-slate-900">Roleplay Chat</h2>
-            <p className="mt-1 text-sm text-slate-600">
+        <article className="duo-card flex min-h-[560px] min-w-0 flex-col overflow-hidden">
+          <div className="border-b-2 border-[#E2E8F0] px-5 py-4">
+            <h2 className="text-base font-extrabold text-[#0F172A]">
+              Roleplay Chat
+            </h2>
+            <p className="mt-1 text-sm font-medium text-[#64748B]">
               {selectedScenario?.context ?? "Select a scenario to begin."}
             </p>
-            <div className="flex justify-between items-center mt-3">
-              <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <div className="mt-3 flex items-center justify-between gap-2">
+              <span className="text-xs font-bold uppercase tracking-wide text-[#64748B] tabular-nums">
                 Turn {turns} / {selectedScenario?.turn_count_target ?? 0}
               </span>
               {latestFeedback?.pronunciation_mode && (
-                <span className={`rounded-full border-[2px] px-2.5 py-0.5 text-xs font-medium ${latestFeedback.pronunciation_mode === "acoustic"
-                    ? "bg-blue-50 text-blue-700 border-blue-200"
-                    : "bg-slate-100 text-slate-700 border-slate-200"
-                  }`}>
-                  {latestFeedback.pronunciation_mode === "acoustic" ? "Global audio estimate" : "Pronunciation not assessed"}
+                <span
+                  className={`rounded-full border-2 px-2.5 py-0.5 text-xs font-bold ${
+                    latestFeedback.pronunciation_mode === "acoustic"
+                      ? "border-[#93C5FD] bg-[#EFF6FF] text-[#1D4ED8]"
+                      : "border-[#E2E8F0] bg-[#F8FAFC] text-[#475569]"
+                  }`}
+                >
+                  {latestFeedback.pronunciation_mode === "acoustic"
+                    ? "Global audio estimate"
+                    : "Pronunciation not assessed"}
                 </span>
               )}
             </div>
-            <label className="mt-3 flex items-center gap-2 text-sm text-slate-700">
-              <input type="checkbox" checked={autoSpeak} disabled={!ttsSupported}
+            <label
+              className={`group mt-3 inline-flex items-center gap-2.5 select-none text-sm font-medium ${
+                ttsSupported
+                  ? "cursor-pointer text-[#334155]"
+                  : "cursor-not-allowed text-[#64748B]"
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={autoSpeak}
+                disabled={!ttsSupported}
+                className="peer sr-only"
                 onChange={(event) => {
                   const enabled = event.target.checked;
                   autoSpeakRef.current = enabled;
                   setAutoSpeak(enabled);
                   if (!enabled) window.speechSynthesis?.cancel();
-                }} />
-              Auto-speak AI replies (TTS)
+                }}
+              />
+              <span
+                aria-hidden="true"
+                className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[6px] border-2 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-[#2563EB]/30 ${
+                  !ttsSupported
+                    ? "border-[#E2E8F0] bg-[#F1F5F9] text-[#64748B]"
+                    : autoSpeak
+                    ? "border-[#1D4ED8] bg-[#2563EB] text-white"
+                    : "border-[#CBD5E1] bg-white group-hover:border-[#38BDF8]"
+                }`}
+              >
+                {autoSpeak && (
+                  <svg
+                    aria-hidden="true"
+                    className="h-3 w-3"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={2.5}
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                  </svg>
+                )}
+              </span>
+              <span>Auto-speak AI replies</span>
             </label>
-            {!ttsSupported && <p className="mt-1 text-xs text-slate-600">Text-to-speech is unavailable in this browser. You can still read every reply.</p>}
-            {!session && selectedScenario && (
-              <button type="button" disabled={busy} onClick={() => void bootstrapSession(selectedScenario)}
-                className="mt-3 rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
-                {startingSession ? "Starting session…" : "Start session"}
-              </button>
+            {!ttsSupported && (
+              <p className="mt-1 text-xs text-[#64748B]">
+                Text-to-speech is unavailable in this browser. You can still
+                read every reply.
+              </p>
             )}
-            {storageWarning && <p role="status" className="mt-2 text-xs text-amber-800">{storageWarning}</p>}
-            {sessionError && <p role="status" className="mt-2 text-xs text-red-600">{sessionError}</p>}
-          </div>
-
-          <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4 max-h-[450px]">
-            {session?.turns.map((turn) => (
-              <MessageBubble key={turn.turnIndex} speaker={turn.speaker} text={turn.text} canSpeak={ttsSupported} />
-            ))}
-            {sendingTurn && (
-              <div className="max-w-[80%] rounded-2xl rounded-bl-md border-[2px] border-[var(--border)] bg-slate-100 px-4 py-3 text-sm text-slate-500">
-                <span className="inline-flex items-center gap-1">
-                  <span className="h-2 w-2 animate-bounce rounded-full bg-slate-400" />
-                  <span className="h-2 w-2 animate-bounce rounded-full bg-slate-400 [animation-delay:120ms]" />
-                  <span className="h-2 w-2 animate-bounce rounded-full bg-slate-400 [animation-delay:220ms]" />
-                </span>
+            {!session && selectedScenario && (
+              <div className="mt-3">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void bootstrapSession(selectedScenario)}
+                  className="duo-btn-primary h-10 px-5 text-[13.5px] disabled:translate-y-0 disabled:border-[#E2E8F0] disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:shadow-none disabled:opacity-100"
+                >
+                  {startingSession ? "Starting session…" : "Start session"}
+                </button>
               </div>
             )}
+            {storageWarning && (
+              <p role="status" className="mt-2 text-xs font-semibold text-[#B45309]">
+                {storageWarning}
+              </p>
+            )}
+            {sessionError && (
+              <p role="status" className="mt-2 text-xs font-semibold text-[#B91C1C]">
+                {sessionError}
+              </p>
+            )}
           </div>
 
-          <div className="border-t-[2px] border-[var(--border)] p-4 space-y-3 bg-slate-50/50 rounded-b-[2rem]">
-            <p className="text-xs text-slate-600">Voice recordings also start a private whole-recording analysis, kept for 24 hours. You can delete the audio and result from its analysis page.</p>
-            {pronunciation && <div aria-live="polite" className="text-sm">
-              {pronunciation.id ? <Link className="font-semibold text-blue-700 underline" href={`/speaking/read-aloud?analysisId=${encodeURIComponent(pronunciation.id)}`}>View sound-level findings for your last recording</Link>
-                : pronunciation.error ? <p role="alert">{pronunciation.error}</p> : <p role="status">Submitting your recording for pronunciation analysis…</p>}
-            </div>}
+          <div className="flex flex-1 flex-col space-y-3 overflow-y-auto px-5 py-4 max-h-[450px]">
+            {!session && !sendingTurn ? (
+              <div className="flex flex-1 flex-col items-center justify-center py-10 text-center">
+                <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-[12px] border-2 border-[#C4B5FD] bg-[#F5F3FF] text-[#7C3AED] shadow-[0_2px_0_#DDD6FE]">
+                  <ChatBubbleIcon />
+                </div>
+                <p className="text-sm font-bold text-[#0F172A]">
+                  Ready to start speaking
+                </p>
+                <p className="mt-1 max-w-xs text-xs font-medium text-[#64748B]">
+                  Choose a scenario on the left and click Start session to begin
+                  your roleplay conversation.
+                </p>
+              </div>
+            ) : (
+              <>
+                {session?.turns.map((turn) => (
+                  <MessageBubble
+                    key={turn.turnIndex}
+                    speaker={turn.speaker}
+                    text={turn.text}
+                    canSpeak={ttsSupported}
+                  />
+                ))}
+                {sendingTurn && (
+                  <div className="max-w-[80%] rounded-[16px] rounded-bl-sm border-2 border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#64748B] shadow-[0_2px_0_#E2E8F0]">
+                    <span className="inline-flex items-center gap-1">
+                      <span className="h-2 w-2 animate-bounce rounded-full bg-[#64748B]" />
+                      <span className="h-2 w-2 animate-bounce rounded-full bg-[#64748B] [animation-delay:120ms]" />
+                      <span className="h-2 w-2 animate-bounce rounded-full bg-[#64748B] [animation-delay:220ms]" />
+                    </span>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+
+          <div className="space-y-3 border-t-2 border-[#E2E8F0] bg-[#F8FAFC] p-4">
+            <p className="text-xs font-medium text-[#64748B]">
+              Voice recordings also start a private whole-recording analysis,
+              kept for 24 hours. You can delete the audio and result from its
+              analysis page.
+            </p>
+            {pronunciation && (
+              <div aria-live="polite" className="text-sm">
+                {pronunciation.id ? (
+                  <Link
+                    className="font-bold text-[#2563EB] underline hover:text-[#1D4ED8]"
+                    href={`/speaking/read-aloud?analysisId=${encodeURIComponent(pronunciation.id)}`}
+                  >
+                    View sound-level findings for your last recording
+                  </Link>
+                ) : pronunciation.error ? (
+                  <p role="alert" className="text-xs font-semibold text-[#B91C1C]">
+                    {pronunciation.error}
+                  </p>
+                ) : (
+                  <p role="status" className="text-xs font-medium text-[#64748B]">
+                    Submitting your recording for pronunciation analysis…
+                  </p>
+                )}
+              </div>
+            )}
             <AudioRecorderBar
               key={session?.externalSessionId ?? "no-session"}
               disabled={!canSend}
@@ -360,171 +769,203 @@ export default function SpeakingRoleplayPage() {
                 value={draft}
                 onChange={(event) => setDraft(event.target.value)}
                 placeholder="Type your response or send audio..."
-                className="h-11 flex-1 rounded-xl border-[2px] border-[var(--border)] px-3.5 text-sm outline-none bg-white transition focus:border-[#2563EB]"
+                className="duo-input h-10 flex-1 px-3.5 text-sm font-normal text-[#0F172A] placeholder:text-[#64748B] disabled:border-[#E2E8F0] disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:opacity-100"
                 disabled={!canSend}
               />
               <button
                 type="submit"
                 disabled={!canSend || !draft.trim()}
-                className="h-11 rounded-xl border-[2px] border-[#1D4ED8] bg-[#2563EB] px-5 text-sm font-semibold text-white transition hover:bg-[#1D4ED8] disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-300"
+                className="duo-btn-primary h-10 px-4 text-sm disabled:translate-y-0 disabled:border-[#E2E8F0] disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:shadow-none disabled:opacity-100"
               >
                 {sendingTurn ? "Sending..." : "Send"}
               </button>
             </form>
             {session && !report && (
-              <button type="button" disabled={busy} onClick={() => void finishSession()}
-                className="rounded-xl border border-blue-300 bg-white px-4 py-2 text-sm font-semibold text-blue-700 disabled:opacity-50">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void finishSession()}
+                className="duo-btn-secondary h-10 px-4 text-[13.5px] disabled:translate-y-0 disabled:border-[#E2E8F0] disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:shadow-none disabled:opacity-100"
+              >
                 {finishing ? "Preparing report…" : "End Session & View Report"}
               </button>
             )}
             {report && (
-              <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4">
+              <div className="duo-card-sm space-y-4 p-4">
                 <RoleplayReport report={report} />
-                <button type="button" disabled={!selectedScenario || busy}
-                  onClick={() => selectedScenario && void bootstrapSession(selectedScenario)}
-                  className="font-semibold text-blue-700 underline">Start a new session</button>
+                <button
+                  type="button"
+                  disabled={!selectedScenario || busy}
+                  onClick={() =>
+                    selectedScenario && void bootstrapSession(selectedScenario)
+                  }
+                  className="text-sm font-bold text-[#2563EB] underline hover:text-[#1D4ED8] disabled:cursor-not-allowed disabled:text-[#475569]"
+                >
+                  Start a new session
+                </button>
               </div>
             )}
           </div>
         </article>
 
         {/* Column 3: Speaking Performance & Feedback */}
-        <aside className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-5 h-fit">
-          <h2 className="font-serif text-xl font-bold text-slate-900 border-b-[2px] border-[var(--border)] pb-2">IELTS Speaking Score</h2>
+        <aside className="duo-card flex min-w-0 flex-col overflow-hidden lg:min-h-[560px]">
+          <div className="border-b-2 border-[#E2E8F0] px-5 py-4">
+            <h2 className="text-base font-extrabold text-[#0F172A]">
+              Speaking Coaching Estimate
+            </h2>
+          </div>
 
-          {!latestFeedback ? (
-            <div className="py-12 text-center">
-              <div className="mx-auto w-12 h-12 bg-slate-100 border-[2px] border-[var(--border)] rounded-full flex items-center justify-center text-slate-400 mb-3">
-                🎤
+          <div className="flex flex-1 flex-col p-5">
+            {!latestFeedback ? (
+              <div className="flex flex-1 flex-col items-center justify-center py-12 text-center">
+                <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-[12px] border-2 border-[#C4B5FD] bg-[#F5F3FF] text-[#7C3AED] shadow-[0_2px_0_#DDD6FE]">
+                  <MicIcon className="h-5 w-5" />
+                </div>
+                <p className="max-w-[220px] text-xs font-semibold leading-relaxed text-[#64748B]">
+                  Send a message or audio recording to get detailed feedback and
+                  score breakdown.
+                </p>
               </div>
-              <p className="text-xs text-slate-500 font-medium px-4 leading-relaxed">
-                Send a message or audio recording to get detailed feedback and score breakdown.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-6 mt-4">
-              {/* Score Circular Badge */}
-              <div className="flex flex-col items-center py-4 bg-slate-50 rounded-2xl border-[2px] border-[var(--border)]">
-                <div className="relative w-24 h-24 flex items-center justify-center rounded-full border-[3px] border-blue-300 bg-gradient-to-tr from-[#2563EB] to-[#60A5FA] text-white">
-                  <div className="text-center">
-                    <span className="text-[28px] font-black tracking-tight">
-                      {latestFeedback.overall_speaking_band?.toFixed(1) ?? "-"}
-                    </span>
-                    <p className="text-[10px] uppercase font-bold tracking-widest opacity-80 -mt-1">Band</p>
+            ) : (
+              <div className="space-y-6">
+                {/* Score Circular Badge */}
+                <div className="flex flex-col items-center rounded-[16px] border-2 border-[#C4B5FD] bg-[#F5F3FF] py-5 shadow-[0_3px_0_#DDD6FE]">
+                  <div className="relative flex h-24 w-24 items-center justify-center rounded-full border-2 border-[#6D28D9] bg-gradient-to-tr from-[#7C3AED] to-[#A855F7] text-white shadow-[0_4px_0_#6D28D9]">
+                    <div className="text-center">
+                      <span className="text-2xl font-extrabold tracking-tight tabular-nums">
+                        {latestFeedback.overall_speaking_band?.toFixed(1) ?? "—"}
+                      </span>
+                      <p className="-mt-0.5 text-[10px] font-extrabold uppercase tracking-wider opacity-90">
+                        Est. Band
+                      </p>
+                    </div>
+                  </div>
+                  <p className="mt-3 text-xs font-bold text-[#7C3AED]">
+                    Estimated Overall Speaking Score
+                  </p>
+                </div>
+
+                {/* Sub-Scores */}
+                <div className="space-y-3.5">
+                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#64748B]">
+                    IELTS Speaking Criteria
+                  </h3>
+
+                  <ScoreProgress
+                    label="Pronunciation"
+                    score={latestFeedback.pronunciation_score}
+                    icon={<PronunciationIcon />}
+                  />
+                  <ScoreProgress
+                    label="Fluency & Coherence"
+                    score={latestFeedback.fluency_score}
+                    icon={<FluencyIcon />}
+                  />
+                  <ScoreProgress
+                    label="Lexical Resource"
+                    score={latestFeedback.lexical_score}
+                    icon={<LexicalIcon />}
+                  />
+                  <ScoreProgress
+                    label="Grammatical Range & Accuracy"
+                    score={latestFeedback.grammar_score}
+                    icon={<GrammarIcon />}
+                  />
+
+                  <div className="space-y-3 border-t-2 border-[#F1F5F9] pt-3.5">
+                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#64748B]">
+                      Conversation Metric
+                    </h3>
+                    <ScoreProgress
+                      label="Content Relevance"
+                      score={latestFeedback.content_score}
+                      icon={<RelevanceIcon />}
+                    />
                   </div>
                 </div>
-                <p className="mt-3 text-xs text-slate-500 font-medium">Estimated Overall Speaking Score</p>
+
+                {/* Coaching Tips */}
+                {latestFeedback.feedback && (
+                  <div className="space-y-3 border-t-2 border-[#E2E8F0] pt-4">
+                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#64748B]">
+                      Evaluator Insights
+                    </h3>
+
+                    {latestFeedback.feedback.pronunciation && (
+                      <FeedbackTipSection
+                        title="Pronunciation Tip"
+                        text={latestFeedback.feedback.pronunciation}
+                        colorClass="text-[#7C3AED] bg-[#F5F3FF] border-[#C4B5FD]"
+                      />
+                    )}
+
+                    {latestFeedback.feedback.grammar && (
+                      <FeedbackTipSection
+                        title="Grammar Check"
+                        text={latestFeedback.feedback.grammar}
+                        colorClass="text-[#1D4ED8] bg-[#EFF6FF] border-[#93C5FD]"
+                      />
+                    )}
+
+                    {latestFeedback.feedback.lexical && (
+                      <FeedbackTipSection
+                        title="Lexical Tip"
+                        text={latestFeedback.feedback.lexical}
+                        colorClass="text-[#0F766E] bg-[#F0FDFA] border-[#5EEAD4]"
+                      />
+                    )}
+
+                    {latestFeedback.feedback.fluency && (
+                      <FeedbackTipSection
+                        title="Fluency Tip"
+                        text={latestFeedback.feedback.fluency}
+                        colorClass="text-[#B45309] bg-[#FFFBEB] border-[#FCD34D]"
+                      />
+                    )}
+
+                    {latestFeedback.feedback.content && (
+                      <FeedbackTipSection
+                        title="Content Relevance"
+                        text={latestFeedback.feedback.content}
+                        colorClass="text-[#334155] bg-[#F8FAFC] border-[#CBD5E1]"
+                      />
+                    )}
+                  </div>
+                )}
               </div>
-
-              {/* Sub-Scores (IELTS Criteria 1 - 9) */}
-              <div className="space-y-3.5">
-                <h3 className="text-xs uppercase font-bold tracking-wider text-slate-400">Criteria Breakdown</h3>
-
-                {/* Pronunciation */}
-                <ScoreProgress
-                  label="Pronunciation"
-                  score={latestFeedback.pronunciation_score}
-                  icon="🗣️"
-                />
-
-                {/* Fluency & Coherence */}
-                <ScoreProgress
-                  label="Fluency & Coherence"
-                  score={latestFeedback.fluency_score}
-                  icon="🌊"
-                />
-
-                {/* Lexical Resource */}
-                <ScoreProgress
-                  label="Lexical Resource"
-                  score={latestFeedback.lexical_score}
-                  icon="📚"
-                />
-
-                {/* Grammatical Range */}
-                <ScoreProgress
-                  label="Grammatical Range"
-                  score={latestFeedback.grammar_score}
-                  icon="🔧"
-                />
-
-                {/* Content Relevance */}
-                <ScoreProgress
-                  label="Content Relevance"
-                  score={latestFeedback.content_score}
-                  icon="🎯"
-                />
-              </div>
-
-              {/* Coaching Tips */}
-              {latestFeedback.feedback && (
-                <div className="space-y-3 border-t-[2px] border-[var(--border)] pt-4">
-                  <h3 className="text-xs uppercase font-bold tracking-wider text-slate-400">Evaluator Insights</h3>
-
-                  {latestFeedback.feedback.pronunciation && (
-                    <FeedbackTipSection
-                      title="Pronunciation Tip"
-                      text={latestFeedback.feedback.pronunciation}
-                      colorClass="text-blue-800 bg-blue-50 border-blue-200"
-                    />
-                  )}
-
-                  {latestFeedback.feedback.grammar && (
-                    <FeedbackTipSection
-                      title="Grammar Check"
-                      text={latestFeedback.feedback.grammar}
-                      colorClass="text-blue-900 bg-blue-100 border-blue-300"
-                    />
-                  )}
-
-                  {latestFeedback.feedback.lexical && (
-                    <FeedbackTipSection
-                      title="Lexical Tip"
-                      text={latestFeedback.feedback.lexical}
-                      colorClass="text-sky-800 bg-sky-50 border-sky-200"
-                    />
-                  )}
-
-                  {latestFeedback.feedback.fluency && (
-                    <FeedbackTipSection
-                      title="Fluency Tip"
-                      text={latestFeedback.feedback.fluency}
-                      colorClass="text-blue-700 bg-[#EFF6FF] border-blue-200"
-                    />
-                  )}
-
-                  {latestFeedback.feedback.content && (
-                    <FeedbackTipSection
-                      title="Content Relevance"
-                      text={latestFeedback.feedback.content}
-                      colorClass="text-slate-700 bg-slate-100 border-slate-200"
-                    />
-                  )}
-                </div>
-              )}
-            </div>
-          )}
+            )}
+          </div>
         </aside>
       </section>
     </div>
   );
 }
 
-function MessageBubble({ speaker, text, canSpeak }: { speaker: SavedRoleplayTurn["speaker"]; text: string; canSpeak: boolean }) {
+function MessageBubble({
+  speaker,
+  text,
+  canSpeak,
+}: {
+  speaker: SavedRoleplayTurn["speaker"];
+  text: string;
+  canSpeak: boolean;
+}) {
   const user = speaker === "user";
   return (
     <div className={`flex ${user ? "justify-end" : "justify-start"}`}>
       <div
-        className={`max-w-[85%] rounded-2xl border-[2px] px-4 py-3 text-sm leading-6 ${user
-            ? "rounded-br-md border-[#1D4ED8] bg-[#2563EB] text-white"
-            : "rounded-bl-md border-[var(--border)] bg-slate-100 text-slate-800"
-          }`}
+        className={`max-w-[85%] rounded-[16px] border-2 px-4 py-3 text-sm leading-6 ${
+          user
+            ? "rounded-br-sm border-[#1D4ED8] bg-[#2563EB] text-white shadow-[0_3px_0_#1D4ED8]"
+            : "rounded-bl-sm border-[#E2E8F0] bg-[#F8FAFC] text-[#1E293B] shadow-[0_3px_0_#E2E8F0]"
+        }`}
       >
         {text}
         {!user && canSpeak && (
           <button
             type="button"
-            className="mt-2 block rounded-lg border border-blue-200 bg-white px-2 py-1 text-xs font-semibold text-blue-700"
+            className="duo-chip mt-2 block h-7 px-2.5 text-xs font-bold text-[#1D4ED8]"
             onClick={() => speakWord(text, "US")}
           >
             Listen to reply
@@ -535,30 +976,39 @@ function MessageBubble({ speaker, text, canSpeak }: { speaker: SavedRoleplayTurn
   );
 }
 
-function ScoreProgress({ label, score, icon }: { label: string; score?: number | null; icon: string }) {
+function ScoreProgress({
+  label,
+  score,
+  icon,
+}: {
+  label: string;
+  score?: number | null;
+  icon: ReactNode;
+}) {
   const assessed = typeof score === "number" && Number.isFinite(score);
   const percentage = assessed ? Math.max(0, Math.min(100, score * 100)) : 0;
 
-  // Choose progress bar color based on score range
   const getBarColor = (s?: number) => {
-    if (!s) return "bg-slate-300";
-    if (s >= 0.75) return "bg-emerald-500"; // Band 6.75+ (High)
-    if (s >= 0.55) return "bg-blue-500";    // Band 5.0+ (Average)
-    return "bg-slate-400";                  // Low
+    if (!s) return "bg-[#CBD5E1]";
+    if (s >= 0.75) return "bg-[#58CC02]";
+    if (s >= 0.55) return "bg-[#2563EB]";
+    return "bg-[#FF9600]";
   };
 
   return (
-    <div className="space-y-1">
-      <div className="flex justify-between text-xs font-semibold text-slate-700">
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between text-xs font-bold text-[#334155]">
         <span className="flex items-center gap-1.5">
-          <span>{icon}</span>
+          {icon}
           <span>{label}</span>
         </span>
-        <span>{assessed ? `${Math.round(percentage)}%` : "Not assessed"}</span>
+        <span className="tabular-nums text-[#0F172A]">
+          {assessed ? `${Math.round(percentage)}%` : "Not assessed"}
+        </span>
       </div>
-      <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+      <div className="duo-progress-track h-2.5">
         <div
-          className={`h-full transition-all duration-500 ${getBarColor(score ?? undefined)}`}
+          className={`duo-progress-shine h-full rounded-full transition-all duration-500 ${getBarColor(score ?? undefined)}`}
           style={{ width: `${percentage}%` }}
         />
       </div>
@@ -566,10 +1016,18 @@ function ScoreProgress({ label, score, icon }: { label: string; score?: number |
   );
 }
 
-function FeedbackTipSection({ title, text, colorClass }: { title: string; text: string; colorClass: string }) {
+function FeedbackTipSection({
+  title,
+  text,
+  colorClass,
+}: {
+  title: string;
+  text: string;
+  colorClass: string;
+}) {
   return (
-    <div className={`p-3 rounded-xl border-[2px] text-xs leading-relaxed ${colorClass}`}>
-      <span className="font-bold block mb-0.5">{title}</span>
+    <div className={`rounded-[14px] border-2 p-3 text-xs leading-relaxed shadow-[0_2px_0_rgba(15,23,42,0.06)] ${colorClass}`}>
+      <span className="mb-0.5 block font-extrabold">{title}</span>
       {text}
     </div>
   );

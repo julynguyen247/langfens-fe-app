@@ -35,7 +35,6 @@ export default function LeaderboardPage() {
   }
 
   const top3 = entries.slice(0, 3);
-  const rest = entries.slice(3);
 
   if (loading) {
     return (
@@ -57,21 +56,21 @@ export default function LeaderboardPage() {
           className="flex items-center gap-4"
         >
           <button
+            type="button"
             onClick={() => router.push("/profile")}
-            className="px-4 py-2.5 rounded-full bg-white border-[2px] border-[var(--border)] text-[var(--text-body)] font-bold hover:border-[var(--primary)] active:scale-[0.98] transition-all"
+            className="duo-btn-secondary inline-flex h-10 items-center px-4 text-sm cursor-pointer"
           >
             Back
           </button>
           <div>
-            <h1
-              className="text-2xl font-bold text-[var(--foreground)]"
-              style={{ fontFamily: "var(--font-heading)" }}
-            >
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A]">
               Leaderboard
             </h1>
-            <p className="text-sm text-[var(--text-muted)]">
-              Top {entries.length} users
-            </p>
+            {entries.length > 0 && (
+              <p className="text-sm text-[#64748B] tabular-nums">
+                Top {entries.length} {entries.length === 1 ? "learner" : "learners"}
+              </p>
+            )}
           </div>
         </motion.div>
 
@@ -81,7 +80,7 @@ export default function LeaderboardPage() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.1 }}
-            className="flex items-end justify-center gap-4 py-6"
+            className="duo-card flex items-end justify-center gap-4 sm:gap-6 px-4 pt-8 pb-6"
           >
             {/* 2nd Place */}
             <PodiumItem entry={top3[1]} position={2} currentUserId={user?.id} />
@@ -97,18 +96,15 @@ export default function LeaderboardPage() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.2 }}
-          className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] overflow-hidden"
+          className="duo-card overflow-hidden"
         >
-          <div className="p-5 border-b-[2px] border-[var(--border)]">
-            <h2
-              className="font-bold text-[var(--foreground)]"
-              style={{ fontFamily: "var(--font-heading)" }}
-            >
+          <div className="p-5 border-b-2 border-[#E2E8F0]">
+            <h2 className="text-base font-bold text-[#0F172A]">
               Full rankings
             </h2>
           </div>
 
-          <div className="divide-y divide-[var(--border)]">
+          <div className="divide-y-2 divide-[#F1F5F9]">
             {entries.map((entry, index) => (
               <LeaderboardRow
                 key={entry.userId}
@@ -120,7 +116,7 @@ export default function LeaderboardPage() {
           </div>
 
           {entries.length === 0 && (
-            <div className="p-8 text-center text-[var(--text-muted)]">
+            <div className="p-8 text-center text-sm font-medium text-[#64748B]">
               No leaderboard data available yet.
             </div>
           )}

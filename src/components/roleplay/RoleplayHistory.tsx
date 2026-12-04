@@ -19,12 +19,21 @@ export function RoleplayHistory({ title, allowDelete = false, activeSessionId, r
   const [detailError, setDetailError] = useState(false);
   const [deleteError, setDeleteError] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     listRoleplaySessions().then((sessions) => {
-      if (!cancelled) { setRows(sessions); setListError(false); }
+      if (!cancelled) {
+        const list = Array.isArray(sessions)
+          ? sessions
+          : Array.isArray((sessions as unknown as { data?: unknown })?.data)
+            ? ((sessions as unknown as { data: RoleplaySessionSummary[] }).data)
+            : [];
+        setRows(list);
+        setListError(false);
+      }
     }).catch(() => { if (!cancelled) setListError(true); });
     return () => { cancelled = true; };
   }, [refresh, revision]);
@@ -45,12 +54,13 @@ export function RoleplayHistory({ title, allowDelete = false, activeSessionId, r
   }
 
   async function remove(row: RoleplaySessionSummary) {
-    if (deleting || !window.confirm(`Delete the saved “${row.scenarioTitle}” transcript and report?`)) return;
+    if (deleting) return;
     setDeleting(true);
     setDeleteError(false);
     try {
       await deleteRoleplaySession(row.id);
       if (selected === row.id) review(null);
+      setConfirmDeleteId(null);
       setRows((current) => current?.filter((session) => session.id !== row.id) ?? []);
       setRevision((value) => value + 1);
     } catch {
@@ -61,32 +71,64 @@ export function RoleplayHistory({ title, allowDelete = false, activeSessionId, r
   }
 
   return (
-    <section aria-labelledby={titleId} className="space-y-3 rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-5">
-      <h2 id={titleId} className="font-serif text-xl font-bold text-slate-900">{title}</h2>
+    <section aria-labelledby={titleId} className="space-y-3 rounded-[14px] border border-[#E2E8F0] bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+      <h2 id={titleId} className="text-base font-bold text-[#0F172A]">{title}</h2>
       {listError ? (
-        <p role="status" className="text-sm text-slate-600">
-          Could not load saved sessions. <button type="button" className="underline" onClick={() => setRevision(revision + 1)}>Retry</button>
+        <p role="status" className="text-sm text-[#64748B]">
+          Could not load saved sessions. <button type="button" className="font-semibold text-[#2563EB] hover:underline" onClick={() => setRevision(revision + 1)}>Retry</button>
         </p>
-      ) : rows === null ? <p role="status" className="text-sm">Loading roleplay history…</p>
-        : rows.length === 0 && <p className="text-sm text-slate-600">No saved roleplay sessions yet.</p>}
-      {deleteError && <p role="status" className="text-sm text-red-700">Could not delete this saved session. Please try again.</p>}
+      ) : rows === null ? <p role="status" className="text-sm text-[#64748B]">Loading roleplay history…</p>
+        : rows.length === 0 && <p className="text-sm text-[#64748B]">No saved roleplay sessions yet.</p>}
+      {deleteError && <p role="status" className="text-sm text-[#DC2626]">Could not delete this saved session. Please try again.</p>}
       {!!rows?.length && (
-        <ul className="max-h-60 divide-y divide-slate-200 overflow-y-auto">
+        <ul className="max-h-60 divide-y divide-[#E2E8F0] overflow-y-auto">
           {rows.map((row) => (
             <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
               <div>
-                <p className="break-words text-sm font-semibold">{row.scenarioTitle}</p>
-                <p className="text-xs text-slate-600">
-                  {new Date(row.updatedAt).toLocaleDateString()} · {row.turnCount} learner turns · {row.completedAt ? "Completed" : "Active"}
+                <p className="break-words text-sm font-semibold text-[#0F172A]">{row.scenarioTitle}</p>
+                <p className="text-xs text-[#64748B] tabular-nums">
+                  {new Date(row.updatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} · {row.turnCount} learner turns · {row.completedAt ? "Completed" : "Active"}
                 </p>
               </div>
-              <div className="flex gap-3 text-sm">
+              <div className="flex items-center gap-2 text-xs">
                 <button type="button" aria-expanded={selected === row.id} aria-label={`Review ${row.scenarioTitle}`}
-                  disabled={deleting} className="font-semibold text-blue-700 underline"
+                  disabled={deleting} className="inline-flex h-8 items-center rounded-[8px] border border-[#E2E8F0] bg-white px-3 font-semibold text-[#2563EB] hover:bg-[#EFF6FF] hover:border-[#BFDBFE] transition-colors disabled:opacity-50"
                   onClick={() => review(selected === row.id ? null : row.id)}>Review</button>
                 {allowDelete && row.externalSessionId !== activeSessionId && (
-                  <button type="button" aria-label={`Delete ${row.scenarioTitle}`} disabled={deleting}
-                    className="text-red-700 underline" onClick={() => void remove(row)}>Delete</button>
+                  confirmDeleteId === row.id ? (
+                    <>
+                      <button
+                        type="button"
+                        aria-label={`Confirm delete ${row.scenarioTitle}`}
+                        disabled={deleting}
+                        className="inline-flex h-8 items-center rounded-[8px] border-2 border-[#B91C1C] bg-[#DC2626] px-3 font-bold text-white shadow-[0_2px_0_#991B1B] transition-all hover:bg-[#B91C1C] disabled:opacity-50"
+                        onClick={() => void remove(row)}
+                      >
+                        Confirm delete
+                      </button>
+                      <button
+                        type="button"
+                        disabled={deleting}
+                        className="inline-flex h-8 items-center rounded-[8px] border-2 border-[#CBD5E1] bg-white px-3 font-bold text-[#334155] transition-colors hover:bg-[#F8FAFC] disabled:opacity-50"
+                        onClick={() => setConfirmDeleteId(null)}
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-label={`Delete ${row.scenarioTitle}`}
+                      disabled={deleting}
+                      className="inline-flex h-8 items-center rounded-[8px] border border-red-200 bg-white px-3 font-semibold text-[#DC2626] hover:bg-red-50 transition-colors disabled:opacity-50"
+                      onClick={() => {
+                        setDeleteError(false);
+                        setConfirmDeleteId(row.id);
+                      }}
+                    >
+                      Delete
+                    </button>
+                  )
                 )}
               </div>
             </li>
@@ -94,22 +136,22 @@ export function RoleplayHistory({ title, allowDelete = false, activeSessionId, r
         </ul>
       )}
       {selected && (
-        <div className="space-y-4 rounded-xl border border-slate-200 p-4">
-          {detailError ? <p role="status">Could not load this session. Close the review to try again.</p>
+        <div className="space-y-4 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+          {detailError ? <p role="status" className="text-sm text-[#64748B]">Could not load this session. Close the review to try again.</p>
             : detail ? (
               <>
-                <h3 className="break-words font-semibold text-slate-900">{detail.scenarioTitle}</h3>
+                <h3 className="break-words text-sm font-bold text-[#0F172A]">{detail.scenarioTitle}</h3>
                 <RoleplayReport report={detail.report} />
-                <h3 className="font-semibold text-slate-900">Transcript</h3>
+                <h3 className="text-sm font-bold text-[#0F172A]">Transcript</h3>
                 <ol className="max-h-80 space-y-2 overflow-y-auto text-sm">
                   {detail.turns.map((turn) => (
-                    <li key={turn.turnIndex} className="whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3">
-                      <strong>{turn.speaker === "user" ? "Learner" : "AI"}: </strong>{turn.text}
+                    <li key={turn.turnIndex} className="whitespace-pre-wrap break-words rounded-[10px] border border-[#E2E8F0] bg-white p-3 text-[#334155]">
+                      <strong className="text-[#0F172A]">{turn.speaker === "user" ? "Learner" : "AI"}: </strong>{turn.text}
                     </li>
                   ))}
                 </ol>
               </>
-            ) : <p role="status">Loading transcript…</p>}
+            ) : <p role="status" className="text-sm text-[#64748B]">Loading transcript…</p>}
         </div>
       )}
     </section>

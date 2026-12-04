@@ -52,7 +52,7 @@ function AdminGenerateContent() {
         if (mounted) setConfig(cfg);
       })
       .catch(() => {
-        if (mounted) setPageError("Cannot reach the Generation backend through the Gateway.");
+        if (mounted) setPageError("Unable to reach the exam generation service. Please try again.");
       });
     void getGenerationEvidence()
       .then((value) => {
@@ -197,54 +197,68 @@ function AdminGenerateContent() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 p-6 lg:p-10 space-y-6 max-w-7xl mx-auto">
+    <div className="text-[#0F172A] p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-slate-200">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b-2 border-[#E2E8F0]">
         <div>
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[#2563EB] mb-1">
             <span>Admin</span>
             <span>•</span>
             <span>Content Authoring</span>
           </div>
-          <h1 className="text-2xl lg:text-3xl font-extrabold text-slate-900 tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-bold text-[#0F172A] tracking-tight">
             AI Exam Generation
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="text-sm font-normal text-[#64748B] mt-1">
             Generate IELTS Reading and Grammar exercises, inspect verification gates, and approve drafts for the exam bank.
           </p>
         </div>
 
         {recentRuns.length > 0 && (
           <div className="flex items-center gap-2">
-            <label htmlFor="previous-runs-select" className="text-xs font-semibold text-slate-500 shrink-0">
+            <label htmlFor="previous-runs-select" className="text-xs font-bold text-[#64748B] shrink-0">
               Previous Runs:
             </label>
-            <select
-              id="previous-runs-select"
-              value={currentRun?.id || ""}
-              onChange={(e) => handleSelectRun(e.target.value)}
-              className="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:border-[#2563EB] max-w-xs truncate shadow-2xs"
-            >
-              <option value="" disabled>
-                Select a run to inspect...
-              </option>
-              {recentRuns.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.configuration?.topic || r.id} ({r.status})
+            <div className="relative">
+              <select
+                id="previous-runs-select"
+                value={currentRun?.id || ""}
+                onChange={(e) => handleSelectRun(e.target.value)}
+                className="duo-input h-10 appearance-none pl-3.5 pr-9 text-sm font-medium text-[#0F172A] max-w-xs truncate cursor-pointer"
+              >
+                <option value="" disabled>
+                  Select a run to inspect...
                 </option>
-              ))}
-            </select>
+                {recentRuns.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.configuration?.topic || r.id} ({r.status})
+                  </option>
+                ))}
+              </select>
+              <svg
+                className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#64748B]"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.9}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </div>
           </div>
         )}
       </div>
 
       {pageError && (
-        <div role="alert" className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-sm text-rose-800 flex items-center justify-between gap-3">
-          <span className="font-medium">{pageError}</span>
+        <div role="alert" className="p-4 bg-[#FFF1F2] border-2 border-[#FDA4AF] rounded-[16px] shadow-[0_3px_0_#FECDD3] text-sm text-[#B91C1C] flex items-center justify-between gap-3">
+          <span className="font-bold">{pageError}</span>
           <button
             type="button"
             onClick={() => setPageError(null)}
-            className="text-rose-600 hover:text-rose-800 text-xs font-bold px-2.5 py-1 rounded-lg hover:bg-rose-100 transition cursor-pointer"
+            className="duo-btn-secondary h-8 px-3 text-xs cursor-pointer"
           >
             Dismiss
           </button>
@@ -253,12 +267,12 @@ function AdminGenerateContent() {
 
       <div className="space-y-6">
         {config?.mode === "evidence" && (
-          <p className="rounded-2xl border border-blue-200 bg-blue-50/80 px-4 py-3 text-sm font-medium text-[#1E40AF]">
+          <p className="rounded-[16px] border-2 border-[#93C5FD] bg-[#EFF6FF] shadow-[0_3px_0_#BFDBFE] px-4 py-3 text-sm font-bold text-[#1D4ED8]">
             Evidence-only mode. The operator has not enabled new provider calls.
           </p>
         )}
         {config?.mode === "mock" && (
-          <p className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
+          <p className="rounded-[16px] border-2 border-[#FCD34D] bg-[#FFFBEB] shadow-[0_3px_0_#FDE68A] px-4 py-3 text-sm font-bold text-[#B45309]">
             Offline test fixtures: starting a job here does not generate new content.
           </p>
         )}
@@ -274,9 +288,9 @@ function AdminGenerateContent() {
 
         {evidence && <GenerationEvidencePanel evidence={evidence} />}
         {evidenceUnavailable && (
-          <p className="text-sm text-slate-500">
+          <div className="duo-card-sm px-4 py-3 text-sm font-medium text-[#64748B]">
             Historical artifacts are unavailable or did not pass receipt verification.
-          </p>
+          </div>
         )}
 
         {currentRun && (
@@ -295,10 +309,10 @@ function AdminGenerateContent() {
         {(canStart || currentRun) && (
           <div id="harness-terminal-section" className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
                 Live Agent Execution Console
               </span>
-              <span className="text-[11px] text-slate-400 font-mono">
+              <span className="text-xs text-[#64748B]">
                 Streams native agent transitions, tool invocations &amp; verification checks
               </span>
             </div>
@@ -324,8 +338,8 @@ export default function AdminGeneratePage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center text-slate-500">
-          <div className="w-8 h-8 border-3 border-blue-200 border-t-[#2563EB] rounded-full animate-spin mr-3" />
+        <div className="flex items-center justify-center py-24 text-[#64748B]">
+          <div className="w-8 h-8 border-2 border-[#2563EB] border-t-transparent rounded-full animate-spin mr-3" />
           <span className="text-sm font-medium">Loading AI Exam Generation...</span>
         </div>
       }

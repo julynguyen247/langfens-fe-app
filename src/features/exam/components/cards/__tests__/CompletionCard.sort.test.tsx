@@ -1,9 +1,4 @@
-// Sprint 3: pins the numeric-sort contract applied at line ~27 of
-// CompletionCard.tsx after the dict-keys ordering fix.
-//
-// This test file is scaffold-only: vitest is not configured for the
-// langfens-fe-app Next.js project (only Playwright is in devDependencies).
-// Run via `npx vitest` after installing vitest + @testing-library/react.
+// Pins the numeric-sort contract applied in CompletionCard.tsx.
 
 import { describe, it, expect } from "vitest";
 

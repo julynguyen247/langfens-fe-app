@@ -9,6 +9,7 @@ interface FlowChartCardProps {
   blankAcceptTexts?: Record<string, string[] | null> | null;
   flowChartNodes?: Array<{ key: string; label: string }> | null;
   promptMd?: string | null;
+  questionNumber?: number;
   value?: UserAnswerValue;
   onChange: (val: UserAnswerValue) => void;
   readOnly?: boolean;
@@ -18,6 +19,7 @@ type StructuredFlowChartAnswer = {
   steps: string[];
   labels: Record<string, string>;
 };
+
 function isStructuredAnswer(val: unknown): val is StructuredFlowChartAnswer {
   return (
     typeof val === "object" &&
@@ -36,13 +38,12 @@ export function FlowChartCard({
   blankAcceptTexts,
   flowChartNodes,
   promptMd,
+  questionNumber,
   value,
   onChange,
   readOnly = false,
 }: FlowChartCardProps) {
   const inputIdPrefix = useId();
-  // Derive blank keys either from blankAcceptTexts (admin / review)
-  // or from bracketed placeholders in promptMd (live test snapshot where answers are stripped)
   const blankKeys = useMemo(() => {
     if (blankAcceptTexts && Object.keys(blankAcceptTexts).length > 0) {
       return Object.keys(blankAcceptTexts).sort((a, b) => {
@@ -57,9 +58,6 @@ export function FlowChartCard({
 
   const hasBlanks = blankKeys.length > 0;
 
-  // Build a slug→human-label map from "A. Step label" lines in promptMd.
-  // This is the primary label source when flowChartNodes is absent (live delivery
-  // only ships orderCorrects; the prose labels come from promptMd).
   const promptLabelMap = useMemo((): Map<string, string> => {
     const map = new Map<string, string>();
     if (!promptMd) return map;
@@ -68,17 +66,12 @@ export function FlowChartCard({
     let m: RegExpExecArray | null;
     while ((m = re.exec(text)) !== null) {
       const label = m[1].trim();
-      // Build the slug the same way the backend does: lowercase, spaces→dashes.
       const slug = label.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
       map.set(slug, label);
     }
     return map;
   }, [promptMd]);
 
-  // Expected steps order:
-  // 1. flowChartNodes (shuffled user-facing step nodes provided during live delivery)
-  // 2. Prompt public steps: extract lines matching "A. ...", "B. ..."
-  // 3. Authoring preview fallback: orderCorrects (shuffled so user arranges them)
   const expected = useMemo(() => {
     if (flowChartNodes && flowChartNodes.length > 0) {
       return flowChartNodes.map((n) => n.key);
@@ -105,14 +98,14 @@ export function FlowChartCard({
     return [];
   }, [flowChartNodes, orderCorrects, promptMd]);
 
-  // value can be:
-  //   - string[]            → step order
-  //   - { steps: string[]; labels: Record<string,string> }  → split payload
   const userOrder: string[] = isStringArray(value)
     ? value
     : isStructuredAnswer(value)
     ? value.steps
-    : readOnly ? [] : expected;
+    : readOnly
+    ? []
+    : expected;
+
   const initialLabels: Record<string, string> = useMemo(() => {
     return isStructuredAnswer(value) && value.labels ? value.labels : {};
   }, [value]);
@@ -136,15 +129,20 @@ export function FlowChartCard({
     }
   }, [value]);
 
+  const persist = (nextSteps: string[], nextLabels: Record<string, string>) => {
+    if (hasBlanks) {
+      onChange({ steps: nextSteps, labels: nextLabels });
+    } else {
+      onChange(nextSteps);
+    }
+  };
+
   const handleMove = (index: number, direction: "up" | "down") => {
     if (readOnly) return;
     const target = direction === "up" ? index - 1 : index + 1;
     if (target < 0 || target >= items.length) return;
-
     const copy = [...items];
-    const temp = copy[index];
-    copy[index] = copy[target];
-    copy[target] = temp;
+    [copy[index], copy[target]] = [copy[target], copy[index]];
     setItems(copy);
     persist(copy, labels);
   };
@@ -155,83 +153,114 @@ export function FlowChartCard({
     setLabels(next);
     persist(items, next);
   };
-  const persist = (nextSteps: string[], nextLabels: Record<string, string>) => {
-    if (hasBlanks) {
-      const payload: StructuredFlowChartAnswer = {
-        steps: nextSteps,
-        labels: nextLabels,
-      };
-      onChange(payload);
-    } else {
-      onChange(nextSteps);
+
+  const getBlankAnchorNum = (blankKey: string) => {
+    const n = Number(blankKey);
+    if (Number.isInteger(n) && n > 0) return n;
+    const idx = blankKeys.indexOf(blankKey);
+    return (questionNumber ?? 1) + Math.max(0, idx);
+  };
+
+  const renderBlankField = (
+    blankKey: string,
+    keyPrefix: string,
+    tightRight = false,
+    tightLeft = false
+  ) => {
+    const val = labels[blankKey] || "";
+    const widthCh = Math.min(20, Math.max(10, val.length + 3));
+    const anchorNum = getBlankAnchorNum(blankKey);
+    return (
+      <span
+        key={`${keyPrefix}-${blankKey}`}
+        id={`q-${anchorNum}`}
+        className={`scroll-mt-24 ${tightLeft ? "ml-0" : "ml-1"} ${tightRight ? "mr-0" : "mr-1"} inline-flex max-w-full items-baseline align-baseline gap-1.5`}
+      >
+        <label
+          htmlFor={`flowchart-blank-${inputIdPrefix}-${blankKey}`}
+          className="relative -top-[1px] inline-flex h-[24px] w-[24px] shrink-0 select-none items-center justify-center rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] px-0 pt-[1px] text-[11.5px] font-bold leading-none tabular-nums text-[#1D4ED8]"
+        >
+          <span className="sr-only">Blank [{blankKey}]</span>
+          <span aria-hidden="true">{blankKey}</span>
+        </label>
+        <input
+          id={`flowchart-blank-${inputIdPrefix}-${blankKey}`}
+          type="text"
+          aria-label={`Blank [${blankKey}]`}
+          readOnly={readOnly}
+          disabled={readOnly}
+          value={val}
+          onChange={(e) => handleLabelChange(blankKey, e.target.value)}
+          style={{ width: `${widthCh}ch` }}
+          className="min-w-[88px] max-w-full border-0 border-b-2 border-[#94A3B8] bg-transparent px-1.5 py-0 pb-0 text-[length:inherit] leading-[1.35] font-normal text-[#1E293B] focus:border-[#1CB0F6] focus:text-[#0F172A] focus:outline-none disabled:cursor-not-allowed disabled:text-[#475569] transition-colors"
+        />
+      </span>
+    );
+  };
+
+  const renderedInlineKeys = useMemo(() => {
+    const seen = new Set<string>();
+    for (const key of items) {
+      const node = (flowChartNodes || []).find((n) => n.key === key);
+      const label = node?.label || promptLabelMap.get(key) || key.replace(/-/g, " ");
+      for (const m of label.matchAll(/\[(\d+)\]/g)) {
+        seen.add(m[1]);
+      }
     }
+    return seen;
+  }, [items, flowChartNodes, promptLabelMap]);
+
+  const unrenderedBlankKeys = blankKeys.filter((k) => !renderedInlineKeys.has(k));
+  const showReorder =
+    renderedInlineKeys.size === 0 || Boolean(orderCorrects && orderCorrects.length > 0);
+
+  const renderStepContent = (label: string, stepKey: string) => {
+    if (!/\[\d+\]/.test(label)) return label;
+    const tokens = label.split(/(\[\d+\])/g);
+    return tokens.map((tok, tIdx) => {
+      const m = tok.match(/^\[(\d+)\]$/);
+      if (!m) return <span key={`${stepKey}-t-${tIdx}`}>{tok}</span>;
+      const prevTok = tokens[tIdx - 1] ?? "";
+      const nextTok = tokens[tIdx + 1] ?? "";
+      const tightLeft = tIdx === 0 || /\s$/.test(prevTok) || /[(\[{"']$/.test(prevTok);
+      const tightRight = /^[.,;:!?)\]}]/.test(nextTok);
+      return renderBlankField(m[1], `${stepKey}-b-${tIdx}`, tightRight, tightLeft);
+    });
   };
 
   return (
-    <div className="space-y-5">
-      <section className="rounded-3xl border-[3px] border-[var(--border)] bg-white p-4 sm:p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b-[2px] border-[var(--border)] pb-4">
-          <div>
-            <h3 className="text-sm font-semibold text-[var(--foreground)] sm:text-base">
-              Process sequence
-            </h3>
-            <p className="mt-1 text-xs leading-5 text-[var(--text-muted)]">
-              Move each step into its correct position
-              {hasBlanks ? " and complete the missing details" : ""}.
-            </p>
-          </div>
-          <span className="rounded-full border-[2px] border-[var(--border)] bg-slate-50 px-3 py-1 text-xs font-semibold text-[var(--text-body)]">
-            {items.length} {items.length === 1 ? "step" : "steps"}
-          </span>
-        </div>
+    <div className="space-y-4">
+      {items.length > 0 ? (
+        <ol className="space-y-0" aria-label="Flowchart steps">
+          {items.map((key, idx) => {
+            const node = (flowChartNodes || []).find((n) => n.key === key);
+            const humanLabel =
+              node?.label || promptLabelMap.get(key) || key.replace(/-/g, " ");
 
-        {items.length > 0 ? (
-          <ol className="mt-5 space-y-3" aria-label="Flowchart steps">
-            {items.map((key, idx) => {
-              const node = (flowChartNodes || []).find((n) => n.key === key);
-              // Resolution order: flowChartNode label → promptMd "A. Label" map → de-slug
-              const humanLabel =
-                node?.label ||
-                promptLabelMap.get(key) ||
-                key.replace(/-/g, " ");
+            return (
+              <li key={`${key}-${idx}`} className="flex flex-col">
+                <div className="duo-card-sm flex min-h-[56px] items-start gap-3 px-4 py-3">
+                  <span className="mt-[2px] inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-[#CBD5E1] bg-[#F1F5F9] px-0 pt-[1px] text-[11.5px] font-bold leading-none tabular-nums text-[#475569]">
+                    {idx + 1}
+                  </span>
 
-              return (
-                <li
-                  key={`${key}-${idx}`}
-                  className="grid grid-cols-[2.25rem_minmax(0,1fr)] gap-3 sm:grid-cols-[2.5rem_minmax(0,1fr)] sm:gap-4"
-                >
-                  <div className="relative flex justify-center">
-                    {idx < items.length - 1 && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute top-9 bottom-[-0.75rem] w-px bg-blue-200"
-                      />
-                    )}
-                    <span className="relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-[2px] border-blue-200 bg-[var(--primary-light)] font-mono text-xs font-bold text-[var(--primary-dark)]">
-                      {String(idx + 1).padStart(2, "0")}
-                    </span>
-                  </div>
+                  <span className="min-w-0 flex-1 break-words text-[14px] font-normal leading-[28px] text-[#1E293B]">
+                    {renderStepContent(humanLabel, `${key}-${idx}`)}
+                  </span>
 
-                  <div className="flex min-w-0 flex-col justify-between gap-3 rounded-2xl border-[2px] border-[var(--border)] bg-white p-3.5 text-[var(--foreground)] transition-colors hover:border-[var(--primary)] sm:flex-row sm:items-center sm:gap-4 sm:p-4">
-                    <div className="min-w-0 flex-1">
-                      <span className="mb-1 block text-[11px] font-medium text-[var(--text-muted)]">
-                        Step {idx + 1}
-                      </span>
-                      <span className="block break-words text-sm font-semibold leading-6 text-[var(--foreground)]">
-                        {humanLabel}
-                      </span>
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-2 border-t-[2px] border-[var(--border)] pt-3 sm:border-l-[2px] sm:border-t-0 sm:pl-3 sm:pt-0">
+                  {showReorder && (
+                    <div className="flex shrink-0 items-center gap-1.5">
                       <button
                         type="button"
                         disabled={readOnly || idx === 0}
                         onClick={() => handleMove(idx, "up")}
                         aria-label={`Move step ${idx + 1} up`}
                         title="Move up"
-                        className="rounded-lg border-[2px] border-[var(--border)] bg-white px-2.5 py-1.5 text-xs font-medium text-[var(--text-body)] transition-colors hover:border-[var(--primary)] hover:bg-[var(--primary-light)] hover:text-[var(--primary-dark)] disabled:cursor-not-allowed disabled:opacity-40"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-[10px] border-2 border-[#CBD5E1] bg-white text-[#334155] shadow-[0_2px_0_#CBD5E1] transition-all hover:border-[#1CB0F6] hover:bg-[#F0F9FF] hover:text-[#1D4ED8] hover:shadow-[0_2px_0_#7DD3FC] active:translate-y-[1px] active:shadow-none disabled:cursor-not-allowed disabled:translate-y-0 disabled:border-[#E2E8F0] disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:shadow-none disabled:opacity-100"
                       >
-                        Move up
+                        <svg aria-hidden="true" className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M5 15l7-7 7 7" />
+                        </svg>
                       </button>
                       <button
                         type="button"
@@ -239,65 +268,43 @@ export function FlowChartCard({
                         onClick={() => handleMove(idx, "down")}
                         aria-label={`Move step ${idx + 1} down`}
                         title="Move down"
-                        className="rounded-lg border-[2px] border-[var(--border)] bg-white px-2.5 py-1.5 text-xs font-medium text-[var(--text-body)] transition-colors hover:border-[var(--primary)] hover:bg-[var(--primary-light)] hover:text-[var(--primary-dark)] disabled:cursor-not-allowed disabled:opacity-40"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-[10px] border-2 border-[#CBD5E1] bg-white text-[#334155] shadow-[0_2px_0_#CBD5E1] transition-all hover:border-[#1CB0F6] hover:bg-[#F0F9FF] hover:text-[#1D4ED8] hover:shadow-[0_2px_0_#7DD3FC] active:translate-y-[1px] active:shadow-none disabled:cursor-not-allowed disabled:translate-y-0 disabled:border-[#E2E8F0] disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:shadow-none disabled:opacity-100"
                       >
-                        Move down
+                        <svg aria-hidden="true" className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                        </svg>
                       </button>
                     </div>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-        ) : (
-          <p className="mt-5 rounded-2xl border-[2px] border-dashed border-[var(--border)] bg-slate-50 px-4 py-6 text-center text-sm text-[var(--text-muted)]">
-            {readOnly ? "No flowchart steps were submitted for this question." : "Flowchart steps are not available for this question."}
-          </p>
-        )}
-      </section>
+                  )}
+                </div>
 
-      {/* Blank Inputs Section */}
-      {hasBlanks && (
-        <section className="space-y-3 rounded-3xl border-[3px] border-[var(--border)] bg-white p-4 sm:p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h3 className="text-sm font-semibold text-[var(--foreground)]">
-                Complete the flowchart
-              </h3>
-              <p className="mt-1 text-xs leading-5 text-[var(--text-muted)]">
-                Fill in each blank with one or two words from the passage.
-              </p>
-            </div>
-            <span className="rounded-full border-[2px] border-[var(--border)] bg-slate-50 px-3 py-1 text-xs font-semibold text-[var(--text-body)]">
-              {blankKeys.length} {blankKeys.length === 1 ? "answer" : "answers"}
-            </span>
+                {idx < items.length - 1 && (
+                  <div aria-hidden="true" className="flex justify-start pl-[22px] py-1.5 text-[#64748B]">
+                    <svg aria-hidden="true" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 5v14m0 0l-4-4m4 4l4-4" />
+                    </svg>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      ) : (
+        <p className="rounded-[16px] border-2 border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-4 py-5 text-center text-sm font-medium text-[#475569]">
+          {readOnly
+            ? "No flowchart steps were submitted for this question."
+            : "Flowchart steps are not available for this question."}
+        </p>
+      )}
+
+      {unrenderedBlankKeys.length > 0 && (
+        <div className="duo-card-sm px-4 py-3.5 text-[14px]">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5">
+            {unrenderedBlankKeys.map((blankKey) =>
+              renderBlankField(blankKey, "fallback", false, true)
+            )}
           </div>
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            {blankKeys.map((blankKey) => (
-              <div
-                key={blankKey}
-                className="flex min-w-0 items-center gap-2.5 rounded-2xl border-[2px] border-[var(--border)] bg-white p-3 transition-colors focus-within:border-[var(--primary)]"
-              >
-                <label
-                  htmlFor={`flowchart-blank-${inputIdPrefix}-${blankKey}`}
-                  className="shrink-0 rounded-lg border-[2px] border-blue-200 bg-[var(--primary-light)] px-2.5 py-1.5 font-mono text-xs font-bold text-[var(--primary-dark)]"
-                >
-                  Blank [{blankKey}]
-                </label>
-                <input
-                  id={`flowchart-blank-${inputIdPrefix}-${blankKey}`}
-                  type="text"
-                  readOnly={readOnly}
-                  disabled={readOnly}
-                  value={labels[blankKey] || ""}
-                  onChange={(e) => handleLabelChange(blankKey, e.target.value)}
-                  placeholder={`Type answer for [${blankKey}]...`}
-                  className="min-w-0 flex-1 border-0 bg-transparent px-1 py-1.5 text-sm text-[var(--foreground)] outline-none placeholder:text-[var(--text-muted)] focus:ring-0 disabled:opacity-60"
-                />
-              </div>
-            ))}
-          </div>
-        </section>
+        </div>
       )}
     </div>
   );

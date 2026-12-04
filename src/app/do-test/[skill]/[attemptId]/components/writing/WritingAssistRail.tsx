@@ -74,6 +74,7 @@ export default function WritingAssistRail({
   const [translateDir, setTranslateDir] = useState<"en-vi" | "vi-en">("en-vi");
   const [translateInput, setTranslateInput] = useState("");
   const [translateOut, setTranslateOut] = useState<string | null>(null);
+  const [translateError, setTranslateError] = useState<string | null>(null);
   const [translateLoading, setTranslateLoading] = useState(false);
 
   // Sync initial word
@@ -127,9 +128,9 @@ export default function WritingAssistRail({
             /* ignore */
           }
         }
-      } catch (e: any) {
+      } catch {
         if (!cancelled) {
-          setErr(e?.message || "Could not look up that word.");
+          setErr("Could not look up that word. Please try again.");
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -165,6 +166,7 @@ export default function WritingAssistRail({
     if (!text) return;
     setTranslateLoading(true);
     setTranslateOut(null);
+    setTranslateError(null);
 
     const pair = translateDir === "en-vi" ? "en|vi" : "vi|en";
 
@@ -173,13 +175,15 @@ export default function WritingAssistRail({
         text
       )}&langpair=${pair}`;
       const res = await fetch(url);
-      const json = await res.json();
-      const translated: string | undefined = json?.responseData?.translatedText;
-      // MyMemory occasionally returns an upper-case "MYMEMORY WARNING ..." for
-      // quota / unknown language pairs. Treat those as failures.
-      if (translated && !/^MYMEMORY WARNING/i.test(translated)) {
-        setTranslateOut(translated);
-        return;
+      if (res.ok) {
+        const json = await res.json();
+        const translated: string | undefined = json?.responseData?.translatedText;
+        // MyMemory occasionally returns an upper-case "MYMEMORY WARNING ..." for
+        // quota / unknown language pairs. Treat those as failures.
+        if (translated && !/^MYMEMORY WARNING/i.test(translated)) {
+          setTranslateOut(translated);
+          return;
+        }
       }
       // Fallback for single-word VI -> EN via dictionary
       if (translateDir === "vi-en") {
@@ -202,13 +206,15 @@ export default function WritingAssistRail({
           "entry" in (r as any) ? (r as any).entry : (r as DictionaryEntry);
         if (e && (e.vietnamese?.length || e.senses?.length)) {
           const vi = e.vietnamese?.[0] ?? e.senses?.[0]?.vietnamese?.[0] ?? "";
-          setTranslateOut(vi || "No translation found.");
-          return;
+          if (vi) {
+            setTranslateOut(vi);
+            return;
+          }
         }
       }
-      setTranslateOut("No translation found.");
+      setTranslateError("No translation found.");
     } catch {
-      setTranslateOut("Translation failed. Check your connection.");
+      setTranslateError("Translation failed. Check your connection.");
     } finally {
       setTranslateLoading(false);
     }
@@ -224,70 +230,74 @@ export default function WritingAssistRail({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 bg-black/30 z-40 lg:hidden"
+            className="fixed inset-0 bg-slate-900/20 z-40 lg:hidden"
           />
           <motion.aside
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
             transition={{ type: "spring", stiffness: 260, damping: 30 }}
-            className="fixed top-14 md:top-16 right-0 bottom-0 z-50 w-full sm:w-[360px] bg-white border-l-[3px] border-[var(--border)] flex flex-col"
+            className="fixed top-[56px] right-0 bottom-0 z-50 w-full sm:w-[360px] bg-white border-l-2 border-[#E2E8F0] shadow-[-6px_0_0_rgba(226,232,240,0.45)] flex flex-col"
             aria-label="Writing assist tools"
           >
             {/* Header */}
-            <div className="shrink-0 h-14 border-b-[2px] border-[var(--border)] bg-[var(--primary-light)] flex items-center justify-between px-4">
+            <div className="shrink-0 h-14 border-b-2 border-[#E2E8F0] bg-[#EFF6FF] flex items-center justify-between px-4">
               <div className="flex items-center gap-2">
-                <span
-                  className="w-7 h-7 rounded-lg bg-white border-[2px] border-blue-200 flex items-center justify-center text-[var(--primary)] font-bold text-xs"
-                  style={{ fontFamily: "var(--font-heading)" }}
-                >
+                <span className="w-7 h-7 rounded-[10px] bg-white border-2 border-[#93C5FD] shadow-[0_2px_0_#BFDBFE] inline-flex items-center justify-center leading-none pt-[1px] text-[#2563EB] font-bold text-xs">
                   A
                 </span>
-                <p
-                  className="text-sm font-bold text-[var(--foreground)]"
-                  style={{ fontFamily: "var(--font-heading)" }}
-                >
+                <p className="text-sm font-bold text-[#0F172A]">
                   Writing assist
                 </p>
               </div>
               <button
+                type="button"
                 onClick={onClose}
-                className="w-8 h-8 rounded-lg border-[2px] border-blue-200 bg-white text-[var(--primary)] font-bold hover:bg-blue-50 transition-colors"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#E2E8F0] bg-white text-[#64748B] shadow-[0_2px_0_#CBD5E1] transition-all hover:border-[#38BDF8] hover:bg-[#F0F9FF] hover:text-[#1D4ED8] active:translate-y-[1px] active:shadow-none"
                 aria-label="Close assist panel"
                 title="Close"
               >
-                &times;
+                <svg
+                  className="h-3.5 w-3.5"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2.1}
+                  aria-hidden="true"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
               </button>
             </div>
 
             {/* Tabs */}
             <div className="shrink-0 flex gap-2 px-4 pt-3">
               <button
+                type="button"
                 onClick={() => setTab("dictionary")}
-                className={`flex-1 py-2 rounded-full text-sm font-bold border-[2px] transition-all ${
+                className={`flex-1 py-2 rounded-[14px] text-sm font-bold border-2 transition-all active:translate-y-[1px] active:shadow-none ${
                   tab === "dictionary"
-                    ? "bg-[var(--primary)] text-white border-[var(--primary-dark)]"
-                    : "bg-white text-[var(--text-body)] border-[var(--border)] hover:border-[var(--primary)]"
+                    ? "border-[#1D4ED8] bg-[#2563EB] text-white shadow-[0_3px_0_#1D4ED8]"
+                    : "border-[#E2E8F0] bg-white text-[#334155] shadow-[0_3px_0_#E2E8F0] hover:border-[#38BDF8] hover:bg-[#F0F9FF] hover:text-[#1D4ED8]"
                 }`}
-                style={{ fontFamily: "var(--font-heading)" }}
               >
                 Dictionary
               </button>
               <button
+                type="button"
                 onClick={() => setTab("translate")}
-                className={`flex-1 py-2 rounded-full text-sm font-bold border-[2px] transition-all ${
+                className={`flex-1 py-2 rounded-[14px] text-sm font-bold border-2 transition-all active:translate-y-[1px] active:shadow-none ${
                   tab === "translate"
-                    ? "bg-[var(--primary)] text-white border-[var(--primary-dark)]"
-                    : "bg-white text-[var(--text-body)] border-[var(--border)] hover:border-[var(--primary)]"
+                    ? "border-[#1D4ED8] bg-[#2563EB] text-white shadow-[0_3px_0_#1D4ED8]"
+                    : "border-[#E2E8F0] bg-white text-[#334155] shadow-[0_3px_0_#E2E8F0] hover:border-[#38BDF8] hover:bg-[#F0F9FF] hover:text-[#1D4ED8]"
                 }`}
-                style={{ fontFamily: "var(--font-heading)" }}
               >
                 Translate
               </button>
             </div>
 
             {/* Content */}
-            <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4">
+            <div className="exam-scroll flex-1 min-h-0 overflow-y-auto p-4 space-y-4">
               {tab === "dictionary" && (
                 <>
                   <form onSubmit={handleSearchSubmit} className="flex gap-2">
@@ -295,27 +305,25 @@ export default function WritingAssistRail({
                       value={searchInput}
                       onChange={(e) => setSearchInput(e.target.value)}
                       placeholder="Type or double-click a word..."
-                      className="flex-1 h-10 px-4 rounded-full border-[2px] border-[var(--border)] bg-white text-[var(--foreground)] outline-none focus:border-[var(--primary)] text-sm"
-                      style={{ fontFamily: "var(--font-heading)" }}
+                      className="duo-input flex-1 h-10 px-3.5 text-sm text-[#0F172A] placeholder:text-[#64748B]"
                     />
                     <button
                       type="submit"
-                      className="h-10 px-4 rounded-full bg-[var(--primary)] text-white font-bold text-sm border-[2px] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)] transition-colors"
-                      style={{ fontFamily: "var(--font-heading)" }}
+                      className="duo-btn-primary h-10 px-4 text-sm inline-flex items-center justify-center shrink-0"
                     >
                       Look up
                     </button>
                   </form>
 
                   {loading && (
-                    <div className="flex items-center gap-2 text-sm text-[var(--text-muted)]">
-                      <div className="h-4 w-4 rounded-full border-[3px] border-blue-200 border-t-[var(--primary)] animate-spin" />
+                    <div className="flex items-center gap-2 text-sm text-[#64748B]">
+                      <div className="h-4 w-4 rounded-full border-2 border-[#BFDBFE] border-t-[#2563EB] animate-spin" />
                       Looking up...
                     </div>
                   )}
 
                   {err && !loading && (
-                    <div className="text-sm text-[var(--destructive)] font-bold">
+                    <div className="text-sm text-[#DC2626] font-bold">
                       {err}
                     </div>
                   )}
@@ -324,32 +332,24 @@ export default function WritingAssistRail({
                     <div className="space-y-4">
                       <div>
                         <div className="flex items-baseline gap-2 flex-wrap">
-                          <h3
-                            className="text-2xl font-bold text-[var(--foreground)]"
-                            style={{ fontFamily: "var(--font-heading)" }}
-                          >
+                          <h3 className="text-2xl font-bold text-[#0F172A]">
                             {entry.word}
                           </h3>
                           {entry.pos && (
-                            <span
-                              className="text-xs italic text-[var(--text-muted)]"
-                              style={{ fontFamily: "var(--font-mono)" }}
-                            >
+                            <span className="rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] px-2 py-0.5 text-xs font-bold text-[#1D4ED8]">
                               {entry.pos}
                             </span>
                           )}
                         </div>
                         {entry.pronunciations?.[0]?.ipa && (
                           <div className="flex items-center gap-2 mt-1">
-                            <span
-                              className="text-sm text-[var(--text-muted)]"
-                              style={{ fontFamily: "var(--font-mono)" }}
-                            >
+                            <span className="text-sm text-[#64748B]">
                               /{entry.pronunciations[0].ipa}/
                             </span>
                             <button
+                              type="button"
                               onClick={() => speakWord(entry.word, "US")}
-                              className="text-xs font-bold text-[var(--primary)] hover:underline"
+                              className="text-xs font-bold text-[#2563EB] hover:underline"
                             >
                               Listen
                             </button>
@@ -358,17 +358,11 @@ export default function WritingAssistRail({
                       </div>
 
                       {vietnameseList.length > 0 && (
-                        <div className="bg-[var(--primary-light)] border-[2px] border-blue-200 rounded-2xl p-3">
-                          <p
-                            className="text-[10px] font-bold text-[var(--primary-dark)] uppercase tracking-wider mb-1"
-                            style={{ fontFamily: "var(--font-heading)" }}
-                          >
+                        <div className="rounded-[16px] border-2 border-[#93C5FD] bg-[#EFF6FF] p-3.5 shadow-[0_3px_0_#BFDBFE]">
+                          <p className="text-[10px] font-bold text-[#1D4ED8] uppercase tracking-wider mb-1">
                             Vietnamese
                           </p>
-                          <p
-                            className="text-sm font-bold text-[var(--foreground)]"
-                            style={{ fontFamily: "var(--font-heading)" }}
-                          >
+                          <p className="text-sm font-bold text-[#0F172A]">
                             {vietnameseList.join(", ")}
                           </p>
                         </div>
@@ -379,22 +373,14 @@ export default function WritingAssistRail({
                           {entry.senses.map((s, i) => (
                             <div
                               key={s.id || i}
-                              className="border-l-[3px] border-blue-200 pl-3"
+                              className="border-l-[3px] border-[#93C5FD] pl-3"
                             >
                               {s.labels && s.labels.length > 0 && (
-                                <p
-                                  className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider mb-1"
-                                  style={{
-                                    fontFamily: "var(--font-heading)",
-                                  }}
-                                >
+                                <p className="text-[10px] font-bold text-[#64748B] uppercase tracking-wider mb-1">
                                   {s.labels.join(", ")}
                                 </p>
                               )}
-                              <p
-                                className="text-sm text-[var(--foreground)] leading-relaxed"
-                                style={{ fontFamily: "var(--font-heading)" }}
-                              >
+                              <p className="text-sm text-[#0F172A] leading-relaxed">
                                 {s.definitionEn}
                               </p>
                               {s.examples && s.examples.length > 0 && (
@@ -402,7 +388,7 @@ export default function WritingAssistRail({
                                   {s.examples.slice(0, 2).map((ex, j) => (
                                     <li
                                       key={j}
-                                      className="text-xs text-[var(--text-muted)] italic"
+                                      className="text-xs text-[#64748B] italic"
                                     >
                                       &ldquo;{ex}&rdquo;
                                     </li>
@@ -418,11 +404,11 @@ export default function WritingAssistRail({
 
                   {!loading && !err && !entry && word && (
                     <div className="space-y-3">
-                      <p className="text-sm text-[var(--text-muted)]">
+                      <p className="text-sm text-[#64748B]">
                         No exact match. Try a suggestion:
                       </p>
                       {suggestions.length === 0 ? (
-                        <p className="text-xs text-[var(--text-muted)] italic">
+                        <p className="text-xs text-[#64748B] italic">
                           No suggestions available.
                         </p>
                       ) : (
@@ -430,15 +416,15 @@ export default function WritingAssistRail({
                           {suggestions.map((s) => (
                             <button
                               key={s.id}
+                              type="button"
                               onClick={() => {
                                 setSearchInput(s.word);
                                 setWord(s.word);
                               }}
-                              className="px-3 py-1.5 rounded-full bg-white border-[2px] border-[var(--border)] text-sm font-bold text-[var(--text-body)] hover:border-[var(--primary)] hover:text-[var(--primary)]"
-                              style={{ fontFamily: "var(--font-heading)" }}
+                              className="duo-chip px-3 py-1.5 text-sm font-bold text-[#334155]"
                             >
                               {s.word}{" "}
-                              <span className="text-[var(--text-muted)] text-xs">
+                              <span className="text-[#64748B] text-xs font-semibold">
                                 {s.pos}
                               </span>
                             </button>
@@ -449,8 +435,8 @@ export default function WritingAssistRail({
                   )}
 
                   {!word && (
-                    <div className="text-sm text-[var(--text-muted)]">
-                      <p className="mb-2">Tips:</p>
+                    <div className="duo-card-sm p-4 text-sm text-[#475569]">
+                      <p className="mb-2 font-bold text-[#0F172A]">Tips:</p>
                       <ul className="space-y-1.5 list-disc pl-5">
                         <li>
                           Double-click any word in your essay to look it up.
@@ -467,41 +453,42 @@ export default function WritingAssistRail({
                   {/* Direction selector */}
                   <div className="flex items-center gap-2">
                     <button
+                      type="button"
                       onClick={() => setTranslateDir("en-vi")}
-                      className={`flex-1 py-2 rounded-full text-xs font-bold border-[2px] transition-all ${
+                      className={`flex-1 py-2 rounded-[12px] text-xs font-bold border-2 transition-all active:translate-y-[1px] active:shadow-none ${
                         translateDir === "en-vi"
-                          ? "bg-[var(--primary)] text-white border-[var(--primary-dark)]"
-                          : "bg-white text-[var(--text-body)] border-[var(--border)] hover:border-[var(--primary)]"
+                          ? "border-[#1D4ED8] bg-[#2563EB] text-white shadow-[0_2px_0_#1D4ED8]"
+                          : "border-[#E2E8F0] bg-white text-[#334155] shadow-[0_2px_0_#E2E8F0] hover:border-[#38BDF8] hover:text-[#1D4ED8]"
                       }`}
-                      style={{ fontFamily: "var(--font-heading)" }}
                     >
                       English
                     </button>
                     <button
+                      type="button"
                       onClick={() => {
                         setTranslateDir((d) => (d === "en-vi" ? "vi-en" : "en-vi"));
-                        // Swap current input and output for quick re-translation
+                        setTranslateError(null);
                         if (translateOut) {
                           setTranslateInput(translateOut);
                           setTranslateOut(null);
                         }
                       }}
                       title="Swap direction"
-                      className="w-9 h-9 rounded-full bg-white border-[2px] border-blue-200 text-[var(--primary)] font-bold hover:bg-blue-50 transition-colors"
+                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[#93C5FD] bg-white text-[#2563EB] font-bold shadow-[0_2px_0_#BFDBFE] transition-all hover:bg-[#EFF6FF] active:translate-y-[1px] active:shadow-none"
                       aria-label="Swap translation direction"
                     >
                       &#8646;
                     </button>
                     <button
+                      type="button"
                       onClick={() => setTranslateDir("vi-en")}
-                      className={`flex-1 py-2 rounded-full text-xs font-bold border-[2px] transition-all ${
+                      className={`flex-1 py-2 rounded-[12px] text-xs font-bold border-2 transition-all active:translate-y-[1px] active:shadow-none ${
                         translateDir === "vi-en"
-                          ? "bg-[var(--primary)] text-white border-[var(--primary-dark)]"
-                          : "bg-white text-[var(--text-body)] border-[var(--border)] hover:border-[var(--primary)]"
+                          ? "border-[#1D4ED8] bg-[#2563EB] text-white shadow-[0_2px_0_#1D4ED8]"
+                          : "border-[#E2E8F0] bg-white text-[#334155] shadow-[0_2px_0_#E2E8F0] hover:border-[#38BDF8] hover:text-[#1D4ED8]"
                       }`}
-                      style={{ fontFamily: "var(--font-heading)" }}
                     >
-                      Tiếng Việt
+                      Vietnamese
                     </button>
                   </div>
 
@@ -511,21 +498,16 @@ export default function WritingAssistRail({
                     placeholder={
                       translateDir === "en-vi"
                         ? "Enter an English sentence or phrase..."
-                        : "Nhập câu hoặc cụm từ tiếng Việt..."
+                        : "Enter a Vietnamese sentence or phrase..."
                     }
                     rows={4}
-                    className="w-full p-3 rounded-2xl border-[2px] border-[var(--border)] bg-white text-[var(--foreground)] outline-none focus:border-[var(--primary)] text-sm resize-none"
-                    style={{ fontFamily: "var(--font-heading)" }}
+                    className="duo-input w-full p-3 text-sm text-[#0F172A] placeholder:text-[#64748B] resize-none"
                   />
                   <button
+                    type="button"
                     onClick={handleTranslate}
                     disabled={translateLoading || !translateInput.trim()}
-                    className={`w-full py-2.5 rounded-full font-bold text-sm border-[2px] transition-all ${
-                      translateLoading || !translateInput.trim()
-                        ? "bg-[var(--border)] text-[var(--text-muted)] border-[var(--border)] cursor-not-allowed"
-                        : "bg-[var(--primary)] text-white border-[var(--primary-dark)] hover:bg-[var(--primary-hover)]"
-                    }`}
-                    style={{ fontFamily: "var(--font-heading)" }}
+                    className="duo-btn-primary w-full py-2.5 text-sm"
                   >
                     {translateLoading
                       ? "Translating..."
@@ -534,27 +516,25 @@ export default function WritingAssistRail({
                       : "Translate to English"}
                   </button>
 
+                  {translateError && (
+                    <p role="alert" className="text-sm font-bold text-[#DC2626]">
+                      {translateError}
+                    </p>
+                  )}
+
                   {translateOut && (
-                    <div className="bg-[var(--primary-light)] border-[2px] border-blue-200 rounded-2xl p-3">
-                      <p
-                        className="text-[10px] font-bold text-[var(--primary-dark)] uppercase tracking-wider mb-1"
-                        style={{ fontFamily: "var(--font-heading)" }}
-                      >
+                    <div className="rounded-[16px] border-2 border-[#93C5FD] bg-[#EFF6FF] p-3.5 shadow-[0_3px_0_#BFDBFE]">
+                      <p className="text-[10px] font-bold text-[#1D4ED8] uppercase tracking-wider mb-1">
                         {translateDir === "en-vi" ? "Vietnamese" : "English"}
                       </p>
-                      <p
-                        className="text-sm font-bold text-[var(--foreground)] leading-relaxed"
-                        style={{ fontFamily: "var(--font-heading)" }}
-                      >
+                      <p className="text-sm font-bold text-[#0F172A] leading-relaxed">
                         {translateOut}
                       </p>
                     </div>
                   )}
 
-                  <p className="text-[11px] text-[var(--text-muted)] italic">
-                    {translateDir === "en-vi"
-                      ? "Tip: for single words, switch to Dictionary for definitions and examples."
-                      : "Mẹo: với từ đơn, hãy chuyển sang tab Dictionary để xem định nghĩa và ví dụ."}
+                  <p className="text-[11px] text-[#64748B] italic">
+                    Tip: for single words, switch to Dictionary for definitions and examples.
                   </p>
                 </>
               )}

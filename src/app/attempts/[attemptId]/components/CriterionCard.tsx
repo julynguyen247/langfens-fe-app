@@ -1,4 +1,3 @@
-import { motion } from "framer-motion";
 import type { WritingCriterion, SpeakingCriterion } from "../types";
 
 export function CriterionCard({
@@ -8,30 +7,25 @@ export function CriterionCard({
   title: string;
   criterion: WritingCriterion | SpeakingCriterion;
 }) {
+  const bandText =
+    typeof criterion?.band === "number" && Number.isFinite(criterion.band)
+      ? criterion.band.toFixed(1)
+      : "—";
+  const comment = typeof criterion?.comment === "string" ? criterion.comment.trim() : "";
+
   return (
-    <motion.div
-      className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-5 hover:-translate-y-[3px] hover:border-[var(--primary)] transition-all duration-150"
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, ease: "easeOut" }}
-    >
-      <div className="flex items-baseline justify-between mb-2">
-        <h3
-          className="text-sm font-bold text-[var(--foreground)]"
-          style={{ fontFamily: "var(--font-heading)" }}
-        >
-          {title}
-        </h3>
-        <span
-          className="px-3 py-1 rounded-full border-[2px] border-[var(--skill-speaking-border)] bg-[var(--skill-speaking-light)] text-[var(--skill-speaking)] text-sm font-bold"
-          style={{ fontFamily: "var(--font-mono)" }}
-        >
-          Band {criterion.band.toFixed(1)}
+    <div className="duo-card-sm p-5">
+      <div className={`flex items-center justify-between gap-3 ${comment ? "mb-2.5" : ""}`}>
+        <h3 className="text-sm font-bold text-[#0F172A]">{title}</h3>
+        <span className="inline-flex items-center h-6 px-2.5 rounded-full border-2 border-[#58CC02] bg-[#F0FDF4] text-[#15803D] shadow-[0_2px_0_#BBF7D0] text-xs font-bold tabular-nums shrink-0">
+          Band {bandText}
         </span>
       </div>
-      <p className="text-sm text-[var(--text-body)] whitespace-pre-wrap break-words">
-        {criterion.comment}
-      </p>
-    </motion.div>
+      {comment && (
+        <p className="text-sm text-[#334155] leading-relaxed whitespace-pre-wrap break-words">
+          {comment}
+        </p>
+      )}
+    </div>
   );
 }

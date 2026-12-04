@@ -64,23 +64,22 @@ export function GenerationForm({
   };
 
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-2xs">
-      <div className="flex items-center gap-3.5 mb-6 pb-4 border-b border-slate-100">
-        <div className="w-11 h-11 rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-center text-[#2563EB] shrink-0">
-          <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <div className="duo-card p-5 sm:p-6">
+      <div className="flex items-center gap-3.5 mb-6 pb-4 border-b-2 border-[#E2E8F0]">
+        <div className="w-11 h-11 rounded-[14px] bg-[#EFF6FF] border-2 border-[#93C5FD] shadow-[0_3px_0_#BFDBFE] flex items-center justify-center text-[#2563EB] shrink-0">
+          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
             <path
               strokeLinecap="round"
               strokeLinejoin="round"
-              strokeWidth={1.85}
               d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"
             />
           </svg>
         </div>
         <div>
-          <h2 className="text-lg font-extrabold text-slate-900 tracking-tight">
+          <h2 className="text-base font-bold text-[#0F172A]">
             Launch IELTS Content Generation
           </h2>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-[#64748B]">
             Choose the exam format and enter a topic for the multi-agent authoring and verification workflow.
           </p>
         </div>
@@ -88,48 +87,62 @@ export function GenerationForm({
 
       <form onSubmit={handleSubmit} className="space-y-5">
         {error && (
-          <div role="alert" className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl text-sm text-rose-700 flex items-start gap-2">
-            <svg className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          <div role="alert" className="p-3.5 bg-[#FFF1F2] border-2 border-[#FDA4AF] rounded-[14px] text-sm font-bold text-[#B91C1C] flex items-start gap-2">
+            <svg className="w-5 h-5 text-[#B91C1C] shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
             <span>{error}</span>
           </div>
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label htmlFor="generation-domain" className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
+          <div className="space-y-1.5">
+            <label htmlFor="generation-domain" className="block text-xs font-bold uppercase tracking-wider text-[#334155]">
               Generation Domain
             </label>
-            <select
-              id="generation-domain"
-              disabled={disabled || isLoading}
-              value={domain}
-              onChange={(event) => setDomain(event.target.value as GenerationDomain)}
-              className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:outline-none focus:bg-white focus:border-[#2563EB] focus:ring-2 focus:ring-blue-500/20"
-            >
-              {config.supportedDomains.map((value) => {
-                const profile = config.domainProfiles[value];
-                return (
-                  <option key={value} value={value}>
-                    {profile.label} — {profile.questionCount}Q
-                  </option>
-                );
-              })}
-            </select>
+            <div className="relative">
+              <select
+                id="generation-domain"
+                disabled={disabled || isLoading}
+                value={domain}
+                onChange={(event) => setDomain(event.target.value as GenerationDomain)}
+                className="duo-input h-11 w-full appearance-none pl-3.5 pr-9 text-sm font-semibold text-[#0F172A] disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:opacity-100 disabled:cursor-not-allowed cursor-pointer"
+              >
+                {config.supportedDomains.map((value) => {
+                  const profile = config.domainProfiles[value];
+                  return (
+                    <option key={value} value={value}>
+                      {profile.label} — {profile.questionCount}Q
+                    </option>
+                  );
+                })}
+              </select>
+              <svg
+                className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#64748B]"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.9}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </div>
           </div>
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
+          <div className="space-y-1.5">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#334155]">
               Target Question Scope
             </p>
-            <p className="w-full bg-blue-50/70 border border-blue-200 rounded-xl px-3.5 py-2.5 text-sm font-bold text-[#1D4ED8]">
+            <p className="h-11 w-full flex items-center bg-[#EFF6FF] border-2 border-[#93C5FD] rounded-[14px] px-3.5 text-sm font-bold text-[#1D4ED8] tabular-nums">
               {questionCount} Questions / {questionCount} Marks
             </p>
           </div>
         </div>
 
-        <div>
-          <label htmlFor="topic-input" className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
+        <div className="space-y-1.5">
+          <label htmlFor="topic-input" className="block text-xs font-bold uppercase tracking-wider text-[#334155]">
             {domain === "reading" ? "Academic Topic or Generation Instruction" : "Grammar Focus"}{" "}
             <span className="text-[#2563EB]">*</span>
           </label>
@@ -141,18 +154,18 @@ export function GenerationForm({
             onChange={(e) => setTopic(e.target.value)}
             disabled={disabled || isLoading}
             placeholder={domain === "reading" ? "e.g. The Urban Heat Island" : "e.g. Hedging in academic writing"}
-            className="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-[#2563EB] focus:ring-2 focus:ring-blue-500/20 transition-colors"
+            className="duo-input h-11 w-full px-3.5 text-sm font-medium text-[#0F172A] placeholder:text-[#64748B]"
           />
 
-          <div className="mt-2.5 flex items-center flex-wrap gap-1.5">
-            <span className="text-xs font-semibold text-slate-400 mr-1">Suggestions:</span>
+          <div className="pt-2 flex items-center flex-wrap gap-2">
+            <span className="text-xs font-bold text-[#64748B] mr-1">Suggestions:</span>
             {(domain === "reading" ? TOPIC_SUGGESTIONS : GRAMMAR_SUGGESTIONS).map((sug) => (
               <button
                 key={sug}
                 type="button"
                 onClick={() => setTopic(sug)}
                 disabled={disabled || isLoading}
-                className="text-xs font-medium bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-[#1D4ED8] px-3 py-1 rounded-full border border-slate-200 hover:border-blue-200 transition-colors cursor-pointer"
+                className="duo-chip h-8 text-xs font-bold text-[#334155] hover:text-[#1D4ED8] px-3 cursor-pointer disabled:opacity-100 disabled:shadow-none disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:border-[#E2E8F0]"
               >
                 {sug}
               </button>
@@ -160,30 +173,30 @@ export function GenerationForm({
           </div>
         </div>
 
-        <p className="text-xs text-slate-500">
-          Server profile: <span className="font-semibold text-slate-700">{config.allowedProviders[0]?.label}</span>
+        <p className="text-xs text-[#64748B]">
+          Server profile: <span className="font-bold text-[#334155]">{config.allowedProviders[0]?.label}</span>
         </p>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-100">
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
-            <span className="w-2 h-2 rounded-full bg-emerald-500" />
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t-2 border-[#E2E8F0]">
+          <div className="flex items-center gap-2 text-xs font-bold text-[#15803D]">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#58CC02]" />
             <span>{config.mode === "mock" ? "Offline fixture mode" : "Native generation profile"}</span>
           </div>
 
           <button
             type="submit"
             disabled={disabled || isLoading || !topic.trim()}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:bg-slate-200 disabled:text-slate-400 text-white rounded-xl font-bold text-sm transition-all shadow-md shadow-blue-600/20 disabled:shadow-none cursor-pointer disabled:cursor-not-allowed"
+            className="duo-btn-primary h-10 px-5 inline-flex items-center justify-center gap-2 text-sm cursor-pointer disabled:cursor-not-allowed"
           >
             {isLoading ? (
               <>
-                <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                 <span>Launching Native Harness...</span>
               </>
             ) : (
               <>
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
                 </svg>
                 <span>Start Generation Job</span>
               </>

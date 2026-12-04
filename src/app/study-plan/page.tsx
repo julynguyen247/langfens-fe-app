@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { createStudyGoal, getStudyProgress, deleteStudyGoal } from "@/services/studyPlan";
+import { getRecentAnalyticsActivity } from "@/services/analytics";
+import { scaledPercentToIeltsBand } from "@/lib/attemptDisplay";
+import Modal from "@/components/Modal";
 
 type StudyGoal = {
   id: string;
@@ -29,12 +31,11 @@ type Progress = {
   };
 };
 
-const FOCUS_AREAS = [
-  { id: "w2", skill: "Writing Task 2", gap: -0.5, action: "Review coherence templates & linking words" },
-  { id: "l3", skill: "Listening Part 3", gap: -0.3, action: "Practice multiple speakers tracking" },
-  { id: "r3", skill: "Reading Passage 3", gap: -0.2, action: "Timed practice with academic texts" },
-  { id: "s2", skill: "Speaking Part 2", gap: -0.1, action: "Record & review 2-min monologues" },
-];
+type HeatmapDay = {
+  key: string;
+  label: string;
+  count: number;
+};
 
 const SKILLS = [
   { id: "reading", label: "Reading" },
@@ -43,6 +44,27 @@ const SKILLS = [
   { id: "speaking", label: "Speaking" },
 ];
 
+const SKILL_META: Record<string, { label: string; description: string }> = {
+  reading: {
+    label: "Reading",
+    description: "Timed passages, skimming, scanning, and academic comprehension.",
+  },
+  listening: {
+    label: "Listening",
+    description: "Multi-speaker conversations, lectures, and detail tracking.",
+  },
+  writing: {
+    label: "Writing",
+    description: "Task 1 data summaries and Task 2 structured academic essays.",
+  },
+  speaking: {
+    label: "Speaking",
+    description: "Fluency, lexical range, and timed cue-card monologue practice.",
+  },
+};
+
+const BAND_TICKS = ["5.0", "6.0", "7.0", "8.0", "9.0"];
+
 const SKILL_BADGE_STYLES: Record<string, string> = {
   reading: "bg-[var(--skill-reading-light)] text-[var(--skill-reading)] border-[var(--skill-reading-border)]",
   listening: "bg-[var(--skill-listening-light)] text-[var(--skill-listening)] border-[var(--skill-listening-border)]",
@@ -50,11 +72,93 @@ const SKILL_BADGE_STYLES: Record<string, string> = {
   speaking: "bg-[var(--skill-speaking-light)] text-[var(--skill-speaking)] border-[var(--skill-speaking-border)]",
 };
 
+function toLocalDateKey(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function formatDateInput(raw?: string): string {
+  if (!raw) return "";
+  const isoMatch = /^\d{4}-\d{2}-\d{2}/.exec(raw);
+  if (isoMatch) return isoMatch[0];
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return "";
+  return toLocalDateKey(parsed);
+}
+
+function extractDailyCounts(res: unknown): Record<string, number> {
+  const counts: Record<string, number> = {};
+  if (!res || typeof res !== "object") return counts;
+  const outer = res as { data?: { data?: unknown } & Record<string, unknown> };
+  const payload = outer.data?.data ?? outer.data;
+
+  let list: unknown[] = [];
+  if (Array.isArray(payload)) {
+    list = payload;
+  } else if (payload && typeof payload === "object") {
+    const obj = payload as Record<string, unknown>;
+    if (Array.isArray(obj.activities)) list = obj.activities;
+    else if (Array.isArray(obj.days)) list = obj.days;
+    else if (Array.isArray(obj.activity)) list = obj.activity;
+  }
+
+  for (const item of list) {
+    if (!item || typeof item !== "object") continue;
+    const record = item as Record<string, unknown>;
+    const rawDate = record.date ?? record.submittedAt ?? record.createdAt;
+    if (typeof rawDate !== "string" || !rawDate.trim()) continue;
+    const parsed = new Date(rawDate);
+    if (Number.isNaN(parsed.getTime())) continue;
+    const key = toLocalDateKey(parsed);
+    const increment =
+      typeof record.count === "number" && Number.isFinite(record.count)
+        ? Math.max(0, record.count)
+        : 1;
+    counts[key] = (counts[key] ?? 0) + increment;
+  }
+
+  return counts;
+}
+
+function build35DayHeatmap(dailyCounts: Record<string, number>): {
+  days: HeatmapDay[];
+  activeDays: number;
+  maxCount: number;
+} {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const days: HeatmapDay[] = [];
+  let activeDays = 0;
+  let maxCount = 0;
+
+  for (let offset = 34; offset >= 0; offset--) {
+    const d = new Date(today);
+    d.setDate(today.getDate() - offset);
+    const key = toLocalDateKey(d);
+    const count = dailyCounts[key] ?? 0;
+    if (count > 0) {
+      activeDays += 1;
+      if (count > maxCount) maxCount = count;
+    }
+    days.push({
+      key,
+      label: d.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+      count,
+    });
+  }
+
+  return { days, activeDays, maxCount };
+}
+
 export default function StudyPlanPage() {
-  const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [progress, setProgress] = useState<Progress | null>(null);
+  const [dailyCounts, setDailyCounts] = useState<Record<string, number>>({});
   const [showCreate, setShowCreate] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -70,8 +174,12 @@ export default function StudyPlanPage() {
   async function loadData() {
     setLoading(true);
     try {
-      const res = await getStudyProgress().catch(() => null);
+      const [res, activityRes] = await Promise.all([
+        getStudyProgress().catch(() => null),
+        getRecentAnalyticsActivity(50).catch(() => null),
+      ]);
       const data = (res as any)?.data?.data ?? (res as any)?.data;
+      setDailyCounts(extractDailyCounts(activityRes));
       if (data?.goal) {
         setProgress(data);
       } else {
@@ -83,6 +191,24 @@ export default function StudyPlanPage() {
     } finally {
       setLoading(false);
     }
+  }
+
+  function handleOpenEdit() {
+    if (progress?.goal) {
+      setTargetScore(progress.goal.targetBandScore ?? 7.0);
+      setTargetDate(formatDateInput(progress.goal.targetDate));
+      const normalized = (progress.goal.focusSkills ?? [])
+        .map((s) => s.toLowerCase())
+        .filter((s) => SKILLS.some((item) => item.id === s));
+      setFocusSkills(
+        normalized.length > 0
+          ? Array.from(new Set(normalized))
+          : ["reading", "listening", "writing", "speaking"]
+      );
+      const hrs = Math.round(progress.goal.studyHoursPerDay ?? 2);
+      setStudyHours(Math.min(4, Math.max(1, hrs)));
+    }
+    setShowCreate(true);
   }
 
   async function handleCreate() {
@@ -104,12 +230,12 @@ export default function StudyPlanPage() {
     }
   }
 
-  async function handleDelete() {
+  async function handleConfirmDelete() {
     if (!progress?.goal?.id) return;
-    if (!confirm("Are you sure you want to delete this plan?")) return;
     setDeleting(true);
     try {
       await deleteStudyGoal(progress.goal.id);
+      setShowDeleteModal(false);
       setProgress(null);
       setShowCreate(true);
     } catch (e) {
@@ -132,39 +258,48 @@ export default function StudyPlanPage() {
     return Math.max(0, Math.ceil(diff / (1000 * 60 * 60 * 24)));
   }
 
-  function getStatusLabel(status: string) {
-    switch (status) {
-      case "AHEAD": return "Ahead";
-      case "ON_TRACK": return "On Track";
-      case "BEHIND": return "Behind";
-      default: return status;
+  function formatPlanStatus(status?: string | null): string {
+    if (!status) return "In Progress";
+    const key = status.trim().toUpperCase();
+    switch (key) {
+      case "AHEAD":
+        return "Ahead";
+      case "ON_TRACK":
+        return "On Track";
+      case "BEHIND":
+        return "Behind";
+      default:
+        return status
+          .trim()
+          .split(/[_\s-]+/)
+          .filter(Boolean)
+          .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+          .join(" ");
     }
   }
 
-  function getStatusBadgeStyle(status: string) {
-    switch (status) {
-      case "AHEAD": return "bg-[var(--skill-speaking-light)] text-[var(--skill-speaking)] border-[var(--skill-speaking-border)]";
-      case "ON_TRACK": return "bg-[var(--skill-reading-light)] text-[var(--skill-reading)] border-[var(--skill-reading-border)]";
-      case "BEHIND": return "bg-red-50 text-red-700 border-red-200";
-      default: return "bg-[var(--background)] text-[var(--text-body)] border-[var(--border)]";
+  function getStatusBadgeStyle(status?: string | null) {
+    switch ((status ?? "").trim().toUpperCase()) {
+      case "AHEAD":
+        return "bg-[#F0FDF4] text-[#15803D] border-[#86EFAC]";
+      case "ON_TRACK":
+        return "bg-[#EFF6FF] text-[#1D4ED8] border-[#93C5FD]";
+      case "BEHIND":
+        return "bg-[#FFF1F2] text-[#B91C1C] border-[#FDA4AF]";
+      default:
+        return "bg-[#F8FAFC] text-[#334155] border-[#E2E8F0]";
     }
   }
 
-  function generateHeatmap() {
-    return Array.from({ length: 35 }).map(() => Math.random());
-  }
-
-  const heatmapData = generateHeatmap();
+  const heatmap = useMemo(() => build35DayHeatmap(dailyCounts), [dailyCounts]);
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[var(--background)]">
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-          <div className="animate-pulse space-y-6">
-            <div className="h-12 w-64 bg-[var(--border)] rounded-full" />
-            <div className="h-64 bg-[var(--border)] rounded-[2rem]" />
-          </div>
-        </main>
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <div className="animate-pulse space-y-5">
+          <div className="h-8 w-56 bg-[#E2E8F0] rounded-[10px]" />
+          <div className="duo-card h-64" />
+        </div>
       </div>
     );
   }
@@ -172,358 +307,458 @@ export default function StudyPlanPage() {
   // CREATE NEW PLAN VIEW
   if (showCreate || !progress) {
     return (
-      <div className="min-h-screen bg-[var(--background)]">
-        <main className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] overflow-hidden"
-          >
-            {/* Header */}
-            <div className="p-8 border-b-[2px] border-[var(--border)]">
-              <h1
-                className="text-3xl font-extrabold text-[var(--foreground)]"
-                style={{ fontFamily: "var(--font-heading)" }}
-              >
-                Create Study Plan
-              </h1>
-              <p className="text-[var(--text-muted)] mt-2">Set your target and let AI guide your journey</p>
-            </div>
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <div className="mb-6 flex items-start justify-between gap-4">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A]">
+              {progress ? "Edit Study Plan" : "Create Study Plan"}
+            </h1>
+            <p className="mt-1 text-sm font-medium text-[#64748B]">
+              Set your target band score and daily study pace.
+            </p>
+          </div>
+          {progress && (
+            <button
+              type="button"
+              onClick={() => setShowCreate(false)}
+              className="duo-btn-secondary h-10 px-4 text-[13.5px]"
+            >
+              Cancel
+            </button>
+          )}
+        </div>
 
-            {/* Form */}
-            <div className="p-8 space-y-8">
-
-              {/* Target Score */}
-              <div>
-                <label className="text-xs font-bold text-[var(--text-muted)] block mb-3">
-                  Target Band Score
-                </label>
-                <div className="flex items-center gap-6">
-                  <div
-                    className="text-6xl font-extrabold text-[var(--primary)]"
-                    style={{ fontFamily: "var(--font-mono)" }}
-                  >
-                    {targetScore.toFixed(1)}
-                  </div>
-                  <input
-                    type="range"
-                    min="5"
-                    max="9"
-                    step="0.5"
-                    value={targetScore}
-                    onChange={(e) => setTargetScore(parseFloat(e.target.value))}
-                    className="flex-1 h-3 bg-[var(--primary-light)] rounded-full appearance-none cursor-pointer accent-[var(--primary)]"
-                  />
-                </div>
+        <div className="duo-card max-w-xl p-6 space-y-5">
+          {/* Target Score */}
+          <div>
+            <label
+              htmlFor="target-band-slider"
+              className="block text-xs font-extrabold uppercase tracking-wide text-[#64748B] mb-2"
+            >
+              Target Band Score
+            </label>
+            <div className="flex items-center gap-5">
+              <div className="text-4xl font-extrabold tabular-nums text-[#2563EB] w-16 shrink-0">
+                {targetScore.toFixed(1)}
               </div>
-
-              {/* Target Date */}
-              <div>
-                <label className="text-xs font-bold text-[var(--text-muted)] block mb-3">
-                  Target Deadline
-                </label>
+              <div className="flex-1">
                 <input
-                  type="date"
-                  value={targetDate}
-                  onChange={(e) => setTargetDate(e.target.value)}
-                  min={new Date().toISOString().split("T")[0]}
-                  className="w-full border-[2px] border-[var(--border)] px-5 py-3 rounded-full text-[var(--foreground)] font-bold focus:outline-none focus:border-[var(--primary)] transition-all"
+                  id="target-band-slider"
+                  type="range"
+                  min="5"
+                  max="9"
+                  step="0.5"
+                  value={targetScore}
+                  onChange={(e) => setTargetScore(parseFloat(e.target.value))}
+                  className="w-full h-3 bg-[#E2E8F0] rounded-full appearance-none cursor-pointer accent-[#2563EB]"
                 />
-              </div>
-
-              {/* Focus Skills */}
-              <div>
-                <label className="text-xs font-bold text-[var(--text-muted)] block mb-3">
-                  Focus Areas
-                </label>
-                <div className="grid grid-cols-2 gap-3">
-                  {SKILLS.map((skill) => (
-                    <button
-                      key={skill.id}
-                      onClick={() => toggleSkill(skill.id)}
-                      className={`flex items-center justify-center gap-2 px-4 py-3 rounded-full border-[2px] font-bold transition-all active:scale-[0.98] ${
-                        focusSkills.includes(skill.id)
-                          ? "bg-[var(--primary)] text-white border-[var(--primary-dark)]"
-                          : "bg-white text-[var(--text-body)] border-[var(--border)] hover:border-[var(--primary)]"
-                      }`}
-                    >
-                      {skill.label}
-                    </button>
+                <div className="flex justify-between mt-1.5 text-[11px] font-bold tabular-nums text-[#64748B]">
+                  {BAND_TICKS.map((tick) => (
+                    <span key={tick}>{tick}</span>
                   ))}
                 </div>
               </div>
-
-              {/* Study Hours */}
-              <div>
-                <label className="text-xs font-bold text-[var(--text-muted)] block mb-3">
-                  Daily Commitment
-                </label>
-                <div className="flex gap-3">
-                  {[1, 2, 3, 4].map((hrs) => (
-                    <button
-                      key={hrs}
-                      onClick={() => setStudyHours(hrs)}
-                      className={`flex-1 py-3 rounded-full border-[2px] text-center font-bold transition-all active:scale-[0.98] ${
-                        studyHours === hrs
-                          ? "bg-[var(--primary)] text-white border-[var(--primary-dark)]"
-                          : "bg-white text-[var(--text-body)] border-[var(--border)] hover:border-[var(--primary)]"
-                      }`}
-                    >
-                      <span style={{ fontFamily: "var(--font-mono)" }}>{hrs}</span>h
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Submit */}
-              <button
-                onClick={handleCreate}
-                disabled={saving || !targetDate}
-                className="w-full rounded-full bg-[var(--primary)] text-white py-4 font-bold border-[2px] border-[var(--primary-dark)] active:scale-[0.98] transition-all disabled:opacity-50"
-              >
-                {saving ? "Creating..." : "Create Plan"}
-              </button>
             </div>
-          </motion.div>
-        </main>
+          </div>
+
+          {/* Target Date */}
+          <div>
+            <label
+              htmlFor="target-deadline-input"
+              className="block text-xs font-extrabold uppercase tracking-wide text-[#64748B] mb-2"
+            >
+              Target Deadline
+            </label>
+            <input
+              id="target-deadline-input"
+              type="date"
+              value={targetDate}
+              onChange={(e) => setTargetDate(e.target.value)}
+              min={new Date().toISOString().split("T")[0]}
+              className="duo-input w-full h-11 px-3.5 text-sm font-semibold text-[#0F172A]"
+            />
+          </div>
+
+          {/* Focus Skills */}
+          <div>
+            <span className="block text-xs font-extrabold uppercase tracking-wide text-[#64748B] mb-2">
+              Focus Areas
+            </span>
+            <div className="grid grid-cols-2 gap-2.5">
+              {SKILLS.map((skill) => {
+                const selected = focusSkills.includes(skill.id);
+                return (
+                  <button
+                    key={skill.id}
+                    type="button"
+                    onClick={() => toggleSkill(skill.id)}
+                    aria-pressed={selected}
+                    className={`h-11 px-4 text-sm font-bold ${
+                      selected
+                        ? "duo-choice-active text-[#1D4ED8]"
+                        : "duo-choice text-[#334155]"
+                    }`}
+                  >
+                    {skill.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Daily Commitment */}
+          <div>
+            <span className="block text-xs font-extrabold uppercase tracking-wide text-[#64748B] mb-2">
+              Daily Commitment
+            </span>
+            <div className="grid grid-cols-4 gap-2.5">
+              {[1, 2, 3, 4].map((hrs) => {
+                const selected = studyHours === hrs;
+                return (
+                  <button
+                    key={hrs}
+                    type="button"
+                    onClick={() => setStudyHours(hrs)}
+                    aria-pressed={selected}
+                    className={`h-11 text-sm font-extrabold tabular-nums ${
+                      selected
+                        ? "duo-choice-active text-[#1D4ED8]"
+                        : "duo-choice text-[#334155]"
+                    }`}
+                  >
+                    {hrs}h
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Submit */}
+          <button
+            type="button"
+            onClick={handleCreate}
+            disabled={saving || !targetDate}
+            className="duo-btn-primary w-full h-11 px-5 text-sm"
+          >
+            {saving
+              ? progress
+                ? "Saving..."
+                : "Creating..."
+              : progress
+                ? "Save Plan"
+                : "Create Plan"}
+          </button>
+        </div>
       </div>
     );
   }
 
   // STUDY PLAN DASHBOARD
   const daysRemaining = getDaysRemaining(progress.goal.targetDate);
-  const adherence = Math.round(progress.progress.timeProgress);
-  const currentEstimate = progress.current.avgScore ?? (progress.goal.targetBandScore - 0.5);
-  const progressPercent = Math.min(100, (currentEstimate / progress.goal.targetBandScore) * 100);
+  const adherence = Math.min(100, Math.max(0, Math.round(progress.progress.timeProgress ?? 0)));
+  const rawAvgScore = progress.current?.avgScore;
+  const hasRealScore =
+    typeof rawAvgScore === "number" && Number.isFinite(rawAvgScore) && rawAvgScore > 0;
+  const isPercentScore = hasRealScore && rawAvgScore > 9;
+  const currentBand = hasRealScore
+    ? isPercentScore
+      ? scaledPercentToIeltsBand(rawAvgScore)
+      : rawAvgScore
+    : null;
+  const currentDisplay = currentBand != null ? currentBand.toFixed(1) : "—";
+  const progressPercent =
+    currentBand != null && progress.goal.targetBandScore > 0
+      ? Math.min(100, Math.max(0, (currentBand / progress.goal.targetBandScore) * 100))
+      : 0;
+  const activeFocusSkills = Array.from(
+    new Set(
+      (progress.goal.focusSkills ?? [])
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean)
+    )
+  );
 
   return (
-    <div className="min-h-screen bg-[var(--background)]">
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
+      {/* Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A]">
+            Study Plan
+          </h1>
+          <p className="mt-1 text-sm font-medium text-[#64748B]">
+            Track your band progression, daily study rhythm, and priority focus areas.
+          </p>
+        </div>
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={handleOpenEdit}
+            className="duo-btn-secondary h-10 px-4 text-[13.5px]"
+          >
+            Edit Plan
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowDeleteModal(true)}
+            disabled={deleting}
+            className="h-10 px-4 rounded-[14px] text-[13.5px] font-bold text-[#B91C1C] bg-[#FFF1F2] border-2 border-[#FDA4AF] shadow-[0_3px_0_#FECDD3] hover:bg-[#DC2626] hover:text-white hover:border-[#B91C1C] hover:shadow-[0_3px_0_#B91C1C] active:translate-y-[2px] active:shadow-[0_1px_0_#B91C1C] disabled:translate-y-0 disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:border-[#E2E8F0] disabled:shadow-none disabled:opacity-100 disabled:cursor-not-allowed transition-all"
+          >
+            {deleting ? "Deleting..." : "Delete"}
+          </button>
+        </div>
+      </div>
 
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] overflow-hidden"
-        >
-
-          {/* HEADER: GAP ANALYSIS */}
-          <div className="p-8 border-b-[2px] border-[var(--border)]">
-            <div className="flex flex-col lg:flex-row items-center justify-between gap-10">
-
-              {/* Left: Current vs Target */}
-              <div className="flex-1 flex items-center gap-8 w-full lg:w-auto">
-                <div className="text-center">
-                  <div className="text-xs font-bold text-[var(--text-muted)] mb-2">Current</div>
-                  <div
-                    className="text-6xl font-extrabold text-[var(--foreground)]"
-                    style={{ fontFamily: "var(--font-mono)" }}
-                  >
-                    {currentEstimate.toFixed(1)}
-                  </div>
+      {/* Main Container */}
+      <div className="duo-card overflow-hidden">
+        {/* HEADER: GAP ANALYSIS */}
+        <div className="p-5 sm:p-6 border-b-2 border-[#F1F5F9]">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            {/* Left: Current vs Target */}
+            <div className="flex-1 flex items-center gap-6">
+              <div
+                className="text-center shrink-0"
+                title={
+                  isPercentScore
+                    ? `Estimated from ${Math.round(rawAvgScore)}% average accuracy`
+                    : undefined
+                }
+              >
+                <div className="text-xs font-bold text-[#64748B] mb-1">Current</div>
+                <div className="text-4xl font-extrabold tabular-nums text-[#0F172A]">
+                  {currentDisplay}
                 </div>
+              </div>
 
-                {/* Progress Connector */}
-                <div className="flex-1 h-3 bg-[var(--primary-light)] rounded-full relative mx-4 overflow-visible">
-                  <motion.div
-                    initial={{ width: 0 }}
-                    animate={{ width: `${progressPercent}%` }}
-                    transition={{ duration: 0.8, ease: "easeOut" }}
-                    className="h-full bg-[var(--primary)] rounded-full"
-                  />
-                  <div className={`absolute -top-8 left-1/2 -translate-x-1/2 text-xs font-bold px-3 py-1 rounded-full border-[2px] ${getStatusBadgeStyle(progress.progress.status)}`}>
-                    {getStatusLabel(progress.progress.status)}
-                  </div>
-                </div>
-
-                <div className="text-center">
-                  <div className="text-xs font-bold text-[var(--primary)] mb-2">Target</div>
-                  <div
-                    className="text-6xl font-extrabold text-[var(--primary)]"
-                    style={{ fontFamily: "var(--font-mono)" }}
+              <div className="flex-1 pt-6">
+                <div className="relative">
+                  <span
+                    className={`absolute -top-8 left-1/2 -translate-x-1/2 inline-flex items-center h-6 px-3 rounded-full border-2 text-[11px] font-extrabold whitespace-nowrap ${getStatusBadgeStyle(progress.progress.status)}`}
                   >
-                    {progress.goal.targetBandScore.toFixed(1)}
+                    {formatPlanStatus(progress.progress.status)}
+                  </span>
+                  <div className="duo-progress-track">
+                    <div
+                      className="duo-progress-shine h-full bg-gradient-to-r from-[#58CC02] to-[#1CB0F6] rounded-full transition-all duration-500"
+                      style={{ width: `${progressPercent}%` }}
+                    />
                   </div>
                 </div>
               </div>
 
-              {/* Right: Stats Grid */}
-              <div className="flex gap-6 lg:border-l-[2px] lg:border-[var(--border)] lg:pl-8">
-                <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] px-5 py-4 text-center">
-                  <div
-                    className={`text-3xl font-extrabold ${daysRemaining < 7 ? 'text-[var(--destructive)]' : 'text-[var(--foreground)]'}`}
-                    style={{ fontFamily: "var(--font-mono)" }}
-                  >
-                    {daysRemaining}<span className="text-sm text-[var(--text-muted)] font-bold">d</span>
-                  </div>
-                  <div className="text-xs font-bold text-[var(--text-muted)] mt-1">Remaining</div>
-                </div>
-                <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] px-5 py-4 text-center">
-                  <div
-                    className="text-3xl font-extrabold text-[var(--foreground)]"
-                    style={{ fontFamily: "var(--font-mono)" }}
-                  >
-                    {adherence}%
-                  </div>
-                  <div className="text-xs font-bold text-[var(--text-muted)] mt-1">Adherence</div>
-                </div>
-                <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] px-5 py-4 text-center">
-                  <div
-                    className="text-3xl font-extrabold text-[var(--foreground)]"
-                    style={{ fontFamily: "var(--font-mono)" }}
-                  >
-                    {progress.goal.studyHoursPerDay}h
-                  </div>
-                  <div className="text-xs font-bold text-[var(--text-muted)] mt-1">Daily</div>
+              <div className="text-center shrink-0">
+                <div className="text-xs font-bold text-[#2563EB] mb-1">Target</div>
+                <div className="text-4xl font-extrabold tabular-nums text-[#2563EB]">
+                  {progress.goal.targetBandScore.toFixed(1)}
                 </div>
               </div>
             </div>
 
-            {/* Actions */}
-            <div className="flex justify-end gap-3 mt-6 pt-6 border-t-[2px] border-[var(--border)]">
-              <button
-                onClick={() => setShowCreate(true)}
-                className="text-sm font-bold text-[var(--primary)] bg-[var(--primary-light)] px-5 py-2 rounded-full border-[2px] border-[var(--skill-reading-border)] hover:bg-[var(--primary)] hover:text-white hover:border-[var(--primary-dark)] active:scale-[0.98] transition-all"
-              >
-                Edit Plan
-              </button>
-              <button
-                onClick={handleDelete}
-                disabled={deleting}
-                className="text-sm font-bold text-[var(--destructive)] bg-red-50 px-5 py-2 rounded-full border-[2px] border-red-200 hover:bg-[var(--destructive)] hover:text-white hover:border-red-700 active:scale-[0.98] transition-all disabled:opacity-50"
-              >
-                {deleting ? "..." : "Delete"}
-              </button>
+            {/* Right: Stats Grid */}
+            <div className="grid grid-cols-3 gap-3 lg:border-l-2 lg:border-[#F1F5F9] lg:pl-6">
+              <div className="duo-card-sm bg-[#F8FAFC] px-4 py-3 text-center">
+                <div
+                  className={`text-2xl font-extrabold tabular-nums ${
+                    daysRemaining < 7 ? "text-[#B91C1C]" : "text-[#B45309]"
+                  }`}
+                >
+                  {daysRemaining}
+                  <span className="text-xs font-bold text-[#64748B] ml-0.5">d</span>
+                </div>
+                <div className="text-xs font-bold text-[#64748B] mt-0.5">Remaining</div>
+              </div>
+              <div className="duo-card-sm bg-[#F8FAFC] px-4 py-3 text-center">
+                <div className="text-2xl font-extrabold tabular-nums text-[#15803D]">
+                  {adherence}%
+                </div>
+                <div className="text-xs font-bold text-[#64748B] mt-0.5">Adherence</div>
+              </div>
+              <div className="duo-card-sm bg-[#F8FAFC] px-4 py-3 text-center">
+                <div className="text-2xl font-extrabold tabular-nums text-[#2563EB]">
+                  {progress.goal.studyHoursPerDay}h
+                </div>
+                <div className="text-xs font-bold text-[#64748B] mt-0.5">Daily</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* BODY CONTENT */}
+        <div className="p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* LEFT: HEATMAP */}
+          <div>
+            <h2 className="text-base font-extrabold text-[#0F172A] mb-4">
+              Study Rhythm
+            </h2>
+            <div className="duo-card-sm bg-[#F8FAFC] p-4">
+              {heatmap.activeDays === 0 ? (
+                <div className="py-6 px-3 text-center space-y-3">
+                  <p className="text-sm font-bold text-[#334155] leading-relaxed">
+                    No study activity recorded yet — complete your first practice test to start tracking your rhythm.
+                  </p>
+                  <Link
+                    href="/practice"
+                    className="duo-btn-secondary inline-flex items-center justify-center h-9 px-4 text-xs text-[#1D4ED8]"
+                  >
+                    Start Practicing
+                  </Link>
+                </div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-7 gap-1.5">
+                    {heatmap.days.map((day) => {
+                      const intensity =
+                        day.count === 0 || heatmap.maxCount === 0
+                          ? 0
+                          : day.count / heatmap.maxCount;
+                      const sessionText =
+                        day.count === 0
+                          ? "No activity"
+                          : `${day.count} ${day.count === 1 ? "session" : "sessions"}`;
+                      return (
+                        <div
+                          key={day.key}
+                          className={`aspect-square rounded-[6px] ${
+                            intensity > 0.7
+                              ? "bg-[#58CC02]"
+                              : intensity > 0.4
+                                ? "bg-[#86EFAC]"
+                                : intensity > 0
+                                  ? "bg-[#DCFCE7]"
+                                  : "bg-white border-2 border-[#E2E8F0]"
+                          }`}
+                          title={`${day.label}: ${sessionText}`}
+                        />
+                      );
+                    })}
+                  </div>
+                  <div className="flex items-center justify-between mt-4">
+                    <p className="text-xs font-bold text-[#64748B]">Last 35 Days</p>
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[#64748B]">
+                      <span>Less</span>
+                      <div className="flex items-center gap-1">
+                        <span className="w-3 h-3 rounded-[4px] bg-white border-2 border-[#E2E8F0]" />
+                        <span className="w-3 h-3 rounded-[4px] bg-[#DCFCE7]" />
+                        <span className="w-3 h-3 rounded-[4px] bg-[#86EFAC]" />
+                        <span className="w-3 h-3 rounded-[4px] bg-[#58CC02]" />
+                      </div>
+                      <span>More</span>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Quick Stats */}
+            <div className="mt-4 space-y-2.5">
+              <div className="duo-card-sm flex justify-between items-center px-4 py-3 bg-[#F8FAFC]">
+                <span className="text-sm font-bold text-[#334155]">Tests Completed</span>
+                <span className="text-sm font-extrabold tabular-nums text-[#2563EB]">
+                  {progress.current.testsCompleted}
+                </span>
+              </div>
+              <div className="duo-card-sm flex justify-between items-center px-4 py-3 bg-[#F8FAFC]">
+                <span className="text-sm font-bold text-[#334155]">Study Hours</span>
+                <span className="text-sm font-extrabold tabular-nums text-[#15803D]">
+                  {progress.current.studyTimeHours.toFixed(1)}h
+                </span>
+              </div>
             </div>
           </div>
 
-          {/* BODY CONTENT */}
-          <div className="p-8 grid grid-cols-1 lg:grid-cols-3 gap-8">
+          {/* RIGHT: FOCUS SKILLS */}
+          <div className="lg:col-span-2">
+            <h2 className="text-base font-extrabold text-[#0F172A] mb-4">
+              Focus Skills
+            </h2>
 
-            {/* LEFT: HEATMAP */}
-            <div>
-              <h3
-                className="font-bold text-xl text-[var(--foreground)] mb-6"
-                style={{ fontFamily: "var(--font-heading)" }}
-              >
-                Study Rhythm
-              </h3>
-              <div className="bg-[var(--primary-light)] rounded-[2rem] p-6 border-[3px] border-[var(--skill-reading-border)]">
-                <div className="flex flex-wrap gap-1.5">
-                  {heatmapData.map((intensity, i) => (
+            {activeFocusSkills.length > 0 ? (
+              <div className="space-y-3">
+                {activeFocusSkills.map((skillKey) => {
+                  const meta = SKILL_META[skillKey] ?? {
+                    label: skillKey.charAt(0).toUpperCase() + skillKey.slice(1),
+                    description: "Build fluency and accuracy with targeted IELTS practice.",
+                  };
+                  const badgeStyle =
+                    SKILL_BADGE_STYLES[skillKey] ||
+                    "bg-[#EFF6FF] text-[#1D4ED8] border-[#93C5FD]";
+                  return (
                     <div
-                      key={i}
-                      className={`w-3.5 h-3.5 rounded-md ${
-                        intensity > 0.7 ? 'bg-[var(--primary)]' :
-                        intensity > 0.4 ? 'bg-[var(--skill-reading-border)]' :
-                        intensity > 0.2 ? 'bg-[var(--skill-reading-light)]' : 'bg-white'
-                      }`}
-                      title={`Day ${i + 1}`}
-                    />
-                  ))}
-                </div>
-                <div className="flex items-center justify-between mt-4">
-                  <p className="text-xs font-bold text-[var(--text-muted)]">Last 35 Days</p>
-                  <div className="flex items-center gap-1 text-xs text-[var(--text-muted)]">
-                    <span>Less</span>
-                    <div className="flex gap-0.5">
-                      <div className="w-2.5 h-2.5 bg-white rounded-sm border-[2px] border-[var(--skill-reading-border)]" />
-                      <div className="w-2.5 h-2.5 bg-[var(--skill-reading-light)] rounded-sm" />
-                      <div className="w-2.5 h-2.5 bg-[var(--skill-reading-border)] rounded-sm" />
-                      <div className="w-2.5 h-2.5 bg-[var(--primary)] rounded-sm" />
+                      key={skillKey}
+                      className="duo-card-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-[#F8FAFC]"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2.5 flex-wrap">
+                          <span
+                            className={`inline-flex items-center h-6 px-2.5 text-xs font-extrabold rounded-full border-2 ${badgeStyle}`}
+                          >
+                            {meta.label}
+                          </span>
+                          <h3 className="text-sm font-extrabold text-[#0F172A]">
+                            IELTS {meta.label} Practice
+                          </h3>
+                        </div>
+                        <p className="text-xs font-medium text-[#64748B] mt-1.5">
+                          {meta.description}
+                        </p>
+                      </div>
+                      <Link
+                        href={`/practice/${skillKey}`}
+                        className="duo-btn-secondary inline-flex items-center justify-center h-9 px-4 text-xs text-[#1D4ED8] shrink-0"
+                      >
+                        Practice
+                      </Link>
                     </div>
-                    <span>More</span>
-                  </div>
-                </div>
+                  );
+                })}
               </div>
-
-              {/* Quick Stats */}
-              <div className="mt-6 space-y-3">
-                <div className="flex justify-between items-center p-4 bg-white border-[3px] border-[var(--border)] rounded-[2rem]">
-                  <span className="text-sm font-bold text-[var(--text-body)]">Tests Completed</span>
-                  <span
-                    className="font-extrabold text-[var(--foreground)]"
-                    style={{ fontFamily: "var(--font-mono)" }}
-                  >
-                    {progress.current.testsCompleted}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center p-4 bg-white border-[3px] border-[var(--border)] rounded-[2rem]">
-                  <span className="text-sm font-bold text-[var(--text-body)]">Study Hours</span>
-                  <span
-                    className="font-extrabold text-[var(--foreground)]"
-                    style={{ fontFamily: "var(--font-mono)" }}
-                  >
-                    {progress.current.studyTimeHours.toFixed(1)}h
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* RIGHT: FOCUS AREAS */}
-            <div className="lg:col-span-2">
-              <div className="flex items-center justify-between mb-6">
-                <h3
-                  className="font-bold text-xl text-[var(--foreground)]"
-                  style={{ fontFamily: "var(--font-heading)" }}
+            ) : (
+              <div className="duo-card-sm bg-[#F8FAFC] p-6 text-center space-y-3">
+                <p className="text-sm font-bold text-[#334155]">
+                  No focus skills selected yet.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleOpenEdit}
+                  className="duo-btn-secondary h-9 px-4 text-xs text-[#1D4ED8]"
                 >
-                  Critical Focus Areas
-                </h3>
-                <button className="text-xs font-bold text-[var(--primary)] bg-[var(--primary-light)] px-4 py-1.5 rounded-full border-[2px] border-[var(--skill-reading-border)] hover:bg-[var(--primary)] hover:text-white hover:border-[var(--primary-dark)] active:scale-[0.98] transition-all">
-                  View Full Plan
+                  Choose Focus Skills
                 </button>
               </div>
-
-              <div className="space-y-4">
-                {FOCUS_AREAS.map((area) => (
-                  <div
-                    key={area.id}
-                    className="group flex items-center justify-between p-4 bg-white border-[3px] border-[var(--border)] rounded-[2rem] transition-all hover:border-[var(--primary)]"
-                  >
-                    <div>
-                      <h4
-                        className="font-bold text-[var(--foreground)]"
-                        style={{ fontFamily: "var(--font-heading)" }}
-                      >
-                        {area.skill}
-                      </h4>
-                      <p className="text-xs text-[var(--text-muted)] mt-0.5">{area.action}</p>
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <span className={`text-xs font-bold px-3 py-1 rounded-full border-[2px] ${
-                        area.gap <= -0.5 ? 'text-red-700 bg-red-50 border-red-200' :
-                        area.gap <= -0.2 ? 'text-blue-700 bg-blue-50 border-blue-200' : 'text-[var(--text-muted)] bg-[var(--background)] border-[var(--border)]'
-                      }`}>
-                        {area.gap.toFixed(1)} Gap
-                      </span>
-                      <button
-                        onClick={() => router.push("/practice")}
-                        className="text-sm font-bold text-[var(--primary)] opacity-0 group-hover:opacity-100 transition-opacity bg-[var(--primary-light)] px-4 py-1.5 rounded-full border-[2px] border-[var(--skill-reading-border)] hover:bg-[var(--primary)] hover:text-white hover:border-[var(--primary-dark)] active:scale-[0.98]"
-                      >
-                        Start
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Focus Skills Tags */}
-              <div className="mt-8 flex items-center gap-2 flex-wrap">
-                <span className="text-xs font-bold text-[var(--text-muted)]">Active Skills:</span>
-                {progress.goal.focusSkills.map((skill) => (
-                  <span
-                    key={skill}
-                    className={`px-3 py-1 text-xs font-bold rounded-full border-[2px] capitalize ${SKILL_BADGE_STYLES[skill] || "bg-[var(--primary-light)] text-[var(--primary)] border-[var(--skill-reading-border)]"}`}
-                  >
-                    {skill}
-                  </span>
-                ))}
-              </div>
-            </div>
-
+            )}
           </div>
-        </motion.div>
+        </div>
+      </div>
 
-      </main>
+      <Modal
+        open={showDeleteModal}
+        onClose={() => !deleting && setShowDeleteModal(false)}
+        title="Delete Study Plan"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setShowDeleteModal(false)}
+              disabled={deleting}
+              className="duo-btn-secondary h-10 px-4 text-sm"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleConfirmDelete()}
+              disabled={deleting}
+              className="h-10 px-4 rounded-[14px] text-sm font-bold text-white bg-[#DC2626] border-2 border-[#B91C1C] shadow-[0_3px_0_#991B1B] hover:bg-[#B91C1C] active:translate-y-[2px] active:shadow-[0_1px_0_#991B1B] disabled:opacity-60 transition-all"
+            >
+              {deleting ? "Deleting..." : "Delete Plan"}
+            </button>
+          </>
+        }
+      >
+        <p className="text-sm font-medium text-[#475569] leading-relaxed">
+          Are you sure you want to delete this study plan? Your completed tests and scores will remain saved.
+        </p>
+      </Modal>
     </div>
   );
 }

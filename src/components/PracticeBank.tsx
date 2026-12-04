@@ -36,7 +36,6 @@ export type PracticeBankProps = {
   items?: PracticeItem[];
   pageSize?: number;
   className?: string;
-  userId: string;
   skill: string;
   onQuestionTypesChange?: (types: string[]) => void;
   loading?: boolean;
@@ -106,10 +105,10 @@ function compareBySortKey(a: PracticeItem, b: PracticeItem, key: SortKey): numbe
   if (!aHas && bHas) return 1;
   if (!aHas && !bHas) return 0;
 
-  if (key === "newest") {
+  if (key === "newest" || key === "most_attempted") {
     return (bN as number) - (aN as number);
   }
-  if (key === "most_attempted" || key === "shortest") {
+  if (key === "shortest") {
     return (aN as number) - (bN as number);
   }
   // by_type: alphabetical
@@ -122,7 +121,6 @@ export default function PracticeBank({
   items,
   pageSize = 9,
   className = "",
-  userId,
   skill,
   onQuestionTypesChange,
   loading = false,
@@ -236,25 +234,27 @@ export default function PracticeBank({
         )}
       </div>
 
-      {/* Empty State — keeps the existing inline pattern so the layout
-          matches the original empty card. Uses a CSS-shape "?" per the
-          no-emoji rule for new code. */}
+      {/* Empty State */}
       {!loading && total === 0 && (
-        <div className="py-20 text-center">
-          <div className="w-16 h-16 rounded-full bg-[var(--background)] border-[3px] border-[var(--border)] flex items-center justify-center mx-auto mb-4">
-            <span
-              className="block w-4 h-4 rounded-md border-[2px] border-[var(--text-muted)]"
-              aria-hidden
-            />
+        <div className="rounded-[14px] border border-[#E2E8F0] bg-white py-16 px-6 text-center shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-[12px] border border-[#BFDBFE] bg-[#EFF6FF] text-[#2563EB]">
+            <svg
+              className="h-5 w-5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.9}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="11" cy="11" r="7" />
+              <path d="M20 20l-3.5-3.5" />
+            </svg>
           </div>
-          <p
-            className="text-[var(--text-body)] text-lg font-semibold"
-            style={{ fontFamily: "var(--font-heading)" }}
-          >
-            No exams found
-          </p>
-          <p className="text-[var(--text-muted)] text-sm mt-1">
-            Try adjusting your search or filters
+          <p className="text-base font-bold text-[#0F172A]">No exams found</p>
+          <p className="mt-1 text-sm font-normal text-[#64748B]">
+            Try adjusting your search or filters.
           </p>
         </div>
       )}
@@ -263,11 +263,24 @@ export default function PracticeBank({
       {total > pageSize && (
         <div className="mt-8 sm:mt-10 flex flex-wrap items-center justify-center gap-2">
           <button
+            type="button"
             onClick={() => goPage(currentPage - 1)}
             disabled={currentPage === 1}
-            className="w-10 h-10 rounded-full bg-white border-[2px] border-[var(--border)] text-[var(--text-muted)] hover:border-[var(--primary)] disabled:opacity-40 transition flex items-center justify-center font-bold"
+            aria-label="Previous page"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] border border-[#E2E8F0] bg-white text-[#334155] transition-colors hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:border-[#E2E8F0] disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:opacity-100"
           >
-            &lt;
+            <svg
+              className="h-4 w-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.9}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m15 18-6-6 6-6" />
+            </svg>
           </button>
 
           {Array.from({ length: Math.min(5, maxPage) }, (_, i) => {
@@ -278,12 +291,13 @@ export default function PracticeBank({
             else pageNum = currentPage - 2 + i;
             return (
               <button
+                type="button"
                 key={pageNum}
                 onClick={() => goPage(pageNum)}
-                className={`w-10 h-10 rounded-full text-sm font-bold transition flex items-center justify-center border-[2px] ${
+                className={`inline-flex h-9 min-w-9 items-center justify-center rounded-[10px] border px-3 text-[13.5px] font-semibold tabular-nums transition-colors ${
                   pageNum === currentPage
-                    ? "bg-[var(--primary)] text-white border-[var(--primary-dark)]"
-                    : "bg-white border-[var(--border)] text-[var(--text-body)] hover:border-[var(--primary)]"
+                    ? "border-transparent bg-[#2563EB] text-white"
+                    : "border-[#E2E8F0] bg-white text-[#334155] hover:bg-[#F8FAFC]"
                 }`}
               >
                 {pageNum}
@@ -292,11 +306,24 @@ export default function PracticeBank({
           })}
 
           <button
+            type="button"
             onClick={() => goPage(currentPage + 1)}
             disabled={currentPage === maxPage}
-            className="w-10 h-10 rounded-full bg-white border-[2px] border-[var(--border)] text-[var(--text-muted)] hover:border-[var(--primary)] disabled:opacity-40 transition flex items-center justify-center font-bold"
+            aria-label="Next page"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] border border-[#E2E8F0] bg-white text-[#334155] transition-colors hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:border-[#E2E8F0] disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:opacity-100"
           >
-            &gt;
+            <svg
+              className="h-4 w-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.9}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m9 18 6-6-6-6" />
+            </svg>
           </button>
         </div>
       )}

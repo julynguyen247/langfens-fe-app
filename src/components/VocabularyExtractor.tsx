@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { extractVocabulary, createDeck, createBulkCards, getOwnDecks } from "@/services/vocabulary";
 import { useUserStore } from "@/stores/userStore";
@@ -31,6 +31,26 @@ export default function VocabularyExtractor({ passageText, onAddWords }: Vocabul
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const closeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !saving) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, saving]);
 
   const handleExtract = async () => {
     setIsOpen(true);
@@ -44,8 +64,8 @@ export default function VocabularyExtractor({ passageText, onAddWords }: Vocabul
       const result = await extractVocabulary(passageText, 10);
       setWords(result);
       setSelectedWords(new Set(result.map((_: unknown, idx: number) => idx)));
-    } catch (err) {
-      setError("Failed to extract vocabulary. Please try again.");
+    } catch {
+      setError("Could not extract vocabulary. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -64,27 +84,23 @@ export default function VocabularyExtractor({ passageText, onAddWords }: Vocabul
   const selectAll = () => setSelectedWords(new Set(words.map((_, idx) => idx)));
   const deselectAll = () => setSelectedWords(new Set());
 
-  // Get or create default deck for user
   const getOrCreateDefaultDeck = async (): Promise<string | null> => {
     if (!user?.id) return null;
 
     try {
-      // First, try to get existing decks
       const decksRes = await getOwnDecks(user.id);
       const decks = (decksRes as any)?.data?.data ?? (decksRes as any)?.data ?? [];
 
-      // Find default deck
       const defaultDeck = decks.find((d: any) => d.slug === DEFAULT_DECK_SLUG || d.title === DEFAULT_DECK_TITLE);
 
       if (defaultDeck) {
         return defaultDeck.id;
       }
 
-      // Create new default deck
       const createRes = await createDeck({
         slug: DEFAULT_DECK_SLUG,
         title: DEFAULT_DECK_TITLE,
-        descriptionMd: "Từ vựng được trích xuất từ bài đọc IELTS",
+        descriptionMd: "Vocabulary extracted from IELTS reading passages",
         category: "general",
         status: "draft",
         userId: user.id,
@@ -98,9 +114,8 @@ export default function VocabularyExtractor({ passageText, onAddWords }: Vocabul
     }
   };
 
-  // Convert extracted words to flashcard format
   const wordsToFlashcards = (wordsToSave: ExtractedWord[]) => {
-    return wordsToSave.map(word => ({
+    return wordsToSave.map((word) => ({
       frontMd: `**${word.word}** ${word.ipa ? `\`/${word.ipa}/\`` : ""}`,
       backMd: `${word.definition}\n\n${word.definitionVi ? `*${word.definitionVi}*` : ""}${word.example ? `\n\n> "${word.example}"` : ""}`,
       hintMd: word.level || undefined,
@@ -114,41 +129,31 @@ export default function VocabularyExtractor({ passageText, onAddWords }: Vocabul
     setError(null);
 
     try {
-      // Get or create default deck
       const deckId = await getOrCreateDefaultDeck();
 
       if (!deckId) {
-        setError("Failed to create deck. Please login and try again.");
+        setError("Could not create a flashcard deck. Please sign in and try again.");
         setSaving(false);
         return;
       }
 
-      // Get selected words
       const selectedWordsList = words.filter((_, idx) => selectedWords.has(idx));
-
-      // Convert to flashcard format
       const flashcards = wordsToFlashcards(selectedWordsList);
 
-      // Create all cards
       await createBulkCards(deckId, flashcards);
-
-      // Success!
       setSaved(true);
 
-      // Callback if provided
       if (onAddWords) {
         onAddWords(selectedWordsList);
       }
 
-      // Auto close after 2 seconds
-      setTimeout(() => {
+      closeTimerRef.current = window.setTimeout(() => {
         setIsOpen(false);
         setSaved(false);
       }, 2000);
-
     } catch (err) {
       console.error("Failed to save words:", err);
-      setError("Failed to save vocabulary. Please try again.");
+      setError("Could not save vocabulary. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -158,27 +163,43 @@ export default function VocabularyExtractor({ passageText, onAddWords }: Vocabul
     switch (level?.toUpperCase()) {
       case "C1":
       case "C2":
-        return "bg-[var(--skill-listening-light)] text-[var(--skill-listening)] border-[var(--skill-listening-border)]";
+        return "border-[#C4B5FD] bg-[#F5F3FF] text-[#7C3AED]";
       case "B1":
       case "B2":
-        return "bg-[var(--skill-reading-light)] text-[var(--skill-reading)] border-[var(--skill-reading-border)]";
+        return "border-[#93C5FD] bg-[#EFF6FF] text-[#1D4ED8]";
       case "A1":
       case "A2":
-        return "bg-[var(--skill-speaking-light)] text-[var(--skill-speaking)] border-[var(--skill-speaking-border)]";
+        return "border-[#58CC02] bg-[#F0FDF4] text-[#15803D]";
       default:
-        return "border";
+        return "border-[#E2E8F0] bg-[#F8FAFC] text-[#475569]";
     }
   };
 
+  const selectedCount = selectedWords.size;
+
   return (
     <>
-      {/* Extract Button */}
+      {/* Extract Trigger Button */}
       <button
+        type="button"
         onClick={handleExtract}
-        className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium rounded-full transition"
-        style={{ color: "var(--primary)" }}
+        className="inline-flex h-8 items-center gap-1.5 rounded-[10px] border-2 border-[#93C5FD] bg-[#EFF6FF] px-3 text-xs font-bold text-[#1D4ED8] shadow-[0_2px_0_#BFDBFE] transition-all hover:border-[#1CB0F6] hover:bg-[#DBEAFE] active:translate-y-[1px] active:shadow-none"
       >
-        Trích xuất từ vựng
+        <svg
+          className="h-3.5 w-3.5 shrink-0"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          strokeWidth={2.1}
+          aria-hidden="true"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25"
+          />
+        </svg>
+        <span>Extract vocabulary</span>
       </button>
 
       {/* Floating Card */}
@@ -191,76 +212,115 @@ export default function VocabularyExtractor({ passageText, onAddWords }: Vocabul
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => !saving && setIsOpen(false)}
-              className="fixed inset-0 z-40 bg-black/10"
+              className="fixed inset-0 z-40 bg-slate-900/15"
             />
 
             {/* Floating Vocabulary Card */}
             <motion.div
-              initial={{ opacity: 0, y: -20, scale: 0.95 }}
+              role="dialog"
+              aria-label="Extract vocabulary"
+              initial={{ opacity: 0, y: -12, scale: 0.97 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -20, scale: 0.95 }}
-              transition={{ type: "spring", damping: 25, stiffness: 300 }}
-              className="fixed top-20 right-8 z-50 w-[400px] rounded-[2rem] border-[3px] bg-white flex flex-col max-h-[80vh] overflow-hidden"
-              style={{
-                borderColor: "var(--border)",
-              }}
+              exit={{ opacity: 0, y: -12, scale: 0.97 }}
+              transition={{ duration: 0.18, ease: "easeOut" }}
+              className="fixed top-16 right-4 sm:right-6 z-50 flex max-h-[80vh] w-[min(25rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-[18px] border-2 border-[#E2E8F0] bg-white shadow-[0_5px_0_#CBD5E1]"
             >
               {/* Header */}
-              <div className="flex items-center justify-between px-4 py-3 border-b" style={{ borderColor: "var(--border)" }}>
-                <div className="flex items-center gap-2">
-                  <h3 className="font-bold" style={{ color: "var(--foreground)" }}>AI Vocabulary</h3>
+              <div className="flex items-center justify-between gap-2 border-b-2 border-[#E2E8F0] px-4 py-3">
+                <div className="flex items-center gap-2 min-w-0">
+                  <h3 className="text-sm font-bold text-[#0F172A]">AI Vocabulary</h3>
                   {words.length > 0 && (
-                    <span className="text-xs font-bold px-2 py-0.5 rounded-full" style={{ backgroundColor: "var(--primary-light)", color: "var(--primary)" }}>
+                    <span className="inline-flex items-center rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] px-2.5 py-0.5 text-xs font-bold tabular-nums text-[#1D4ED8]">
                       {words.length} found
                     </span>
                   )}
                 </div>
                 <button
+                  type="button"
                   onClick={() => !saving && setIsOpen(false)}
                   disabled={saving}
-                  className="p-1.5 rounded-lg transition disabled:opacity-50 font-bold text-sm"
-                  style={{ color: "var(--text-muted)" }}
+                  aria-label="Close vocabulary extractor"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-[#E2E8F0] bg-white text-[#64748B] shadow-[0_2px_0_#CBD5E1] transition-all hover:border-[#38BDF8] hover:bg-[#F0F9FF] hover:text-[#1D4ED8] active:translate-y-[1px] active:shadow-none disabled:cursor-not-allowed disabled:shadow-none disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:opacity-100"
                 >
-                  x
+                  <svg
+                    className="h-4 w-4"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={2.1}
+                    aria-hidden="true"
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
                 </button>
               </div>
 
               {/* Success State */}
               {saved && (
-                <div className="flex flex-col items-center justify-center py-16 px-4">
+                <div className="flex flex-col items-center justify-center px-5 py-12 text-center">
                   <motion.div
-                    initial={{ scale: 0 }}
-                    animate={{ scale: 1 }}
-                    className="w-16 h-16 rounded-full flex items-center justify-center mb-4"
-                    style={{ backgroundColor: "var(--skill-speaking-light)" }}
+                    initial={{ scale: 0.8, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    className="mb-3 flex h-12 w-12 items-center justify-center rounded-full border-2 border-[#58CC02] bg-[#F0FDF4] text-[#15803D] shadow-[0_3px_0_#86EFAC]"
                   >
-                    <span className="text-2xl font-bold" style={{ color: "var(--skill-speaking)" }}>OK</span>
+                    <svg
+                      className="h-6 w-6"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth={2.2}
+                      aria-hidden="true"
+                    >
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                    </svg>
                   </motion.div>
-                  <p className="text-lg font-semibold" style={{ color: "var(--foreground)" }}>Đã lưu thành công!</p>
-                  <p className="text-sm mt-1" style={{ color: "var(--text-muted)" }}>
-                    {selectedWords.size} từ đã được thêm vào Flashcard
+                  <p className="text-base font-bold text-[#0F172A]">Saved to Flashcards</p>
+                  <p className="mt-1 text-sm tabular-nums text-[#64748B]">
+                    {selectedCount} {selectedCount === 1 ? "word" : "words"} added to {DEFAULT_DECK_TITLE}.
                   </p>
                 </div>
               )}
 
               {/* Loading State */}
               {loading && !saved && (
-                <div className="flex flex-col items-center justify-center py-16 px-4">
-                  <div className="w-12 h-12 rounded-full flex items-center justify-center mb-4" style={{ backgroundColor: "var(--primary-light)" }}>
-                    <div className="w-6 h-6 border-2 rounded-full animate-spin" style={{ borderColor: "var(--primary-light)", borderTopColor: "var(--primary)" }} />
+                <div className="flex flex-col items-center justify-center px-5 py-12 text-center">
+                  <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF]">
+                    <div
+                      aria-hidden="true"
+                      className="h-6 w-6 animate-spin rounded-full border-2 border-[#BFDBFE] border-t-[#2563EB]"
+                    />
                   </div>
-                  <p className="text-sm font-medium" style={{ color: "var(--foreground)" }}>AI đang phân tích bài đọc...</p>
-                  <p className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>Please wait...</p>
+                  <p className="text-sm font-bold text-[#0F172A]">Extracting key vocabulary...</p>
+                  <p className="mt-1 text-xs text-[#64748B]">Analyzing the passage, please wait.</p>
                 </div>
               )}
 
               {/* Error State */}
-              {error && !saved && (
-                <div className="text-center py-12 px-4">
-                  <div className="w-12 h-12 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <span className="text-lg font-bold" style={{ color: "var(--destructive)" }}>!</span>
+              {error && !saved && !loading && (
+                <div className="flex flex-col items-center justify-center px-5 py-10 text-center">
+                  <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#FDA4AF] bg-[#FFF1F2] text-[#B91C1C] shadow-[0_3px_0_#FECDD3]">
+                    <svg
+                      className="h-5 w-5"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth={2.1}
+                      aria-hidden="true"
+                    >
+                      <circle cx="12" cy="12" r="9" />
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4m0 4h.01" />
+                    </svg>
                   </div>
-                  <p className="text-sm" style={{ color: "var(--destructive)" }}>{error}</p>
+                  <p className="text-sm font-bold text-[#B91C1C]">{error}</p>
+                </div>
+              )}
+
+              {/* Empty State */}
+              {!loading && !saved && !error && words.length === 0 && (
+                <div className="px-5 py-10 text-center">
+                  <p className="text-sm font-semibold text-[#64748B]">
+                    No vocabulary items were extracted from this passage.
+                  </p>
                 </div>
               )}
 
@@ -268,114 +328,140 @@ export default function VocabularyExtractor({ passageText, onAddWords }: Vocabul
               {!loading && !saved && words.length > 0 && (
                 <>
                   {/* Select Controls */}
-                  <div className="px-4 py-2 border-b flex items-center justify-between" style={{ borderColor: "var(--border)" }}>
-                    <span className="text-xs" style={{ color: "var(--text-muted)" }}>{selectedWords.size} từ đã chọn</span>
-                    <div className="flex gap-2 text-xs">
-                      <button onClick={selectAll} className="font-medium" style={{ color: "var(--primary)" }}>
-                        Chọn tất cả
+                  <div className="flex items-center justify-between border-b-2 border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2">
+                    <span className="text-xs font-bold tabular-nums text-[#64748B]">
+                      {selectedCount} selected
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={selectAll}
+                        className="inline-flex h-7 items-center rounded-[8px] px-2 text-xs font-bold text-[#2563EB] transition-colors hover:bg-[#EFF6FF]"
+                      >
+                        Select all
                       </button>
-                      <span style={{ color: "var(--border)" }}>|</span>
-                      <button onClick={deselectAll} style={{ color: "var(--text-muted)" }}>
-                        Bỏ chọn
+                      <span className="text-[#CBD5E1]" aria-hidden="true">|</span>
+                      <button
+                        type="button"
+                        onClick={deselectAll}
+                        className="inline-flex h-7 items-center rounded-[8px] px-2 text-xs font-bold text-[#64748B] transition-colors hover:bg-[#F1F5F9] hover:text-[#334155]"
+                      >
+                        Clear
                       </button>
                     </div>
                   </div>
 
                   {/* Scrollable Word List */}
-                  <div className="flex-1 overflow-y-auto max-h-[400px] p-2 space-y-1">
-                    {words.map((word, idx) => (
-                      <div
-                        key={idx}
-                        onClick={() => toggleWord(idx)}
-                        className={`flex items-start gap-3 p-3 rounded-lg cursor-pointer transition-colors group ${
-                          selectedWords.has(idx)
-                            ? "border"
-                            : "border border-transparent"
-                        }`}
-                        style={
-                          selectedWords.has(idx)
-                            ? { backgroundColor: "var(--primary-light)", borderColor: "var(--primary)" }
-                            : {}
-                        }
-                      >
-                        {/* Checkbox */}
+                  <div className="exam-scroll max-h-[400px] flex-1 space-y-2 overflow-y-auto p-3">
+                    {words.map((word, idx) => {
+                      const isSelected = selectedWords.has(idx);
+                      return (
                         <div
-                          className={`mt-1 w-4 h-4 rounded border-2 flex items-center justify-center flex-shrink-0 transition ${
-                            selectedWords.has(idx)
-                              ? "text-white"
-                              : ""
+                          key={idx}
+                          role="checkbox"
+                          aria-checked={isSelected}
+                          tabIndex={0}
+                          onClick={() => toggleWord(idx)}
+                          onKeyDown={(e) => {
+                            if (e.key === " " || e.key === "Enter") {
+                              e.preventDefault();
+                              toggleWord(idx);
+                            }
+                          }}
+                          className={`group flex cursor-pointer items-start gap-3 p-3 ${
+                            isSelected ? "duo-choice-active" : "duo-choice"
                           }`}
-                          style={
-                            selectedWords.has(idx)
-                              ? { backgroundColor: "var(--primary)", borderColor: "var(--primary)" }
-                              : { borderColor: "var(--border)" }
-                          }
                         >
-                          {selectedWords.has(idx) && <span className="text-[10px] font-bold">v</span>}
-                        </div>
+                          {/* Checkbox */}
+                          <span
+                            aria-hidden="true"
+                            className={`mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border-2 transition-colors ${
+                              isSelected
+                                ? "border-[#1D4ED8] bg-[#2563EB] text-white"
+                                : "border-[#CBD5E1] bg-white"
+                            }`}
+                          >
+                            {isSelected && (
+                              <svg
+                                className="h-3 w-3"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke="currentColor"
+                                strokeWidth={2.6}
+                                aria-hidden="true"
+                              >
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                              </svg>
+                            )}
+                          </span>
 
-                        {/* Content */}
-                        <div className="flex-1 min-w-0">
-                          {/* Top Row */}
-                          <div className="flex items-baseline justify-between gap-2">
-                            <div className="flex items-baseline gap-2 flex-wrap">
-                              <span className="font-bold text-base" style={{ color: "var(--foreground)" }}>{word.word}</span>
-                              {word.ipa && (
-                                <span className="font-mono text-xs" style={{ color: "var(--text-muted)" }}>/{word.ipa}/</span>
+                          {/* Content */}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-baseline justify-between gap-2">
+                              <div className="flex flex-wrap items-baseline gap-2">
+                                <span className="text-sm font-bold text-[#0F172A]">{word.word}</span>
+                                {word.ipa && (
+                                  <span className="font-sans text-xs text-[#64748B]">/{word.ipa}/</span>
+                                )}
+                              </div>
+                              {word.level && (
+                                <span
+                                  className={`shrink-0 rounded-[8px] border-2 px-1.5 py-0.5 text-[11px] font-bold ${getLevelStyle(word.level)}`}
+                                >
+                                  {word.level}
+                                </span>
                               )}
                             </div>
-                            {word.level && (
-                              <span
-                                className={`text-[10px] font-bold px-1.5 py-0.5 rounded border flex-shrink-0 ${getLevelStyle(word.level)}`}
-                              >
-                                {word.level}
-                              </span>
+
+                            <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[#334155]">
+                              {word.definition}
+                            </p>
+                            {word.definitionVi && (
+                              <p className="mt-0.5 text-xs font-semibold text-[#1D4ED8]">{word.definitionVi}</p>
+                            )}
+
+                            {word.example && (
+                              <p className="mt-1.5 line-clamp-2 text-xs italic text-[#64748B]">
+                                &ldquo;{word.example}&rdquo;
+                              </p>
                             )}
                           </div>
-
-                          {/* Definition */}
-                          <p className="text-sm mt-1 leading-snug line-clamp-2" style={{ color: "var(--text-muted)" }}>
-                            {word.definition}
-                          </p>
-                          {word.definitionVi && (
-                            <p className="text-sm mt-0.5" style={{ color: "var(--primary)" }}>{word.definitionVi}</p>
-                          )}
-
-                          {/* Example */}
-                          {word.example && (
-                            <p className="text-xs mt-1.5 italic opacity-0 group-hover:opacity-100 transition-opacity line-clamp-1" style={{ color: "var(--text-muted)" }}>
-                              "{word.example}"
-                            </p>
-                          )}
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
 
                   {/* Footer */}
-                  <div className="p-4 border-t" style={{ borderColor: "var(--border)" }}>
+                  <div className="border-t-2 border-[#E2E8F0] p-3.5">
                     <button
-                      onClick={handleSave}
-                      disabled={selectedWords.size === 0 || saving}
-                      className={`w-full py-2.5 font-medium rounded-full flex items-center justify-center gap-2 transition-all active:scale-[0.98] border-[2px] ${
-                        selectedWords.size > 0 && !saving
-                          ? "text-white"
-                          : "cursor-not-allowed border-transparent"
-                      }`}
-                      style={
-                        selectedWords.size > 0 && !saving
-                          ? { backgroundColor: "var(--primary)", borderColor: "var(--primary-dark)" }
-                          : { backgroundColor: "var(--border)", color: "var(--text-muted)" }
-                      }
+                      type="button"
+                      onClick={() => void handleSave()}
+                      disabled={selectedCount === 0 || saving}
+                      className="duo-btn-primary inline-flex h-10 w-full items-center justify-center gap-2 px-4 text-[13.5px] tabular-nums"
                     >
                       {saving ? (
                         <>
-                          <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                          Đang lưu...
+                          <span
+                            aria-hidden="true"
+                            className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"
+                          />
+                          <span>Saving...</span>
                         </>
                       ) : (
                         <>
-                          + Lưu {selectedWords.size} từ vào Flashcard
+                          <svg
+                            className="h-4 w-4 shrink-0"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke="currentColor"
+                            strokeWidth={1.9}
+                            aria-hidden="true"
+                          >
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                          </svg>
+                          <span>
+                            Save {selectedCount} {selectedCount === 1 ? "word" : "words"} to Flashcards
+                          </span>
                         </>
                       )}
                     </button>

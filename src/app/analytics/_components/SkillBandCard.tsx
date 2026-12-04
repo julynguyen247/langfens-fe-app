@@ -1,42 +1,46 @@
 "use client";
 
-// One per-skill card in the "Skill band breakdown" grid.
-// Reads `band` on the IELTS 0–9 scale and pipes it to `SkillProgressBar`
-// (which already expects band 0–9). Accuracy is shown as a subline and
-// comes from the same percent 0–100 backend (no conversion needed for display).
-
-import { SkillProgressBar } from "@/components/ui/SkillProgressBar";
 import { bandDescriptor, formatBand } from "@/lib/attemptDisplay";
 
 export interface SkillBandCardProps {
-  /** Skill name (uppercase enum as returned by backend). */
   skill: "READING" | "LISTENING" | "WRITING" | "SPEAKING";
-  /** Estimated band 0–9. Null if not yet computed. */
   band: number | null;
-  /** Accuracy percent 0–100. Null when unknown. */
   accuracy: number | null;
   testCount: number;
 }
 
-const SKILL_ACCENT: Record<SkillBandCardProps["skill"], string> = {
-  READING: "var(--skill-reading)",
-  LISTENING: "var(--skill-listening)",
-  WRITING: "var(--skill-writing)",
-  SPEAKING: "var(--skill-speaking)",
-};
-
-const SKILL_ACCENT_LIGHT: Record<SkillBandCardProps["skill"], string> = {
-  READING: "var(--skill-reading-light)",
-  LISTENING: "var(--skill-listening-light)",
-  WRITING: "var(--skill-writing-light)",
-  SPEAKING: "var(--skill-speaking-light)",
-};
-
-const SKILL_ACCENT_BORDER: Record<SkillBandCardProps["skill"], string> = {
-  READING: "var(--skill-reading-border)",
-  LISTENING: "var(--skill-listening-border)",
-  WRITING: "var(--skill-writing-border)",
-  SPEAKING: "var(--skill-speaking-border)",
+const SKILL_STYLE: Record<
+  SkillBandCardProps["skill"],
+  {
+    surface: string;
+    accentText: string;
+    barClass: string;
+  }
+> = {
+  READING: {
+    surface:
+      "bg-[var(--skill-reading-light)] border-[var(--skill-reading-border)] shadow-[0_3px_0_#93C5FD]",
+    accentText: "text-[var(--skill-reading)]",
+    barClass: "bg-[var(--skill-reading)]",
+  },
+  LISTENING: {
+    surface:
+      "bg-[var(--skill-listening-light)] border-[var(--skill-listening-border)] shadow-[0_3px_0_#5EEAD4]",
+    accentText: "text-[var(--skill-listening)]",
+    barClass: "bg-[var(--skill-listening)]",
+  },
+  WRITING: {
+    surface:
+      "bg-[var(--skill-writing-light)] border-[var(--skill-writing-border)] shadow-[0_3px_0_#FCD34D]",
+    accentText: "text-[var(--skill-writing)]",
+    barClass: "bg-[var(--skill-writing)]",
+  },
+  SPEAKING: {
+    surface:
+      "bg-[var(--skill-speaking-light)] border-[var(--skill-speaking-border)] shadow-[0_3px_0_#C4B5FD]",
+    accentText: "text-[var(--skill-speaking)]",
+    barClass: "bg-[var(--skill-speaking)]",
+  },
 };
 
 function displaySkillName(skill: SkillBandCardProps["skill"]): string {
@@ -49,71 +53,49 @@ export function SkillBandCard({
   accuracy,
   testCount,
 }: SkillBandCardProps) {
-  const accent = SKILL_ACCENT[skill];
-  const light = SKILL_ACCENT_LIGHT[skill];
-  const border = SKILL_ACCENT_BORDER[skill];
+  const palette = SKILL_STYLE[skill];
   const hasBand = band != null && Number.isFinite(band);
   const displayBand = hasBand ? formatBand(band as number) : "—";
   const descriptor = hasBand ? bandDescriptor(band as number) : "Pending";
-  const progressScore = hasBand ? (band as number) : 0;
+  const pct = hasBand ? Math.max(0, Math.min(100, ((band as number) / 9) * 100)) : 0;
 
   return (
-    <div
-      className="rounded-[2rem] border-[3px] p-5 transition-all duration-150 hover:-translate-y-0.5"
-      style={{
-        backgroundColor: light,
-        borderColor: border,
-      }}
-    >
-      <div className="flex items-baseline justify-between mb-3">
-        <p
-          className="text-sm font-bold"
-          style={{ color: accent, fontFamily: "var(--font-heading)" }}
-        >
+    <div className={`rounded-[16px] border-2 p-4 ${palette.surface}`}>
+      <div className="flex items-baseline justify-between mb-2">
+        <p className={`text-sm font-bold ${palette.accentText}`}>
           {displaySkillName(skill)}
         </p>
-        <p
-          className="text-xs text-[var(--text-muted)]"
-          style={{ fontFamily: "var(--font-heading)" }}
-        >
+        <p className="text-xs font-medium tabular-nums text-[#64748B]">
           {testCount} {testCount === 1 ? "test" : "tests"}
         </p>
       </div>
 
       <div className="flex items-baseline gap-2 mb-3">
-        <span
-          className="text-4xl font-bold"
-          style={{ color: accent, fontFamily: "var(--font-code)" }}
-        >
+        <span className={`text-3xl font-bold tabular-nums leading-none ${palette.accentText}`}>
           {displayBand}
         </span>
-        <span
-          className="text-xs text-[var(--text-muted)]"
-          style={{ fontFamily: "var(--font-heading)" }}
-        >
+        <span className="text-xs font-medium text-[#64748B] truncate">
           {descriptor}
         </span>
       </div>
 
-      <div className="mb-3">
-        <SkillProgressBar
-          skill={displaySkillName(skill)}
-          score={progressScore}
-          maxScore={9}
-          animate
-          colorKey={skill}
+      <div
+        className="duo-progress-track w-full mb-2.5 bg-white/90"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={9}
+        aria-valuenow={hasBand ? Number((band as number).toFixed(1)) : 0}
+        aria-label={`${displaySkillName(skill)} band score`}
+      >
+        <div
+          className={`h-full rounded-full transition-all duration-500 duo-progress-shine ${palette.barClass}`}
+          style={{ width: `${pct}%` }}
         />
       </div>
 
       {accuracy != null && Number.isFinite(accuracy) && (
-        <p
-          className="text-xs text-[var(--text-muted)]"
-          style={{ fontFamily: "var(--font-heading)" }}
-        >
-          <span
-            className="font-bold"
-            style={{ color: accent, fontFamily: "var(--font-code)" }}
-          >
+        <p className="text-xs text-[#64748B]">
+          <span className={`font-bold tabular-nums ${palette.accentText}`}>
             {Math.round(accuracy)}%
           </span>{" "}
           accuracy
@@ -122,5 +104,3 @@ export function SkillBandCard({
     </div>
   );
 }
-
-export default SkillBandCard;

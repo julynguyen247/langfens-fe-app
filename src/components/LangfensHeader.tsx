@@ -8,17 +8,24 @@ import { useEffect, useRef, useState } from "react";
 import { useUserStore } from "@/stores/userStore";
 import { NotificationBell } from "./NotificationBell";
 
-const NAV_ITEMS = [
+const NAV_ITEMS: Array<{ label: string; href: string; matchPrefixes?: string[] }> = [
   { label: "Home", href: "/home" },
-  { label: "Practice", href: "/practice" },
+  { label: "Practice", href: "/practice", matchPrefixes: ["/practice", "/writing", "/speaking"] },
   { label: "Grammar", href: "/grammar" },
+  { label: "Courses", href: "/courses" },
   { label: "Vocabulary", href: "/flashcards" },
   { label: "Dictionary", href: "/dictionary" },
   { label: "History", href: "/history" },
   { label: "Analytics", href: "/analytics" },
-  { label: "Bookmarks", href: "/bookmarks" },
   { label: "Study Plan", href: "/study-plan" },
 ];
+
+function isNavItemActive(pathname: string, item: (typeof NAV_ITEMS)[number]): boolean {
+  if (item.matchPrefixes?.length) {
+    return item.matchPrefixes.some((prefix) => pathname.startsWith(prefix));
+  }
+  return pathname.startsWith(item.href);
+}
 
 export default function LangfensHeader() {
   const pathname = usePathname();
@@ -27,7 +34,7 @@ export default function LangfensHeader() {
   const [userOpen, setUserOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [routeLoading, setRouteLoading] = useState(false);
-  const closeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
   const user = useUserStore((s) => s.user);
   const fetchUser = useUserStore((s) => s.fetchUser);
@@ -45,30 +52,29 @@ export default function LangfensHeader() {
   }, [pathname]);
 
   useEffect(() => {
-    return () => {
-      if (closeTimeoutRef.current) {
-        clearTimeout(closeTimeoutRef.current);
+    if (!userOpen) return;
+    function handleClickOutside(event: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setUserOpen(false);
       }
-    };
-  }, []);
-
-  const displayName = user?.email || "User";
-  const avatarUrl = (user as any)?.avatarUrl || "";
-  const email = user?.email || "";
-
-  const handleMouseEnter = () => {
-    if (closeTimeoutRef.current) {
-      clearTimeout(closeTimeoutRef.current);
-      closeTimeoutRef.current = null;
     }
-    setUserOpen(true);
-  };
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setUserOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [userOpen]);
 
-  const handleMouseLeave = () => {
-    closeTimeoutRef.current = setTimeout(() => {
-      setUserOpen(false);
-    }, 300);
-  };
+  const userRecord = user as (typeof user & { fullName?: string; name?: string; displayName?: string; avatarUrl?: string }) | null;
+  const displayName = userRecord?.fullName || userRecord?.name || userRecord?.displayName || user?.email || "User";
+  const avatarUrl = userRecord?.avatarUrl || "";
+  const email = user?.email || "";
 
   const handleProfile = () => {
     setUserOpen(false);
@@ -99,36 +105,33 @@ export default function LangfensHeader() {
       )}
 
       {/* Header */}
-      <header className="fixed inset-x-0 top-0 z-50 bg-white border-b-[3px] border-[var(--border)]">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="h-16 flex items-center justify-between">
+      <header className="fixed inset-x-0 top-0 z-50 h-16 bg-white/95 backdrop-blur-sm border-b-2 border-[#E2E8F0]">
+        <div className="mx-auto h-full max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="h-full flex items-center justify-between lg:grid lg:grid-cols-[1fr_auto_1fr] lg:items-center lg:gap-4">
             {/* Left: Logo */}
             <Link
               href="/home"
               onClick={() => pathname !== "/home" && setRouteLoading(true)}
-              className="flex items-center"
+              className="flex items-center justify-self-start"
             >
-              <span
-                className="text-xl font-bold tracking-wide text-[var(--primary)]"
-                style={{ fontFamily: "var(--font-heading)" }}
-              >
+              <span className="text-xl font-extrabold tracking-wide text-[#2563EB]">
                 LANGFENS
               </span>
             </Link>
 
             {/* Center: Text-only Navigation (desktop 1024px+) */}
-            <nav className="hidden lg:flex items-center gap-0.5 xl:gap-1">
+            <nav className="hidden lg:flex items-center justify-self-center gap-0.5 xl:gap-1">
               {NAV_ITEMS.map((item) => {
-                const isActive = pathname.startsWith(item.href);
+                const isActive = isNavItemActive(pathname, item);
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
                     onClick={() => !isActive && setRouteLoading(true)}
-                    className={`px-2.5 xl:px-3.5 py-1.5 rounded-full text-xs xl:text-sm font-semibold whitespace-nowrap transition-all duration-150 border-[2px] ${
+                    className={`inline-flex h-9 items-center px-3 xl:px-3.5 rounded-[12px] text-xs xl:text-sm font-bold whitespace-nowrap transition-all duration-100 border-2 ${
                       isActive
-                        ? "bg-[var(--primary)] text-white border-[var(--primary-dark)]"
-                        : "border-transparent text-[var(--text-muted)] hover:text-[var(--foreground)] hover:bg-[var(--border-light)]"
+                        ? "bg-[#EFF6FF] text-[#1D4ED8] border-[#1CB0F6] shadow-[0_2px_0_#38BDF8]"
+                        : "border-transparent text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9]"
                     }`}
                   >
                     {item.label}
@@ -138,28 +141,22 @@ export default function LangfensHeader() {
             </nav>
 
             {/* Right: Notification Bell + User Avatar + Mobile/Tablet Menu Toggle */}
-            <div className="flex items-center gap-2 sm:gap-3">
+            <div className="flex items-center justify-self-end gap-2 sm:gap-2.5">
               <NotificationBell />
 
-              <div
-                className="relative"
-                onMouseEnter={handleMouseEnter}
-                onMouseLeave={handleMouseLeave}
-              >
+              <div className="relative" ref={dropdownRef}>
                 <button
                   type="button"
                   onClick={() => setUserOpen((v) => !v)}
                   aria-expanded={userOpen}
+                  aria-haspopup="menu"
                   aria-label="User account menu"
-                  className="inline-flex items-center justify-center w-10 h-10 rounded-full border-[2px] border-[var(--border)] bg-[var(--primary-light)] hover:border-[var(--primary)] transition-all duration-150"
+                  className="inline-flex items-center justify-center w-10 h-10 rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] shadow-[0_2px_0_#BFDBFE] hover:border-[#1CB0F6] active:translate-y-[1px] active:shadow-none overflow-hidden transition-all duration-100"
                 >
                   {avatarUrl ? (
-                    <img src={avatarUrl} className="w-10 h-10 rounded-full object-cover" alt="Avatar" />
+                    <img src={avatarUrl} className="w-full h-full object-cover" alt="Avatar" />
                   ) : (
-                    <span
-                      className="text-sm font-bold text-[var(--primary)]"
-                      style={{ fontFamily: "var(--font-heading)" }}
-                    >
+                    <span className="text-sm font-extrabold text-[#1D4ED8] leading-none pt-[1px]">
                       {initialsFromName(displayName)}
                     </span>
                   )}
@@ -167,50 +164,57 @@ export default function LangfensHeader() {
 
                 {/* Dropdown Menu */}
                 {userOpen && (
-                  <div
-                    className="absolute right-0 top-full mt-2 w-60 rounded-[2rem] bg-white border-[3px] border-[var(--border)] overflow-hidden"
-                    onMouseEnter={handleMouseEnter}
-                    onMouseLeave={handleMouseLeave}
-                  >
-                    <div className="p-4 border-b-[2px] border-[var(--border)]">
-                      <p className="font-bold text-[var(--foreground)] truncate">{displayName}</p>
-                      <p className="text-sm text-[var(--text-muted)] truncate">{email}</p>
+                  <div role="menu" className="absolute right-0 top-full mt-2.5 w-60 rounded-[18px] bg-white border-2 border-[#E2E8F0] shadow-[0_6px_0_#CBD5E1] overflow-hidden">
+                    <div className="px-4 py-3.5 border-b border-[#E2E8F0]">
+                      <p className="text-sm font-bold text-[#0F172A] truncate">{displayName}</p>
+                      {email && email !== displayName && (
+                        <p className="text-xs text-[#64748B] truncate mt-0.5">{email}</p>
+                      )}
                     </div>
 
-                    <div className="py-2">
+                    <div className="py-1.5">
                       <button
+                        type="button"
                         onClick={handleProfile}
-                        className="w-full text-left px-5 py-3 text-sm font-semibold text-[var(--text-body)] hover:bg-[var(--primary-light)] transition-colors"
+                        className="w-full text-left px-4 py-2.5 text-sm font-semibold text-[#334155] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] transition-colors"
                       >
                         My Profile
                       </button>
                       <Link
+                        href="/bookmarks"
+                        onClick={() => setUserOpen(false)}
+                        className="block w-full text-left px-4 py-2.5 text-sm font-semibold text-[#334155] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] transition-colors"
+                      >
+                        Bookmarks
+                      </Link>
+                      <Link
+                        href="/notes"
+                        onClick={() => setUserOpen(false)}
+                        className="block w-full text-left px-4 py-2.5 text-sm font-semibold text-[#334155] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] transition-colors"
+                      >
+                        My Notes
+                      </Link>
+                      <Link
                         href="/achievements"
                         onClick={() => setUserOpen(false)}
-                        className="block w-full text-left px-5 py-3 text-sm font-semibold text-[var(--text-body)] hover:bg-[var(--primary-light)] transition-colors"
+                        className="block w-full text-left px-4 py-2.5 text-sm font-semibold text-[#334155] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] transition-colors"
                       >
                         Achievements
                       </Link>
                       <Link
                         href="/leaderboard"
                         onClick={() => setUserOpen(false)}
-                        className="block w-full text-left px-5 py-3 text-sm font-semibold text-[var(--text-body)] hover:bg-[var(--primary-light)] transition-colors"
+                        className="block w-full text-left px-4 py-2.5 text-sm font-semibold text-[#334155] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] transition-colors"
                       >
                         Leaderboard
                       </Link>
-                      <Link
-                        href="/notes"
-                        onClick={() => setUserOpen(false)}
-                        className="block w-full text-left px-5 py-3 text-sm font-semibold text-[var(--text-body)] hover:bg-[var(--primary-light)] transition-colors"
-                      >
-                        My Notes
-                      </Link>
                     </div>
 
-                    <div className="border-t-[2px] border-[var(--border)] py-2">
+                    <div className="border-t border-[#E2E8F0] py-1.5">
                       <button
+                        type="button"
                         onClick={handleLogout}
-                        className="w-full text-left px-5 py-3 text-sm font-semibold text-[var(--destructive)] hover:bg-[var(--destructive-light)] transition-colors"
+                        className="w-full text-left px-4 py-2.5 text-sm font-semibold text-[#DC2626] hover:bg-red-50 transition-colors"
                       >
                         Sign Out
                       </button>
@@ -224,9 +228,9 @@ export default function LangfensHeader() {
                 onClick={() => setMobileNavOpen((v) => !v)}
                 aria-expanded={mobileNavOpen}
                 aria-label="Toggle navigation menu"
-                className="lg:hidden inline-flex items-center justify-center w-10 h-10 rounded-full border-[2px] border-[var(--border)] bg-white text-[var(--foreground)] hover:border-[var(--primary)] transition-all duration-150"
+                className="lg:hidden inline-flex items-center justify-center w-10 h-10 rounded-full border border-[#E2E8F0] bg-white text-[#0F172A] hover:border-[#2563EB] transition-colors duration-150"
               >
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.25}>
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
                   {mobileNavOpen ? (
                     <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
                   ) : (
@@ -242,11 +246,11 @@ export default function LangfensHeader() {
         {mobileNavOpen && (
           <nav
             aria-label="Mobile navigation"
-            className="lg:hidden border-t-[2px] border-[var(--border)] bg-white px-4 py-3"
+            className="lg:hidden border-t border-[#E2E8F0] bg-white px-4 py-3 shadow-md"
           >
             <div className="mx-auto max-w-7xl grid grid-cols-2 sm:grid-cols-4 gap-2">
               {NAV_ITEMS.map((item) => {
-                const isActive = pathname.startsWith(item.href);
+                const isActive = isNavItemActive(pathname, item);
                 return (
                   <Link
                     key={item.href}
@@ -255,10 +259,10 @@ export default function LangfensHeader() {
                       setMobileNavOpen(false);
                       if (!isActive) setRouteLoading(true);
                     }}
-                    className={`px-3 py-2.5 rounded-full text-sm font-semibold text-center whitespace-nowrap transition-all duration-150 border-[2px] ${
+                    className={`inline-flex h-10 items-center justify-center px-3 rounded-[10px] text-sm font-semibold text-center whitespace-nowrap transition-colors duration-150 border ${
                       isActive
-                        ? "bg-[var(--primary)] text-white border-[var(--primary-dark)]"
-                        : "bg-[var(--background)] border-[var(--border)] text-[var(--text-body)] hover:border-[var(--primary)] hover:text-[var(--primary)]"
+                        ? "bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]"
+                        : "bg-[#F8FAFC] border-[#E2E8F0] text-[#334155] hover:border-[#2563EB] hover:text-[#2563EB]"
                     }`}
                   >
                     {item.label}
@@ -277,6 +281,6 @@ export default function LangfensHeader() {
 }
 
 function initialsFromName(name: string) {
-  const parts = name.trim().split(/\s+/);
-  return (parts[0]?.[0] + (parts[1]?.[0] || "")).toUpperCase();
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? "U") + (parts[1]?.[0] ?? "")).toUpperCase();
 }

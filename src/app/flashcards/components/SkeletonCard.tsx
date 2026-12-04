@@ -1,23 +1,20 @@
 "use client";
 
-// ====================================
-// SKELETON CARD
-// ====================================
 export function SkeletonCard() {
   return (
-    <div className="animate-pulse bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-6">
+    <div className="duo-card animate-pulse p-5 sm:p-6">
       <div className="flex items-start justify-between gap-3">
         <div className="flex-1">
-          <div className="h-5 bg-[var(--border)] rounded-full w-3/4 mb-3" />
-          <div className="h-4 bg-[var(--background)] rounded-full w-full mb-2" />
+          <div className="h-5 bg-[#E2E8F0] rounded-[8px] w-3/4 mb-2.5" />
+          <div className="h-4 bg-[#F1F5F9] rounded-[8px] w-full mb-2" />
         </div>
-        <div className="w-[52px] h-[52px] rounded-full bg-[var(--background)]" />
+        <div className="w-12 h-12 rounded-full bg-[#F1F5F9]" />
       </div>
       <div className="flex gap-2 mt-4 mb-5">
-        <div className="h-6 bg-[var(--background)] rounded-full w-20" />
-        <div className="h-6 bg-[var(--background)] rounded-full w-16" />
+        <div className="h-7 bg-[#F1F5F9] rounded-full w-24" />
+        <div className="h-7 bg-[#F1F5F9] rounded-full w-16" />
       </div>
-      <div className="h-10 bg-[var(--border)] rounded-full" />
+      <div className="h-10 bg-[#E2E8F0] rounded-[14px]" />
     </div>
   );
 }

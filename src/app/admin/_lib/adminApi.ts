@@ -116,13 +116,6 @@ export async function deleteQuestion(id: string): Promise<void> {
 
 // ── Option CRUD ──────────────────────────────────────────────────────────────
 
-export async function getOptionsByQuestion(questionId: string): Promise<AdminOptionItem[]> {
-  const res = await apisExam.get<ApiResult<AdminOptionItem[]>>(
-    `/admin/option/by-question/${questionId}`
-  );
-  return res.data?.data ?? [];
-}
-
 export async function createOption(dto: AdminOptionUpsert): Promise<AdminOptionItem> {
   const res = await apisExam.post<ApiResult<AdminOptionItem>>("/admin/option/add", dto);
   return res.data?.data;
@@ -177,26 +170,33 @@ export async function getQuestionBankQuestions(params: {
   return res.data?.data ?? res.data;
 }
 
-export async function getQuestionBankExams(params: {
-  type?: string;
-  page?: number;
-  pageSize?: number;
-}) {
-  const res = await apisExam.get("/question-bank/exams", { params });
-  return res.data?.data ?? res.data;
-}
-
 // ── Full Exam Loader for Editor ──────────────────────────────────────────────
 // Merges Delivery Snapshot (all answer keys, markdown, group structures)
 // with Admin Section and Question database UUIDs.
 export async function getFullExamForEditor(examId: string): Promise<InternalDeliveryExam> {
-  const [delivery, adminSections] = await Promise.all([
+  const [delivery, adminSections, reviewStatus] = await Promise.all([
     getExamDelivery(examId, true),
     getSectionsByExam(examId).catch(() => [] as AdminSectionItem[]),
+    apisExam
+      .get<{ status?: string | null; exam?: { status?: string | null }; data?: { status?: string | null } }>(
+        `/admin/exam/${examId}/review-status`
+      )
+      .then((res) => res.data?.status ?? res.data?.exam?.status ?? res.data?.data?.status ?? null)
+      .catch(() => null),
   ]);
 
-  if (!delivery) {
+  if (!delivery || Array.isArray(delivery) || typeof delivery !== "object" || !delivery.id) {
     throw new Error("Exam not found or delivery payload empty");
+  }
+
+  let resolvedStatus = delivery.status ?? reviewStatus ?? null;
+  if (!resolvedStatus) {
+    try {
+      const allExams = await listExams();
+      resolvedStatus = allExams.find((item) => item.id === examId)?.status ?? null;
+    } catch {
+      // Safe fallback handled by editor (defaults to DRAFT only when unavailable)
+    }
   }
 
   // Map of Section Idx -> AdminSectionItem
@@ -272,6 +272,7 @@ export async function getFullExamForEditor(examId: string): Promise<InternalDeli
 
   return {
     ...delivery,
+    status: resolvedStatus,
     sections: enrichedSections,
   };
 }

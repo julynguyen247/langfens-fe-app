@@ -45,15 +45,24 @@ export function NotificationBell() {
     };
   }, []);
 
-  // Close dropdown when clicking outside
+  // Close dropdown when clicking outside or pressing Escape
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setIsOpen(false);
       }
     }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setIsOpen(false);
+      }
+    }
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
   }, []);
 
   async function fetchNotifications() {
@@ -100,20 +109,47 @@ export function NotificationBell() {
     }
   }
 
-  function getNotificationLabel(type: string) {
+  function getNotificationIcon(type: string) {
     switch (type) {
       case "ACHIEVEMENT":
-        return <span className="w-4 h-4 flex items-center justify-center text-xs font-bold text-blue-600">A</span>;
+        return (
+          <svg className="w-4 h-4 text-[#2563EB]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M8 21h8m-4-4v4m-5-9a5 5 0 0010 0V5H7v7zm10-5h2a2 2 0 010 4h-2M7 7H5a2 2 0 000 4h2" />
+          </svg>
+        );
       case "STREAK":
-        return <span className="w-4 h-4 flex items-center justify-center text-xs font-bold text-blue-500">S</span>;
+        return (
+          <svg className="w-4 h-4 text-[#2563EB]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+        );
       case "GOAL_PROGRESS":
-        return <span className="w-4 h-4 flex items-center justify-center text-xs font-bold text-sky-600">G</span>;
+        return (
+          <svg className="w-4 h-4 text-sky-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <circle cx="12" cy="12" r="5" />
+            <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+          </svg>
+        );
       case "STUDY_REMINDER":
-        return <span className="w-4 h-4 flex items-center justify-center text-xs font-bold text-blue-700">R</span>;
+        return (
+          <svg className="w-4 h-4 text-[#1D4ED8]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 7v5l3 2" />
+          </svg>
+        );
       case "INACTIVITY":
-        return <span className="w-4 h-4 flex items-center justify-center text-xs font-bold" style={{ color: "var(--destructive)" }}>!</span>;
+        return (
+          <svg className="w-4 h-4 text-[#DC2626]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+          </svg>
+        );
       default:
-        return <span className="w-4 h-4 flex items-center justify-center text-xs font-bold" style={{ color: "var(--text-muted)" }}>N</span>;
+        return (
+          <svg className="w-4 h-4 text-[#64748B]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+          </svg>
+        );
     }
   }
 
@@ -125,29 +161,31 @@ export function NotificationBell() {
     const diffHours = Math.floor(diffMs / 3600000);
     const diffDays = Math.floor(diffMs / 86400000);
 
-    if (diffMins < 1) return "Vừa xong";
-    if (diffMins < 60) return `${diffMins} phút trước`;
-    if (diffHours < 24) return `${diffHours} giờ trước`;
-    if (diffDays < 7) return `${diffDays} ngày trước`;
-    return date.toLocaleDateString("vi-VN");
+    if (diffMins < 1) return "Just now";
+    if (diffMins < 60) return `${diffMins}m ago`;
+    if (diffHours < 24) return `${diffHours}h ago`;
+    if (diffDays < 7) return `${diffDays}d ago`;
+    return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
   }
 
   return (
-    <div className="relative" ref={dropdownRef}>
+    <div className="relative flex items-center" ref={dropdownRef}>
       {/* Bell Button */}
       <button
+        type="button"
         onClick={handleToggle}
-        className="relative p-2 rounded-full transition-colors"
-        style={{ color: "var(--text-muted)" }}
-        aria-label="Thông báo"
+        aria-expanded={isOpen}
+        className="relative inline-flex items-center justify-center w-10 h-10 rounded-full border-2 border-[#E2E8F0] bg-white text-[#64748B] shadow-[0_2px_0_#E2E8F0] hover:border-[#38BDF8] hover:text-[#1D4ED8] hover:bg-[#F0F9FF] active:translate-y-[1px] active:shadow-none transition-all duration-100"
+        aria-label="Notifications"
       >
-        <span className="material-symbols-rounded text-xl" style={{ fontVariationSettings: "'FILL' 1" }}>notifications</span>
+        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+        </svg>
         {unreadCount > 0 && (
           <motion.span
             initial={{ scale: 0 }}
             animate={{ scale: 1 }}
-            className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1"
-            style={{ backgroundColor: "var(--destructive)" }}
+            className="absolute top-1 right-1 min-w-[18px] h-[18px] bg-[#DC2626] text-white text-[10px] font-bold tabular-nums rounded-full flex items-center justify-center px-1 leading-none"
           >
             {unreadCount > 99 ? "99+" : unreadCount}
           </motion.span>
@@ -161,37 +199,34 @@ export function NotificationBell() {
             initial={{ opacity: 0, y: -10, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -10, scale: 0.95 }}
-            className="absolute right-0 top-full mt-2 w-80 sm:w-96 rounded-[2rem] border-[3px] overflow-hidden z-50 bg-white"
-            style={{
-              borderColor: "var(--border)",
-            }}
+            className="absolute right-0 top-full mt-2.5 w-80 sm:w-96 rounded-[18px] border-2 border-[#E2E8F0] shadow-[0_6px_0_#CBD5E1] overflow-hidden z-50 bg-white"
           >
             {/* Header */}
-            <div className="px-4 py-3 border-b flex items-center justify-between" style={{ borderColor: "var(--border)" }}>
+            <div className="px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-[#0F172A]">Notifications</h3>
               <div className="flex items-center gap-2">
-                <h3 className="font-semibold" style={{ color: "var(--foreground)" }}>Thông báo</h3>
+                {unreadCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleMarkAllAsRead}
+                    className="text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] flex items-center gap-1"
+                  >
+                    Mark all as read
+                  </button>
+                )}
                 <a
                   href="/notifications?tab=settings"
-                  className="p-1 rounded-full transition-colors"
-                  style={{ color: "var(--text-muted)" }}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9] transition-colors"
                   title="Notification settings"
+                  aria-label="Notification settings"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={1.9} aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                   </svg>
                 </a>
               </div>
-              {unreadCount > 0 && (
-                <button
-                  onClick={handleMarkAllAsRead}
-                  className="text-xs font-medium flex items-center gap-1"
-                  style={{ color: "var(--primary)" }}
-                >
-                  Đánh dấu tất cả đã đọc
-                </button>
-              )}
             </div>
 
             {/* Notification List */}
@@ -200,18 +235,22 @@ export function NotificationBell() {
                 <div className="p-4 space-y-3">
                   {[1, 2, 3].map((i) => (
                     <div key={i} className="animate-pulse flex gap-3">
-                      <div className="w-8 h-8 rounded-full" style={{ backgroundColor: "var(--border)" }} />
+                      <div className="w-8 h-8 rounded-full bg-[#E2E8F0]" />
                       <div className="flex-1 space-y-2">
-                        <div className="h-4 rounded w-3/4" style={{ backgroundColor: "var(--border)" }} />
-                        <div className="h-3 rounded w-1/2" style={{ backgroundColor: "var(--border)" }} />
+                        <div className="h-4 rounded bg-[#E2E8F0] w-3/4" />
+                        <div className="h-3 rounded bg-[#E2E8F0] w-1/2" />
                       </div>
                     </div>
                   ))}
                 </div>
               ) : notifications.length === 0 ? (
-                <div className="p-8 text-center" style={{ color: "var(--text-muted)" }}>
-                  <span className="text-3xl block mb-2 opacity-50 font-bold">N</span>
-                  <p>Không có thông báo nào</p>
+                <div className="p-8 text-center text-[#64748B]">
+                  <div className="mx-auto mb-2.5 flex h-10 w-10 items-center justify-center rounded-[10px] bg-[#F1F5F9] text-[#64748B]">
+                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                    </svg>
+                  </div>
+                  <p className="text-sm font-medium">No notifications yet</p>
                 </div>
               ) : (
                 <div>
@@ -220,29 +259,28 @@ export function NotificationBell() {
                       key={notification.id}
                       initial={{ opacity: 0 }}
                       animate={{ opacity: 1 }}
-                      className={`px-4 py-3 border-b cursor-pointer transition-colors ${
-                        !notification.isRead ? "bg-[var(--primary-light)]" : ""
+                      className={`px-4 py-3 border-b border-[#E2E8F0] last:border-b-0 cursor-pointer transition-colors hover:bg-[#F8FAFC] ${
+                        !notification.isRead ? "bg-[#EFF6FF]/60" : ""
                       }`}
-                      style={{ borderColor: "var(--border)" }}
                       onClick={() => !notification.isRead && handleMarkAsRead(notification.id)}
                     >
                       <div className="flex gap-3">
-                        <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0" style={{ backgroundColor: "var(--primary-light)" }}>
-                          {getNotificationLabel(notification.type)}
+                        <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 bg-[#EFF6FF]">
+                          {getNotificationIcon(notification.type)}
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-start justify-between gap-2">
-                            <p className={`text-sm ${!notification.isRead ? "font-semibold" : ""}`} style={{ color: !notification.isRead ? "var(--foreground)" : "var(--text-muted)" }}>
+                            <p className={`text-sm ${!notification.isRead ? "font-semibold text-[#0F172A]" : "text-[#334155]"}`}>
                               {notification.title}
                             </p>
                             {!notification.isRead && (
-                              <span className="w-2 h-2 rounded-full flex-shrink-0 mt-1.5" style={{ backgroundColor: "var(--primary)" }} />
+                              <span className="w-2 h-2 rounded-full flex-shrink-0 mt-1.5 bg-[#2563EB]" />
                             )}
                           </div>
-                          <p className="text-xs line-clamp-2 mt-0.5" style={{ color: "var(--text-muted)" }}>
+                          <p className="text-xs line-clamp-2 mt-0.5 text-[#64748B]">
                             {notification.message}
                           </p>
-                          <p className="text-[10px] mt-1" style={{ color: "var(--text-muted)", opacity: 0.7 }}>
+                          <p className="text-[11px] mt-1 tabular-nums text-[#64748B]">
                             {formatTime(notification.createdAt)}
                           </p>
                         </div>
@@ -255,13 +293,12 @@ export function NotificationBell() {
 
             {/* Footer */}
             {notifications.length > 0 && (
-              <div className="px-4 py-2 border-t text-center" style={{ borderColor: "var(--border)" }}>
+              <div className="px-4 py-2.5 border-t border-[#E2E8F0] text-center">
                 <a
                   href="/notifications"
-                  className="text-xs font-medium"
-                  style={{ color: "var(--primary)" }}
+                  className="text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8]"
                 >
-                  Xem tất cả thông báo
+                  View all notifications
                 </a>
               </div>
             )}

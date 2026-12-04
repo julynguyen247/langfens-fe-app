@@ -123,12 +123,13 @@ it("shows saved sessions on history and opens a transcript with its report", asy
 });
 
 it("deletes a previous session from the roleplay list after confirmation", async () => {
-  vi.stubGlobal("confirm", vi.fn(() => true));
   api.deleteRoleplaySession.mockResolvedValue(undefined);
   api.listRoleplaySessions.mockResolvedValueOnce([row]).mockResolvedValue([]);
   await act(async () => root.render(<RoleplayHistory title="Past Sessions" allowDelete />));
   await act(async () => button("Review").click());
   await act(async () => button("Delete").click());
+  expect(api.deleteRoleplaySession).not.toHaveBeenCalled();
+  await act(async () => button("Confirm delete").click());
   expect(api.deleteRoleplaySession).toHaveBeenCalledWith("db-1");
   expect(container.textContent).toContain("No saved roleplay sessions yet.");
   expect(container.textContent).not.toContain("What would you like?");

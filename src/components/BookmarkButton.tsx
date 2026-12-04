@@ -55,17 +55,31 @@ export default function BookmarkButton({
 
   return (
     <button
+      type="button"
       onClick={handleToggle}
       disabled={loading}
-      className={`inline-flex items-center gap-1 text-sm px-2 py-1 rounded-full transition-colors ${
-        loading ? "opacity-50 cursor-not-allowed" : ""
+      aria-pressed={bookmarked}
+      aria-label={bookmarked ? "Remove bookmark" : "Flag question for review"}
+      className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[10px] border-2 transition-all active:translate-y-[1px] active:shadow-none disabled:translate-y-0 disabled:cursor-not-allowed disabled:border-[#E2E8F0] disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:shadow-none disabled:opacity-100 ${
+        bookmarked
+          ? "border-[#FCD34D] bg-[#FFFBEB] text-[#B45309] shadow-[0_2px_0_#FDE68A] hover:bg-[#FEF3C7]"
+          : "border-transparent bg-transparent text-[#94A3B8] hover:border-[#E2E8F0] hover:bg-[#F8FAFC] hover:text-[#475569] hover:shadow-[0_2px_0_#E2E8F0]"
       } ${className}`}
-      style={{
-        color: bookmarked ? "var(--primary)" : "var(--text-muted)",
-      }}
-      title={bookmarked ? "Remove bookmark" : "Bookmark this question"}
+      title={bookmarked ? "Remove flag" : "Flag for review"}
     >
-      <span className="text-base font-bold">{bookmarked ? "Saved" : "Save"}</span>
+      <svg
+        className="h-[15px] w-[15px]"
+        viewBox="0 0 24 24"
+        fill={bookmarked ? "currentColor" : "none"}
+        stroke="currentColor"
+        strokeWidth={1.9}
+      >
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0111.186 0z"
+        />
+      </svg>
     </button>
   );
 }

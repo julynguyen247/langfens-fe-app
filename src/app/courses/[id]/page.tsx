@@ -5,8 +5,8 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { getCourseBySlug } from "@/services/courses";
-import { useUserStore } from "@/stores/userStore";
 import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 
 type Lesson = {
   id: string;
@@ -28,11 +28,54 @@ type Course = {
   lessons: Lesson[];
 };
 
+const CATEGORY_LABELS: Record<string, string> = {
+  GRAMMAR: "Grammar",
+  IELTS_GENERAL: "IELTS General",
+  IELTS_ACADEMIC: "IELTS Academic",
+  GENERAL_ENGLISH: "General English",
+  ACADEMIC_ENGLISH: "Academic English",
+  BUSINESS_ENGLISH: "Business English",
+  SKILL_READING: "Reading",
+  SKILL_LISTENING: "Listening",
+  SKILL_WRITING: "Writing",
+  SKILL_SPEAKING: "Speaking",
+  TOEIC: "TOEIC",
+  TOEFL: "TOEFL",
+};
+
+const ACRONYMS = new Set(["IELTS", "TOEIC", "TOEFL"]);
+
+function formatCategoryLabel(category?: string): string | undefined {
+  if (!category) return undefined;
+  const key = category.trim().toUpperCase();
+  if (CATEGORY_LABELS[key]) return CATEGORY_LABELS[key];
+  return key
+    .replace(/^SKILL_/, "")
+    .split(/[_\s-]+/)
+    .filter(Boolean)
+    .map((word) =>
+      ACRONYMS.has(word)
+        ? word
+        : word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
+    )
+    .join(" ");
+}
+
+function formatLevelLabel(level?: string): string {
+  if (!level) return "";
+  const trimmed = level.trim();
+  if (/^[ABC][12]$/i.test(trimmed)) return trimmed.toUpperCase();
+  return trimmed
+    .split(/[_\s-]+/)
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(" ");
+}
+
 export default function CourseDetailPage() {
   const params = useParams();
   const slug = params?.id as string;
   const router = useRouter();
-  const { user } = useUserStore();
 
   const [course, setCourse] = useState<Course | null>(null);
   const [loading, setLoading] = useState(true);
@@ -43,9 +86,10 @@ export default function CourseDetailPage() {
       try {
         setLoading(true);
         const res = await getCourseBySlug(slug);
-        const data = (res as any).data?.data;
-        if (Array.isArray(data) && data.length > 0) {
-          setCourse(data[0]);
+        const data = (res as any)?.data?.data ?? (res as any)?.data;
+        const found = Array.isArray(data) ? data[0] : data;
+        if (found && typeof found === "object" && "id" in found) {
+          setCourse(found as Course);
         }
       } catch (e) {
         console.error("Failed to fetch course:", e);
@@ -58,24 +102,19 @@ export default function CourseDetailPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[var(--background)]">
-        <div className="w-10 h-10 border-[3px] border-[var(--primary-light)] border-t-[var(--primary)] rounded-full animate-spin" />
+      <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 flex items-center justify-center">
+        <div className="h-9 w-9 animate-spin rounded-full border-2 border-[#2563EB] border-t-transparent" />
       </div>
     );
   }
 
   if (!course) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--background)]">
-        <h2
-          className="text-xl font-bold text-[var(--foreground)]"
-          style={{ fontFamily: "var(--font-heading)" }}
-        >
-          Course not found
-        </h2>
+      <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 flex flex-col items-center justify-center">
+        <h2 className="text-lg font-bold text-[#0F172A]">Course not found</h2>
         <Link
           href="/courses"
-          className="mt-4 text-[var(--primary)] hover:text-[var(--primary-hover)] font-bold"
+          className="mt-4 text-sm font-semibold text-[#2563EB] hover:text-[#1D4ED8]"
         >
           Back to courses
         </Link>
@@ -83,63 +122,76 @@ export default function CourseDetailPage() {
     );
   }
 
-  const sortedLessons = [...(course.lessons || [])].sort((a, b) => a.idx - b.idx);
-  const totalDuration = sortedLessons.reduce((sum, l) => sum + (l.durationMin ?? 0), 0);
+  const sortedLessons = [...(course.lessons || [])].sort(
+    (a, b) => a.idx - b.idx
+  );
+  const totalDuration = sortedLessons.reduce(
+    (sum, l) => sum + (l.durationMin ?? 0),
+    0
+  );
+  const categoryLabel = formatCategoryLabel(course.category);
+  const levelLabel = formatLevelLabel(course.level);
 
   return (
-    <div className="min-h-screen bg-[var(--background)]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-
+    <div className="w-full bg-[#F8FAFC]">
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         {/* Back link */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="mb-6"
-        >
+        <div className="mb-6">
           <Link
             href="/courses"
-            className="text-sm font-bold text-[var(--text-muted)] hover:text-[var(--primary)] transition-colors"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#64748B] transition-colors hover:text-[#2563EB]"
           >
-            Back to courses
+            <svg
+              className="h-4 w-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.9}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m15 18-6-6 6-6" />
+            </svg>
+            <span>Back to courses</span>
           </Link>
-        </motion.div>
+        </div>
 
         {/* Hero Section */}
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.05 }}
-          className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] p-8 sm:p-10 mb-8"
+          className="duo-card mb-6 p-6 sm:p-8"
         >
-          <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6">
-            <div className="flex-1">
-              {course.category && (
-                <span className="inline-block text-xs font-bold text-[var(--primary)] bg-[var(--primary-light)] px-3 py-1 rounded-full border-[2px] border-[var(--border)] mb-4">
-                  {course.category}
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
+            <div className="min-w-0 flex-1">
+              {categoryLabel && (
+                <span className="mb-3 inline-block rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] px-3 py-0.5 text-xs font-extrabold text-[#1D4ED8] shadow-[0_2px_0_#BFDBFE]">
+                  {categoryLabel}
                 </span>
               )}
-              <h1
-                className="text-3xl sm:text-4xl font-extrabold text-[var(--foreground)] mb-3"
-                style={{ fontFamily: "var(--font-heading)" }}
-              >
+              <h1 className="mb-3 text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A]">
                 {course.title}
               </h1>
               {course.descriptionMd && (
-                <div className="prose prose-sm max-w-none text-[var(--text-body)] leading-relaxed">
-                  <ReactMarkdown>{course.descriptionMd}</ReactMarkdown>
+                <div className="prose prose-sm max-w-none leading-relaxed text-[#334155]">
+                  <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                    {course.descriptionMd.replace(/\\n/g, "\n")}
+                  </ReactMarkdown>
                 </div>
               )}
-              {course.level && (
-                <span className="inline-block mt-4 text-xs font-bold text-[var(--skill-writing)] bg-[var(--skill-writing-light)] px-3 py-1 rounded-full border-[2px] border-[var(--skill-writing-border)]">
-                  {course.level}
+              {levelLabel && (
+                <span className="mt-4 inline-block rounded-full border-2 border-[#E2E8F0] bg-[#F8FAFC] px-3 py-0.5 text-xs font-bold text-[#475569]">
+                  {levelLabel}
                 </span>
               )}
             </div>
 
-            <div className="flex-shrink-0">
+            <div className="shrink-0">
               <button
+                type="button"
                 onClick={() => router.push(`/courses/${slug}/learn`)}
-                className="rounded-full bg-[var(--primary)] border-[2px] border-[var(--primary-dark)] text-white font-bold px-8 py-4 text-lg active:scale-[0.98] transition-all"
+                className="duo-btn-primary h-11 px-6 text-sm"
               >
                 Start Course
               </button>
@@ -148,110 +200,82 @@ export default function CourseDetailPage() {
         </motion.div>
 
         {/* Stats Row */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-          className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8"
-        >
-          <div className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] p-6 text-center">
-            <span
-              className="text-3xl font-extrabold text-[var(--foreground)] block mb-1"
-              style={{ fontFamily: "var(--font-mono)" }}
-            >
+        <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="duo-card p-6 text-center">
+            <span className="mb-1 block text-2xl sm:text-3xl font-extrabold text-[#2563EB] tabular-nums">
               {sortedLessons.length}
             </span>
-            <span className="text-sm font-bold text-[var(--text-muted)]">Lessons</span>
-          </div>
-          <div className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] p-6 text-center">
-            <span
-              className="text-3xl font-extrabold text-[var(--foreground)] block mb-1"
-              style={{ fontFamily: "var(--font-mono)" }}
-            >
-              {totalDuration > 0 ? `${totalDuration}` : "--"}
+            <span className="text-xs font-bold text-[#64748B]">
+              Lessons
             </span>
-            <span className="text-sm font-bold text-[var(--text-muted)]">Minutes estimated</span>
           </div>
-          <div className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] p-6 text-center">
-            <span
-              className="text-3xl font-extrabold text-[var(--foreground)] block mb-1"
-              style={{ fontFamily: "var(--font-mono)" }}
-            >
-              {course.level || "All"}
+          <div className="duo-card p-6 text-center">
+            <span className="mb-1 block text-2xl sm:text-3xl font-extrabold text-[#15803D] tabular-nums">
+              {totalDuration > 0 ? `${totalDuration}` : "—"}
             </span>
-            <span className="text-sm font-bold text-[var(--text-muted)]">Difficulty</span>
+            <span className="text-xs font-bold text-[#64748B]">
+              Minutes estimated
+            </span>
           </div>
-        </motion.div>
+          <div className="duo-card p-6 text-center">
+            <span className="mb-1 block text-2xl sm:text-3xl font-extrabold text-[#7C3AED]">
+              {levelLabel || "All levels"}
+            </span>
+            <span className="text-xs font-bold text-[#64748B]">
+              Difficulty
+            </span>
+          </div>
+        </div>
 
         {/* Lesson List */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.15 }}
-        >
-          <h2
-            className="text-2xl font-bold text-[var(--foreground)] mb-6"
-            style={{ fontFamily: "var(--font-heading)" }}
-          >
+        <div>
+          <h2 className="mb-4 text-base font-extrabold text-[#0F172A]">
             Course content
           </h2>
 
           <div className="space-y-3">
             {sortedLessons.map((lesson, idx) => (
-              <motion.div
+              <div
                 key={lesson.id}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.15 + idx * 0.03 }}
-                className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] p-5 flex items-center gap-4 hover:border-[var(--primary)] transition-all"
+                className="duo-card-sm flex items-center gap-4 p-5"
               >
-                {/* Number circle */}
-                <span className="flex-shrink-0 w-10 h-10 rounded-full bg-[var(--primary-light)] border-[2px] border-[var(--border)] flex items-center justify-center text-sm font-bold text-[var(--primary)]"
-                  style={{ fontFamily: "var(--font-mono)" }}
-                >
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] text-sm font-extrabold leading-none pt-[1px] text-[#1D4ED8] shadow-[0_2px_0_#BFDBFE] tabular-nums">
                   {idx + 1}
                 </span>
 
-                <div className="flex-1 min-w-0">
-                  <div className="font-bold text-[var(--text-body)]">
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-extrabold text-[#0F172A]">
                     {lesson.title}
                   </div>
-                  <div className="flex items-center gap-3 mt-1">
+                  <div className="mt-1 flex items-center gap-3">
                     {lesson.durationMin && (
-                      <span
-                        className="text-xs font-bold text-[var(--text-muted)]"
-                        style={{ fontFamily: "var(--font-mono)" }}
-                      >
+                      <span className="text-xs font-semibold text-[#64748B] tabular-nums">
                         {lesson.durationMin} min
                       </span>
                     )}
                     {lesson.quizExamId && (
-                      <span className="text-xs font-bold text-[var(--skill-writing)] bg-[var(--skill-writing-light)] px-2 py-0.5 rounded-full border-[2px] border-[var(--skill-writing-border)]">
+                      <span className="rounded-full border-2 border-[#C4B5FD] bg-[#F5F3FF] px-2.5 py-0.5 text-xs font-extrabold text-[#7C3AED]">
                         Quiz
                       </span>
                     )}
                   </div>
                 </div>
-              </motion.div>
+              </div>
             ))}
           </div>
-        </motion.div>
+        </div>
 
         {/* Bottom CTA */}
         {sortedLessons.length > 0 && (
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.25 }}
-            className="mt-10 text-center"
-          >
+          <div className="mt-8 text-center">
             <button
+              type="button"
               onClick={() => router.push(`/courses/${slug}/learn`)}
-              className="rounded-full bg-[var(--primary)] border-[2px] border-[var(--primary-dark)] text-white font-bold px-10 py-4 text-lg active:scale-[0.98] transition-all"
+              className="duo-btn-primary h-11 px-6 text-sm"
             >
               Start Course
             </button>
-          </motion.div>
+          </div>
         )}
       </div>
     </div>

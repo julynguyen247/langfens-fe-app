@@ -40,8 +40,8 @@ export function PronunciationReportView({ report, audioUrl }: { report: Pronunci
 
   return (
     <section className="space-y-5" aria-label="Whole-recording pronunciation report">
-      <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6 space-y-3">
-        <h2 className="text-2xl font-bold">Your recording analysis</h2>
+      <div className="duo-card p-5 sm:p-6 space-y-3">
+        <h2 className="text-xl font-bold text-[#0F172A]">Your recording analysis</h2>
         <p role="note" className="text-sm text-[var(--text-muted)]">Research analysis: findings are suspected, not confirmed diagnoses. Accuracy on new learners has not yet been independently validated. No IELTS band is calculated.</p>
         <p className="text-sm">Processed {report.coverage.segments_analyzed}/{report.coverage.segments} speech segments. Assessed {report.coverage.words_analyzed}/{report.coverage.words} words, {report.coverage.phones_analyzed}/{report.coverage.phones} reference sounds and {report.coverage.gaps_analyzed}/{report.coverage.gaps} sound boundaries.</p>
         {report.status !== "completed" && <p role="status" className="text-sm font-semibold">Some parts could not be assessed. Unassessed does not mean correct.</p>}
@@ -54,8 +54,8 @@ export function PronunciationReportView({ report, audioUrl }: { report: Pronunci
         {playError && <p role="alert" className="text-sm text-red-700">{playError}</p>}
       </div>
 
-      <section className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6 space-y-3" aria-label="Full text with word-level findings">
-        <h2 className="text-xl font-semibold">{report.reference_source === "user_text" ? "Your reading text" : "What speech recognition heard"}</h2>
+      <section className="duo-card p-5 sm:p-6 space-y-3" aria-label="Full text with word-level findings">
+        <h2 className="text-base font-bold text-[#0F172A]">{report.reference_source === "user_text" ? "Your reading text" : "What speech recognition heard"}</h2>
         <p className="text-sm text-[var(--text-muted)]">Select any word to inspect its sounds. Blue underlines indicate findings; dashed borders indicate incomplete analysis. An unflagged word is not guaranteed correct.</p>
         <p className="whitespace-pre-wrap text-lg leading-loose">
           {report.words.map(word => {
@@ -68,22 +68,22 @@ export function PronunciationReportView({ report, audioUrl }: { report: Pronunci
             </button></span>;
           })}{characters.slice(cursor).join("")}
         </p>
-        {selected && <div className="space-y-2 rounded-xl border-[2px] border-[var(--border)] bg-slate-50 p-4">
+        {selected && <div className="duo-card-sm space-y-2 bg-[#F8FAFC] p-4">
           <h3 className="font-semibold">Word {selected.index + 1}: {selected.text}</h3>
-          {selected.reason && <p className="text-sm">{reasonLabels[selected.reason] ?? selected.reason}</p>}
+          {selected.reason && <p className="text-sm">{reasonLabels[selected.reason] ?? "Could not be assessed"}</p>}
           <p className="text-sm">Expected sounds: {selected.phones.map(p => `/${p.ipa}/`).join(" · ") || "Unavailable"}</p>
           <p className="text-sm">{selected.phones.map(p => `${p.ipa}: ${p.status !== "analyzed" ? "uncertain" : p.call === "C" ? "no flag" : p.call === "S" ? "possible substitution" : "possible omission"}`).join("; ")}</p>
           <Button variant="outline" size="sm" disabled={!audioUrl || selected.start === null} onClick={() => void listen(selected.start === null ? null : Math.max(0, selected.start - .15), selected.end === null ? null : Math.min(report.duration, selected.end + .15))}>Listen to this word in context</Button>
         </div>}
       </section>
 
-      <section className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6 space-y-4" aria-label="Findings and practice advice">
+      <section className="duo-card p-5 sm:p-6 space-y-4" aria-label="Findings and practice advice">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-semibold">Findings and how to practise</h2>
+          <h2 className="text-base font-bold text-[#0F172A]">Findings and how to practise</h2>
           <Button variant="outline" size="sm" onClick={() => { setShowAll(true); setSelectedWord(null); }}>Show all findings ({report.issues.length})</Button>
         </div>
-        {visibleIssues.length === 0 && <p className="text-sm">{report.issues.length === 0 ? "No findings were returned in assessed regions. Check the coverage above; this is not proof the whole recording is correct." : "No finding for this word. Its sounds may still be uncertain or unassessed."}</p>}
-        {visibleIssues.map(issue => <article key={issue.id} className="rounded-xl border-[2px] border-[var(--border)] p-4 space-y-2">
+        {visibleIssues.length === 0 && <p className="text-sm text-[#334155]">{report.issues.length === 0 ? "No findings were returned in assessed regions. Check the coverage above; this is not proof the whole recording is correct." : "No finding for this word. Its sounds may still be uncertain or unassessed."}</p>}
+        {visibleIssues.map(issue => <article key={issue.id} className="duo-card-sm bg-[#F8FAFC] p-4 space-y-2">
           <h3 className="font-semibold">{labels[issue.kind]}{issue.expected_phone && ` /${issue.expected_phone}/`}{issue.word && ` in “${issue.word}”`}</h3>
           <p className="text-sm text-[var(--text-muted)]">{issue.source === "ens3" ? "Acoustic model candidate; not a confirmed error." : "ASR text difference, not proof of a missing word or a pronunciation error."}{issue.heard_text && ` ASR heard: “${issue.heard_text}”.`}</p>
           <p className="text-sm">{issue.advice}</p>
@@ -91,19 +91,15 @@ export function PronunciationReportView({ report, audioUrl }: { report: Pronunci
         </article>)}
       </section>
 
-      {(report.segments.some(segment => segment.reason) || report.untranscribed_regions.length > 0) && <section aria-label="Unassessed regions" className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6 space-y-2">
-        <h2 className="text-xl font-semibold">Regions needing another recording or review</h2>
-        {report.segments.filter(s => s.reason).map(s => <p key={s.index} className="text-sm">{time(s.start)}–{time(s.end)}: {reasonLabels[s.reason!] ?? s.reason}</p>)}
-        {report.untranscribed_regions.map((region, index) => <p key={`untranscribed-${index}`} className="text-sm">{time(region.start)}–{time(region.end)}: No ASR text. This may be silence or speech the recognizer missed; it was not judged correct.</p>)}
+      {(report.segments.some(segment => segment.reason) || report.untranscribed_regions.length > 0) && <section aria-label="Unassessed regions" className="duo-card p-5 sm:p-6 space-y-2">
+        <h2 className="text-base font-bold text-[#0F172A]">Regions needing another recording or review</h2>
+        {report.segments.filter(s => s.reason).map(s => <p key={s.index} className="text-sm tabular-nums">{time(s.start)}–{time(s.end)}: {reasonLabels[s.reason!] ?? "Could not be assessed"}</p>)}
+        {report.untranscribed_regions.map((region, index) => <p key={`untranscribed-${index}`} className="text-sm tabular-nums">{time(region.start)}–{time(region.end)}: No ASR text. This may be silence or speech the recognizer missed; it was not judged correct.</p>)}
       </section>}
-      <details className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6 text-sm">
+      <details className="duo-card p-5 sm:p-6 text-sm">
         <summary className="cursor-pointer font-semibold">Transcript, evidence and limitations</summary>
         <p className="mt-3 whitespace-pre-wrap">ASR transcript: {report.transcript}</p>
         <ul className="mt-3 list-disc pl-5">{report.limitations.map(line => <li key={line}>{line}</li>)}</ul>
-        <dl className="mt-3 space-y-1 break-all text-xs">
-          <dt>Audio SHA-256</dt><dd>{report.audio_sha256}</dd><dt>Reference SHA-256</dt><dd>{report.reference_sha256}</dd>
-          {Object.entries(report.versions).map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}
-        </dl>
       </details>
     </section>
   );

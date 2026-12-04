@@ -52,10 +52,9 @@ export default function ExploreDecksPage() {
           }
         });
       })
-      .catch((e: unknown) => {
+      .catch(() => {
         if (cancelled) return;
-        const errMessage = e instanceof Error ? e.message : "Failed to load decks.";
-        setError(errMessage);
+        setError("Failed to load decks. Please try again.");
         setLoading(false);
       });
 
@@ -69,85 +68,103 @@ export default function ExploreDecksPage() {
   );
 
   return (
-    <main className="min-h-screen w-full bg-[var(--background)]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Header */}
-        <div className="mb-8 flex flex-col sm:flex-row sm:items-center gap-4">
-          <button
-            onClick={() => router.back()}
-            className="inline-flex items-center self-start px-5 py-2.5 rounded-full bg-white text-[var(--foreground)] font-bold border-[2px] border-[var(--border)] hover:border-[var(--primary)] active:scale-[0.98] transition-all"
-          >
-            Back
-          </button>
-          <h1
-            className="text-3xl sm:text-4xl font-extrabold text-[var(--foreground)]"
-            style={{ fontFamily: "var(--font-heading)" }}
-          >
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      {/* Header */}
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A]">
             Explore Decks
           </h1>
+          <p className="mt-1 text-sm font-medium text-[#64748B]">
+            Discover published vocabulary decks created by the community.
+          </p>
         </div>
-
-        {/* Filters */}
-        <div className="mb-8 flex flex-wrap items-center gap-3">
-          <div className="relative min-w-[250px] flex-1">
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search decks..."
-              className="w-full rounded-xl border-[2px] border-[var(--border)] bg-white py-2.5 px-4 text-[var(--foreground)] font-medium outline-none transition-colors focus:border-[var(--primary)]"
-            />
-          </div>
-
-          <select
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            className="rounded-xl border-[2px] border-[var(--border)] bg-white px-4 py-2.5 text-[var(--foreground)] font-medium outline-none transition-colors focus:border-[var(--primary)]"
-          >
-            <option value="">All categories</option>
-            <option value="study">Study</option>
-            <option value="vocab">Vocabulary</option>
-            <option value="grammar">Grammar</option>
-          </select>
-        </div>
-
-        {/* Content */}
-        {loading ? (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div
-                key={i}
-                className="animate-pulse bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-6"
-              >
-                <div className="h-5 bg-[var(--border)] rounded-full w-3/4 mb-3" />
-                <div className="h-4 bg-[var(--background)] rounded-full w-full mb-2" />
-                <div className="h-4 bg-[var(--background)] rounded-full w-2/3 mb-4" />
-                <div className="flex gap-2 mb-5">
-                  <div className="h-6 bg-[var(--background)] rounded-full w-20" />
-                  <div className="h-6 bg-[var(--background)] rounded-full w-16" />
-                </div>
-                <div className="h-10 bg-[var(--border)] rounded-full" />
-              </div>
-            ))}
-          </div>
-        ) : error ? (
-          <div className="bg-white border-[3px] border-[var(--destructive)]/30 rounded-[2rem] p-8 text-center">
-            <p className="text-[var(--destructive)] font-bold">{error}</p>
-          </div>
-        ) : filteredDecks.length === 0 ? (
-          <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-8 text-center">
-            <p className="text-[var(--text-muted)] font-bold">
-              No matching decks found (or all are already subscribed).
-            </p>
-          </div>
-        ) : (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredDecks.map((deck) => (
-              <DeckCard key={deck.id} deck={deck} />
-            ))}
-          </div>
-        )}
+        <button
+          type="button"
+          onClick={() => router.back()}
+          className="duo-btn-secondary h-10 px-4 text-[13.5px]"
+        >
+          &larr; Back
+        </button>
       </div>
-    </main>
+
+      {/* Filters */}
+      <div className="mb-6 flex flex-wrap items-center gap-3">
+        <div className="relative min-w-[240px] max-w-md flex-1">
+          <svg
+            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#64748B]"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search decks..."
+            aria-label="Search decks"
+            className="duo-input w-full h-11 pl-10 pr-3.5 text-sm font-medium text-[#0F172A] placeholder:text-[#64748B]"
+          />
+        </div>
+
+        <select
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+          aria-label="Filter by category"
+          className="duo-input h-11 px-3.5 text-sm font-bold text-[#334155]"
+        >
+          <option value="">All categories</option>
+          <option value="ielts">IELTS</option>
+          <option value="vocabulary">Vocabulary</option>
+          <option value="grammar">Grammar</option>
+          <option value="academic">Academic</option>
+          <option value="general">General</option>
+        </select>
+      </div>
+
+      {/* Content */}
+      {loading ? (
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div
+              key={i}
+              className="duo-card animate-pulse p-5 sm:p-6"
+            >
+              <div className="h-5 bg-[#E2E8F0] rounded-[8px] w-3/4 mb-3" />
+              <div className="h-4 bg-[#F1F5F9] rounded-[8px] w-full mb-2" />
+              <div className="h-4 bg-[#F1F5F9] rounded-[8px] w-2/3 mb-4" />
+              <div className="flex gap-2 mb-5">
+                <div className="h-7 bg-[#F1F5F9] rounded-full w-24" />
+                <div className="h-7 bg-[#F1F5F9] rounded-full w-16" />
+              </div>
+              <div className="h-10 bg-[#E2E8F0] rounded-[14px]" />
+            </div>
+          ))}
+        </div>
+      ) : error ? (
+        <div className="rounded-[20px] border-2 border-[#FDA4AF] bg-[#FFF1F2] p-8 text-center shadow-[0_4px_0_#FECDD3]">
+          <p className="text-sm font-bold text-[#B91C1C]">{error}</p>
+        </div>
+      ) : filteredDecks.length === 0 ? (
+        <div className="duo-card p-8 text-center">
+          <p className="text-sm font-semibold text-[#64748B]">
+            No matching decks found (or all are already subscribed).
+          </p>
+        </div>
+      ) : (
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {filteredDecks.map((deck) => (
+            <DeckCard key={deck.id} deck={deck} />
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

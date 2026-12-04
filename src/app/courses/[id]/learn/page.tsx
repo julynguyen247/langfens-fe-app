@@ -1,421 +1,616 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { motion } from "framer-motion";
-import { completeLesson } from "@/services/courses";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { EmptyState } from "@/components/ui/EmptyState";
+import {
+  completeLesson,
+  getCourseBySlug,
+  getLessonById,
+  getLessonsBySlug,
+} from "@/services/courses";
 import { useUserStore } from "@/stores/userStore";
 
-type TranscriptLine = { t: number; text: string }; // seconds
-type Resource = { label: string; href: string; type?: "file" | "link" };
 type Lesson = {
   id: string;
+  idx: number;
   title: string;
-  duration: string;
-  videoUrl: string; // mp4 to seek
-  description: string;
-  transcript?: TranscriptLine[];
-  resources?: Resource[];
+  durationMin?: number | null;
+  quizExamId?: string | null;
+  contentMd?: string | null;
 };
 
-const LESSONS: Lesson[] = [
-  {
-    id: "1",
-    title: "Course introduction and study orientation",
-    duration: "08:32",
-    videoUrl:
-      "https://storage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
-    description:
-      "Goals, roadmap, and effective study strategies to optimize your time and scores.",
-    transcript: [
-      { t: 5, text: "Welcome to the course." },
-      { t: 25, text: "How to use the learning page and mark complete." },
-      { t: 60, text: "Tips for time management and planning." },
-    ],
-    resources: [
-      { label: "Syllabus.pdf", href: "/files/syllabus.pdf", type: "file" },
-      { label: "Writing Band Descriptors", href: "#", type: "link" },
-    ],
-  },
-  {
-    id: "2",
-    title: "Writing Task 2 Structure",
-    duration: "12:14",
-    videoUrl:
-      "https://storage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4",
-    description: "Task 2 layout, common question types, and writing clear introductions.",
-    transcript: [
-      { t: 10, text: "Quick review of the 4-part structure." },
-      { t: 70, text: "Question type classification and idea generation." },
-    ],
-    resources: [{ label: "Intro Template", href: "#", type: "file" }],
-  },
-  {
-    id: "3",
-    title: "Idea Development and Outlining",
-    duration: "10:50",
-    videoUrl:
-      "https://storage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4",
-    description:
-      "Brainstorming, organizing ideas logically for coherent and in-depth essays.",
-    transcript: [
-      { t: 15, text: "3-minute quick brainstorm technique." },
-      { t: 90, text: "Converting raw ideas into an outline." },
-    ],
-    resources: [{ label: "Outline Checklist", href: "#", type: "file" }],
-  },
-];
+type Course = {
+  id: string;
+  slug: string;
+  title: string;
+  descriptionMd?: string | null;
+  category?: string | null;
+  level?: string | null;
+  lessons?: Lesson[];
+};
 
-export default function CourseLearnPage() {
-  const [currentIdx, setCurrentIdx] = useState(0);
-  const current = LESSONS[currentIdx];
-  const [completed, setCompleted] = useState<string[]>([]);
-  const [showList, setShowList] = useState(true);
-  const [showTranscript, setShowTranscript] = useState(true);
-  const [rate, setRate] = useState(1);
-  const [note, setNote] = useState("");
-  const videoRef = useRef<HTMLVideoElement | null>(null);
+function inferCourseSkill(
+  course: Course | null
+): "reading" | "listening" | "writing" | "speaking" {
+  const haystack = `${course?.category ?? ""} ${course?.slug ?? ""} ${course?.title ?? ""}`.toLowerCase();
+  if (haystack.includes("listening")) return "listening";
+  if (haystack.includes("writing")) return "writing";
+  if (haystack.includes("speaking")) return "speaking";
+  return "reading";
+}
 
-  // Load completed + note from localStorage
-  useEffect(() => {
-    const c = JSON.parse(localStorage.getItem("completed-lessons") || "[]");
-    setCompleted(c);
-  }, []);
-  useEffect(() => {
-    localStorage.setItem("completed-lessons", JSON.stringify(completed));
-  }, [completed]);
+function readCompletedFromStorage(slug: string): string[] {
+  try {
+    const raw = localStorage.getItem(`course-completed:${slug}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter((item): item is string => typeof item === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
 
-  useEffect(() => {
-    const saved = localStorage.getItem(`note-${current.id}`) || "";
-    setNote(saved);
-  }, [current.id]);
+function writeCompletedToStorage(slug: string, ids: string[]) {
+  try {
+    localStorage.setItem(`course-completed:${slug}`, JSON.stringify(ids));
+  } catch {
+    // Ignore storage quota or private-mode restrictions.
+  }
+}
 
-  const progress = useMemo(
-    () => Math.round((completed.length / LESSONS.length) * 100),
-    [completed.length]
-  );
+function readNoteFromStorage(slug: string, lessonId: string): string {
+  try {
+    return localStorage.getItem(`course-note:${slug}:${lessonId}`) || "";
+  } catch {
+    return "";
+  }
+}
 
-  const markDone = () => {
-    const userId = useUserStore.getState().user?.id;
-    if (!completed.includes(current.id) && userId) {
-      completeLesson(userId, current.id).catch(console.error);
-    }
-    setCompleted((prev) => [...prev, current.id]);
-  };
+function writeNoteToStorage(slug: string, lessonId: string, value: string) {
+  try {
+    localStorage.setItem(`course-note:${slug}:${lessonId}`, value);
+  } catch {
+    // Ignore storage quota or private-mode restrictions.
+  }
+}
 
-  const goPrev = () => setCurrentIdx((i) => Math.max(0, i - 1));
-  const goNext = () =>
-    setCurrentIdx((i) => Math.min(LESSONS.length - 1, i + 1));
-
-  const seekTo = (sec: number) => {
-    if (videoRef.current) {
-      videoRef.current.currentTime = sec;
-      videoRef.current.play();
-    }
-  };
-
-  // Keyboard shortcuts: Space play/pause, left/right seek 5s
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!videoRef.current) return;
-      if (["INPUT", "TEXTAREA"].includes((e.target as any)?.tagName)) return;
-      if (e.code === "Space") {
-        e.preventDefault();
-        if (videoRef.current.paused) videoRef.current.play();
-        else videoRef.current.pause();
-      } else if (e.code === "ArrowRight") {
-        videoRef.current.currentTime += 5;
-      } else if (e.code === "ArrowLeft") {
-        videoRef.current.currentTime -= 5;
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
-  useEffect(() => {
-    if (videoRef.current) videoRef.current.playbackRate = rate;
-  }, [rate]);
-
+function CheckIcon() {
   return (
-    <div className="min-h-screen bg-[var(--background)]">
-      {/* Fixed progress bar at top */}
-      <div className="fixed top-0 left-0 right-0 h-1.5 bg-[var(--primary-light)] z-50">
-        <div
-          className="h-full bg-[var(--primary)] transition-all duration-500"
-          style={{ width: `${progress}%` }}
-        />
-      </div>
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 pt-10 lg:grid lg:grid-cols-[1fr_320px] lg:gap-6">
-        {/* MAIN */}
-        <section>
-          {/* Video Card */}
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] overflow-hidden"
-          >
-            {/* Header: progress + actions */}
-            <div className="flex items-center justify-between px-5 py-3 border-b-[2px] border-[var(--border)] bg-[var(--background)]">
-              <div className="flex items-center gap-3">
-                <span className="text-sm font-bold text-[var(--text-body)]">
-                  Progress:
-                </span>
-                <span
-                  className="text-sm font-bold text-[var(--primary)]"
-                  style={{ fontFamily: "var(--font-mono)" }}
-                >
-                  {progress}%
-                </span>
-                <div className="h-3 w-40 rounded-full bg-[var(--primary-light)] overflow-hidden border-[2px] border-[var(--border)]">
-                  <div
-                    className="h-full bg-[var(--primary)] rounded-full transition-all"
-                    style={{ width: `${progress}%` }}
-                  />
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <select
-                  value={rate}
-                  onChange={(e) => setRate(Number(e.target.value))}
-                  className="rounded-full border-[2px] border-[var(--border)] bg-white px-3 py-1.5 text-sm font-bold text-[var(--text-body)] focus:border-[var(--primary)] outline-none transition-colors"
-                  title="Playback speed"
-                >
-                  {[0.75, 1, 1.25, 1.5, 1.75, 2].map((r) => (
-                    <option key={r} value={r}>
-                      {r}x
-                    </option>
-                  ))}
-                </select>
-                <button
-                  onClick={markDone}
-                  disabled={completed.includes(current.id)}
-                  className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold transition-all ${
-                    completed.includes(current.id)
-                      ? "bg-green-50 text-green-700 border-[2px] border-green-200 cursor-default"
-                      : "bg-[var(--primary)] text-white border-[2px] border-[var(--primary-dark)] active:scale-[0.98]"
-                  }`}
-                >
-                  {completed.includes(current.id)
-                    ? "Completed"
-                    : "Mark complete"}
-                </button>
-              </div>
-            </div>
-
-            {/* VIDEO */}
-            <div className="aspect-video bg-black">
-              <video
-                ref={videoRef}
-                controls
-                className="w-full h-full"
-                src={current.videoUrl}
-              />
-            </div>
-
-            {/* BODY */}
-            <div className="p-6 space-y-5">
-              {/* Lesson info */}
-              <div>
-                <h1
-                  className="text-xl font-bold text-[var(--foreground)]"
-                  style={{ fontFamily: "var(--font-heading)" }}
-                >
-                  {current.title}
-                </h1>
-                <p
-                  className="text-xs text-[var(--text-muted)] font-bold mt-1"
-                  style={{ fontFamily: "var(--font-mono)" }}
-                >
-                  Duration: {current.duration}
-                </p>
-              </div>
-
-              <p className="text-sm text-[var(--text-body)] leading-relaxed">{current.description}</p>
-
-              {/* Transcript */}
-              {current.transcript?.length ? (
-                <div className="rounded-[2rem] border-[3px] border-[var(--border)] overflow-hidden">
-                  <button
-                    onClick={() => setShowTranscript((v) => !v)}
-                    className="flex w-full items-center justify-between px-5 py-3 text-left font-bold text-sm text-[var(--foreground)] bg-[var(--background)] hover:bg-[var(--primary-light)] transition-colors"
-                  >
-                    <span>Transcript</span>
-                    <span className="text-[var(--text-muted)] text-xs font-bold">
-                      {showTranscript ? "Hide" : "Show"}
-                    </span>
-                  </button>
-                  {showTranscript && (
-                    <ul className="divide-y-[2px] divide-[var(--border)] text-sm">
-                      {current.transcript.map((line, i) => (
-                        <li
-                          key={i}
-                          className="flex items-start justify-between gap-3 px-5 py-3 hover:bg-[var(--primary-light)] transition-colors"
-                        >
-                          <span className="text-[var(--text-body)]">{line.text}</span>
-                          <button
-                            onClick={() => seekTo(line.t)}
-                            className="shrink-0 rounded-full border-[2px] border-[var(--border)] px-2.5 py-0.5 text-xs font-bold text-[var(--primary)] hover:border-[var(--primary)] hover:bg-[var(--primary-light)] transition-colors"
-                            style={{ fontFamily: "var(--font-mono)" }}
-                          >
-                            {formatTime(line.t)}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              ) : null}
-
-              {/* Notes (saved per lesson) */}
-              <div className="rounded-[2rem] border-[3px] border-[var(--border)] p-5">
-                <div className="flex items-center justify-between">
-                  <h3
-                    className="font-bold text-[var(--foreground)] text-sm"
-                    style={{ fontFamily: "var(--font-heading)" }}
-                  >
-                    Your notes
-                  </h3>
-                  <span className="text-xs text-[var(--text-muted)] font-bold">
-                    Auto-saved per lesson
-                  </span>
-                </div>
-                <textarea
-                  value={note}
-                  onChange={(e) => {
-                    setNote(e.target.value);
-                    localStorage.setItem(`note-${current.id}`, e.target.value);
-                  }}
-                  placeholder="Write down key ideas, structures, vocabulary..."
-                  className="mt-3 w-full resize-y rounded-[1.5rem] border-[2px] border-[var(--border)] p-4 text-sm outline-none focus:border-[var(--primary)] text-[var(--text-body)] transition-colors"
-                  rows={4}
-                />
-              </div>
-
-              {/* Resources */}
-              {current.resources?.length ? (
-                <div className="rounded-[2rem] border-[3px] border-[var(--border)] p-5">
-                  <h3
-                    className="font-bold text-[var(--foreground)] text-sm"
-                    style={{ fontFamily: "var(--font-heading)" }}
-                  >
-                    Attached resources
-                  </h3>
-                  <ul className="mt-3 grid gap-2 sm:grid-cols-2 text-sm">
-                    {current.resources.map((r, i) => (
-                      <li key={i}>
-                        <a
-                          href={r.href}
-                          className="inline-flex items-center gap-2 rounded-full border-[2px] border-[var(--border)] px-4 py-2 font-bold text-[var(--text-body)] hover:border-[var(--primary)] hover:text-[var(--primary)] hover:bg-[var(--primary-light)] transition-all"
-                        >
-                          <span>{r.label}</span>
-                          <span className="text-xs text-[var(--text-muted)] bg-[var(--background)] px-2 py-0.5 rounded-full border-[2px] border-[var(--border)]">
-                            {r.type === "file" ? "File" : "Link"}
-                          </span>
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-
-              {/* Navigation buttons */}
-              <div className="flex items-center justify-between pt-4 border-t-[2px] border-[var(--border)]">
-                <button
-                  onClick={goPrev}
-                  disabled={currentIdx === 0}
-                  className="px-6 py-3 rounded-full font-bold text-sm text-[var(--text-body)] bg-white border-[2px] border-[var(--border)] hover:border-[var(--primary)] hover:text-[var(--primary)] active:scale-[0.98] disabled:opacity-40 disabled:hover:border-[var(--border)] disabled:hover:text-[var(--text-body)] transition-all"
-                >
-                  Previous Lesson
-                </button>
-                <button
-                  onClick={goNext}
-                  disabled={currentIdx === LESSONS.length - 1}
-                  className="px-6 py-3 rounded-full bg-[var(--primary)] border-[2px] border-[var(--primary-dark)] text-white font-bold text-sm active:scale-[0.98] disabled:opacity-40 transition-all"
-                >
-                  Next Lesson
-                </button>
-              </div>
-            </div>
-          </motion.div>
-        </section>
-
-        {/* SIDEBAR: table of contents */}
-        <aside className="mt-6 lg:mt-0">
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.1 }}
-            className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] overflow-hidden sticky top-12"
-          >
-            <button
-              onClick={() => setShowList((v) => !v)}
-              className="flex w-full items-center justify-between p-5 font-bold text-[var(--foreground)] bg-[var(--background)] hover:bg-[var(--primary-light)] transition-colors"
-              style={{ fontFamily: "var(--font-heading)" }}
-            >
-              <span>Course content</span>
-              <span className="text-xs text-[var(--text-muted)] font-bold">
-                {showList ? "Hide" : "Show"}
-              </span>
-            </button>
-
-            {showList && (
-              <ul className="divide-y-[2px] divide-[var(--border)]">
-                {LESSONS.map((lesson, idx) => {
-                  const active = idx === currentIdx;
-                  const done = completed.includes(lesson.id);
-                  return (
-                    <li
-                      key={lesson.id}
-                      onClick={() => setCurrentIdx(idx)}
-                      className={`cursor-pointer p-4 text-sm transition-all ${
-                        active
-                          ? "bg-[var(--primary-light)] border-l-[4px] border-l-[var(--primary)]"
-                          : "hover:bg-[var(--background)] border-l-[4px] border-l-transparent"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <span className={`
-                            w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold border-[2px]
-                            ${done
-                              ? "bg-green-100 border-green-300 text-green-700"
-                              : active
-                              ? "bg-[var(--primary)] border-[var(--primary-dark)] text-white"
-                              : "bg-[var(--background)] border-[var(--border)] text-[var(--text-muted)]"
-                            }
-                          `}>
-                            {done ? "ok" : idx + 1}
-                          </span>
-                          <span className={`font-bold ${active ? "text-[var(--primary)]" : "text-[var(--text-body)]"}`}>
-                            {lesson.title}
-                          </span>
-                        </div>
-                      </div>
-                      <div
-                        className="text-xs text-[var(--text-muted)] mt-1 ml-8 font-bold"
-                        style={{ fontFamily: "var(--font-mono)" }}
-                      >
-                        {lesson.duration}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </motion.div>
-        </aside>
-      </div>
-    </div>
+    <svg
+      className="h-3.5 w-3.5"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M20 6 9 17l-5-5" />
+    </svg>
   );
 }
 
-function formatTime(s: number) {
-  const m = Math.floor(s / 60)
-    .toString()
-    .padStart(2, "0");
-  const sec = Math.floor(s % 60)
-    .toString()
-    .padStart(2, "0");
-  return `${m}:${sec}`;
+function BackArrowIcon() {
+  return (
+    <svg
+      className="h-4 w-4"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m15 18-6-6 6-6" />
+    </svg>
+  );
+}
+
+function CourseBookIcon() {
+  return (
+    <svg
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+      <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+    </svg>
+  );
+}
+
+export default function CourseLearnPage() {
+  const params = useParams();
+  const slug = typeof params?.id === "string" ? params.id : "";
+  const userId = useUserStore((s) => s.user?.id);
+
+  const [course, setCourse] = useState<Course | null>(null);
+  const [lessons, setLessons] = useState<Lesson[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+
+  const [currentIdx, setCurrentIdx] = useState(0);
+  const [contentByLessonId, setContentByLessonId] = useState<Record<string, string>>({});
+  const [loadingContent, setLoadingContent] = useState(false);
+
+  const [completed, setCompleted] = useState<string[]>([]);
+  const [markingComplete, setMarkingComplete] = useState(false);
+  const [completionNotice, setCompletionNotice] = useState("");
+  const [showList, setShowList] = useState(true);
+  const [note, setNote] = useState("");
+
+  useEffect(() => {
+    if (!slug) {
+      setLoading(false);
+      setLoadError(true);
+      return;
+    }
+
+    let cancelled = false;
+
+    async function hydrateCourse() {
+      setLoading(true);
+      setLoadError(false);
+      setCurrentIdx(0);
+      setContentByLessonId({});
+
+      try {
+        const courseRes = await getCourseBySlug(slug);
+        if (cancelled) return;
+        const rawCourse = (courseRes as { data?: { data?: Course | Course[] } })?.data?.data;
+        const resolvedCourse = Array.isArray(rawCourse) ? rawCourse[0] ?? null : rawCourse ?? null;
+
+        let resolvedLessons: Lesson[] = Array.isArray(resolvedCourse?.lessons)
+          ? resolvedCourse.lessons
+          : [];
+
+        if (resolvedLessons.length === 0) {
+          try {
+            const lessonsRes = await getLessonsBySlug(slug);
+            if (cancelled) return;
+            const rawLessons = (lessonsRes as { data?: { data?: Lesson[] } })?.data?.data;
+            if (Array.isArray(rawLessons)) {
+              resolvedLessons = rawLessons;
+            }
+          } catch {
+            // Fall through to empty-lessons handling below.
+          }
+        }
+
+        const sorted = [...resolvedLessons].sort((a, b) => a.idx - b.idx);
+        const inlineContent: Record<string, string> = {};
+        for (const lesson of sorted) {
+          if (typeof lesson.contentMd === "string" && lesson.contentMd.trim()) {
+            inlineContent[lesson.id] = lesson.contentMd;
+          }
+        }
+
+        setCourse(resolvedCourse);
+        setLessons(sorted);
+        setContentByLessonId(inlineContent);
+        setCompleted(readCompletedFromStorage(slug));
+      } catch {
+        if (!cancelled) {
+          setCourse(null);
+          setLessons([]);
+          setLoadError(true);
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    void hydrateCourse();
+    return () => {
+      cancelled = true;
+    };
+  }, [slug]);
+
+  const current = lessons[currentIdx] ?? null;
+  const currentId = current?.id ?? null;
+
+  useEffect(() => {
+    if (!currentId) {
+      setLoadingContent(false);
+      return;
+    }
+    if (Object.prototype.hasOwnProperty.call(contentByLessonId, currentId)) {
+      setLoadingContent(false);
+      return;
+    }
+
+    let cancelled = false;
+    setLoadingContent(true);
+
+    getLessonById(currentId)
+      .then((res) => {
+        if (cancelled) return;
+        const detail = (res as { data?: { data?: Lesson } })?.data?.data;
+        const markdown = typeof detail?.contentMd === "string" ? detail.contentMd : "";
+        setContentByLessonId((prev) => ({ ...prev, [currentId]: markdown }));
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setContentByLessonId((prev) => ({ ...prev, [currentId]: "" }));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingContent(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentId, contentByLessonId]);
+
+  useEffect(() => {
+    if (!slug || !currentId) {
+      setNote("");
+      return;
+    }
+    setNote(readNoteFromStorage(slug, currentId));
+    setCompletionNotice("");
+  }, [slug, currentId]);
+
+  const completedSet = useMemo(() => new Set(completed), [completed]);
+  const completedCount = useMemo(
+    () => lessons.filter((lesson) => completedSet.has(lesson.id)).length,
+    [lessons, completedSet]
+  );
+  const progress = lessons.length
+    ? Math.round((completedCount / lessons.length) * 100)
+    : 0;
+  const courseSkill = useMemo(() => inferCourseSkill(course), [course]);
+
+  const handleMarkComplete = async () => {
+    if (!current || completedSet.has(current.id) || markingComplete) return;
+    setMarkingComplete(true);
+    setCompletionNotice("");
+
+    try {
+      if (userId) {
+        await completeLesson(userId, current.id);
+      }
+    } catch {
+      setCompletionNotice("Saved locally on this device.");
+    } finally {
+      setCompleted((prev) => {
+        if (prev.includes(current.id)) return prev;
+        const next = [...prev, current.id];
+        if (slug) writeCompletedToStorage(slug, next);
+        return next;
+      });
+      setMarkingComplete(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="w-full bg-[#F8FAFC]">
+        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
+          <div className="duo-card p-5 sm:p-6 animate-pulse">
+            <div className="h-4 w-32 rounded-[8px] bg-slate-200" />
+            <div className="mt-3 h-7 w-72 rounded-[8px] bg-slate-200" />
+            <div className="mt-4 h-3 w-full max-w-md rounded-full bg-slate-100" />
+          </div>
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+            <div className="duo-card p-6 sm:p-8 animate-pulse space-y-4">
+              <div className="h-6 w-2/3 rounded-[8px] bg-slate-200" />
+              <div className="h-4 w-full rounded-[8px] bg-slate-100" />
+              <div className="h-4 w-5/6 rounded-[8px] bg-slate-100" />
+              <div className="h-4 w-4/5 rounded-[8px] bg-slate-100" />
+              <div className="h-32 w-full rounded-[14px] bg-slate-100" />
+            </div>
+            <div className="duo-card p-5 animate-pulse space-y-3">
+              <div className="h-5 w-40 rounded-[8px] bg-slate-200" />
+              <div className="h-12 w-full rounded-[12px] bg-slate-100" />
+              <div className="h-12 w-full rounded-[12px] bg-slate-100" />
+              <div className="h-12 w-full rounded-[12px] bg-slate-100" />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (loadError || !course || lessons.length === 0 || !current) {
+    return (
+      <div className="w-full bg-[#F8FAFC]">
+        <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6 lg:px-8">
+          <div className="duo-card">
+            <EmptyState
+              title={
+                loadError || !course
+                  ? "Course unavailable"
+                  : "No lessons published yet"
+              }
+              subtitle={
+                loadError || !course
+                  ? "We could not load this course right now. Return to the course catalog to choose another course."
+                  : "Lessons for this course have not been published yet. Check back soon or explore other courses."
+              }
+              ctaText={course ? "Back to Course Overview" : "Browse All Courses"}
+              ctaHref={course ? `/courses/${slug}` : "/courses"}
+              icon={<CourseBookIcon />}
+            />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const currentDone = completedSet.has(current.id);
+  const currentMarkdown = (contentByLessonId[current.id] ?? current.contentMd ?? "")
+    .replace(/\\n/g, "\n")
+    .trim();
+
+  return (
+    <div className="w-full bg-[#F8FAFC]">
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
+        {/* Top Course Bar */}
+        <header className="duo-card p-5 sm:p-6">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="min-w-0">
+              <Link
+                href={`/courses/${slug}`}
+                className="inline-flex items-center gap-1.5 text-sm font-bold text-[#2563EB] transition-colors hover:text-[#1D4ED8]"
+              >
+                <BackArrowIcon />
+                <span>Back to course</span>
+              </Link>
+              <h1 className="mt-2 truncate text-xl sm:text-2xl font-extrabold tracking-tight text-[#0F172A]">
+                {course.title}
+              </h1>
+            </div>
+
+            <div className="w-full lg:w-72 shrink-0 space-y-1.5">
+              <div className="flex items-center justify-between text-xs font-bold tabular-nums">
+                <span className="text-[#475569]">
+                  {completedCount} / {lessons.length}{" "}
+                  {lessons.length === 1 ? "lesson" : "lessons"} completed
+                </span>
+                <span className="text-[#15803D]">{progress}%</span>
+              </div>
+              <div className="duo-progress-track">
+                <div
+                  className="duo-progress-shine h-full rounded-full bg-[#58CC02] transition-all duration-300"
+                  style={{ width: `${progress}%` }}
+                />
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+          {/* Main Lesson Reader */}
+          <section className="min-w-0">
+            <div className="duo-card overflow-hidden">
+              {/* Lesson Header */}
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-[#E2E8F0] bg-[#F8FAFC] px-6 py-5">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] px-3 py-0.5 text-xs font-extrabold tabular-nums text-[#1D4ED8]">
+                      Lesson {current.idx}
+                    </span>
+                    {typeof current.durationMin === "number" && current.durationMin > 0 && (
+                      <span className="rounded-full border-2 border-[#E2E8F0] bg-white px-3 py-0.5 text-xs font-bold tabular-nums text-[#475569]">
+                        {current.durationMin} min
+                      </span>
+                    )}
+                    {currentDone && (
+                      <span className="inline-flex items-center gap-1 rounded-full border-2 border-[#86EFAC] bg-[#F0FDF4] px-3 py-0.5 text-xs font-extrabold text-[#15803D]">
+                        <CheckIcon />
+                        Completed
+                      </span>
+                    )}
+                  </div>
+                  <h2 className="mt-2.5 text-xl sm:text-2xl font-extrabold tracking-tight text-[#0F172A]">
+                    Lesson {current.idx}: {current.title}
+                  </h2>
+                </div>
+              </div>
+
+              {/* Lesson Body */}
+              <div className="space-y-6 p-6 sm:p-8">
+                {loadingContent ? (
+                  <div className="space-y-3 animate-pulse py-2">
+                    <div className="h-4 w-full rounded-[8px] bg-slate-200" />
+                    <div className="h-4 w-11/12 rounded-[8px] bg-slate-100" />
+                    <div className="h-4 w-4/5 rounded-[8px] bg-slate-100" />
+                    <div className="h-4 w-3/4 rounded-[8px] bg-slate-100" />
+                  </div>
+                ) : currentMarkdown ? (
+                  <div className="prose prose-slate max-w-none leading-relaxed text-[#334155] prose-headings:font-extrabold prose-headings:text-[#0F172A] prose-strong:text-[#0F172A]">
+                    <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                      {currentMarkdown}
+                    </ReactMarkdown>
+                  </div>
+                ) : (
+                  <div className="duo-card-sm bg-[#F8FAFC] p-5 text-sm font-medium text-[#475569]">
+                    Lesson reading notes are not available for this lesson yet.
+                    {current.quizExamId
+                      ? " You can jump straight into the practice quiz below."
+                      : " Use the notes area below to record your key takeaways."}
+                  </div>
+                )}
+
+                {/* Action Row: Practice Quiz + Mark Complete */}
+                <div className="flex flex-wrap items-center gap-3 border-t-2 border-[#E2E8F0] pt-5">
+                  <button
+                    type="button"
+                    onClick={() => void handleMarkComplete()}
+                    disabled={currentDone || markingComplete}
+                    className={
+                      currentDone
+                        ? "inline-flex h-11 items-center gap-2 rounded-[14px] border-2 border-[#58CC02] bg-[#F0FDF4] px-5 text-sm font-extrabold text-[#15803D] shadow-[0_3px_0_#86EFAC] cursor-default"
+                        : "duo-btn-success inline-flex h-11 items-center gap-2 px-5 text-sm"
+                    }
+                  >
+                    {currentDone && <CheckIcon />}
+                    <span>
+                      {currentDone
+                        ? "Lesson Completed"
+                        : markingComplete
+                          ? "Saving..."
+                          : "Mark Lesson Complete"}
+                    </span>
+                  </button>
+
+                  {current.quizExamId && (
+                    <Link
+                      href={`/do-test/${courseSkill}/start/${current.quizExamId}`}
+                      className="duo-btn-primary inline-flex h-11 items-center justify-center px-5 text-sm"
+                    >
+                      Practice Quiz
+                    </Link>
+                  )}
+
+                  {completionNotice && (
+                    <span className="text-xs font-semibold text-[#64748B]">
+                      {completionNotice}
+                    </span>
+                  )}
+                </div>
+
+                {/* Personal Lesson Notes */}
+                <div className="duo-card-sm bg-[#F8FAFC] p-4 sm:p-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="lesson-notes-input"
+                      className="text-sm font-extrabold text-[#0F172A]"
+                    >
+                      Lesson Notes
+                    </label>
+                    <span className="text-xs font-semibold text-[#64748B]">
+                      Saved on this device
+                    </span>
+                  </div>
+                  <textarea
+                    id="lesson-notes-input"
+                    value={note}
+                    onChange={(e) => {
+                      const nextValue = e.target.value;
+                      setNote(nextValue);
+                      writeNoteToStorage(slug, current.id, nextValue);
+                    }}
+                    placeholder="Write down key rules, examples, or vocabulary from this lesson..."
+                    className="duo-input mt-3 w-full resize-y px-4 py-3 text-sm font-normal text-[#0F172A] placeholder:text-[#64748B]"
+                    rows={4}
+                  />
+                </div>
+
+                {/* Prev / Next Navigation */}
+                <div className="flex items-center justify-between border-t-2 border-[#E2E8F0] pt-5">
+                  <button
+                    type="button"
+                    onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
+                    disabled={currentIdx === 0}
+                    className="duo-btn-secondary h-10 px-4 text-[13.5px] disabled:translate-y-0 disabled:border-[#E2E8F0] disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:shadow-none disabled:opacity-100"
+                  >
+                    Previous Lesson
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCurrentIdx((i) => Math.min(lessons.length - 1, i + 1))
+                    }
+                    disabled={currentIdx === lessons.length - 1}
+                    className="duo-btn-primary h-10 px-4 text-[13.5px] disabled:translate-y-0 disabled:border-[#E2E8F0] disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:shadow-none disabled:opacity-100"
+                  >
+                    Next Lesson
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Right Sidebar: Lesson Curriculum */}
+          <aside className="min-w-0">
+            <div className="duo-card sticky top-24 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setShowList((v) => !v)}
+                aria-expanded={showList}
+                className="flex w-full items-center justify-between bg-[#F8FAFC] p-5 text-base font-extrabold text-[#0F172A] transition-colors hover:bg-[#EFF6FF]"
+              >
+                <span>Lesson Curriculum</span>
+                <span className="text-xs font-bold text-[#64748B]">
+                  {showList ? "Hide" : "Show"}
+                </span>
+              </button>
+
+              {showList && (
+                <ul className="divide-y divide-[#E2E8F0] border-t-2 border-[#E2E8F0]">
+                  {lessons.map((lesson, idx) => {
+                    const active = idx === currentIdx;
+                    const done = completedSet.has(lesson.id);
+                    return (
+                      <li key={lesson.id}>
+                        <button
+                          type="button"
+                          onClick={() => setCurrentIdx(idx)}
+                          aria-current={active ? "step" : undefined}
+                          className={`w-full p-4 text-left text-sm transition-colors ${
+                            active ? "bg-[#EFF6FF]" : "hover:bg-[#F8FAFC]"
+                          }`}
+                        >
+                          <div className="flex items-start gap-2.5">
+                            <span
+                              className={`mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 text-xs font-extrabold leading-none pt-[1px] tabular-nums ${
+                                done
+                                  ? "border-[#58CC02] bg-[#F0FDF4] text-[#15803D]"
+                                  : active
+                                    ? "border-[#1D4ED8] bg-[#2563EB] text-white"
+                                    : "border-[#CBD5E1] bg-[#F8FAFC] text-[#64748B]"
+                              }`}
+                            >
+                              {done ? <CheckIcon /> : lesson.idx}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <span
+                                className={`block font-bold leading-snug ${
+                                  active ? "text-[#1D4ED8]" : "text-[#0F172A]"
+                                }`}
+                              >
+                                {lesson.title}
+                              </span>
+                              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs font-semibold text-[#64748B] tabular-nums">
+                                {typeof lesson.durationMin === "number" &&
+                                  lesson.durationMin > 0 && (
+                                    <span>{lesson.durationMin} min</span>
+                                  )}
+                                {lesson.quizExamId && (
+                                  <span className="rounded-full border border-[#C4B5FD] bg-[#F5F3FF] px-2 py-0.5 text-[10.5px] font-extrabold text-[#7C3AED]">
+                                    Quiz
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          </aside>
+        </div>
+      </div>
+    </div>
+  );
 }

@@ -1,6 +1,1 @@
-// ---------------------------------------------------------------------------
-// Card style
-// ---------------------------------------------------------------------------
-
-export const CARD_CLASS =
-  "bg-white rounded-[2rem] border-[3px] border-[var(--border)] p-5 sm:p-6";
+export const CARD_CLASS = "duo-card p-5 sm:p-6";

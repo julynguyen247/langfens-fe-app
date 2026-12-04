@@ -1,3 +1,5 @@
+import { QUESTION_TYPE_LABELS, formatQuestionTypeLabel } from "@/components/practice/colors";
+
 export const GRAMMAR_EXPLAIN_SEED_KEY = "langfens_grammar_explain_seed";
 
 export const CEFR_LEVELS = ["ALL", "A1", "A2", "B1", "B2", "C1", "C2"] as const;
@@ -8,7 +10,7 @@ export interface GrammarDrillItem {
   slug: string;
   title: string;
   description: string;
-  level: string;
+  level?: string;
   durationMin?: number;
   totalQuestions?: number;
   tags: string[];
@@ -32,6 +34,13 @@ export interface GrammarAttemptSummary {
   totalQuestions?: number;
 }
 
+export interface GrammarQuickCheck {
+  prompt: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+}
+
 export interface GrammarTopicGuide {
   id: string;
   level: Exclude<CefrLevelFilter, "ALL">;
@@ -43,6 +52,7 @@ export interface GrammarTopicGuide {
   rightExample: string;
   whyItMatters: string;
   sampleCheckText: string;
+  quickCheck: GrammarQuickCheck;
 }
 
 export function stripMarkdown(raw?: string | null): string {
@@ -84,11 +94,23 @@ export function normalizeGrammarExams(raw: unknown): GrammarDrillItem[] {
     if (category && category !== "GRAMMAR") continue;
     seen.add(id);
 
-    const tags = Array.isArray(row.tags)
-      ? row.tags.filter((t): t is string => typeof t === "string" && t.trim().length > 0)
+    const rawTags = Array.isArray(row.tags)
+      ? row.tags
+          .filter((t): t is string => typeof t === "string" && t.trim().length > 0)
+          .map((t) => {
+            const trimmed = t.trim();
+            const upper = trimmed.toUpperCase();
+            if (QUESTION_TYPE_LABELS[upper] || /^[A-Z0-9]+(?:_[A-Z0-9]+)+$/.test(trimmed)) {
+              return formatQuestionTypeLabel(trimmed);
+            }
+            return trimmed;
+          })
       : Array.isArray(row.questionTypes)
-        ? row.questionTypes.filter((t): t is string => typeof t === "string" && t.trim().length > 0)
+        ? row.questionTypes
+            .filter((t): t is string => typeof t === "string" && t.trim().length > 0)
+            .map((t) => formatQuestionTypeLabel(t))
         : [];
+    const tags = Array.from(new Set(rawTags));
 
     const description =
       stripMarkdown(
@@ -103,7 +125,7 @@ export function normalizeGrammarExams(raw: unknown): GrammarDrillItem[] {
       slug: typeof row.slug === "string" ? row.slug : id,
       title: typeof row.title === "string" && row.title.trim() ? row.title.trim() : "Grammar Practice",
       description,
-      level: typeof row.level === "string" && row.level.trim() ? row.level.trim().toUpperCase() : "B1",
+      level: typeof row.level === "string" && row.level.trim() ? row.level.trim().toUpperCase() : undefined,
       durationMin: typeof row.durationMin === "number" && row.durationMin > 0 ? row.durationMin : undefined,
       totalQuestions:
         typeof row.totalQuestions === "number" && row.totalQuestions > 0
@@ -190,6 +212,44 @@ export function mapAttemptsByExamId(
   return map;
 }
 
+export function computeGrammarProgress(
+  drills: GrammarDrillItem[],
+  attemptsByExam: Record<string, { latestCompleted?: GrammarAttemptSummary; inProgress?: GrammarAttemptSummary }>
+): {
+  completedDrills: number;
+  avgAccuracyPct: number | null;
+  resumeDrill: { drill: GrammarDrillItem; attemptId: string } | null;
+} {
+  let completedDrills = 0;
+  let totalCorrect = 0;
+  let totalQs = 0;
+  let resumeDrill: { drill: GrammarDrillItem; attemptId: string } | null = null;
+
+  for (const drill of drills) {
+    const entry = attemptsByExam[drill.id];
+    if (!resumeDrill && entry?.inProgress?.attemptId) {
+      resumeDrill = { drill, attemptId: entry.inProgress.attemptId };
+    }
+    if (entry?.latestCompleted) {
+      completedDrills++;
+      if (
+        typeof entry.latestCompleted.correctCount === "number" &&
+        typeof entry.latestCompleted.totalQuestions === "number" &&
+        entry.latestCompleted.totalQuestions > 0
+      ) {
+        totalCorrect += entry.latestCompleted.correctCount;
+        totalQs += entry.latestCompleted.totalQuestions;
+      }
+    }
+  }
+
+  return {
+    completedDrills,
+    avgAccuracyPct: totalQs > 0 ? Math.round((totalCorrect / totalQs) * 100) : null,
+    resumeDrill,
+  };
+}
+
 export const GRAMMAR_TOPICS: GrammarTopicGuide[] = [
   {
     id: "present-perfect-vs-past",
@@ -204,6 +264,12 @@ export const GRAMMAR_TOPICS: GrammarTopicGuide[] = [
     whyItMatters: "Essential in IELTS Writing Task 1 trend descriptions and Speaking Part 1 experience answers.",
     sampleCheckText:
       "Since 2015, the number of commuters using electric buses increased sharply, and last year the city has opened two new lines.",
+    quickCheck: {
+      prompt: "Since 2018, average solar battery prices ____ by more than half.",
+      options: ["dropped", "have dropped", "were dropping"],
+      correctIndex: 1,
+      explanation: "'Since 2018' connects a past starting point to the present, requiring present perfect ('have dropped').",
+    },
   },
   {
     id: "subject-verb-agreement",
@@ -218,6 +284,12 @@ export const GRAMMAR_TOPICS: GrammarTopicGuide[] = [
     whyItMatters: "Long academic noun phrases are the most frequent trap for Grammatical Range and Accuracy.",
     sampleCheckText:
       "The proportion of university students studying abroad have risen steadily, while a wide range of scholarships are available.",
+    quickCheck: {
+      prompt: "The percentage of urban households owning bicycles ____ risen in recent years.",
+      options: ["have", "has", "are"],
+      correctIndex: 1,
+      explanation: "The head noun is singular ('percentage'), not 'households' or 'bicycles', so use 'has'.",
+    },
   },
   {
     id: "articles-and-countability",
@@ -232,6 +304,52 @@ export const GRAMMAR_TOPICS: GrammarTopicGuide[] = [
     whyItMatters: "Article and countability slips lower Band 6 essays into Band 5.5 accuracy.",
     sampleCheckText:
       "Governments should provide an useful information about the pollution so that citizen can make better choice.",
+    quickCheck: {
+      prompt: "The clinic invested heavily in ____ to speed up diagnostics.",
+      options: ["a modern equipment", "modern equipments", "modern equipment"],
+      correctIndex: 2,
+      explanation: "'Equipment' is uncountable in English, so it takes neither 'a' nor a plural '-s'.",
+    },
+  },
+  {
+    id: "comparatives-and-data",
+    level: "A2",
+    category: "Comparison",
+    title: "Comparative modifiers and Task 1 proportions",
+    summary:
+      "Pair single-syllable adjectives with '-er' and multi-syllable adjectives with 'more', never both; use 'than' after comparatives.",
+    formula: "much / far / slightly + comparative + than  |  twice as + adj + as",
+    wrongExample: "Rail travel was more faster and cheaper as flying for short domestic trips.",
+    rightExample: "Rail travel was much faster and cheaper than flying for short domestic trips.",
+    whyItMatters: "Accurate comparisons are the backbone of IELTS Academic Writing Task 1 charts and tables.",
+    sampleCheckText:
+      "Rail travel was more faster as driving, while bus fares remained the most cheapest option.",
+    quickCheck: {
+      prompt: "In 2022, wind power output was ____ than coal generation in the region.",
+      options: ["more higher", "significantly higher", "highest"],
+      correctIndex: 1,
+      explanation: "Never combine 'more' with '-er'; modify 'higher' with an adverb like 'significantly'.",
+    },
+  },
+  {
+    id: "gerunds-vs-infinitives",
+    level: "B1",
+    category: "Verb pattern",
+    title: "Gerunds (-ing) vs. infinitives (to + V)",
+    summary:
+      "Use V-ing after prepositions and verbs like enjoy, avoid, consider, suggest; use to + V after decide, aim, afford, encourage + obj.",
+    formula: "Preposition / avoid / suggest + V-ing  |  aim / afford / enable + O + to + V",
+    wrongExample: "Cities can reduce emissions by encourage commuters using shared shuttles.",
+    rightExample: "Cities can reduce emissions by encouraging commuters to use shared shuttles.",
+    whyItMatters: "Clean verb patterns prevent awkward phrasing across Speaking Part 3 and Writing Task 2.",
+    sampleCheckText:
+      "Authorities should avoid to build wider highways and focus on encourage residents cycling.",
+    quickCheck: {
+      prompt: "The study recommends ____ strict noise limits near coastal breeding zones.",
+      options: ["to introduce", "introducing", "introduce"],
+      correctIndex: 1,
+      explanation: "'Recommend' takes a gerund ('introducing') directly when no subject clause follows.",
+    },
   },
   {
     id: "relative-clauses",
@@ -246,6 +364,12 @@ export const GRAMMAR_TOPICS: GrammarTopicGuide[] = [
     whyItMatters: "Complex relative sentences boost Grammatical Range cleanly when punctuated properly.",
     sampleCheckText:
       "Renewable energy, that is becoming cheaper every year, still requires grid storage which engineers are designing now.",
+    quickCheck: {
+      prompt: "The coastal wetland, ____ supports migratory birds, is now a protected reserve.",
+      options: ["that", "which", "what"],
+      correctIndex: 1,
+      explanation: "Non-defining relative clauses (set off by commas) must use 'which', never 'that'.",
+    },
   },
   {
     id: "conditionals-and-hedging",
@@ -260,6 +384,12 @@ export const GRAMMAR_TOPICS: GrammarTopicGuide[] = [
     whyItMatters: "Balanced hedging and accurate conditionals signal Band 7+ Writing Task 2 control.",
     sampleCheckText:
       "If municipalities invest more in cycling lanes, commuters would abandon private cars immediately.",
+    quickCheck: {
+      prompt: "If local councils ____ dedicated bike lanes, road congestion would drop noticeably.",
+      options: ["built", "build", "will build"],
+      correctIndex: 0,
+      explanation: "A second conditional pairs 'If + past simple (built)' with 'would + base verb'.",
+    },
   },
   {
     id: "passive-voice-process",
@@ -274,6 +404,12 @@ export const GRAMMAR_TOPICS: GrammarTopicGuide[] = [
     whyItMatters: "Task 1 diagrams and formal academic explanations rely heavily on clean passive forms.",
     sampleCheckText:
       "Once the coffee beans are collect, they roast in large drums and then the moisture was removed.",
+    quickCheck: {
+      prompt: "After the glass bottles are sorted by colour, they ____ into tiny fragments.",
+      options: ["crush", "are crushed", "crushing"],
+      correctIndex: 1,
+      explanation: "Bottles receive the action, so present simple passive ('are crushed') is required.",
+    },
   },
   {
     id: "prepositions-and-collocations",
@@ -288,6 +424,32 @@ export const GRAMMAR_TOPICS: GrammarTopicGuide[] = [
     whyItMatters: "Preposition precision directly separates Band 6.5 from Band 7.5+ natural phrasing.",
     sampleCheckText:
       "Rising housing costs have a negative effect to young families who depend of affordable rentals.",
+    quickCheck: {
+      prompt: "Prolonged sleep deprivation can result ____ impaired memory consolidation.",
+      options: ["to", "in", "from"],
+      correctIndex: 1,
+      explanation: "'Result in' introduces an effect/outcome; 'result from' introduces a cause.",
+    },
+  },
+  {
+    id: "concession-and-linkers",
+    level: "B2",
+    category: "Cohesion",
+    title: "Concession clauses: although vs. despite",
+    summary:
+      "Follow 'although / even though / whereas' with a full clause (S + V), and follow 'despite / in spite of' with a noun phrase or V-ing.",
+    formula: "Although + S + V, main clause  |  Despite + Noun / V-ing, main clause",
+    wrongExample: "Despite the tuition fees rose sharply, international enrolment continued to grow.",
+    rightExample: "Although tuition fees rose sharply, international enrolment continued to grow.",
+    whyItMatters: "Eliminates the #1 subordinating conjunction mistake in Band 6–7 argumentative essays.",
+    sampleCheckText:
+      "Despite the weather was severe, researchers completed the survey; although the high cost, they published open data.",
+    quickCheck: {
+      prompt: "____ facing tight budget constraints, the museum expanded its free weekend programmes.",
+      options: ["Although", "Despite", "However"],
+      correctIndex: 1,
+      explanation: "'Facing tight budget constraints' is a gerund phrase (not a full clause), so 'Despite' fits.",
+    },
   },
   {
     id: "inversion-and-participles",
@@ -302,5 +464,36 @@ export const GRAMMAR_TOPICS: GrammarTopicGuide[] = [
     whyItMatters: "Controlled inversion and participle clauses demonstrate effortless Band 8 grammatical variety.",
     sampleCheckText:
       "Not only green spaces cool down dense neighborhoods, but also encouraging residents spending more time outdoors.",
+    quickCheck: {
+      prompt: "Seldom ____ such rapid shifts in urban commuting habits within a single decade.",
+      options: ["planners have witnessed", "have planners witnessed", "planners witnessed"],
+      correctIndex: 1,
+      explanation: "Starting a sentence with negative adverb 'Seldom' requires auxiliary-subject inversion ('have planners').",
+    },
   },
+  {
+    id: "cleft-and-nominalisation",
+    level: "C1",
+    category: "Emphasis",
+    title: "Cleft sentences & academic nominalisation",
+    summary:
+      "Use 'It is X that...' or 'What matters most is...' to spotlight a key argument, and turn wordy clauses into concise noun phrases.",
+    formula: "It is + [focus] + that/who + clause  |  What + S + V + is + [focus]",
+    wrongExample: "It is lack of funding what slows down coastal restoration projects.",
+    rightExample: "It is a lack of sustained funding that slows down coastal restoration projects.",
+    whyItMatters: "Lifts essay register and clarity for Band 8+ Academic Writing Task 2.",
+    sampleCheckText:
+      "It is poor urban planning what causes severe flooding, and what residents need are cleaner air.",
+    quickCheck: {
+      prompt: "It was the discovery of bilingual inscriptions ____ enabled scholars to decipher the script.",
+      options: ["what", "that", "which it"],
+      correctIndex: 1,
+      explanation: "An 'It-cleft' uses 'that' (or 'who' for people) to connect the focused element to the clause.",
+    },
+  },
+];
+
+export const GRAMMAR_CATEGORIES: string[] = [
+  "ALL",
+  ...Array.from(new Set(GRAMMAR_TOPICS.map((t) => t.category))),
 ];

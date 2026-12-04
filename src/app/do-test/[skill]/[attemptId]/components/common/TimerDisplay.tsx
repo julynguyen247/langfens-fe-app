@@ -7,6 +7,7 @@ interface TimerDisplayProps {
   durationSec?: number;
   timeLeft?: number;
   onTimeUp?: () => void;
+  hidden?: boolean;
 }
 
 export default function TimerDisplay({
@@ -14,6 +15,7 @@ export default function TimerDisplay({
   durationSec = 40 * 60,
   timeLeft,
   onTimeUp,
+  hidden = false,
 }: TimerDisplayProps) {
   const [seconds, setSeconds] = useState<number | null>(null);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -30,7 +32,6 @@ export default function TimerDisplay({
   }, [deadline]);
 
   useEffect(() => {
-    // Initial calculation
     setSeconds(calculateTimeLeft());
 
     intervalRef.current = setInterval(() => {
@@ -49,29 +50,40 @@ export default function TimerDisplay({
     };
   }, [calculateTimeLeft, onTimeUp]);
 
-  if (seconds === null) return null;
+  if (seconds === null || hidden) return null;
 
-  const mm = String(Math.floor(seconds / 60)).padStart(2, "0");
+  const hh = String(Math.floor(seconds / 3600)).padStart(2, "0");
+  const mm = String(Math.floor((seconds % 3600) / 60)).padStart(2, "0");
   const ss = String(seconds % 60).padStart(2, "0");
 
-  // Color thresholds
-  const isWarning = seconds <= 5 * 60; // < 5 min = blue warning
-  const isCritical = seconds <= 60; // < 1 min = red + pulse
+  const isCritical = seconds <= 60;
+  const isRed = seconds <= 5 * 60;
+  const isAmber = !isRed && seconds <= 10 * 60;
 
-  let colorClass = "border-[var(--border)] bg-white text-[var(--foreground)]";
-  if (isCritical) {
-    colorClass = "border-red-300 bg-red-50 text-red-700 animate-pulse";
-  } else if (isWarning) {
-    colorClass = "border-blue-400 bg-blue-100 text-blue-800";
-  }
+  const pillClass = isRed
+    ? `border-[#FCA5A5] bg-[#FFF1F2] text-[#B91C1C] shadow-[0_2px_0_#FECDD3] ${isCritical ? "animate-pulse" : ""}`
+    : isAmber
+      ? "border-[#FCD34D] bg-[#FFFBEB] text-[#B45309] shadow-[0_2px_0_#FDE68A]"
+      : "border-[#93C5FD] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#BFDBFE]";
 
   return (
     <div
-      className={`flex items-center gap-2 px-3 py-1 rounded-lg border-[2px] ${colorClass} transition-colors duration-500`}
+      className={`inline-flex h-8 min-w-[108px] items-center justify-center gap-1.5 rounded-full border-2 px-3.5 text-[13.5px] font-bold leading-none tabular-nums transition-colors duration-300 ${pillClass}`}
+      aria-label={`Time remaining ${hh}:${mm}:${ss}`}
     >
-      <span className="text-xs font-bold" style={{ color: 'var(--text-muted)' }}>Time</span>
-      <span className="font-semibold tabular-nums">
-        {mm}:{ss}
+      <svg
+        className="h-3.5 w-3.5 shrink-0"
+        fill="none"
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+        strokeWidth={2.1}
+        aria-hidden="true"
+      >
+        <circle cx="12" cy="12" r="9" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M12 7v5l3 2" />
+      </svg>
+      <span className="pt-[1px]">
+        {hh}:{mm}:{ss}
       </span>
     </div>
   );

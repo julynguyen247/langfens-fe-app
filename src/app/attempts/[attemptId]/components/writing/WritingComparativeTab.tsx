@@ -1,12 +1,11 @@
-'use client';
+"use client";
 
-import { motion } from 'framer-motion';
-import { SentenceComparisonTable } from './SentenceComparisonTable';
-import { ReferenceEssayCard } from './ReferenceEssayCard';
-import { BandProgressIndicator } from './BandProgressIndicator';
-import { VocabularySuggestions } from '../grammar/VocabularySuggestions';
-import { useWritingCompare } from '@/hooks/useWritingCompare';
-import type { ReferenceEssay } from '@/types/writing';
+import { SentenceComparisonTable } from "./SentenceComparisonTable";
+import { ReferenceEssayCard } from "./ReferenceEssayCard";
+import { BandProgressIndicator } from "./BandProgressIndicator";
+import { VocabularySuggestions } from "../grammar/VocabularySuggestions";
+import { useWritingCompare } from "@/hooks/useWritingCompare";
+import type { ReferenceEssay } from "@/types/writing";
 
 interface Props {
   submissionId: string;
@@ -14,21 +13,23 @@ interface Props {
 
 function LoadingSkeleton({ caption }: { caption?: string }) {
   return (
-    <div className="space-y-6" data-testid="writing-comparative-skeleton">
-      <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6 animate-pulse">
-        <div className="h-6 w-48 bg-gray-200 rounded mb-4" />
-        <div className="h-4 rounded-full bg-gray-200" />
+    <div className="space-y-4" data-testid="writing-comparative-skeleton">
+      <div className="duo-card p-5 sm:p-6 animate-pulse">
+        <div className="h-5 w-40 bg-[#E2E8F0] rounded-[6px] mb-4" />
+        <div className="h-3.5 rounded-full bg-[#F1F5F9]" />
       </div>
       {[1, 2].map((i) => (
-        <div key={i} className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6 animate-pulse">
-          <div className="h-4 w-3/4 bg-gray-200 rounded mb-2" />
-          <div className="h-4 w-1/2 bg-gray-200 rounded" />
+        <div
+          key={i}
+          className="duo-card p-5 sm:p-6 animate-pulse"
+        >
+          <div className="h-4 w-3/4 bg-[#E2E8F0] rounded-[6px] mb-2" />
+          <div className="h-4 w-1/2 bg-[#F1F5F9] rounded-[6px]" />
         </div>
       ))}
       {caption && (
         <p
-          className="text-sm text-[var(--text-muted)] text-center"
-          style={{ fontFamily: 'var(--font-heading)' }}
+          className="text-sm text-[#64748B] text-center"
           data-testid="writing-comparative-polling-caption"
         >
           {caption}
@@ -39,25 +40,32 @@ function LoadingSkeleton({ caption }: { caption?: string }) {
 }
 
 export function WritingComparativeTab({ submissionId }: Props) {
-  const { data, isLoading, isPolling, isError, isTimeout, refetch } = useWritingCompare(submissionId);
+  const { data, isLoading, isPolling, isError, isTimeout, refetch } =
+    useWritingCompare(submissionId);
 
   if (isLoading) return <LoadingSkeleton />;
-  if (isPolling) return <LoadingSkeleton caption="Đang chấm so sánh, vui lòng đợi…" />;
+  if (isPolling) {
+    return <LoadingSkeleton caption="Running comparative analysis, please wait..." />;
+  }
 
   if (isTimeout) {
     return (
       <div
-        className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-8 text-center"
+        className="duo-card p-8 text-center"
         data-testid="writing-comparative-timeout"
       >
-        <p className="text-[var(--text-body)] font-bold mb-2">Phân tích so sánh is mất nhiều thời gian hơn dự kiến.</p>
-        <p className="text-sm text-[var(--text-muted)] mb-4">Vui lòng thử lai sau giây lát.</p>
+        <p className="text-sm font-bold text-[#0F172A] mb-1">
+          Comparative analysis is taking longer than expected.
+        </p>
+        <p className="text-sm text-[#64748B] mb-4">
+          Please try again in a moment.
+        </p>
         <button
+          type="button"
           onClick={refetch}
-          className="px-6 py-2.5 rounded-full bg-[var(--primary)] text-white font-bold text-sm border-[2px] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)] hover:-translate-y-0.5 transition-all duration-150"
-          style={{ fontFamily: 'var(--font-heading)' }}
+          className="duo-btn-primary h-10 px-5 text-sm cursor-pointer"
         >
-          Thử lai
+          Retry
         </button>
       </div>
     );
@@ -65,12 +73,14 @@ export function WritingComparativeTab({ submissionId }: Props) {
 
   if (isError) {
     return (
-      <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-8 text-center">
-        <p className="text-[var(--destructive)] font-bold mb-4">Failed to load comparison data.</p>
+      <div className="duo-card !border-[#FDA4AF] !shadow-[0_4px_0_#FECDD3] p-8 text-center">
+        <p className="text-sm font-bold text-[#B91C1C] mb-4">
+          Failed to load comparison data.
+        </p>
         <button
+          type="button"
           onClick={refetch}
-          className="px-6 py-2.5 rounded-full bg-[var(--primary)] text-white font-bold text-sm border-[2px] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)] hover:-translate-y-0.5 transition-all duration-150"
-          style={{ fontFamily: 'var(--font-heading)' }}
+          className="duo-btn-primary h-10 px-5 text-sm cursor-pointer"
         >
           Retry
         </button>
@@ -80,27 +90,46 @@ export function WritingComparativeTab({ submissionId }: Props) {
 
   if (!data || data.no_references_found) {
     return (
-      <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-8 text-center">
-        <p className="text-[var(--text-muted)] font-bold">No comparative analysis available yet.</p>
-        <p className="text-sm text-[var(--text-muted)] mt-1">Check back after your submission has been reviewed.</p>
+      <div className="duo-card p-8 text-center">
+        <p className="text-sm font-bold text-[#0F172A]">
+          No comparative analysis available yet.
+        </p>
+        <p className="text-sm text-[#64748B] mt-1">
+          Check back after your submission has been reviewed.
+        </p>
       </div>
     );
   }
 
-  // Vocabulary comparisons are surfaced in VocabularySuggestions; restrict the
-  // sentence-by-sentence table to everything else so each item renders once.
-  const nonVocabComparisons = data.sentence_comparisons.filter(
-    (sc) => sc.category !== 'vocabulary',
+  const sentenceComparisons = Array.isArray(data.sentence_comparisons)
+    ? data.sentence_comparisons
+    : [];
+  const references = Array.isArray(data.references) ? data.references : [];
+  const hasStructuredData =
+    typeof data.student_band === "number" ||
+    sentenceComparisons.length > 0 ||
+    references.length > 0 ||
+    Boolean(data.overall_analysis);
+
+  if (!hasStructuredData) {
+    return (
+      <div className="duo-card p-8 text-center">
+        <p className="text-sm font-bold text-[#0F172A]">
+          No comparative analysis available yet.
+        </p>
+        <p className="text-sm text-[#64748B] mt-1">
+          Check back after your submission has been reviewed.
+        </p>
+      </div>
+    );
+  }
+
+  const nonVocabComparisons = sentenceComparisons.filter(
+    (sc) => sc?.category !== "vocabulary"
   );
 
   return (
-    <motion.div
-      className="space-y-6"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.4, ease: 'easeOut' }}
-      data-testid="writing-comparative-tab"
-    >
+    <div className="space-y-6" data-testid="writing-comparative-tab">
       <BandProgressIndicator
         studentBand={data.student_band}
         stepUpBand={data.step_up_band}
@@ -108,26 +137,20 @@ export function WritingComparativeTab({ submissionId }: Props) {
       />
 
       {data.overall_analysis && (
-        <motion.div
-          className="rounded-[2rem] border-[3px] border-[var(--primary)] bg-[var(--primary-light)] p-6"
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.1, ease: 'easeOut' }}
-        >
-          <p
-            className="text-xs font-bold text-[var(--primary-dark)] mb-2"
-            style={{ fontFamily: 'var(--font-heading)' }}
-          >
+        <div className="rounded-[20px] border-2 border-[#93C5FD] bg-[#EFF6FF] p-5 sm:p-6 shadow-[0_4px_0_#BFDBFE]">
+          <h2 className="text-xs font-bold uppercase tracking-wide text-[#1D4ED8] mb-2">
             Overall Analysis
+          </h2>
+          <p className="text-sm text-[#1E293B] leading-relaxed">
+            {data.overall_analysis}
           </p>
-          <p className="text-sm text-[var(--primary-dark)] leading-relaxed">{data.overall_analysis}</p>
-        </motion.div>
+        </div>
       )}
 
       <VocabularySuggestions
-        sentenceComparisons={data.sentence_comparisons}
-        vocabularyFeedback={data.vocabulary_feedback}
-        keyImprovements={data.key_improvements}
+        sentenceComparisons={sentenceComparisons}
+        vocabularyFeedback={data.vocabulary_feedback ?? ""}
+        keyImprovements={Array.isArray(data.key_improvements) ? data.key_improvements : []}
         studentBand={data.student_band}
         stepUpBand={data.step_up_band}
         targetBand={data.target_band}
@@ -137,19 +160,16 @@ export function WritingComparativeTab({ submissionId }: Props) {
         <SentenceComparisonTable comparisons={nonVocabComparisons} />
       )}
 
-      {data.references.length > 0 && (
+      {references.length > 0 && (
         <div className="space-y-4">
-          <h3
-            className="text-lg font-bold text-[var(--foreground)]"
-            style={{ fontFamily: 'var(--font-heading)' }}
-          >
-            Reference essays
-          </h3>
-          {data.references.map((ref: ReferenceEssay) => (
+          <h2 className="text-base font-bold text-[#0F172A]">
+            Reference Essays
+          </h2>
+          {references.map((ref: ReferenceEssay) => (
             <ReferenceEssayCard key={ref.id} essay={ref} />
           ))}
         </div>
       )}
-    </motion.div>
+    </div>
   );
 }

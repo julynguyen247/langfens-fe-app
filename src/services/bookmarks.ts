@@ -43,8 +43,3 @@ export async function deleteBookmark(questionId: string) {
   const res = await apisAttempt.delete(`/bookmarks/${questionId}`);
   return res;
 }
-
-export async function checkBookmark(questionId: string) {
-  const res = await apisAttempt.get(`/bookmarks/check/${questionId}`);
-  return res;
-}

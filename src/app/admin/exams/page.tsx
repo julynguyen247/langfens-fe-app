@@ -10,6 +10,7 @@ import {
   ExamCategory,
   ExamLevel,
 } from "@/app/admin/_lib/types";
+import Modal from "@/components/Modal";
 
 function getErrorMessage(err: unknown): string {
   if (err && typeof err === "object") {
@@ -27,6 +28,17 @@ function getErrorMessage(err: unknown): string {
     }
   }
   return "An unexpected error occurred";
+}
+
+function formatExamDate(updatedAt?: string | null, createdAt?: string | null): string {
+  for (const raw of [updatedAt, createdAt]) {
+    if (!raw) continue;
+    const d = new Date(raw);
+    if (!Number.isNaN(d.getTime()) && d.getUTCFullYear() > 1) {
+      return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    }
+  }
+  return "—";
 }
 
 const STATUS_FILTERS = ["ALL", "PUBLISHED", "DRAFT", "ARCHIVED"] as const;
@@ -55,6 +67,8 @@ export default function AdminExamsPage() {
   });
 
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [pendingDeleteExam, setPendingDeleteExam] = useState<{ id: string; title: string } | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const loadExams = async () => {
     try {
@@ -136,44 +150,50 @@ export default function AdminExamsPage() {
     }
   };
 
-  const handleDelete = async (id: string, title: string) => {
-    if (!window.confirm(`Delete "${title}"? This action cannot be undone.`)) {
-      return;
-    }
+  const handleDelete = (id: string, title: string) => {
+    setDeleteError(null);
+    setPendingDeleteExam({ id, title });
+  };
 
+  const confirmDeleteExam = async () => {
+    if (!pendingDeleteExam) return;
+    const { id } = pendingDeleteExam;
     try {
       setDeletingId(id);
+      setDeleteError(null);
       await deleteExam(id);
       setExams((prev) => prev.filter((x) => x.id !== id));
+      setPendingDeleteExam(null);
     } catch (err: unknown) {
-      alert(getErrorMessage(err));
+      setDeleteError(getErrorMessage(err));
+      setPendingDeleteExam(null);
     } finally {
       setDeletingId(null);
     }
   };
 
   return (
-    <div className="p-6 lg:p-10 max-w-7xl mx-auto space-y-6">
+    <div className="p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-slate-200">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b-2 border-[#E2E8F0]">
         <div>
           <p className="text-xs font-bold uppercase tracking-widest text-[#2563EB] mb-1">
             Admin • Exam Bank
           </p>
-          <h1 className="text-2xl lg:text-3xl font-extrabold tracking-tight text-slate-900">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A]">
             Exams
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Manage IELTS & Grammar exams, inspect AI-generated drafts, and control publication.
+          <p className="mt-1 text-sm font-normal text-[#64748B]">
+            Manage IELTS &amp; Grammar exams, inspect AI-generated drafts, and control publication.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           <Link
             href="/admin/generate"
-            className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-bold rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-md shadow-blue-600/25 transition active:scale-[0.99]"
+            className="duo-btn-primary h-10 px-4 inline-flex items-center justify-center gap-2 text-sm"
           >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
             </svg>
             <span>Generate with AI</span>
@@ -181,9 +201,12 @@ export default function AdminExamsPage() {
           <button
             type="button"
             onClick={() => setIsCreateModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-400 transition cursor-pointer"
+            className="duo-btn-secondary h-10 px-4 inline-flex items-center justify-center gap-1.5 text-sm cursor-pointer"
           >
-            <span>+ New Blank Exam</span>
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            <span>New Blank Exam</span>
           </button>
         </div>
       </div>
@@ -191,19 +214,19 @@ export default function AdminExamsPage() {
       {/* KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label: "Total Exams", value: stats.total, accent: "text-slate-900", chip: "bg-slate-100 text-slate-600" },
-          { label: "Published", value: stats.published, accent: "text-emerald-700", chip: "bg-emerald-50 text-emerald-700" },
-          { label: "Drafts in Review", value: stats.draft, accent: "text-amber-700", chip: "bg-amber-50 text-amber-700" },
-          { label: "Grammar Sets", value: stats.grammar, accent: "text-[#2563EB]", chip: "bg-blue-50 text-[#2563EB]" },
+          { label: "Total Exams", tag: "Bank", value: stats.total, accent: "text-[#0F172A]", chip: "bg-[#F1F5F9] text-[#334155] border-[#CBD5E1] shadow-[0_2px_0_#E2E8F0]" },
+          { label: "Published", tag: "Live", value: stats.published, accent: "text-[#15803D]", chip: "bg-[#F0FDF4] text-[#15803D] border-[#58CC02] shadow-[0_2px_0_#BBF7D0]" },
+          { label: "Drafts in Review", tag: "Review", value: stats.draft, accent: "text-[#B45309]", chip: "bg-[#FFFBEB] text-[#B45309] border-[#FCD34D] shadow-[0_2px_0_#FDE68A]" },
+          { label: "Grammar Sets", tag: "Grammar", value: stats.grammar, accent: "text-[#1D4ED8]", chip: "bg-[#EFF6FF] text-[#1D4ED8] border-[#93C5FD] shadow-[0_2px_0_#BFDBFE]" },
         ].map((card) => (
-          <div key={card.label} className="rounded-2xl bg-white border border-slate-200 p-4 shadow-2xs">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-500">{card.label}</span>
-              <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${card.chip}`}>
-                Live
+          <div key={card.label} className="duo-card p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-[#64748B]">{card.label}</span>
+              <span className={`text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full border-2 ${card.chip}`}>
+                {card.tag}
               </span>
             </div>
-            <div className={`mt-2 text-2xl font-extrabold tracking-tight ${card.accent}`}>
+            <div className={`mt-2 text-2xl font-bold tracking-tight tabular-nums ${card.accent}`}>
               {loading ? "—" : card.value}
             </div>
           </div>
@@ -211,15 +234,16 @@ export default function AdminExamsPage() {
       </div>
 
       {/* Search & Filters Card */}
-      <div className="rounded-2xl bg-white border border-slate-200 p-4 shadow-2xs space-y-3">
+      <div className="duo-card p-4 sm:p-5 space-y-3">
         <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
           <div className="relative w-full md:w-96">
             <svg
-              className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+              className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64748B]"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
-              strokeWidth={2}
+              strokeWidth={1.9}
+              aria-hidden="true"
             >
               <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
             </svg>
@@ -228,20 +252,20 @@ export default function AdminExamsPage() {
               placeholder="Search by title or slug..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-4 py-2 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-[#2563EB] focus:ring-2 focus:ring-blue-500/20 transition"
+              className="duo-input h-10 w-full pl-10 pr-4 text-sm font-medium text-[#0F172A] placeholder:text-[#64748B]"
             />
           </div>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <div className="flex items-center gap-2 overflow-x-auto pb-1">
             {STATUS_FILTERS.map((st) => (
               <button
                 key={st}
                 type="button"
                 onClick={() => setSelectedStatus(st)}
-                className={`px-3 py-1.5 text-xs font-bold rounded-lg transition shrink-0 cursor-pointer border ${
+                className={`h-8 px-3.5 text-xs font-bold rounded-full transition-all shrink-0 cursor-pointer border-2 ${
                   selectedStatus === st
-                    ? "bg-[#2563EB] text-white border-[#2563EB]"
-                    : "bg-slate-50 text-slate-600 hover:bg-slate-100 border-slate-200"
+                    ? "bg-[#EFF6FF] text-[#1D4ED8] border-[#1CB0F6] shadow-[0_2px_0_#38BDF8]"
+                    : "bg-white text-[#334155] hover:border-[#7DD3FC] hover:bg-[#F8FAFC] border-[#E2E8F0] shadow-[0_2px_0_#E2E8F0]"
                 }`}
               >
                 {st}
@@ -250,8 +274,8 @@ export default function AdminExamsPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto pt-2 border-t border-slate-100">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1 shrink-0">
+        <div className="flex items-center gap-2 overflow-x-auto pt-3 pb-0.5 border-t-2 border-[#F1F5F9]">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] mr-1 shrink-0">
             Category:
           </span>
           {["ALL", ...Object.values(ExamCategory)].map((cat) => (
@@ -259,10 +283,10 @@ export default function AdminExamsPage() {
               key={cat}
               type="button"
               onClick={() => setSelectedCategory(cat)}
-              className={`px-3 py-1 text-xs font-semibold rounded-lg transition shrink-0 cursor-pointer border ${
+              className={`h-8 px-3.5 text-xs font-bold rounded-full transition-all shrink-0 cursor-pointer border-2 ${
                 selectedCategory.toUpperCase() === cat.toUpperCase()
-                  ? "bg-blue-50 text-[#1D4ED8] border-blue-200"
-                  : "bg-white text-slate-600 hover:bg-slate-50 border-slate-200"
+                  ? "bg-[#EFF6FF] text-[#1D4ED8] border-[#1CB0F6] shadow-[0_2px_0_#38BDF8]"
+                  : "bg-white text-[#334155] hover:border-[#7DD3FC] hover:bg-[#F8FAFC] border-[#E2E8F0] shadow-[0_2px_0_#E2E8F0]"
               }`}
             >
               {cat}
@@ -271,40 +295,56 @@ export default function AdminExamsPage() {
         </div>
       </div>
 
+      {deleteError && (
+        <div
+          role="alert"
+          className="p-4 rounded-[16px] bg-[#FFF1F2] border-2 border-[#FDA4AF] shadow-[0_3px_0_#FECDD3] text-sm text-[#B91C1C] flex items-center justify-between gap-3"
+        >
+          <span className="font-bold">{deleteError}</span>
+          <button
+            type="button"
+            onClick={() => setDeleteError(null)}
+            className="duo-btn-secondary h-8 px-3 text-xs cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {/* Main Table */}
       <div>
         {loading ? (
-          <div className="p-14 text-center rounded-2xl bg-white border border-slate-200 shadow-2xs">
-            <div className="w-9 h-9 mx-auto border-3 border-blue-200 border-t-[#2563EB] rounded-full animate-spin" />
-            <p className="mt-3 text-sm font-medium text-slate-500">Loading exams...</p>
+          <div className="duo-card p-14 text-center">
+            <div className="w-9 h-9 mx-auto border-2 border-[#2563EB] border-t-transparent rounded-full animate-spin" />
+            <p className="mt-3 text-sm font-medium text-[#64748B]">Loading exams...</p>
           </div>
         ) : error ? (
-          <div className="p-8 rounded-2xl bg-rose-50 border border-rose-200 text-center space-y-3">
-            <p className="text-sm font-semibold text-rose-700">{error}</p>
+          <div className="duo-card !border-[#FDA4AF] !bg-[#FFF1F2] !shadow-[0_4px_0_#FECDD3] p-8 text-center space-y-3">
+            <p className="text-sm font-bold text-[#B91C1C]">{error}</p>
             <button
               type="button"
               onClick={() => void loadExams()}
-              className="px-4 py-2 text-xs font-bold bg-white hover:bg-rose-100 text-rose-700 border border-rose-300 rounded-xl transition cursor-pointer"
+              className="duo-btn-secondary h-9 px-4 text-xs cursor-pointer"
             >
               Retry
             </button>
           </div>
         ) : filteredExams.length === 0 ? (
-          <div className="p-14 text-center rounded-2xl bg-white border border-dashed border-slate-300 space-y-4">
-            <p className="text-sm font-medium text-slate-500">No exams match your current filters.</p>
+          <div className="duo-card p-14 text-center space-y-4">
+            <p className="text-sm font-semibold text-[#64748B]">No exams match your current filters.</p>
             <Link
               href="/admin/generate"
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-bold rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-md shadow-blue-600/20 transition"
+              className="duo-btn-primary h-10 px-5 inline-flex items-center justify-center gap-2 text-sm"
             >
               Generate New Exam with AI
             </Link>
           </div>
         ) : (
-          <div className="rounded-2xl border border-slate-200 overflow-x-auto bg-white shadow-2xs">
-            <table className="w-full text-left text-sm text-slate-700">
-              <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500 tracking-wider">
+          <div className="duo-card overflow-x-auto">
+            <table className="w-full text-left text-sm text-[#334155]">
+              <thead className="bg-[#F8FAFC] border-b-2 border-[#E2E8F0] text-[11px] font-bold uppercase text-[#64748B] tracking-wider">
                 <tr>
-                  <th className="px-6 py-3.5">Title & Slug</th>
+                  <th className="px-6 py-3.5">Title &amp; Slug</th>
                   <th className="px-5 py-3.5">Category</th>
                   <th className="px-5 py-3.5">Level</th>
                   <th className="px-5 py-3.5">Duration</th>
@@ -313,61 +353,63 @@ export default function AdminExamsPage() {
                   <th className="px-6 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y-2 divide-[#F1F5F9]">
                 {filteredExams.map((exam) => {
                   const st = (exam.status || "DRAFT").toUpperCase();
                   return (
-                    <tr key={exam.id} className="hover:bg-blue-50/35 transition">
+                    <tr key={exam.id} className="hover:bg-[#F8FAFC] transition-colors">
                       <td className="px-6 py-4">
                         <Link
                           href={`/admin/exams/${exam.id}`}
-                          className="font-bold text-slate-900 hover:text-[#2563EB] transition"
+                          className="font-bold text-[#0F172A] hover:text-[#2563EB] transition-colors"
                         >
                           {exam.title}
                         </Link>
-                        <div className="text-xs text-slate-400 font-mono mt-0.5">
-                          {exam.slug}
-                        </div>
+                        {exam.slug?.trim() && (
+                          <div className="text-xs text-[#64748B] mt-0.5">
+                            {exam.slug}
+                          </div>
+                        )}
                       </td>
                       <td className="px-5 py-4">
-                        <span className="inline-block px-2.5 py-0.5 text-xs font-bold rounded-lg bg-slate-100 text-slate-700 border border-slate-200">
+                        <span className="inline-block px-2.5 py-0.5 text-xs font-bold rounded-full bg-[#F1F5F9] text-[#334155] border-2 border-[#E2E8F0]">
                           {exam.category}
                         </span>
                       </td>
                       <td className="px-5 py-4">
-                        <span className="inline-block px-2 py-0.5 text-xs font-bold rounded-md bg-blue-50 text-[#1D4ED8]">
+                        <span className="inline-block px-2.5 py-0.5 text-xs font-bold rounded-full bg-[#EFF6FF] text-[#1D4ED8] border-2 border-[#93C5FD]">
                           {exam.level}
                         </span>
                       </td>
-                      <td className="px-5 py-4 text-slate-500 font-medium">
+                      <td className="px-5 py-4 text-[#64748B] font-semibold tabular-nums">
                         {exam.durationMin} min
                       </td>
                       <td className="px-5 py-4">
                         <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold tracking-wide rounded-full border ${
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-bold tracking-wide rounded-full border-2 ${
                             st === "PUBLISHED"
-                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                              ? "bg-[#F0FDF4] text-[#15803D] border-[#58CC02]"
                               : st === "ARCHIVED"
-                              ? "bg-rose-50 text-rose-700 border-rose-200"
-                              : "bg-amber-50 text-amber-700 border-amber-200"
+                              ? "bg-[#FFF1F2] text-[#B91C1C] border-[#FDA4AF]"
+                              : "bg-[#FFFBEB] text-[#B45309] border-[#FCD34D]"
                           }`}
                         >
                           <span
-                            className={`w-1.5 h-1.5 rounded-full ${
-                              st === "PUBLISHED" ? "bg-emerald-500" : st === "ARCHIVED" ? "bg-rose-500" : "bg-amber-500"
+                            className={`w-2 h-2 rounded-full ${
+                              st === "PUBLISHED" ? "bg-[#58CC02]" : st === "ARCHIVED" ? "bg-[#FF4B4B]" : "bg-[#FF9600]"
                             }`}
                           />
                           {st}
                         </span>
                       </td>
-                      <td className="px-5 py-4 text-xs text-slate-500">
-                        {new Date(exam.updatedAt || exam.createdAt).toLocaleDateString()}
+                      <td className="px-5 py-4 text-xs text-[#64748B] font-semibold tabular-nums">
+                        {formatExamDate(exam.updatedAt, exam.createdAt)}
                       </td>
                       <td className="px-6 py-4 text-right">
                         <div className="flex items-center justify-end gap-2">
                           <Link
                             href={`/admin/exams/${exam.id}`}
-                            className="px-3 py-1.5 text-xs font-bold rounded-lg bg-blue-50 text-[#1D4ED8] hover:bg-blue-100 border border-blue-200 transition"
+                            className="duo-btn-secondary h-8 px-3 inline-flex items-center justify-center text-xs"
                           >
                             Edit
                           </Link>
@@ -375,7 +417,7 @@ export default function AdminExamsPage() {
                             type="button"
                             onClick={() => handleDelete(exam.id, exam.title)}
                             disabled={deletingId === exam.id}
-                            className="px-3 py-1.5 text-xs font-bold rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 border border-rose-200 transition disabled:opacity-50 cursor-pointer"
+                            className="h-8 px-3 inline-flex items-center justify-center text-xs font-bold rounded-[12px] bg-[#FFF1F2] text-[#B91C1C] hover:bg-[#FFE4E6] border-2 border-[#FDA4AF] shadow-[0_2px_0_#FECDD3] active:translate-y-[1px] active:shadow-none transition-all disabled:translate-y-0 disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:border-[#E2E8F0] disabled:shadow-none disabled:opacity-100 cursor-pointer disabled:cursor-not-allowed"
                           >
                             {deletingId === exam.id ? "..." : "Delete"}
                           </button>
@@ -393,30 +435,33 @@ export default function AdminExamsPage() {
       {/* New Blank Exam Modal */}
       {isCreateModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4">
-          <div className="w-full max-w-lg rounded-3xl bg-white border border-slate-200 p-6 shadow-2xl">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-200">
+          <div className="duo-card w-full max-w-lg p-6">
+            <div className="flex items-center justify-between pb-4 border-b-2 border-[#E2E8F0]">
               <div>
-                <h2 className="text-lg font-extrabold text-slate-900">Create New Exam</h2>
-                <p className="text-xs text-slate-500">Starts in DRAFT status until reviewed and published.</p>
+                <h2 className="text-base font-bold text-[#0F172A]">Create New Exam</h2>
+                <p className="text-xs text-[#64748B]">Starts in DRAFT status until reviewed and published.</p>
               </div>
               <button
                 type="button"
                 onClick={() => setIsCreateModalOpen(false)}
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                aria-label="Close modal"
+                className="h-8 w-8 rounded-[10px] inline-flex items-center justify-center text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9] transition-colors cursor-pointer"
               >
-                ✕
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
               </button>
             </div>
 
             {createError && (
-              <div role="alert" className="mt-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700">
+              <div role="alert" className="mt-4 p-3 rounded-[14px] bg-[#FFF1F2] border-2 border-[#FDA4AF] text-xs font-bold text-[#B91C1C]">
                 {createError}
               </div>
             )}
 
             <form onSubmit={handleCreateSubmit} className="mt-4 space-y-4">
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-[#334155]">
                   Title *
                 </label>
                 <input
@@ -425,12 +470,12 @@ export default function AdminExamsPage() {
                   placeholder="e.g. IELTS Academic Reading Practice 1"
                   value={formData.Title}
                   onChange={(e) => setFormData({ ...formData, Title: e.target.value })}
-                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-[#2563EB] focus:ring-2 focus:ring-blue-500/20"
+                  className="duo-input h-10 w-full px-3.5 text-sm font-medium text-[#0F172A] placeholder:text-[#64748B]"
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-[#334155]">
                   Slug (Optional)
                 </label>
                 <input
@@ -438,45 +483,73 @@ export default function AdminExamsPage() {
                   placeholder="Auto-generated from title if blank"
                   value={formData.Slug || ""}
                   onChange={(e) => setFormData({ ...formData, Slug: e.target.value })}
-                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-[#2563EB] font-mono"
+                  className="duo-input h-10 w-full px-3.5 text-sm font-medium text-[#0F172A] placeholder:text-[#64748B]"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-[#334155]">
                     Category
                   </label>
-                  <select
-                    value={formData.Category}
-                    onChange={(e) => setFormData({ ...formData, Category: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-900 focus:outline-none focus:bg-white focus:border-[#2563EB]"
-                  >
-                    {Object.values(ExamCategory).map((cat) => (
-                      <option key={cat} value={cat}>{cat}</option>
-                    ))}
-                  </select>
+                  <div className="relative">
+                    <select
+                      value={formData.Category}
+                      onChange={(e) => setFormData({ ...formData, Category: e.target.value })}
+                      className="duo-input h-10 w-full appearance-none pl-3.5 pr-9 text-sm font-medium text-[#0F172A] cursor-pointer"
+                    >
+                      {Object.values(ExamCategory).map((cat) => (
+                        <option key={cat} value={cat}>{cat}</option>
+                      ))}
+                    </select>
+                    <svg
+                      className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#64748B]"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={1.9}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-[#334155]">
                     Level
                   </label>
-                  <select
-                    value={formData.Level}
-                    onChange={(e) => setFormData({ ...formData, Level: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-900 focus:outline-none focus:bg-white focus:border-[#2563EB]"
-                  >
-                    {Object.values(ExamLevel).map((lvl) => (
-                      <option key={lvl} value={lvl}>{lvl}</option>
-                    ))}
-                  </select>
+                  <div className="relative">
+                    <select
+                      value={formData.Level}
+                      onChange={(e) => setFormData({ ...formData, Level: e.target.value })}
+                      className="duo-input h-10 w-full appearance-none pl-3.5 pr-9 text-sm font-medium text-[#0F172A] cursor-pointer"
+                    >
+                      {Object.values(ExamLevel).map((lvl) => (
+                        <option key={lvl} value={lvl}>{lvl}</option>
+                      ))}
+                    </select>
+                    <svg
+                      className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#64748B]"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={1.9}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </div>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-[#334155]">
                     Duration (Minutes)
                   </label>
                   <input
@@ -485,12 +558,12 @@ export default function AdminExamsPage() {
                     max={360}
                     value={formData.DurationMin}
                     onChange={(e) => setFormData({ ...formData, DurationMin: Number(e.target.value) })}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:bg-white focus:border-[#2563EB]"
+                    className="duo-input h-10 w-full px-3.5 text-sm font-medium text-[#0F172A] tabular-nums"
                   />
                 </div>
 
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-[#334155]">
                     Cover Image URL
                   </label>
                   <input
@@ -498,13 +571,13 @@ export default function AdminExamsPage() {
                     placeholder="https://..."
                     value={formData.ImageUrl || ""}
                     onChange={(e) => setFormData({ ...formData, ImageUrl: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-[#2563EB]"
+                    className="duo-input h-10 w-full px-3.5 text-sm font-medium text-[#0F172A] placeholder:text-[#64748B]"
                   />
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-[#334155]">
                   Description (Markdown)
                 </label>
                 <textarea
@@ -512,22 +585,22 @@ export default function AdminExamsPage() {
                   placeholder="Exam summary, instructions, or overview..."
                   value={formData.DescriptionMd || ""}
                   onChange={(e) => setFormData({ ...formData, DescriptionMd: e.target.value })}
-                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-[#2563EB] font-mono"
+                  className="duo-input w-full px-4 py-3 text-sm font-medium text-[#0F172A] placeholder:text-[#64748B]"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-200">
+              <div className="flex items-center justify-end gap-2.5 pt-4 border-t-2 border-[#E2E8F0]">
                 <button
                   type="button"
                   onClick={() => setIsCreateModalOpen(false)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition cursor-pointer"
+                  className="duo-btn-secondary h-10 px-4 inline-flex items-center justify-center text-sm cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={createSubmitting}
-                  className="px-4 py-2 text-xs font-bold rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-md shadow-blue-600/20 transition disabled:opacity-50 cursor-pointer"
+                  className="duo-btn-primary h-10 px-5 inline-flex items-center justify-center text-sm cursor-pointer disabled:cursor-not-allowed"
                 >
                   {createSubmitting ? "Creating..." : "Create Exam"}
                 </button>
@@ -536,6 +609,35 @@ export default function AdminExamsPage() {
           </div>
         </div>
       )}
+      <Modal
+        open={pendingDeleteExam !== null}
+        onClose={() => !deletingId && setPendingDeleteExam(null)}
+        title="Delete Exam?"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setPendingDeleteExam(null)}
+              disabled={Boolean(deletingId)}
+              className="duo-btn-secondary h-9 px-4 inline-flex items-center justify-center text-xs cursor-pointer disabled:cursor-not-allowed"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => void confirmDeleteExam()}
+              disabled={Boolean(deletingId)}
+              className="h-9 px-4 inline-flex items-center justify-center text-xs font-bold rounded-[14px] border-2 border-[#B91C1C] bg-[#DC2626] hover:bg-[#EF4444] text-white shadow-[0_3px_0_#B91C1C] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {deletingId ? "Deleting..." : "Delete Exam"}
+            </button>
+          </>
+        }
+      >
+        <p className="text-sm text-[#334155]">
+          Delete &ldquo;{pendingDeleteExam?.title}&rdquo;? This action cannot be undone.
+        </p>
+      </Modal>
     </div>
   );
 }

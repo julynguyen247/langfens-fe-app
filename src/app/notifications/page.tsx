@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   getNotifications,
@@ -62,11 +62,34 @@ const NOTIFICATION_TYPE_STYLES: Record<string, string> = {
   GOAL_PROGRESS: "bg-[var(--skill-listening-light)] text-[var(--skill-listening)] border-[var(--skill-listening-border)]",
   STUDY_REMINDER: "bg-[var(--skill-reading-light)] text-[var(--skill-reading)] border-[var(--skill-reading-border)]",
   INACTIVITY: "bg-[var(--background)] text-[var(--text-body)] border-[var(--border)]",
+  LEVEL_UP: "bg-[var(--skill-speaking-light)] text-[var(--skill-speaking)] border-[var(--skill-speaking-border)]",
+  TEST_COMPLETED: "bg-[#F0FDF4] text-[#15803D] border-[#86EFAC]",
+  WELCOME: "bg-[#EFF6FF] text-[#1D4ED8] border-[#93C5FD]",
   default: "bg-[var(--primary-light)] text-[var(--primary)] border-[var(--skill-reading-border)]",
 };
 
+const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
+  ACHIEVEMENT: "Achievement",
+  STREAK: "Streak",
+  GOAL_PROGRESS: "Goal Progress",
+  STUDY_REMINDER: "Study Reminder",
+  INACTIVITY: "Inactivity",
+  LEVEL_UP: "Level Up",
+  TEST_COMPLETED: "Test Completed",
+  WELCOME: "Welcome",
+};
+
+function formatNotificationType(rawType: string): string {
+  const key = rawType.toUpperCase().trim();
+  if (NOTIFICATION_TYPE_LABELS[key]) return NOTIFICATION_TYPE_LABELS[key];
+  return rawType
+    .split(/[_\s-]+/)
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(" ");
+}
+
 export default function NotificationsPage() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const initialTab = searchParams.get("tab") === "settings" ? "settings" : "all";
   const [tab, setTab] = useState<"all" | "settings">(initialTab);
@@ -124,22 +147,30 @@ export default function NotificationsPage() {
 
   const loading = tab === "all" ? loadingNotifications : loadingSettings;
 
-  const saveSettings = useCallback(async (newSettings: NotificationSettings) => {
-    try {
-      await updateNotificationSettings(newSettings);
-      setToast("Settings saved");
-      setTimeout(() => setToast(null), 2000);
-    } catch (e) {
-      console.error("Failed to save settings:", e);
-      setToast("Failed to save");
-      setTimeout(() => setToast(null), 2000);
-    }
-  }, []);
+  const saveSettings = useCallback(
+    async (
+      newSettings: NotificationSettings,
+      previousSettings: NotificationSettings
+    ) => {
+      try {
+        await updateNotificationSettings(newSettings);
+        setToast("Settings saved");
+        setTimeout(() => setToast(null), 2000);
+      } catch (e) {
+        console.error("Failed to save settings:", e);
+        setSettings(previousSettings);
+        setToast("Failed to save settings");
+        setTimeout(() => setToast(null), 2500);
+      }
+    },
+    []
+  );
 
   const handleToggle = (key: keyof NotificationSettings) => {
+    const previousSettings = settings;
     const newSettings = { ...settings, [key]: !settings[key] };
     setSettings(newSettings);
-    saveSettings(newSettings);
+    void saveSettings(newSettings, previousSettings);
   };
 
   async function handleMarkAsRead(id: string) {
@@ -184,13 +215,13 @@ export default function NotificationsPage() {
       <div className="min-h-screen bg-[var(--background)]">
         <main className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10">
           <div className="animate-pulse space-y-6">
-            <div className="h-10 w-48 bg-[var(--border)] rounded-full" />
-            <div className="h-4 w-64 bg-[var(--background)] rounded-full" />
-            <div className="h-12 bg-[var(--border)] rounded-full w-64" />
-            <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-6 space-y-4">
-              <div className="h-16 bg-[var(--background)] rounded-[1rem]" />
-              <div className="h-16 bg-[var(--background)] rounded-[1rem]" />
-              <div className="h-16 bg-[var(--background)] rounded-[1rem]" />
+            <div className="h-10 w-48 bg-[#E2E8F0] rounded-full" />
+            <div className="h-4 w-64 bg-[#F1F5F9] rounded-full" />
+            <div className="h-10 bg-[#E2E8F0] rounded-full w-64" />
+            <div className="duo-card p-6 space-y-4">
+              <div className="h-16 bg-[#F1F5F9] rounded-[14px]" />
+              <div className="h-16 bg-[#F1F5F9] rounded-[14px]" />
+              <div className="h-16 bg-[#F1F5F9] rounded-[14px]" />
             </div>
           </div>
         </main>
@@ -207,7 +238,7 @@ export default function NotificationsPage() {
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
-            className="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 bg-[var(--primary)] text-white text-sm font-bold rounded-full border-[2px] border-[var(--primary-dark)]"
+            className="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 bg-[#2563EB] text-white text-sm font-bold rounded-full border-2 border-[#1D4ED8] shadow-[0_3px_0_#1D4ED8]"
           >
             {toast}
           </motion.div>
@@ -221,13 +252,10 @@ export default function NotificationsPage() {
           animate={{ opacity: 1, y: 0 }}
           className="mb-8"
         >
-          <h1
-            className="text-3xl sm:text-4xl font-extrabold text-[var(--foreground)] mb-2"
-            style={{ fontFamily: "var(--font-heading)" }}
-          >
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A] mb-1.5">
             Notifications
           </h1>
-          <p className="text-[var(--text-muted)]">
+          <p className="text-sm text-[#64748B]">
             Customize your learning updates.
           </p>
         </motion.div>
@@ -237,29 +265,31 @@ export default function NotificationsPage() {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1 }}
-          className="flex gap-2 mb-8"
+          className="flex flex-wrap gap-2.5 mb-8"
         >
           <button
+            type="button"
             onClick={() => setTab("all")}
-            className={`px-6 py-2.5 text-sm font-bold rounded-full transition-all ${
+            className={`inline-flex items-center h-10 px-5 text-sm font-bold rounded-full border-2 transition-all cursor-pointer ${
               tab === "all"
-                ? "bg-[var(--primary)] text-white border-[2px] border-[var(--primary-dark)] active:scale-[0.98]"
-                : "bg-white text-[var(--text-body)] border-[2px] border-[var(--border)] hover:border-[var(--primary)] active:scale-[0.98]"
+                ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_3px_0_#38BDF8] active:translate-y-[2px] active:shadow-[0_1px_0_#38BDF8]"
+                : "border-[#E2E8F0] bg-white text-[#334155] shadow-[0_3px_0_#E2E8F0] hover:border-[#7DD3FC] hover:bg-[#F8FAFC] active:translate-y-[2px] active:shadow-[0_1px_0_#CBD5E1]"
             }`}
           >
             All Notifications
             {unreadCount > 0 && tab !== "all" && (
-              <span className="ml-2 bg-[var(--destructive)] text-white text-xs font-bold px-2 py-0.5 rounded-full">
+              <span className="ml-2 inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full bg-[#FF4B4B] text-white text-xs font-bold leading-none pt-[1px] tabular-nums">
                 {unreadCount}
               </span>
             )}
           </button>
           <button
+            type="button"
             onClick={() => setTab("settings")}
-            className={`px-6 py-2.5 text-sm font-bold rounded-full transition-all ${
+            className={`inline-flex items-center h-10 px-5 text-sm font-bold rounded-full border-2 transition-all cursor-pointer ${
               tab === "settings"
-                ? "bg-[var(--primary)] text-white border-[2px] border-[var(--primary-dark)] active:scale-[0.98]"
-                : "bg-white text-[var(--text-body)] border-[2px] border-[var(--border)] hover:border-[var(--primary)] active:scale-[0.98]"
+                ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_3px_0_#38BDF8] active:translate-y-[2px] active:shadow-[0_1px_0_#38BDF8]"
+                : "border-[#E2E8F0] bg-white text-[#334155] shadow-[0_3px_0_#E2E8F0] hover:border-[#7DD3FC] hover:bg-[#F8FAFC] active:translate-y-[2px] active:shadow-[0_1px_0_#CBD5E1]"
             }`}
           >
             Settings
@@ -280,8 +310,9 @@ export default function NotificationsPage() {
               {unreadCount > 0 && (
                 <div className="flex justify-end">
                   <button
+                    type="button"
                     onClick={handleMarkAllAsRead}
-                    className="text-sm font-bold text-[var(--primary)] bg-[var(--primary-light)] px-4 py-2 rounded-full border-[2px] border-[var(--skill-reading-border)] hover:bg-[var(--primary)] hover:text-white hover:border-[var(--primary-dark)] active:scale-[0.98] transition-all"
+                    className="duo-btn-secondary h-9 px-4 text-xs cursor-pointer"
                   >
                     Mark all as read
                   </button>
@@ -290,22 +321,20 @@ export default function NotificationsPage() {
 
               {/* Notification List */}
               {notifications.length === 0 ? (
-                <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-16 text-center">
-                  <div className="w-16 h-16 mx-auto mb-4 bg-[var(--primary-light)] rounded-full flex items-center justify-center">
-                    <span
-                      className="text-2xl font-extrabold text-[var(--primary)]"
-                      style={{ fontFamily: "var(--font-heading)" }}
-                    >
+                <div className="duo-card p-16 text-center">
+                  <div className="w-16 h-16 mx-auto mb-4 bg-[#EFF6FF] border-2 border-[#93C5FD] shadow-[0_3px_0_#BFDBFE] rounded-full inline-flex items-center justify-center">
+                    <span className="text-2xl font-bold text-[#2563EB] leading-none pt-[1px] tabular-nums">
                       0
                     </span>
                   </div>
-                  <p className="font-bold text-[var(--foreground)]">No notifications yet</p>
-                  <p className="text-[var(--text-muted)] text-sm mt-1">We will let you know when something happens.</p>
+                  <p className="font-bold text-[#0F172A]">No notifications yet</p>
+                  <p className="text-[#64748B] text-sm mt-1">We will let you know when something happens.</p>
                 </div>
               ) : (
-                <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] overflow-hidden divide-y-[2px] divide-[var(--border)]">
+                <div className="duo-card overflow-hidden divide-y-2 divide-[#F1F5F9]">
                   {notifications.map((notification, index) => {
-                    const badgeStyle = NOTIFICATION_TYPE_STYLES[notification.type] || NOTIFICATION_TYPE_STYLES.default;
+                    const typeKey = notification.type.toUpperCase().trim();
+                    const badgeStyle = NOTIFICATION_TYPE_STYLES[typeKey] || NOTIFICATION_TYPE_STYLES.default;
 
                     return (
                       <motion.div
@@ -313,30 +342,27 @@ export default function NotificationsPage() {
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: index * 0.02 }}
-                        className={`p-5 flex gap-4 cursor-pointer transition-all ${
+                        className={`p-5 flex gap-4 cursor-pointer transition-colors ${
                           !notification.isRead
-                            ? "bg-[var(--primary-light)] hover:bg-[var(--skill-reading-light)]"
-                            : "hover:bg-[var(--background)]"
+                            ? "bg-[#EFF6FF] hover:bg-[#DBEAFE]/60"
+                            : "hover:bg-[#F8FAFC]"
                         }`}
                         onClick={() => !notification.isRead && handleMarkAsRead(notification.id)}
                       >
-                        <div className={`px-3 py-1 h-fit text-xs font-bold rounded-full border-[2px] shrink-0 ${badgeStyle}`}>
-                          {notification.type.replace(/_/g, " ")}
+                        <div className={`px-3 py-1 h-fit text-xs font-bold rounded-full border-2 shrink-0 ${badgeStyle}`}>
+                          {formatNotificationType(notification.type)}
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-start justify-between gap-2">
-                            <p className={`text-sm ${!notification.isRead ? "font-bold text-[var(--foreground)]" : "text-[var(--text-body)]"}`}>
+                            <p className={`text-sm ${!notification.isRead ? "font-bold text-[#0F172A]" : "font-medium text-[#334155]"}`}>
                               {notification.title}
                             </p>
                             {!notification.isRead && (
-                              <span className="w-3 h-3 bg-[var(--primary)] rounded-full shrink-0 mt-1" />
+                              <span className="w-3 h-3 bg-[#1CB0F6] rounded-full shrink-0 mt-1" />
                             )}
                           </div>
-                          <p className="text-sm text-[var(--text-muted)] mt-0.5 line-clamp-2">{notification.message}</p>
-                          <p
-                            className="text-xs font-bold text-[var(--text-muted)] mt-2"
-                            style={{ fontFamily: "var(--font-mono)" }}
-                          >
+                          <p className="text-sm text-[#64748B] mt-0.5 line-clamp-2">{notification.message}</p>
+                          <p className="text-xs font-semibold tabular-nums text-[#64748B] mt-2">
                             {formatTime(notification.createdAt)}
                           </p>
                         </div>
@@ -354,37 +380,38 @@ export default function NotificationsPage() {
               exit={{ opacity: 0, x: -20 }}
             >
               {/* Settings Card */}
-              <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] overflow-hidden divide-y-[2px] divide-[var(--border)]">
+              <div className="duo-card overflow-hidden divide-y-2 divide-[#F1F5F9]">
                 {SETTINGS_CONFIG.map((setting) => (
                   <div
                     key={setting.key}
-                    className="p-5 flex items-center justify-between group hover:bg-[var(--background)] transition-all"
+                    className="p-5 flex items-center justify-between gap-4 hover:bg-[#F8FAFC] transition-colors"
                   >
-                    <div className="flex items-center gap-4">
-                      <span className={`px-3 py-1 text-xs font-bold rounded-full border-[2px] ${setting.badgeColor}`}>
+                    <div className="flex items-center gap-4 min-w-0">
+                      <span className={`px-3 py-1 text-xs font-bold rounded-full border-2 shrink-0 ${setting.badgeColor}`}>
                         {setting.label.split(" ")[0]}
                       </span>
-                      <div>
-                        <h3
-                          className="text-sm font-bold text-[var(--foreground)]"
-                          style={{ fontFamily: "var(--font-heading)" }}
-                        >
+                      <div className="min-w-0">
+                        <h3 className="text-sm font-bold text-[#0F172A]">
                           {setting.label}
                         </h3>
-                        <p className="text-xs text-[var(--text-muted)] mt-0.5">{setting.description}</p>
+                        <p className="text-xs text-[#64748B] mt-0.5">{setting.description}</p>
                       </div>
                     </div>
                     {/* Toggle Switch */}
                     <button
+                      type="button"
+                      role="switch"
+                      aria-checked={Boolean(settings[setting.key])}
+                      aria-label={setting.label}
                       onClick={() => handleToggle(setting.key)}
-                      className={`relative w-12 h-7 rounded-full transition-all border-[2px] ${
+                      className={`relative w-12 h-7 rounded-full transition-colors border-2 shrink-0 cursor-pointer ${
                         settings[setting.key]
-                          ? "bg-[var(--primary)] border-[var(--primary-dark)]"
-                          : "bg-[var(--border)] border-[var(--border)]"
+                          ? "bg-[#58CC02] border-[#46A302]"
+                          : "bg-[#E2E8F0] border-[#CBD5E1]"
                       }`}
                     >
                       <span
-                        className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform ${
+                        className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-transform ${
                           settings[setting.key] ? "translate-x-5" : ""
                         }`}
                       />
@@ -394,7 +421,7 @@ export default function NotificationsPage() {
               </div>
 
               {/* Footer Note */}
-              <p className="text-center text-xs font-bold text-[var(--text-muted)] mt-6">
+              <p className="text-center text-xs font-semibold text-[#64748B] mt-6">
                 Changes are saved automatically.
               </p>
             </motion.div>

@@ -1,5 +1,12 @@
 export const SKILLS = ["READING", "LISTENING"];
 
+export const SKILL_LABELS: Record<string, string> = {
+  READING: "Reading",
+  LISTENING: "Listening",
+  WRITING: "Writing",
+  SPEAKING: "Speaking",
+};
+
 export const DATE_RANGES = [
   { label: "7 days", days: 7 },
   { label: "30 days", days: 30 },

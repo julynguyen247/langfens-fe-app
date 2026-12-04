@@ -14,45 +14,102 @@ import AudioPlayer from "./AudioPlayer";
 
 export function AttemptReview({ attemptId }: { attemptId: string }) {
   const router = useRouter();
-  const setAttempt = useAttemptStore(s => s.setAttempt);
+  const setAttempt = useAttemptStore((s) => s.setAttempt);
   const [result, setResult] = useState<AttemptResultData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [activeSection, setActiveSection] = useState(0);
+  const [activeQuestionId, setActiveQuestionId] = useState<string | null>(null);
   const [filter, setFilter] = useState<ResultFilterType>("ALL");
   const [retaking, setRetaking] = useState(false);
   const [retakeError, setRetakeError] = useState<string | null>(null);
+
   useEffect(() => {
     let cancelled = false;
-    setResult(null); setError(null); setActiveSection(0); setFilter("ALL");
-    fetchAttemptResult(attemptId).then(data => { if (!cancelled) setResult(data); }, () => {
-      if (!cancelled) setError("Could not load the attempt review. Please try again.");
-    });
-    return () => { cancelled = true; };
+    setResult(null);
+    setError(null);
+    setActiveSection(0);
+    setActiveQuestionId(null);
+    setFilter("ALL");
+    fetchAttemptResult(attemptId).then(
+      (data) => {
+        if (!cancelled) {
+          setResult(data);
+          const firstSection = data.paper.sections[0];
+          const firstQuestion = firstSection ? sectionQuestions(firstSection)[0] : undefined;
+          setActiveQuestionId(firstQuestion?.id ?? null);
+        }
+      },
+      () => {
+        if (!cancelled) setError("Could not load the attempt review. Please try again.");
+      }
+    );
+    return () => {
+      cancelled = true;
+    };
   }, [attemptId]);
 
   const questions = useMemo(() => result?.paper.sections.flatMap(sectionQuestions) ?? [], [result]);
-  const byId = useMemo(() => new Map((result?.answers ?? []).map(a => [a.questionId, a])), [result]);
-  const initialAnswers = useMemo(() => Object.fromEntries(questions.filter(q => q.id).map(q => [q.id!, encodeAnswer(decodeAnswer(byId.get(q.id!), q))])), [questions, byId]);
-  const reviewData = useMemo(() => questions.filter(q => q.id).map(q => {
-    const answer = byId.get(q.id!);
-    return { questionId: q.id!, isCorrect: answer?.isCorrect ?? null,
-      correctAnswer: answer?.correctAnswerText ?? undefined,
-      explanation: q.explanationMd ?? undefined,
-      ragFeedback: answer?.ragFeedback as RagFeedbackEnvelope | undefined };
-  }), [questions, byId]);
+  const byId = useMemo(() => new Map((result?.answers ?? []).map((a) => [a.questionId, a])), [result]);
+  const initialAnswers = useMemo(
+    () =>
+      Object.fromEntries(
+        questions
+          .filter((q) => q.id)
+          .map((q) => [q.id!, encodeAnswer(decodeAnswer(byId.get(q.id!), q))])
+      ),
+    [questions, byId]
+  );
+  const reviewData = useMemo(
+    () =>
+      questions
+        .filter((q) => q.id)
+        .map((q) => {
+          const answer = byId.get(q.id!);
+          return {
+            questionId: q.id!,
+            isCorrect: answer?.isCorrect ?? null,
+            correctAnswer: answer?.correctAnswerText ?? undefined,
+            explanation: q.explanationMd ?? undefined,
+            ragFeedback: answer?.ragFeedback as RagFeedbackEnvelope | undefined,
+          };
+        }),
+    [questions, byId]
+  );
+
   const status = (q?: InternalDeliveryQuestion) => {
     const answer = q?.id ? byId.get(q.id) : undefined;
     if (answer?.isCorrect === true) return "CORRECT";
     if (!hasAnswer(answer, q)) return "UNANSWERED";
     return answer?.isCorrect === false ? "INCORRECT" : "NOT_GRADED";
   };
+
   const section = result?.paper.sections[activeSection];
-  const visibleQuestions = section ? sectionQuestions(section).filter(q => filter === "ALL" || status(q) === filter) : [];
+  const currentSectionQuestions = useMemo(
+    () => (section ? sectionQuestions(section) : []),
+    [section]
+  );
+  const visibleQuestions = currentSectionQuestions.filter(
+    (q) => filter === "ALL" || status(q) === filter
+  );
+
+  const handleSelectSection = (index: number) => {
+    setActiveSection(index);
+    const sec = result?.paper.sections[index];
+    const firstQ = sec ? sectionQuestions(sec)[0] : undefined;
+    setActiveQuestionId(firstQ?.id ?? null);
+  };
+
   const retake = async () => {
     if (!result?.examId || retaking) return;
-    const skill = questions.find(q => ["READING", "LISTENING", "WRITING", "SPEAKING"].includes(q.skill))?.skill.toLowerCase();
-    if (!skill) { setRetakeError("Could not determine this exam's skill."); return; }
-    setRetaking(true); setRetakeError(null);
+    const skill = questions
+      .find((q) => ["READING", "LISTENING", "WRITING", "SPEAKING"].includes(q.skill))
+      ?.skill.toLowerCase();
+    if (!skill) {
+      setRetakeError("Could not determine this exam's skill.");
+      return;
+    }
+    setRetaking(true);
+    setRetakeError(null);
     try {
       const response = await startAttempt(result.examId);
       const payload = response.data?.data;
@@ -60,46 +117,316 @@ export function AttemptReview({ attemptId }: { attemptId: string }) {
       if (!id) throw new Error("Attempt ID missing");
       setAttempt({ ...payload, attemptId: id });
       router.replace(`/do-test/${skill}/${id}`);
-    } catch { setRetakeError("Could not start the exam. Please try again."); }
-    finally { setRetaking(false); }
+    } catch {
+      setRetakeError("Could not start the exam. Please try again.");
+    } finally {
+      setRetaking(false);
+    }
   };
+
   const selectQuestion = (id?: string) => {
-    const index = result?.paper.sections.findIndex(sec => sectionQuestions(sec).some(q => q.id === id)) ?? -1;
+    if (!id) return;
+    setActiveQuestionId(id);
+    const index =
+      result?.paper.sections.findIndex((sec) =>
+        sectionQuestions(sec).some((q) => q.id === id)
+      ) ?? -1;
     if (index >= 0) setActiveSection(index);
     setFilter("ALL");
-    const q = questions.find(q => q.id === id);
-    requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(`q-${q?.displayIdx ?? q?.idx}`)?.scrollIntoView({ block: "center" })));
+    const q = questions.find((item) => item.id === id);
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() =>
+        document
+          .getElementById(`q-${q?.displayIdx ?? q?.idx}`)
+          ?.scrollIntoView({ block: "center" })
+      )
+    );
   };
-  if (error) return <div role="alert" className="p-8 text-center space-y-4 bg-[var(--background)] text-[var(--foreground)]"><p>{error}</p><button className="rounded-full border-[2px] border-[var(--border)] bg-white px-4 py-2 hover:bg-slate-50" onClick={() => router.push("/history")}>Back to history</button></div>;
-  if (!result) return <p role="status" className="p-8 text-center text-[var(--text-muted)]">Loading attempt review...</p>;
-  if (!section) return <p className="p-8 text-[var(--text-muted)]">No questions in this attempt.</p>;
-  const isGrammar = result.paper.category === "GRAMMAR";
-  const hasPassage = Boolean(section.passageMd?.trim() || section.audioUrl || (!isGrammar && result.paper.imageUrl));
-  const filters: Array<[ResultFilterType, string]> = [["ALL", "All"], ["CORRECT", "Correct"], ["INCORRECT", "Wrong"], ["UNANSWERED", "Unanswered"]];
-  return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-[var(--background)] text-[var(--foreground)]">
-      <header className="shrink-0 flex flex-wrap items-center justify-between gap-3 border-b-[2px] border-[var(--border)] bg-white px-4 py-3">
-        <div><button type="button" onClick={() => router.push("/history")} className="text-sm text-[var(--primary)] underline">Back to history</button><h1 className="font-bold">{result.paper.title}</h1></div>
-        <div className="flex items-center gap-4 text-sm"><span>Score: {result.correctCount} / {result.totalQuestion}</span>{!isGrammar && <span>Band: {result.ieltsBand.toFixed(1)}</span>}<button type="button" onClick={() => void retake()} disabled={retaking} className="rounded-full border-[2px] border-[var(--border)] bg-white px-4 py-2 hover:bg-slate-50 disabled:opacity-50">{retaking ? "Starting..." : "Retake exam"}</button></div>
-        {retakeError && <p role="alert" className="text-sm text-red-600">{retakeError}</p>}
-      </header>
-      <nav aria-label="Exam sections" className="flex shrink-0 gap-2 overflow-x-auto border-b-[2px] border-[var(--border)] bg-white p-3">
-        {result.paper.sections.map((sec, index) => <button key={sec.id ?? index} type="button" aria-current={activeSection === index ? "page" : undefined} onClick={() => setActiveSection(index)} className={`shrink-0 rounded-full border-[2px] px-4 py-2 text-sm transition-colors ${activeSection === index ? "bg-[var(--primary-light)] text-[var(--primary-dark)] border-[var(--primary)]" : "bg-white border-[var(--border)] text-[var(--text-body)] hover:bg-slate-50"}`}>Part {index + 1}: {sec.title}</button>)}
-      </nav>
-      <div className={`flex-1 min-h-0 grid grid-cols-1 overflow-auto ${hasPassage ? "lg:grid-cols-2 lg:overflow-hidden" : ""}`}>
-        {hasPassage && <div className="min-h-64 lg:min-h-0 overflow-auto border-r-[2px] border-[var(--border)] bg-white">
-          {section.audioUrl && <div className="p-4"><AudioPlayer src={section.audioUrl} /></div>}
-          <PassageView passage={{ title: section.title, content: section.passageMd ?? section.instructionsMd ?? "" }} imageUrl={result.paper.imageUrl ?? undefined} attemptId={attemptId} sectionId={section.id} />
-        </div>}
-        <div className={`min-h-0 lg:overflow-auto p-4 space-y-4 ${hasPassage ? "" : "w-full max-w-3xl mx-auto"}`}>
-          <div className="flex flex-wrap gap-2" aria-label="Filter questions">
-            {filters.map(([key, label]) => <button type="button" key={key} aria-pressed={filter === key} onClick={() => setFilter(key)} className={`rounded-full border-[2px] px-3 py-1 text-sm transition-colors ${filter === key ? "bg-[var(--primary-light)] text-[var(--primary-dark)] border-[var(--primary)]" : "bg-white border-[var(--border)] text-[var(--text-body)] hover:bg-slate-50"}`}>{label} ({key === "ALL" ? questions.length : questions.filter(q => status(q) === key).length})</button>)}
-          </div>
-          <QuestionPanel attemptId={attemptId} questions={visibleQuestions} initialAnswers={initialAnswers} isReviewMode reviewData={reviewData} questionGroups={section.questionGroups} sectionInstructions={section.instructionsMd} />
+
+  if (error) {
+    return (
+      <div className="px-4 py-8">
+        <div
+          role="alert"
+          className="duo-card max-w-md mx-auto mt-12 p-6 text-center space-y-4"
+        >
+          <p className="text-sm font-bold text-[#0F172A]">{error}</p>
+          <button
+            type="button"
+            className="duo-btn-secondary inline-flex h-10 items-center justify-center px-4 text-[13.5px]"
+            onClick={() => router.push("/history")}
+          >
+            Back to History
+          </button>
         </div>
       </div>
-      <nav aria-label="Question navigator" className="shrink-0 flex gap-2 overflow-x-auto border-t-[2px] border-[var(--border)] bg-white p-3">
-        {questions.map(q => <button key={q.id} type="button" onClick={() => selectQuestion(q.id)} aria-label={`Question ${q.displayIdx}: ${status(q).toLowerCase().replace(/_/g, " ")}`} className={`h-8 min-w-8 rounded-full border-[2px] text-xs ${status(q) === "CORRECT" ? "bg-emerald-100 text-emerald-800 border-emerald-300" : status(q) === "INCORRECT" ? "bg-red-100 text-red-700 border-red-300" : "bg-white border-[var(--border)] text-[var(--text-body)]"}`}>{q.displayIdx}</button>)}
+    );
+  }
+
+  if (!result) {
+    return (
+      <div className="px-4 py-8">
+        <div
+          role="status"
+          className="duo-card max-w-md mx-auto mt-12 p-6 text-center"
+        >
+          <div className="w-8 h-8 border-2 border-[#E2E8F0] border-t-[#2563EB] rounded-full animate-spin mx-auto mb-3" />
+          <p className="text-sm font-semibold text-[#64748B]">Loading attempt review...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!section) {
+    return (
+      <div className="px-4 py-8">
+        <div className="duo-card max-w-md mx-auto mt-12 p-6 text-center space-y-4">
+          <p className="text-sm font-semibold text-[#64748B]">No questions in this attempt.</p>
+          <button
+            type="button"
+            className="duo-btn-secondary inline-flex h-10 items-center justify-center px-4 text-[13.5px]"
+            onClick={() => router.push("/history")}
+          >
+            Back to History
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const isGrammar = result.paper.category === "GRAMMAR";
+  const hasPassage = Boolean(
+    section.passageMd?.trim() || section.audioUrl || (!isGrammar && result.paper.imageUrl)
+  );
+  const filters: Array<[ResultFilterType, string]> = [
+    ["ALL", "All"],
+    ["CORRECT", "Correct"],
+    ["INCORRECT", "Wrong"],
+    ["UNANSWERED", "Unanswered"],
+  ];
+
+  return (
+    <div className="academic-ui fixed inset-0 z-50 flex flex-col bg-[#F8FAFC] text-[#0F172A]">
+      {/* Top bar aligned with do-test h-[56px] */}
+      <header className="shrink-0 h-[56px] flex items-center justify-between gap-3 border-b-2 border-[#E2E8F0] bg-white px-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={() => router.push("/history")}
+            className="inline-flex items-center gap-1.5 h-8 rounded-[12px] border-2 border-[#E2E8F0] bg-white px-3 text-xs font-bold text-[#334155] shadow-[0_2px_0_#E2E8F0] transition-all hover:border-[#38BDF8] hover:bg-[#F0F9FF] hover:text-[#1D4ED8] hover:shadow-[0_2px_0_#BAE6FD] active:translate-y-[1px] active:shadow-none shrink-0"
+          >
+            <svg
+              width={14}
+              height={14}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2.1}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m15 18-6-6 6-6" />
+            </svg>
+            History
+          </button>
+          <h1 className="text-[15px] font-bold text-[#0F172A] truncate">
+            {result.paper.title}
+          </h1>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="inline-flex items-center rounded-full border-2 border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1 text-xs font-bold tabular-nums text-[#334155] shadow-[0_2px_0_#E2E8F0]">
+            Score: {result.correctCount} / {result.totalQuestion}
+          </span>
+          {!isGrammar && result.ieltsBand != null && Number.isFinite(result.ieltsBand) && (
+            <span className="inline-flex items-center rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] px-3 py-1 text-xs font-bold tabular-nums text-[#1D4ED8] shadow-[0_2px_0_#BFDBFE]">
+              Band: {result.ieltsBand.toFixed(1)}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => void retake()}
+            disabled={retaking}
+            className="inline-flex h-8 items-center justify-center rounded-[12px] border-2 border-[#CBD5E1] bg-white px-3 text-xs font-bold text-[#334155] shadow-[0_2px_0_#CBD5E1] transition-all hover:border-[#38BDF8] hover:bg-[#F0F9FF] hover:text-[#1D4ED8] hover:shadow-[0_2px_0_#BAE6FD] active:translate-y-[1px] active:shadow-none disabled:translate-y-0 disabled:shadow-none disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:border-[#E2E8F0] disabled:opacity-100 disabled:cursor-not-allowed"
+          >
+            {retaking ? "Starting..." : "Retake exam"}
+          </button>
+        </div>
+      </header>
+
+      {/* Dismissible Retake Error Banner */}
+      {retakeError && (
+        <div
+          role="alert"
+          className="shrink-0 flex items-center justify-between gap-3 border-b-2 border-[#FDA4AF] bg-[#FFF1F2] px-4 py-2 text-xs font-bold text-[#B91C1C]"
+        >
+          <span>{retakeError}</span>
+          <button
+            type="button"
+            onClick={() => setRetakeError(null)}
+            aria-label="Dismiss error"
+            className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#B91C1C] hover:bg-[#FFE4E6] transition-colors shrink-0"
+          >
+            <svg
+              width={14}
+              height={14}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2.1}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
+          </button>
+        </div>
+      )}
+
+      {/* Section tabs */}
+      <nav
+        aria-label="Exam sections"
+        className="exam-scroll flex shrink-0 items-center gap-2 overflow-x-auto border-b-2 border-[#E2E8F0] bg-white px-4 py-2.5"
+      >
+        {result.paper.sections.map((sec, index) => {
+          const rawTitle = (sec.title ?? "").trim();
+          const tabLabel = !rawTitle
+            ? `Part ${index + 1}`
+            : /^(?:part|passage|section)\s+\d+/i.test(rawTitle)
+              ? rawTitle
+              : `Part ${index + 1}: ${rawTitle}`;
+          return (
+            <button
+              key={sec.id ?? index}
+              type="button"
+              title={tabLabel}
+              aria-current={activeSection === index ? "page" : undefined}
+              onClick={() => handleSelectSection(index)}
+              className={`inline-flex h-8 max-w-[260px] shrink-0 items-center rounded-full border-2 px-3.5 text-xs font-bold transition-all active:translate-y-[1px] active:shadow-none ${
+                activeSection === index
+                  ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#38BDF8]"
+                  : "border-[#E2E8F0] bg-white text-[#334155] shadow-[0_2px_0_#E2E8F0] hover:border-[#93C5FD] hover:bg-[#F8FAFC]"
+              }`}
+            >
+              <span className="truncate">{tabLabel}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Split body */}
+      <div
+        className={`exam-scroll flex-1 min-h-0 grid grid-cols-1 overflow-auto ${
+          hasPassage ? "lg:grid-cols-2 lg:overflow-hidden" : ""
+        }`}
+      >
+        {hasPassage && (
+          <div className="exam-scroll flex min-h-64 max-h-[45vh] flex-col overflow-auto border-b-2 border-[#E2E8F0] bg-white focus:outline-none focus-visible:outline-none lg:min-h-0 lg:max-h-none lg:overflow-hidden lg:border-b-0 lg:border-r-2">
+            {section.audioUrl && (
+              <div className="shrink-0 border-b-2 border-[#E2E8F0] p-4">
+                <AudioPlayer src={section.audioUrl} />
+              </div>
+            )}
+            <div className="min-h-0 flex-1">
+              <PassageView
+                passage={{
+                  title: section.title,
+                  content: section.passageMd ?? section.instructionsMd ?? "",
+                }}
+                imageUrl={result.paper.imageUrl ?? undefined}
+                attemptId={attemptId}
+                sectionId={section.id}
+              />
+            </div>
+          </div>
+        )}
+
+        <div className="flex min-h-0 flex-1 flex-col lg:overflow-hidden">
+          {/* Scoped filter pills for active section — aligned h-11 hairline with PassageView toolbar */}
+          <div
+            className="flex min-h-11 shrink-0 items-center border-b-2 border-[#E2E8F0] bg-white px-5 py-1.5 lg:h-11 lg:py-0"
+            aria-label="Filter questions"
+          >
+            <div
+              className={`flex flex-wrap items-center gap-2 ${
+                hasPassage ? "" : "mx-auto w-full max-w-3xl"
+              }`}
+            >
+              {filters.map(([key, label]) => {
+                const count =
+                  key === "ALL"
+                    ? currentSectionQuestions.length
+                    : currentSectionQuestions.filter((q) => status(q) === key).length;
+                const activeTone =
+                  key === "CORRECT"
+                    ? "border-[#58CC02] bg-[#F0FDF4] text-[#15803D] shadow-[0_2px_0_#86EFAC]"
+                    : key === "INCORRECT"
+                      ? "border-[#FF4B4B] bg-[#FFF1F2] text-[#B91C1C] shadow-[0_2px_0_#FECDD3]"
+                      : "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#38BDF8]";
+                return (
+                  <button
+                    type="button"
+                    key={key}
+                    aria-pressed={filter === key}
+                    onClick={() => setFilter(key)}
+                    className={`inline-flex h-7 items-center rounded-full border-2 px-3 text-xs font-bold tabular-nums transition-all active:translate-y-[1px] active:shadow-none ${
+                      filter === key
+                        ? activeTone
+                        : "border-[#E2E8F0] bg-white text-[#334155] shadow-[0_2px_0_#E2E8F0] hover:border-[#93C5FD] hover:bg-[#F8FAFC]"
+                    }`}
+                  >
+                    {label} ({count})
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="exam-scroll flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 focus:outline-none focus-visible:outline-none">
+            <div className={hasPassage ? "" : "mx-auto w-full max-w-3xl"}>
+              <QuestionPanel
+                attemptId={attemptId}
+                questions={visibleQuestions}
+                initialAnswers={initialAnswers}
+                isReviewMode
+                reviewData={reviewData}
+                questionGroups={section.questionGroups}
+                sectionInstructions={section.instructionsMd}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Footer navigator h-[60px] */}
+      <nav
+        aria-label="Question navigator"
+        className="exam-scroll shrink-0 h-[60px] flex items-center gap-1.5 overflow-x-auto border-t-2 border-[#E2E8F0] bg-white px-4 focus:outline-none focus-visible:outline-none"
+      >
+        {questions.map((q) => {
+          const st = status(q);
+          const isActive = activeQuestionId === q.id;
+          return (
+            <button
+              key={q.id}
+              type="button"
+              onClick={() => selectQuestion(q.id)}
+              aria-label={`Question ${q.displayIdx}: ${st.toLowerCase().replace(/_/g, " ")}`}
+              className={`shrink-0 inline-flex items-center justify-center h-7 min-w-7 px-1.5 pt-[1px] rounded-full border-2 text-xs font-bold leading-none tabular-nums transition-all active:translate-y-[1px] active:shadow-none ${
+                st === "CORRECT"
+                  ? "border-[#58CC02] bg-[#F0FDF4] text-[#15803D] shadow-[0_2px_0_#86EFAC]"
+                  : st === "INCORRECT"
+                    ? "border-[#FF4B4B] bg-[#FFF1F2] text-[#B91C1C] shadow-[0_2px_0_#FECDD3]"
+                    : "border-[#CBD5E1] bg-white text-[#334155] shadow-[0_2px_0_#E2E8F0]"
+              } ${isActive ? "ring-2 ring-[#2563EB] ring-offset-1" : ""}`}
+            >
+              {q.displayIdx}
+            </button>
+          );
+        })}
       </nav>
     </div>
   );

@@ -1,5 +1,14 @@
-import { type TrendSeries } from "../_components/ScoreTrendChart";
-import { normaliseSkill, type AttemptRecord, type SkillKey } from "./utils";
+import {
+  type TrendSeries,
+  type TrendSkillKey,
+} from "../_components/ScoreTrendChart";
+import {
+  normaliseSkill,
+  normaliseStatus,
+  scaledPercentToIeltsBand,
+  type AttemptRecord,
+  type SkillKey,
+} from "@/lib/attemptDisplay";
 
 // ---------------------------------------------------------------------------
 // Response parsers — defensive over multiple backend shapes.
@@ -24,9 +33,13 @@ function numField(o: unknown, ...keys: string[]): number | null {
   for (const k of keys) {
     if (!o || typeof o !== "object") continue;
     const v = (o as Record<string, unknown>)[k];
-    if (typeof v === "number" && !Number.isNaN(v)) return v;
+    if (typeof v === "number" && Number.isFinite(v)) return v;
   }
   return null;
+}
+
+function positiveNum(v: number | null): number | null {
+  return v != null && v > 0 ? v : null;
 }
 
 function strField(o: unknown, ...keys: string[]): string | null {
@@ -36,6 +49,14 @@ function strField(o: unknown, ...keys: string[]): string | null {
     if (typeof v === "string") return v;
   }
   return null;
+}
+
+function examTypeField(o: unknown): string | number | null {
+  if (!o || typeof o !== "object") return null;
+  const v = (o as Record<string, unknown>)["examType"];
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  if (typeof v === "string" && v.trim()) return v;
+  return strField(o, "level");
 }
 
 function idField(o: unknown): string {
@@ -49,24 +70,35 @@ function idField(o: unknown): string {
 
 export function parseReading(res: unknown): AttemptRecord[] {
   return pickItems(res).map((item) => {
-    const skill: SkillKey =
-      (normaliseSkill(typeof (item as Record<string, unknown>)["skill"] === "string"
-        ? ((item as Record<string, unknown>)["skill"] as string)
-        : undefined) ??
-        ((item as Record<string, unknown>)["category"] === "LISTENING"
-          ? "listening"
-          : "reading")) as SkillKey;
+    const rawTitle = strField(item, "title", "examTitle");
+    const inferredSkill =
+      normaliseSkill(strField(item, "skill")) ??
+      normaliseSkill(strField(item, "category")) ??
+      (rawTitle?.toLowerCase().includes("listening") ? "listening" : "reading");
+    const status = strField(item, "status") ?? "GRADED";
+    const statusKey = normaliseStatus(status).key;
+
+    const explicitBand = numField(item, "ieltsBand", "bandScore");
+    const scorePct = numField(item, "scorePct", "scaledScore", "score");
+    const bandScore =
+      explicitBand ??
+      (scorePct != null && statusKey !== "in_progress"
+        ? scaledPercentToIeltsBand(scorePct)
+        : null);
+
     return {
       id: idField(item),
-      skill,
-      examTitle: strField(item, "title", "examTitle") ?? "IELTS Reading",
-      status: strField(item, "status") ?? "GRADED",
-      bandScore: numField(item, "ieltsBand", "bandScore"),
+      skill: inferredSkill,
+      examTitle:
+        rawTitle ??
+        (inferredSkill === "listening" ? "IELTS Listening" : "IELTS Reading"),
+      status,
+      bandScore,
       correctCount: numField(item, "correctCount", "correct"),
       totalQuestions: numField(item, "totalQuestions", "totalPoints"),
       finishedAt: strField(item, "submittedAt", "finishedAt", "gradedAt"),
       startedAt: strField(item, "startedAt"),
-      examType: strField(item, "examType") ?? strField(item, "level"),
+      examType: examTypeField(item),
       level: strField(item, "level"),
       timeSpentSeconds: numField(
         item,
@@ -79,35 +111,61 @@ export function parseReading(res: unknown): AttemptRecord[] {
 }
 
 export function parseWriting(res: unknown): AttemptRecord[] {
-  return pickItems(res).map((item) => ({
-    id: idField(item),
-    skill: "writing" as SkillKey,
-    examTitle: strField(item, "title", "examTitle") ?? "Writing task",
-    status: strField(item, "status") ?? "GRADED",
-    overallBand: numField(item, "overallBand", "bandScore"),
-    writingBand: numField(item, "writingBand"),
-    finishedAt: strField(item, "submittedAt", "gradedAt", "createdAt"),
-    startedAt: strField(item, "startedAt"),
-    examType: strField(item, "examType") ?? strField(item, "level"),
-    level: strField(item, "level"),
-    timeSpentSeconds: numField(item, "timeSpentSeconds"),
-  }));
+  return pickItems(res).map((item) => {
+    const overallBand = positiveNum(numField(item, "overallBand", "bandScore"));
+    const writingBand = positiveNum(numField(item, "writingBand"));
+    const isGraded = overallBand != null || writingBand != null;
+    const rawStatus = strField(item, "status");
+    const status = isGraded
+      ? (rawStatus ?? "GRADED")
+      : rawStatus && normaliseStatus(rawStatus).key !== "graded"
+        ? rawStatus
+        : "SUBMITTED";
+
+    return {
+      id: idField(item),
+      skill: "writing" as SkillKey,
+      examTitle: strField(item, "title", "examTitle") ?? "Writing task",
+      status,
+      bandScore: overallBand,
+      overallBand,
+      writingBand,
+      finishedAt: strField(item, "submittedAt", "gradedAt", "createdAt"),
+      startedAt: strField(item, "startedAt"),
+      examType: examTypeField(item),
+      level: strField(item, "level"),
+      timeSpentSeconds: numField(item, "timeSpentSeconds"),
+    };
+  });
 }
 
 export function parseSpeaking(res: unknown): AttemptRecord[] {
-  return pickItems(res).map((item) => ({
-    id: idField(item),
-    skill: "speaking" as SkillKey,
-    examTitle: strField(item, "title", "examTitle") ?? "Speaking test",
-    status: strField(item, "status") ?? "GRADED",
-    overallBand: numField(item, "overallBand", "bandScore"),
-    speakingBand: numField(item, "speakingBand"),
-    finishedAt: strField(item, "submittedAt", "gradedAt", "createdAt"),
-    startedAt: strField(item, "startedAt"),
-    examType: strField(item, "examType") ?? strField(item, "level"),
-    level: strField(item, "level"),
-    timeSpentSeconds: numField(item, "timeSpentSeconds"),
-  }));
+  return pickItems(res).map((item) => {
+    const overallBand = positiveNum(numField(item, "overallBand", "bandScore"));
+    const speakingBand = positiveNum(numField(item, "speakingBand"));
+    const isGraded = overallBand != null || speakingBand != null;
+    const rawStatus = strField(item, "status");
+    const status = isGraded
+      ? (rawStatus ?? "GRADED")
+      : rawStatus && normaliseStatus(rawStatus).key !== "graded"
+        ? rawStatus
+        : "SUBMITTED";
+
+    return {
+      id: idField(item),
+      skill: "speaking" as SkillKey,
+      examTitle: strField(item, "title", "examTitle") ?? "Speaking test",
+      status,
+      bandScore: overallBand,
+      overallBand,
+      speakingBand,
+      finishedAt: strField(item, "submittedAt", "gradedAt", "createdAt"),
+      startedAt: strField(item, "startedAt"),
+      examType: examTypeField(item),
+      level: strField(item, "level"),
+      timeSpentSeconds: numField(item, "timeSpentSeconds"),
+    };
+  });
 }
 
 interface ScoreTrendRaw {
@@ -155,9 +213,9 @@ export function parseTrend(res: unknown): TrendSeries[] {
   const seen = new Set<string>();
 
   for (const list of candidateArrays) {
-    const grouped: Partial<Record<SkillKey, ScoreTrendRaw[]>> = {};
+    const grouped: Partial<Record<TrendSkillKey, ScoreTrendRaw[]>> = {};
     for (const pt of list) {
-      const skill = (normaliseSkill(pt.skill) ?? "reading") as SkillKey;
+      const skill: TrendSkillKey = normaliseSkill(pt.skill) ?? "overall";
       grouped[skill] = grouped[skill] ?? [];
       grouped[skill]!.push(pt);
     }
@@ -167,7 +225,7 @@ export function parseTrend(res: unknown): TrendSeries[] {
       if (seen.has(key)) continue;
       seen.add(key);
       out.push({
-        skill: k as SkillKey,
+        skill: k as TrendSkillKey,
         points: pts
           .filter((p) => p.date != null && typeof p.avgScore === "number")
           .map((p) => ({ date: String(p.date), avgScore: Number(p.avgScore) })),
@@ -178,7 +236,7 @@ export function parseTrend(res: unknown): TrendSeries[] {
   for (const [k, pts] of Object.entries(perSkill)) {
     if (!pts) continue;
     out.push({
-      skill: k as SkillKey,
+      skill: k as TrendSkillKey,
       points: pts
         .filter((p) => p.date != null && typeof p.avgScore === "number")
         .map((p) => ({ date: String(p.date), avgScore: Number(p.avgScore) })),
@@ -186,7 +244,7 @@ export function parseTrend(res: unknown): TrendSeries[] {
   }
 
   // Dedup series by skill — keep the longest one.
-  const bySkill = new Map<SkillKey, TrendSeries>();
+  const bySkill = new Map<TrendSkillKey, TrendSeries>();
   for (const s of out) {
     const existing = bySkill.get(s.skill);
     if (!existing || existing.points.length < s.points.length) {
@@ -198,19 +256,16 @@ export function parseTrend(res: unknown): TrendSeries[] {
   );
 }
 
-export function parseSummary(
-  res: unknown
-): { totalAttempts: number | null; avgScore: number | null } {
+export function parseSummary(res: unknown): { totalAttempts: number | null } {
   const outer = asObj(res);
-  if (!outer) return { totalAttempts: null, avgScore: null };
+  if (!outer) return { totalAttempts: null };
   const innerData = asObj(outer.data)?.data;
   const d = (innerData ?? outer.data) as unknown;
-  if (!d) return { totalAttempts: null, avgScore: null };
+  if (!d) return { totalAttempts: null };
   const obj = asObj(d);
-  if (!obj) return { totalAttempts: null, avgScore: null };
+  if (!obj) return { totalAttempts: null };
   return {
     totalAttempts: numField(obj, "totalAttempts", "total"),
-    avgScore: numField(obj, "avgScore", "averageBand"),
   };
 }
 
@@ -221,7 +276,6 @@ export function parsePredicted(res: unknown): number | null {
   if (d == null) return null;
   const top = asObj(d);
   if (!top) return null;
-  // Backend returns { isSuccess, data: { overallBand, ... } } per PredictedBandWidget.
   if (top["isSuccess"] === true && top["data"]) {
     const inner = asObj(top["data"]);
     if (inner) {
@@ -229,6 +283,5 @@ export function parsePredicted(res: unknown): number | null {
       if (band != null) return band;
     }
   }
-  const band = numField(top, "overallBand", "predictedBand");
-  return band;
+  return numField(top, "overallBand", "predictedBand");
 }

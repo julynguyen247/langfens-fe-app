@@ -1,10 +1,33 @@
-import { QUESTION_TYPE_LABELS } from "./constants";
+import { QUESTION_TYPE_LABELS, SKILL_LABELS } from "./constants";
 import type { WrongAnswer, WrongAnswersResult } from "./types";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const isUuidLike = (s: unknown) => typeof s === "string" && UUID_RE.test(s.trim());
+
+export function formatUserAnswer(raw: string | undefined | null): string {
+  if (!raw || !raw.trim()) {
+    return "Not answered";
+  }
+  if (isUuidLike(raw)) {
+    return "Option selected";
+  }
+  return raw;
+}
+
+export function formatSkillLabel(skill: string | undefined | null): string {
+  if (!skill || !skill.trim()) return "—";
+  const upper = skill.trim().toUpperCase();
+  return (
+    SKILL_LABELS[upper] ||
+    upper
+      .split(/[_\s-]+/)
+      .filter(Boolean)
+      .map((w) => w.charAt(0) + w.slice(1).toLowerCase())
+      .join(" ")
+  );
+}
 
 export function formatCorrectAnswer(raw: string | undefined, questionType: string): string {
   if (!raw || raw.trim() === "") {

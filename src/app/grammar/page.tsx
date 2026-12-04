@@ -11,11 +11,14 @@ import { type AttemptStartData, useAttemptStore } from "@/stores/useAttemptStore
 import {
   CEFR_LEVELS,
   type CefrLevelFilter,
+  GRAMMAR_CATEGORIES,
+  GRAMMAR_EXPLAIN_SEED_KEY,
+  GRAMMAR_TOPICS,
   type GrammarAttemptSummary,
   type GrammarCourseItem,
   type GrammarDrillItem,
-  GRAMMAR_EXPLAIN_SEED_KEY,
-  GRAMMAR_TOPICS,
+  type GrammarTopicGuide,
+  computeGrammarProgress,
   mapAttemptsByExamId,
   normalizeGrammarCourses,
   normalizeGrammarExams,
@@ -36,6 +39,8 @@ export default function GrammarStudioPage() {
   const [tab, setTab] = useState<StudioTab>("drills");
   const [query, setQuery] = useState("");
   const [level, setLevel] = useState<CefrLevelFilter>("ALL");
+  const [topicCategory, setTopicCategory] = useState<string>("ALL");
+  const [quickSentence, setQuickSentence] = useState("");
 
   const [drills, setDrills] = useState<GrammarDrillItem[]>([]);
   const [courses, setCourses] = useState<GrammarCourseItem[]>([]);
@@ -59,7 +64,11 @@ export default function GrammarStudioPage() {
 
     getPublicExams(1, 200, { category: "GRAMMAR" })
       .then((examRes) => {
-        if (!cancelled) setDrills(normalizeGrammarExams(examRes));
+        if (!cancelled) {
+          const list = normalizeGrammarExams(examRes);
+          setDrills(list);
+          if (list.length === 0) setTab("topics");
+        }
       })
       .catch(() => {})
       .finally(() => {
@@ -86,11 +95,16 @@ export default function GrammarStudioPage() {
     };
   }, []);
 
+  const progress = useMemo(
+    () => computeGrammarProgress(drills, attemptsByExam),
+    [drills, attemptsByExam]
+  );
+
   const normalizedQuery = query.trim().toLowerCase();
 
   const filteredDrills = useMemo(() => {
     return drills.filter((d) => {
-      if (level !== "ALL" && d.level.toUpperCase() !== level) return false;
+      if (level !== "ALL" && d.level?.toUpperCase() !== level) return false;
       if (!normalizedQuery) return true;
       return `${d.title} ${d.description} ${d.tags.join(" ")}`
         .toLowerCase()
@@ -101,12 +115,13 @@ export default function GrammarStudioPage() {
   const filteredTopics = useMemo(() => {
     return GRAMMAR_TOPICS.filter((t) => {
       if (level !== "ALL" && t.level !== level) return false;
+      if (topicCategory !== "ALL" && t.category !== topicCategory) return false;
       if (!normalizedQuery) return true;
       return `${t.title} ${t.summary} ${t.category} ${t.formula}`
         .toLowerCase()
         .includes(normalizedQuery);
     });
-  }, [level, normalizedQuery]);
+  }, [level, topicCategory, normalizedQuery]);
 
   const filteredCourses = useMemo(() => {
     return courses.filter((c) => {
@@ -131,7 +146,8 @@ export default function GrammarStudioPage() {
     try {
       setStartingExamId(drill.id);
       const res = await startAttempt(drill.id);
-      const payload = (res as { data?: { data?: Record<string, unknown> } })?.data?.data ??
+      const payload =
+        (res as { data?: { data?: Record<string, unknown> } })?.data?.data ??
         (res as { data?: Record<string, unknown> })?.data;
       const attemptId =
         (typeof payload?.attemptId === "string" && payload.attemptId) ||
@@ -155,6 +171,10 @@ export default function GrammarStudioPage() {
   };
 
   const handlePracticeWithHero = () => {
+    if (progress.resumeDrill) {
+      router.push(`/grammar/practice/${progress.resumeDrill.attemptId}`);
+      return;
+    }
     const first = filteredDrills[0] ?? drills[0];
     if (first) {
       void handleStartDrill(first);
@@ -172,72 +192,99 @@ export default function GrammarStudioPage() {
     router.push("/grammar/explainer");
   };
 
+  const handleQuickCheckSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = quickSentence.trim();
+    if (!trimmed) {
+      router.push("/grammar/explainer");
+      return;
+    }
+    handleOpenInExplainer(trimmed);
+  };
+
   return (
-    <div className="min-h-screen w-full bg-[var(--background)]">
+    <div className="academic-ui w-full">
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        {/* Welcome Studio Hero */}
+        {/* Duolingo 3D Grammar Studio Hero */}
         <motion.section
-          initial={{ opacity: 0, y: 12 }}
+          initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, ease: "easeOut" }}
-          className="mb-8 rounded-[2rem] border-[3px] border-[var(--border)] bg-gradient-to-b from-[var(--primary-light)] to-white p-6 sm:p-8"
+          transition={{ duration: 0.25, ease: "easeOut" }}
+          className="duo-card mb-6 bg-gradient-to-b from-[#EFF6FF] to-white p-5 sm:p-6"
         >
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
             <div className="max-w-2xl">
-              <span
-                className="inline-flex items-center gap-2 rounded-full border-[2px] border-blue-200 bg-white px-4 py-1.5 text-xs font-bold text-[var(--primary-dark)]"
-                style={{ fontFamily: "var(--font-heading)" }}
-              >
-                <span className="h-2 w-2 rounded-full bg-[var(--primary)]" />
+              <span className="inline-flex h-8 items-center gap-2 rounded-full border-2 border-[#93C5FD] bg-white px-3.5 text-[12px] font-bold text-[#1D4ED8] shadow-[0_2px_0_#DBEAFE]">
+                <span className="h-2 w-2 rounded-full bg-[#1CB0F6]" aria-hidden="true" />
                 Grammar Studio
               </span>
 
-              <h1
-                className="mt-4 text-3xl font-extrabold text-[var(--foreground)] sm:text-4xl"
-                style={{ fontFamily: "var(--font-heading)" }}
-              >
+              <h1 className="mt-3 text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A]">
                 Master English grammar step by step
               </h1>
-              <p className="mt-2 text-base text-[var(--text-body)]">
-                Focused grammar drills, concise IELTS rule sheets, and instant AI sentence explanations in one bright workspace.
+              <p className="mt-2 text-sm font-medium leading-relaxed text-[#475569]">
+                Focused IELTS grammar drills, interactive rule checks, and instant AI sentence explanations in one clean workspace.
               </p>
 
-              <div className="mt-5 flex flex-wrap gap-3">
+              <div className="mt-4 flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
                   onClick={handlePracticeWithHero}
                   disabled={!!startingExamId}
-                  className="rounded-full border-[2px] border-[var(--primary-dark)] bg-[var(--primary)] px-6 py-3 text-sm font-bold text-white transition-all hover:bg-[var(--primary-hover)] active:scale-[0.98] disabled:opacity-60"
-                  style={{ fontFamily: "var(--font-heading)" }}
+                  className="duo-btn-primary inline-flex h-11 items-center px-5 text-sm"
                 >
                   {startingExamId
                     ? "Starting session..."
-                    : drills.length > 0
-                      ? "Start grammar practice"
-                      : "Browse core rules"}
+                    : progress.resumeDrill
+                      ? `Resume: ${progress.resumeDrill.drill.title}`
+                      : drills.length > 0
+                        ? "Start grammar practice"
+                        : "Browse core rules"}
                 </button>
-                <Link
-                  href="/grammar/explainer"
-                  className="rounded-full border-[2px] border-[var(--border)] bg-white px-6 py-3 text-sm font-bold text-[var(--foreground)] transition-all hover:border-[var(--primary)] hover:text-[var(--primary)] active:scale-[0.98]"
-                  style={{ fontFamily: "var(--font-heading)" }}
-                >
-                  AI sentence checker
-                </Link>
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-3 sm:gap-4 lg:w-auto">
-              <StatTile value={drills.length} label="Drills" />
-              <StatTile value={GRAMMAR_TOPICS.length} label="Rule guides" />
-              <StatTile value={courses.length} label="Courses" />
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-3 lg:w-64 shrink-0">
+              <StatTile value={String(drills.length)} label="Drills" accent="blue" />
+              <StatTile value={String(GRAMMAR_TOPICS.length)} label="Rule guides" accent="purple" />
+              <StatTile
+                value={
+                  progress.avgAccuracyPct !== null
+                    ? `${progress.avgAccuracyPct}%`
+                    : String(progress.completedDrills)
+                }
+                label={progress.avgAccuracyPct !== null ? "Avg accuracy" : "Completed"}
+                accent="green"
+              />
+              <StatTile value={String(courses.length)} label="Courses" accent="amber" />
             </div>
           </div>
+
+          {/* Quick Inline Sentence Check Bar */}
+          <form
+            onSubmit={handleQuickCheckSubmit}
+            className="mt-5 flex flex-col gap-2 rounded-[16px] border-2 border-[#93C5FD] bg-white p-1.5 shadow-[0_4px_0_#DBEAFE] transition-all focus-within:border-[#1CB0F6] focus-within:shadow-[0_4px_0_#BAE6FD] sm:flex-row sm:items-center"
+          >
+            <input
+              type="text"
+              value={quickSentence}
+              onChange={(e) => setQuickSentence(e.target.value)}
+              placeholder="Paste a sentence to check grammar with AI (e.g. 'Since 2015, prices increased sharply...')"
+              aria-label="Quick sentence to check with AI"
+              className="h-10 flex-1 min-w-0 rounded-[12px] border-0 bg-transparent px-3 text-sm font-medium text-[#0F172A] placeholder:font-normal placeholder:text-[#64748B] focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="duo-btn-primary inline-flex h-10 shrink-0 items-center justify-center px-5 text-[13.5px]"
+            >
+              Check with AI
+            </button>
+          </form>
         </motion.section>
 
         {/* Controls: Tabs + Search + Level Chips */}
-        <section className="mb-6 rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-4 sm:p-6">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            {/* Tabs */}
+        <section className="duo-card mb-6 p-5 sm:p-6">
+          <div className="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-wrap gap-2">
               {TAB_LABELS.map((item) => {
                 const active = tab === item.id;
@@ -253,17 +300,17 @@ export default function GrammarStudioPage() {
                     type="button"
                     onClick={() => setTab(item.id)}
                     aria-pressed={active}
-                    className={`rounded-full border-[2px] px-5 py-2.5 text-sm font-bold transition-all active:scale-[0.98] ${
+                    className={`inline-flex h-10 items-center gap-1.5 rounded-[14px] border-2 px-4 text-[13.5px] font-bold transition-all active:translate-y-[2px] ${
                       active
-                        ? "border-[var(--primary-dark)] bg-[var(--primary)] text-white"
-                        : "border-[var(--border)] bg-white text-[var(--text-body)] hover:border-[var(--primary)] hover:text-[var(--primary)]"
+                        ? "border-[#1D4ED8] bg-[#2563EB] text-white shadow-[0_3px_0_#1D4ED8] active:shadow-[0_1px_0_#1D4ED8]"
+                        : "border-[#E2E8F0] bg-white text-[#334155] shadow-[0_3px_0_#E2E8F0] hover:border-[#38BDF8] hover:bg-[#F0F9FF] hover:text-[#1D4ED8] hover:shadow-[0_3px_0_#BAE6FD] active:shadow-[0_1px_0_#BAE6FD]"
                     }`}
-                    style={{ fontFamily: "var(--font-heading)" }}
                   >
-                    {item.label}{" "}
+                    <span>{item.label}</span>
                     <span
-                      className={`ml-1 text-xs ${active ? "text-blue-100" : "text-[var(--text-muted)]"}`}
-                      style={{ fontFamily: "var(--font-mono)" }}
+                      className={`text-[12.5px] tabular-nums ${
+                        active ? "text-blue-100" : "text-[#64748B]"
+                      }`}
                     >
                       ({count})
                     </span>
@@ -272,60 +319,85 @@ export default function GrammarStudioPage() {
               })}
             </div>
 
-            {/* Search */}
-            <div className="w-full lg:w-80">
+            <div className="w-full lg:w-72">
               <input
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search grammar topics or drills..."
                 aria-label="Search grammar topics or drills"
-                className="w-full rounded-full border-[2px] border-[var(--border)] bg-[var(--background)] px-4 py-2.5 text-sm font-semibold text-[var(--foreground)] placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] focus:bg-white focus:outline-none transition-colors"
-                style={{ fontFamily: "var(--font-heading)" }}
+                className="duo-input h-10 w-full px-3.5 text-sm font-medium text-[#0F172A] placeholder:font-normal placeholder:text-[#64748B]"
               />
             </div>
           </div>
 
           {/* CEFR Level Filter Chips */}
-          <div className="mt-4 flex flex-wrap items-center gap-2 border-t-[2px] border-[var(--border)] pt-4">
-            <span
-              className="mr-1 text-xs font-bold text-[var(--text-muted)]"
-              style={{ fontFamily: "var(--font-heading)" }}
-            >
+          <div className="mt-4 grid grid-cols-[52px_1fr] items-start gap-2 border-t-2 border-[#F1F5F9] pt-4">
+            <span className="pt-[6px] text-[12px] font-bold text-[#64748B]">
               Level:
             </span>
-            {CEFR_LEVELS.map((lvl) => {
-              const active = level === lvl;
-              return (
-                <button
-                  key={lvl}
-                  type="button"
-                  onClick={() => setLevel(lvl)}
-                  aria-pressed={active}
-                  className={`rounded-full border-[2px] px-3.5 py-1 text-xs font-bold transition-all active:scale-[0.98] ${
-                    active
-                      ? "border-[var(--primary)] bg-[var(--primary-light)] text-[var(--primary-dark)]"
-                      : "border-[var(--border)] bg-white text-[var(--text-muted)] hover:border-[var(--primary)] hover:text-[var(--foreground)]"
-                  }`}
-                  style={{ fontFamily: "var(--font-mono)" }}
-                >
-                  {lvl === "ALL" ? "All" : lvl}
-                </button>
-              );
-            })}
+            <div className="flex flex-wrap gap-2">
+              {CEFR_LEVELS.map((lvl) => {
+                const active = level === lvl;
+                return (
+                  <button
+                    key={lvl}
+                    type="button"
+                    onClick={() => setLevel(lvl)}
+                    aria-pressed={active}
+                    className={`inline-flex h-8 items-center rounded-full border-2 px-3.5 text-[12px] font-bold transition-all active:translate-y-[1px] ${
+                      active
+                        ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#38BDF8]"
+                        : "border-[#E2E8F0] bg-white text-[#475569] shadow-[0_2px_0_#E2E8F0] hover:border-[#7DD3FC] hover:text-[#0F172A]"
+                    }`}
+                  >
+                    {lvl === "ALL" ? "All" : lvl}
+                  </button>
+                );
+              })}
+            </div>
           </div>
+
+          {/* Topic Category Filter Chips (when viewing Core rules) */}
+          {tab === "topics" && (
+            <div className="mt-3.5 grid grid-cols-[52px_1fr] items-start gap-2 border-t-2 border-[#F1F5F9] pt-3.5">
+              <span className="pt-[6px] text-[12px] font-bold text-[#64748B]">
+                Topic:
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {GRAMMAR_CATEGORIES.map((cat) => {
+                  const active = topicCategory === cat;
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setTopicCategory(cat)}
+                      aria-pressed={active}
+                      className={`inline-flex h-8 items-center rounded-full border-2 px-3.5 text-[12px] font-bold transition-all active:translate-y-[1px] ${
+                        active
+                          ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#38BDF8]"
+                          : "border-[#E2E8F0] bg-white text-[#475569] shadow-[0_2px_0_#E2E8F0] hover:border-[#7DD3FC] hover:text-[#0F172A]"
+                      }`}
+                    >
+                      {cat === "ALL" ? "All topics" : cat}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </section>
 
         {actionError && (
           <div
             role="alert"
-            className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-[2rem] border-[3px] border-red-200 bg-red-50 px-6 py-4 text-sm font-bold text-[var(--destructive)]"
+            className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-[16px] border-2 border-[#FDA4AF] bg-[#FFF1F2] px-5 py-3.5 text-sm font-bold text-[#B91C1C] shadow-[0_3px_0_#FECDD3]"
           >
             <span>{actionError}</span>
             <button
               type="button"
               onClick={() => setActionError(null)}
-              className="rounded-full border-[2px] border-red-200 bg-white px-4 py-1 text-xs font-bold text-[var(--destructive)] hover:border-red-400"
+              className="duo-btn-secondary inline-flex h-8 items-center px-3 text-xs text-[#B91C1C]"
             >
               Dismiss
             </button>
@@ -340,12 +412,12 @@ export default function GrammarStudioPage() {
                 {Array.from({ length: 6 }).map((_, idx) => (
                   <div
                     key={idx}
-                    className="h-56 animate-pulse rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6"
+                    className="duo-card h-56 animate-pulse p-5 sm:p-6"
                   >
-                    <div className="h-6 w-24 rounded-full bg-slate-200" />
-                    <div className="mt-4 h-6 w-3/4 rounded-full bg-slate-200" />
-                    <div className="mt-2 h-4 w-full rounded-full bg-slate-100" />
-                    <div className="mt-2 h-4 w-2/3 rounded-full bg-slate-100" />
+                    <div className="h-6 w-16 rounded-full bg-slate-200" />
+                    <div className="mt-4 h-5 w-3/4 rounded-[8px] bg-slate-200" />
+                    <div className="mt-2.5 h-4 w-full rounded-[8px] bg-slate-100" />
+                    <div className="mt-2 h-4 w-2/3 rounded-[8px] bg-slate-100" />
                   </div>
                 ))}
               </div>
@@ -356,27 +428,37 @@ export default function GrammarStudioPage() {
                   const inProgress = status?.inProgress;
                   const completed = status?.latestCompleted;
                   const isStarting = startingExamId === drill.id;
+                  const scorePct =
+                    completed &&
+                    typeof completed.correctCount === "number" &&
+                    typeof completed.totalQuestions === "number" &&
+                    completed.totalQuestions > 0
+                      ? Math.round((completed.correctCount / completed.totalQuestions) * 100)
+                      : null;
 
                   return (
                     <article
                       key={drill.id}
-                      className="flex flex-col justify-between rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6 transition-colors hover:border-[var(--primary)]"
+                      className="duo-card-interactive flex flex-col justify-between p-5 sm:p-6"
                     >
                       <div>
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span
-                            className="rounded-full border-[2px] border-blue-200 bg-[var(--primary-light)] px-3 py-1 text-xs font-bold text-[var(--primary-dark)]"
-                            style={{ fontFamily: "var(--font-mono)" }}
-                          >
-                            {drill.level}
-                          </span>
+                          {drill.level ? (
+                            <span className="rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] px-3 py-0.5 text-[11.5px] font-bold tabular-nums text-[#1D4ED8]">
+                              {drill.level}
+                            </span>
+                          ) : (
+                            <span className="rounded-full border-2 border-[#E2E8F0] bg-[#F8FAFC] px-3 py-0.5 text-[11.5px] font-bold text-[#475569]">
+                              General
+                            </span>
+                          )}
 
                           {inProgress ? (
-                            <span className="rounded-full border-[2px] border-blue-200 bg-blue-50 px-3 py-1 text-xs font-bold text-[var(--primary)]">
+                            <span className="rounded-full border-2 border-[#FCD34D] bg-[#FFFBEB] px-3 py-0.5 text-[11.5px] font-bold text-[#B45309]">
                               In progress
                             </span>
                           ) : completed ? (
-                            <span className="rounded-full border-[2px] border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
+                            <span className="rounded-full border-2 border-[#86EFAC] bg-[#F0FDF4] px-3 py-0.5 text-[11.5px] font-bold tabular-nums text-[#15803D]">
                               Completed
                               {typeof completed.correctCount === "number" &&
                               typeof completed.totalQuestions === "number"
@@ -386,37 +468,43 @@ export default function GrammarStudioPage() {
                           ) : null}
                         </div>
 
-                        <h2
-                          className="mt-4 text-xl font-bold text-[var(--foreground)]"
-                          style={{ fontFamily: "var(--font-heading)" }}
-                        >
+                        <h2 className="mt-3.5 text-base font-extrabold tracking-[-0.01em] text-[#0F172A]">
                           {drill.title}
                         </h2>
-                        <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-[var(--text-body)]">
+                        <p className="mt-1.5 line-clamp-3 text-sm leading-relaxed text-[#475569]">
                           {drill.description}
                         </p>
 
-                        <div className="mt-4 flex flex-wrap gap-2">
+                        {scorePct !== null && (
+                          <div className="mt-4">
+                            <div className="mb-1.5 flex items-center justify-between text-xs font-bold">
+                              <span className="text-[#64748B]">Last score</span>
+                              <span className="tabular-nums text-[#15803D]">{scorePct}%</span>
+                            </div>
+                            <div className="duo-progress-track">
+                              <div
+                                className="duo-progress-shine h-full rounded-full bg-[#58CC02] transition-all"
+                                style={{ width: `${scorePct}%` }}
+                              />
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="mt-4 flex flex-wrap gap-1.5">
                           {drill.totalQuestions && (
-                            <span
-                              className="rounded-full border-[2px] border-[var(--border)] bg-[var(--background)] px-3 py-1 text-xs font-bold text-[var(--text-muted)]"
-                              style={{ fontFamily: "var(--font-mono)" }}
-                            >
+                            <span className="rounded-full border-2 border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-0.5 text-[11.5px] font-bold tabular-nums text-[#475569]">
                               {drill.totalQuestions} questions
                             </span>
                           )}
                           {drill.durationMin && (
-                            <span
-                              className="rounded-full border-[2px] border-[var(--border)] bg-[var(--background)] px-3 py-1 text-xs font-bold text-[var(--text-muted)]"
-                              style={{ fontFamily: "var(--font-mono)" }}
-                            >
+                            <span className="rounded-full border-2 border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-0.5 text-[11.5px] font-bold tabular-nums text-[#475569]">
                               {drill.durationMin} min
                             </span>
                           )}
                           {drill.tags.slice(0, 2).map((tag) => (
                             <span
                               key={tag}
-                              className="rounded-full border-[2px] border-[var(--border)] bg-white px-3 py-1 text-xs font-semibold text-[var(--text-muted)]"
+                              className="rounded-full border-2 border-[#E2E8F0] bg-white px-2.5 py-0.5 text-[11.5px] font-bold text-[#475569]"
                             >
                               {tag}
                             </span>
@@ -424,13 +512,12 @@ export default function GrammarStudioPage() {
                         </div>
                       </div>
 
-                      <div className="mt-6 flex flex-wrap items-center gap-2 border-t-[2px] border-[var(--border)] pt-4">
+                      <div className="mt-5 flex flex-wrap items-center gap-2.5 border-t-2 border-[#F1F5F9] pt-4">
                         <button
                           type="button"
                           onClick={() => void handleStartDrill(drill)}
                           disabled={!!startingExamId}
-                          className="flex-1 rounded-full border-[2px] border-[var(--primary-dark)] bg-[var(--primary)] px-5 py-2.5 text-sm font-bold text-white transition-all hover:bg-[var(--primary-hover)] active:scale-[0.98] disabled:opacity-60"
-                          style={{ fontFamily: "var(--font-heading)" }}
+                          className="duo-btn-primary inline-flex h-10 flex-1 items-center justify-center px-4 text-[13.5px]"
                         >
                           {isStarting
                             ? "Starting..."
@@ -443,8 +530,7 @@ export default function GrammarStudioPage() {
                         {completed && (
                           <Link
                             href={`/grammar/practice/${completed.attemptId}`}
-                            className="rounded-full border-[2px] border-[var(--border)] bg-white px-4 py-2.5 text-sm font-bold text-[var(--text-body)] transition-colors hover:border-[var(--primary)] hover:text-[var(--primary)]"
-                            style={{ fontFamily: "var(--font-heading)" }}
+                            className="duo-btn-secondary inline-flex h-10 items-center justify-center px-4 text-[13.5px]"
                           >
                             Review
                           </Link>
@@ -455,19 +541,16 @@ export default function GrammarStudioPage() {
                 })}
               </div>
             ) : (
-              <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-8 text-center">
-                <p
-                  className="text-lg font-bold text-[var(--foreground)]"
-                  style={{ fontFamily: "var(--font-heading)" }}
-                >
+              <div className="duo-card p-8 text-center">
+                <p className="text-base font-extrabold text-[#0F172A]">
                   {drills.length === 0
                     ? "No published grammar drills available yet"
                     : "No grammar drills match your current filters"}
                 </p>
-                <p className="mx-auto mt-2 max-w-md text-sm text-[var(--text-muted)]">
-                  Explore core grammar rule guides or test your own sentences with the AI sentence checker while new drills are added.
+                <p className="mx-auto mt-1.5 max-w-md text-sm leading-relaxed text-[#64748B]">
+                  Explore interactive core grammar rules with mini-quizzes or check your own sentences with the AI sentence checker while new drills are added.
                 </p>
-                <div className="mt-5 flex flex-wrap justify-center gap-3">
+                <div className="mt-5 flex flex-wrap justify-center gap-2.5">
                   {(query || level !== "ALL") && (
                     <button
                       type="button"
@@ -475,7 +558,7 @@ export default function GrammarStudioPage() {
                         setQuery("");
                         setLevel("ALL");
                       }}
-                      className="rounded-full border-[2px] border-[var(--border)] bg-white px-5 py-2.5 text-sm font-bold text-[var(--foreground)] hover:border-[var(--primary)]"
+                      className="duo-btn-secondary inline-flex h-10 items-center justify-center px-4 text-[13.5px]"
                     >
                       Clear filters
                     </button>
@@ -483,13 +566,13 @@ export default function GrammarStudioPage() {
                   <button
                     type="button"
                     onClick={() => setTab("topics")}
-                    className="rounded-full border-[2px] border-[var(--primary-dark)] bg-[var(--primary)] px-5 py-2.5 text-sm font-bold text-white hover:bg-[var(--primary-hover)]"
+                    className="duo-btn-primary inline-flex h-10 items-center justify-center px-4 text-[13.5px]"
                   >
                     Browse core rules
                   </button>
                   <Link
                     href="/grammar/explainer"
-                    className="rounded-full border-[2px] border-[var(--border)] bg-white px-5 py-2.5 text-sm font-bold text-[var(--foreground)] hover:border-[var(--primary)]"
+                    className="duo-btn-secondary inline-flex h-10 items-center justify-center px-4 text-[13.5px]"
                   >
                     Open AI sentence checker
                   </Link>
@@ -503,77 +586,31 @@ export default function GrammarStudioPage() {
         {tab === "topics" && (
           <section aria-label="Core grammar rules">
             {filteredTopics.length > 0 ? (
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
                 {filteredTopics.map((topic) => (
-                  <article
+                  <GrammarTopicCard
                     key={topic.id}
-                    className="flex flex-col justify-between rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6"
-                  >
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className="rounded-full border-[2px] border-blue-200 bg-[var(--primary-light)] px-3 py-1 text-xs font-bold text-[var(--primary-dark)]"
-                          style={{ fontFamily: "var(--font-mono)" }}
-                        >
-                          {topic.level}
-                        </span>
-                        <span className="rounded-full border-[2px] border-[var(--border)] bg-[var(--background)] px-3 py-1 text-xs font-bold text-[var(--text-body)]">
-                          {topic.category}
-                        </span>
-                      </div>
-
-                      <h2
-                        className="mt-4 text-xl font-bold text-[var(--foreground)]"
-                        style={{ fontFamily: "var(--font-heading)" }}
-                      >
-                        {topic.title}
-                      </h2>
-                      <p className="mt-2 text-sm leading-relaxed text-[var(--text-body)]">
-                        {topic.summary}
-                      </p>
-
-                      <div
-                        className="mt-4 rounded-2xl border-[2px] border-[var(--border)] bg-[var(--background)] p-3.5 text-xs font-semibold text-[var(--foreground)] sm:text-sm"
-                        style={{ fontFamily: "var(--font-mono)" }}
-                      >
-                        {topic.formula}
-                      </div>
-
-                      <div className="mt-4 space-y-2.5">
-                        <div className="rounded-2xl border-[2px] border-red-200 bg-red-50/70 px-4 py-3 text-sm text-[var(--destructive)]">
-                          <span className="font-bold">Avoid: </span>
-                          {topic.wrongExample}
-                        </div>
-                        <div className="rounded-2xl border-[2px] border-emerald-200 bg-emerald-50/70 px-4 py-3 text-sm text-emerald-800">
-                          <span className="font-bold">Natural: </span>
-                          {topic.rightExample}
-                        </div>
-                      </div>
-
-                      <p className="mt-4 text-xs leading-relaxed text-[var(--text-muted)]">
-                        <span className="font-bold text-[var(--foreground)]">IELTS focus: </span>
-                        {topic.whyItMatters}
-                      </p>
-                    </div>
-
-                    <div className="mt-5 flex justify-end border-t-[2px] border-[var(--border)] pt-4">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenInExplainer(topic.sampleCheckText)}
-                        className="rounded-full border-[2px] border-[var(--primary-dark)] bg-[var(--primary)] px-5 py-2 text-xs font-bold text-white transition-all hover:bg-[var(--primary-hover)] active:scale-[0.98] sm:text-sm"
-                        style={{ fontFamily: "var(--font-heading)" }}
-                      >
-                        Check similar sentences with AI
-                      </button>
-                    </div>
-                  </article>
+                    topic={topic}
+                    onOpenExplainer={handleOpenInExplainer}
+                  />
                 ))}
               </div>
             ) : (
-              <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-8 text-center">
-                <p className="font-bold text-[var(--foreground)]">
+              <div className="duo-card p-8 text-center">
+                <p className="text-base font-extrabold text-[#0F172A]">
                   No rule guides match your filters.
                 </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery("");
+                    setLevel("ALL");
+                    setTopicCategory("ALL");
+                  }}
+                  className="duo-btn-secondary mt-4 inline-flex h-10 items-center justify-center px-4 text-[13.5px]"
+                >
+                  Reset filters
+                </button>
               </div>
             )}
           </section>
@@ -587,11 +624,11 @@ export default function GrammarStudioPage() {
                 {Array.from({ length: 3 }).map((_, idx) => (
                   <div
                     key={idx}
-                    className="h-52 animate-pulse rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6"
+                    className="duo-card h-52 animate-pulse p-5 sm:p-6"
                   >
-                    <div className="h-6 w-24 rounded-full bg-slate-200" />
-                    <div className="mt-4 h-6 w-3/4 rounded-full bg-slate-200" />
-                    <div className="mt-2 h-4 w-full rounded-full bg-slate-100" />
+                    <div className="h-6 w-16 rounded-full bg-slate-200" />
+                    <div className="mt-4 h-5 w-3/4 rounded-[8px] bg-slate-200" />
+                    <div className="mt-2.5 h-4 w-full rounded-[8px] bg-slate-100" />
                   </div>
                 ))}
               </div>
@@ -600,42 +637,32 @@ export default function GrammarStudioPage() {
                 {filteredCourses.map((course) => (
                   <article
                     key={course.id}
-                    className="flex flex-col justify-between rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6 transition-colors hover:border-[var(--primary)]"
+                    className="duo-card-interactive flex flex-col justify-between p-5 sm:p-6"
                   >
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         {course.level && (
-                          <span
-                            className="rounded-full border-[2px] border-blue-200 bg-[var(--primary-light)] px-3 py-1 text-xs font-bold text-[var(--primary-dark)]"
-                            style={{ fontFamily: "var(--font-mono)" }}
-                          >
+                          <span className="rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] px-3 py-0.5 text-[11.5px] font-bold tabular-nums text-[#1D4ED8]">
                             {course.level}
                           </span>
                         )}
-                        <span
-                          className="rounded-full border-[2px] border-[var(--border)] bg-[var(--background)] px-3 py-1 text-xs font-bold text-[var(--text-muted)]"
-                          style={{ fontFamily: "var(--font-mono)" }}
-                        >
+                        <span className="rounded-full border-2 border-[#E2E8F0] bg-[#F8FAFC] px-3 py-0.5 text-[11.5px] font-bold tabular-nums text-[#475569]">
                           {course.lessonCount} lessons
                         </span>
                       </div>
 
-                      <h2
-                        className="mt-4 text-xl font-bold text-[var(--foreground)]"
-                        style={{ fontFamily: "var(--font-heading)" }}
-                      >
+                      <h2 className="mt-3.5 text-base font-extrabold tracking-[-0.01em] text-[#0F172A]">
                         {course.title}
                       </h2>
-                      <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-[var(--text-body)]">
+                      <p className="mt-1.5 line-clamp-3 text-sm leading-relaxed text-[#475569]">
                         {course.description}
                       </p>
                     </div>
 
-                    <div className="mt-6 border-t-[2px] border-[var(--border)] pt-4">
+                    <div className="mt-5 border-t-2 border-[#F1F5F9] pt-4">
                       <Link
                         href={`/courses/${course.slug}`}
-                        className="block w-full rounded-full border-[2px] border-[var(--primary-dark)] bg-[var(--primary)] px-5 py-2.5 text-center text-sm font-bold text-white transition-all hover:bg-[var(--primary-hover)] active:scale-[0.98]"
-                        style={{ fontFamily: "var(--font-heading)" }}
+                        className="duo-btn-primary inline-flex h-10 w-full items-center justify-center px-4 text-[13.5px]"
                       >
                         Open course
                       </Link>
@@ -644,11 +671,11 @@ export default function GrammarStudioPage() {
                 ))}
               </div>
             ) : (
-              <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-8 text-center">
-                <p className="text-lg font-bold text-[var(--foreground)]">
+              <div className="duo-card p-8 text-center">
+                <p className="text-base font-extrabold text-[#0F172A]">
                   No published grammar courses available right now.
                 </p>
-                <p className="mt-2 text-sm text-[var(--text-muted)]">
+                <p className="mt-1.5 text-sm text-[#64748B]">
                   Switch to Practice drills or Core rules to study interactively.
                 </p>
               </div>
@@ -660,16 +687,171 @@ export default function GrammarStudioPage() {
   );
 }
 
-function StatTile({ value, label }: { value: number; label: string }) {
+function GrammarTopicCard({
+  topic,
+  onOpenExplainer,
+}: {
+  topic: GrammarTopicGuide;
+  onOpenExplainer: (sampleText: string) => void;
+}) {
+  const [picked, setPicked] = useState<number | null>(null);
+  const answered = picked !== null;
+  const isRight = picked === topic.quickCheck.correctIndex;
+
   return (
-    <div className="rounded-[1.5rem] border-[2px] border-[var(--border)] bg-white px-4 py-3 text-center">
-      <div
-        className="text-2xl font-extrabold text-[var(--primary)]"
-        style={{ fontFamily: "var(--font-mono)" }}
-      >
+    <article className="duo-card flex flex-col justify-between p-5 sm:p-6">
+      <div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] px-3 py-0.5 text-[11.5px] font-bold tabular-nums text-[#1D4ED8]">
+            {topic.level}
+          </span>
+          <span className="rounded-full border-2 border-[#E2E8F0] bg-[#F8FAFC] px-3 py-0.5 text-[11.5px] font-bold text-[#475569]">
+            {topic.category}
+          </span>
+        </div>
+
+        <h2 className="mt-3 text-[18px] font-extrabold tracking-[-0.01em] text-[#0F172A]">
+          {topic.title}
+        </h2>
+        <p className="mt-1.5 text-[13.5px] leading-[1.6] text-[#475569]">
+          {topic.summary}
+        </p>
+
+        <div className="duo-card-sm mt-3.5 bg-[#F8FAFC] px-3.5 py-2.5 text-[13px] font-semibold text-[#0F172A]">
+          {topic.formula}
+        </div>
+
+        <div className="mt-3.5 space-y-2.5">
+          <div className="rounded-[14px] border-2 border-[#FDA4AF] bg-[#FFF1F2] px-3.5 py-2.5 text-[13.5px] leading-[1.55] text-[#B91C1C]">
+            <span className="font-bold">Avoid: </span>
+            {topic.wrongExample}
+          </div>
+          <div className="rounded-[14px] border-2 border-[#86EFAC] bg-[#F0FDF4] px-3.5 py-2.5 text-[13.5px] leading-[1.55] text-[#15803D]">
+            <span className="font-bold">Natural: </span>
+            {topic.rightExample}
+          </div>
+        </div>
+
+        {/* Interactive Mini Quick-Check */}
+        <div className="mt-4 space-y-3 rounded-[16px] border-2 border-[#93C5FD] bg-[#EFF6FF]/60 p-4 shadow-[0_3px_0_#DBEAFE]">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11.5px] font-extrabold uppercase tracking-wider text-[#1D4ED8]">
+              Quick Check
+            </span>
+            {answered && (
+              <button
+                type="button"
+                onClick={() => setPicked(null)}
+                className="text-[12px] font-bold text-[#2563EB] hover:underline"
+              >
+                Try again
+              </button>
+            )}
+          </div>
+
+          <p className="text-[13.5px] font-semibold leading-[1.6] text-[#0F172A]">
+            {topic.quickCheck.prompt.split(/(_{3,})/).map((part, pIdx) =>
+              /^_{3,}$/.test(part) ? (
+                <span
+                  key={`qc-blank-${pIdx}`}
+                  className="relative mx-1 inline-block h-[1em] w-[56px] border-0 border-b-2 border-[#94A3B8] align-[-0.12em]"
+                >
+                  <span className="sr-only">{part}</span>
+                </span>
+              ) : (
+                <span key={`qc-txt-${pIdx}`}>{part}</span>
+              )
+            )}
+          </p>
+
+          <div className="flex flex-wrap gap-2">
+            {topic.quickCheck.options.map((opt, idx) => {
+              const chosen = picked === idx;
+              const correct = idx === topic.quickCheck.correctIndex;
+              let btnStyle = "duo-choice text-[#1E293B]";
+              if (answered) {
+                if (correct) {
+                  btnStyle =
+                    "rounded-[14px] border-2 border-[#58CC02] bg-[#F0FDF4] text-[#15803D] shadow-[0_3px_0_#86EFAC]";
+                } else if (chosen) {
+                  btnStyle =
+                    "rounded-[14px] border-2 border-[#FF4B4B] bg-[#FFF1F2] text-[#B91C1C] shadow-[0_3px_0_#FECDD3]";
+                } else {
+                  btnStyle =
+                    "rounded-[14px] border-2 border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B]";
+                }
+              }
+              return (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() => setPicked(idx)}
+                  aria-pressed={chosen}
+                  className={`inline-flex h-9 items-center px-3.5 text-[12.5px] font-bold ${btnStyle}`}
+                >
+                  {opt}
+                </button>
+              );
+            })}
+          </div>
+
+          {answered && (
+            <p
+              className={`rounded-[12px] border-2 px-3.5 py-2.5 text-[12.5px] leading-[1.55] ${
+                isRight
+                  ? "border-[#58CC02] bg-[#F0FDF4] text-[#15803D]"
+                  : "border-[#FDA4AF] bg-[#FFF1F2] text-[#B91C1C]"
+              }`}
+            >
+              <span className="font-bold">{isRight ? "Correct! " : "Not quite. "}</span>
+              {topic.quickCheck.explanation}
+            </p>
+          )}
+        </div>
+
+        <p className="mt-3.5 text-[12.5px] leading-[1.55] text-[#64748B]">
+          <span className="font-bold text-[#334155]">IELTS focus: </span>
+          {topic.whyItMatters}
+        </p>
+      </div>
+
+      <div className="mt-4 flex justify-end border-t-2 border-[#F1F5F9] pt-4">
+        <button
+          type="button"
+          onClick={() => onOpenExplainer(topic.sampleCheckText)}
+          className="duo-btn-primary inline-flex h-10 items-center px-4 text-[13px]"
+        >
+          Check similar sentences with AI
+        </button>
+      </div>
+    </article>
+  );
+}
+
+const STAT_ACCENTS = {
+  blue: "text-[#2563EB]",
+  purple: "text-[#7C3AED]",
+  green: "text-[#15803D]",
+  amber: "text-[#B45309]",
+} as const;
+
+function StatTile({
+  value,
+  label,
+  accent = "blue",
+}: {
+  value: string;
+  label: string;
+  accent?: keyof typeof STAT_ACCENTS;
+}) {
+  return (
+    <div className="duo-card-sm flex min-h-[76px] flex-col justify-center px-3.5 py-2.5 text-center">
+      <div className={`text-[22px] font-extrabold tabular-nums leading-[26px] ${STAT_ACCENTS[accent]}`}>
         {value}
       </div>
-      <div className="text-xs font-bold text-[var(--text-muted)]">{label}</div>
+      <div className="mt-0.5 text-[11.5px] font-bold leading-[16px] text-[#64748B]">
+        {label}
+      </div>
     </div>
   );
 }

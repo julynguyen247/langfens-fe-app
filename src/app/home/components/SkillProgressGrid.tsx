@@ -5,7 +5,7 @@ import { SkillProgressCard } from './SkillProgressCard';
 
 interface SkillProgressGridProps {
   scores: Record<string, number>; // { Reading: 6.5, Listening: 5.5, ... }
-  targetScore?: number; // default 7.5
+  targetScore?: number; // default 7.0
 }
 
 const SKILLS: Array<'Reading' | 'Listening' | 'Writing' | 'Speaking'> = [
@@ -15,17 +15,21 @@ const SKILLS: Array<'Reading' | 'Listening' | 'Writing' | 'Speaking'> = [
   'Speaking',
 ];
 
-export function SkillProgressGrid({ scores, targetScore = 7.5 }: SkillProgressGridProps) {
+export function SkillProgressGrid({
+  scores,
+  targetScore = 7.0,
+}: SkillProgressGridProps) {
   const prefersReducedMotion = useReducedMotion();
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-4">
+    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
       {SKILLS.map((skill, index) => (
         <motion.div
           key={skill}
-          initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 16 }}
+          initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: index * 0.1, ease: 'easeOut' }}
+          transition={{ duration: 0.35, delay: index * 0.06, ease: 'easeOut' }}
+          className="h-full min-w-0"
         >
           <SkillProgressCard
             skill={skill}

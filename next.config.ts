@@ -4,11 +4,12 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // React strict mode helps identify potential problems
   reactStrictMode: true,
+  devIndicators: false,
 
   // Pin both Turbopack and Webpack workspace roots so neither inferring
-  // mechanism walks up to /home/khoa/Projects/langfens/ (where a stray
-  // package-lock.json without a sibling package.json lives) and loses track
-  // of node_modules during dev.
+  // mechanism walks up to a parent directory (where a stray lockfile
+  // without a sibling package.json might live) and loses track of
+  // node_modules during dev.
   turbopack: {
     root: path.resolve(__dirname),
   },
@@ -26,10 +27,6 @@ const nextConfig: NextConfig = {
     optimizePackageImports: [
       "framer-motion",
       "@base-ui/react",
-      "three",
-      "@react-three/drei",
-      "@react-three/fiber",
-      "gsap",
       "react-resizable-panels",
       "lottie-react",
     ],

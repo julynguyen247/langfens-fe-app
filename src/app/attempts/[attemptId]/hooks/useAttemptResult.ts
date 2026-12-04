@@ -1,5 +1,4 @@
-import { useEffect, useState } from "react";
-import { getAttemptResult } from "@/services/attempts";
+import { useCallback, useEffect, useState } from "react";
 import { getWritingHistoryById } from "@/services/writing";
 import { getSpeakingHistoryById } from "@/services/speaking";
 import type {
@@ -8,14 +7,64 @@ import type {
   WritingDetail,
   SpeakingDetail,
 } from "../types";
-import type { RagFeedbackEnvelope } from "@/types/rag";
-import {
-  fmtMinSec,
-  parseTimeTaken,
-  parseSecondsAny,
-  mapOptionsById,
-  mapAnswerContent,
-} from "../utils";
+
+function fmtMinSec(totalSec: number): string {
+  if (!totalSec || totalSec < 0) return "—";
+  return `${Math.floor(totalSec / 60)}m${String(Math.floor(totalSec % 60)).padStart(2, "0")}s`;
+}
+
+function parseSeconds(v: unknown): number {
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  if (typeof v !== "string") return 0;
+  const m = v.match(/^(\d{1,2}):(\d{2}):(\d{2})/);
+  if (m) return +m[1] * 3600 + +m[2] * 60 + +m[3];
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function nonEmptyString(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  return trimmed ? trimmed : undefined;
+}
+
+function toFiniteBand(value: unknown): number | undefined {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return undefined;
+}
+
+function normalizeCriterion(
+  nested: unknown,
+  flatBand?: unknown,
+  flatComment?: unknown
+): { band: number; comment: string } | undefined {
+  if (nested && typeof nested === "object") {
+    const rec = nested as Record<string, unknown>;
+    const band = toFiniteBand(rec.band ?? rec.score ?? flatBand);
+    const comment =
+      typeof rec.comment === "string"
+        ? rec.comment
+        : typeof rec.feedback === "string"
+          ? rec.feedback
+          : typeof flatComment === "string"
+            ? flatComment
+            : "";
+    if (band !== undefined || comment.trim()) {
+      return { band: band ?? Number.NaN, comment };
+    }
+    return undefined;
+  }
+  const band = toFiniteBand(nested) ?? toFiniteBand(flatBand);
+  const comment = typeof flatComment === "string" ? flatComment : "";
+  if (band !== undefined) {
+    return { band, comment };
+  }
+  return undefined;
+}
 
 export function useAttemptResult(attemptId: string, source: PageSource) {
   const [attemptData, setAttemptData] = useState<AttemptResult | null>(null);
@@ -27,148 +76,40 @@ export function useAttemptResult(attemptId: string, source: PageSource) {
   );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
 
-  const [activeSkill, setActiveSkill] = useState<
-    "READING" | "LISTENING" | "WRITING" | "SPEAKING"
-  >("READING");
+  const retry = useCallback(() => {
+    setRetryCount((c) => c + 1);
+  }, []);
 
   useEffect(() => {
+    let cancelled = false;
     (async () => {
       setLoading(true);
+      setError(null);
       try {
-        if (source === "attempt") {
-          const res = await getAttemptResult(attemptId as any);
-          const raw = (res as any)?.data?.data ?? (res as any)?.data ?? res;
-
-          const paper =
-            (raw as any).paperWithAnswers ?? (raw as any).paper ?? null;
-          const questionMetaById: Record<string, any> = {};
-
-          if (paper?.sections) {
-            for (const sec of paper.sections) {
-              const questions =
-                sec.questions ??
-                (sec.questionGroups ?? []).flatMap(
-                  (g: any) => g.questions ?? []
-                );
-              for (const q of questions) {
-                if (!q?.id) continue;
-                questionMetaById[String(q.id)] = {
-                  idx: q.idx,
-                  promptMd: q.promptMd ?? "",
-                  explanationMd: q.explanationMd ?? "",
-                  options: q.options ?? null,
-                  skill: q.skill ?? sec.skill ?? "UNKNOWN",
-                  questionType: q.type ?? q.questionType ?? "UNKNOWN",
-                };
-              }
-            }
-          }
-
-          const answers: any[] =
-            (raw as any).answers ??
-            (raw as any).items ??
-            (raw as any).questions ??
-            [];
-
-          const totalTimeSec =
-            parseSecondsAny((raw as any).totalTime) ??
-            parseTimeTaken((raw as any).timeTaken) ??
-            parseSecondsAny((raw as any).timeUsedSec) ??
-            0;
-
-          const mapped: AttemptResult = {
-            attemptId:
-              (raw as any).attemptId ?? (raw as any).id ?? String(attemptId),
-            status: (raw as any).status ?? "GRADED",
-            finishedAt:
-              (raw as any).gradedAt ??
-              (raw as any).finishedAt ??
-              (raw as any).submittedAt ??
-              new Date().toISOString(),
-            timeUsedSec: totalTimeSec,
-            correctCount:
-              (raw as any).correct ?? (raw as any).correctCount ?? 0,
-            totalPoints: (raw as any).scoreRaw ?? (raw as any).totalPoints ?? 0,
-            awardedTotal:
-              (raw as any).scorePct ?? (raw as any).awardedTotal ?? 0,
-            needsManualReview: (raw as any).needsManualReview ?? 0,
-            bandScore: (raw as any).ieltsBand ?? (raw as any).bandScore,
-            writingBand: (raw as any).writingBand,
-            speakingBand: (raw as any).speakingBand,
-            writingGrade: (raw as any).writingGrade ?? undefined,
-            speakingGrade: (raw as any).speakingGrade ?? undefined,
-            questions: answers.map((a: any, i: number) => {
-              const qid = String(a.questionId ?? a.id ?? i + 1);
-              const meta = questionMetaById[qid];
-              const optionMap = meta?.options
-                ? mapOptionsById(meta.options)
-                : null;
-
-              const selectedOptionIds = Array.isArray(a.selectedOptionIds)
-                ? a.selectedOptionIds.map((v: any) => String(v))
-                : [];
-
-              const selectedText = mapAnswerContent({
-                optionMap,
-                ids: selectedOptionIds,
-                fallbackText:
-                  a.selectedAnswerText !== undefined &&
-                  a.selectedAnswerText !== null
-                    ? String(a.selectedAnswerText)
-                    : "",
-              });
-
-              const correctOptionIds = Array.isArray(
-                (a as any).correctOptionIds
-              )
-                ? (a as any).correctOptionIds.map((v: any) => String(v))
-                : [];
-
-              const correctText = mapAnswerContent({
-                optionMap,
-                ids: correctOptionIds,
-                fallbackText:
-                  a.correctAnswerText !== undefined &&
-                  a.correctAnswerText !== null
-                    ? String(a.correctAnswerText)
-                    : "",
-              });
-
-              return {
-                questionId: qid,
-                skill: meta?.skill ?? "UNKNOWN",
-                questionType: meta?.questionType ?? "UNKNOWN",
-                index: a.index ?? meta?.idx ?? i + 1,
-                promptMd: a.promptMd ?? meta?.promptMd ?? "",
-                selectedOptionIds,
-                selectedAnswerText: selectedText,
-                correctAnswerText: correctText,
-                isCorrect:
-                  typeof a.isCorrect === "boolean" ? a.isCorrect : null,
-                explanationMd: a.explanationMd ?? meta?.explanationMd ?? "",
-                timeSpentSec:
-                  a.timeSpentSec ?? a.elapsedSec ?? a.time ?? undefined,
-                ragFeedback: a.ragFeedback as RagFeedbackEnvelope | undefined,
-              };
-            }),
-            totalTime: fmtMinSec(totalTimeSec),
-          };
-
-          setAttemptData(mapped);
-          const firstSkill = mapped.questions?.[0]?.skill ?? "READING";
-          setActiveSkill(firstSkill as any);
-        } else if (source === "writing") {
+        if (source === "writing") {
           const res = await getWritingHistoryById(attemptId);
           const raw = (res as any)?.data?.data ?? (res as any)?.data ?? res;
+          if (!raw || typeof raw !== "object") {
+            throw new Error("Writing result payload is empty.");
+          }
 
-          const totalTimeSec = parseSecondsAny((raw as any).timeUsedSec) ?? 0;
-          const overallBand = Number(raw.overallBand ?? 0);
+          const totalTimeSec = parseSeconds(raw.timeUsedSec);
+          const overallBand = toFiniteBand(
+            raw.overallBand ??
+              raw.bandScore ??
+              raw.writingBand ??
+              raw.speakingBand ??
+              raw.band
+          );
+          const gradedAt = nonEmptyString(raw.gradedAt);
+          const finishedAt = gradedAt ?? nonEmptyString(raw.submittedAt);
 
           const mappedAttempt: AttemptResult = {
-            attemptId: String(raw.submissionId ?? attemptId),
+            attemptId: String(raw.submissionId ?? raw.id ?? attemptId),
             status: "GRADED",
-            finishedAt: raw.gradedAt ?? new Date().toISOString(),
+            finishedAt,
             timeUsedSec: totalTimeSec,
             correctCount: 0,
             totalPoints: 0,
@@ -182,40 +123,68 @@ export function useAttemptResult(attemptId: string, source: PageSource) {
           };
 
           const detail: WritingDetail = {
-            submissionId: String(raw.submissionId ?? attemptId),
+            submissionId: String(raw.submissionId ?? raw.id ?? attemptId),
             taskText: raw.taskText ?? "",
             imageUrl: raw.imageUrl ?? undefined,
             examType: raw.examType ?? undefined,
             essayRaw: raw.essayRaw ?? "",
             essayNormalized: raw.essayNormalized ?? "",
-            wordCount: Number(raw.wordCount ?? 0),
+            wordCount: Number(raw.wordCount ?? 0) || 0,
             overallBand,
-            taskResponse: raw.taskResponse,
-            coherenceAndCohesion: raw.coherenceAndCohesion,
-            lexicalResource: raw.lexicalResource,
-            grammaticalRangeAndAccuracy: raw.grammaticalRangeAndAccuracy,
+            taskResponse: normalizeCriterion(
+              raw.taskResponse ?? raw.taskAchievement,
+              raw.taskResponseBand ?? raw.taskAchievementBand,
+              raw.taskResponseComment ?? raw.taskAchievementComment
+            ),
+            coherenceAndCohesion: normalizeCriterion(
+              raw.coherenceAndCohesion ?? raw.coherence,
+              raw.coherenceAndCohesionBand ?? raw.coherenceBand,
+              raw.coherenceAndCohesionComment ?? raw.coherenceComment
+            ),
+            lexicalResource: normalizeCriterion(
+              raw.lexicalResource ?? raw.lexical,
+              raw.lexicalResourceBand ?? raw.lexicalBand,
+              raw.lexicalResourceComment ?? raw.lexicalComment
+            ),
+            grammaticalRangeAndAccuracy: normalizeCriterion(
+              raw.grammaticalRangeAndAccuracy ?? raw.grammar,
+              raw.grammaticalRangeAndAccuracyBand ?? raw.grammarBand,
+              raw.grammaticalRangeAndAccuracyComment ?? raw.grammarComment
+            ),
             suggestions: Array.isArray(raw.suggestions) ? raw.suggestions : [],
             improvedParagraph: raw.improvedParagraph ?? "",
-            gradedAt: raw.gradedAt,
-            grammarRules: Array.isArray(raw.grammarRules) ? raw.grammarRules : [],
-            grammarErrors: Array.isArray(raw.grammarErrors) ? raw.grammarErrors : [],
+            gradedAt,
+            grammarErrors: Array.isArray(raw.grammarErrors)
+              ? raw.grammarErrors
+              : [],
           };
 
+          if (cancelled) return;
           setAttemptData(mappedAttempt);
           setWritingDetail(detail);
+          setSpeakingDetail(null);
         } else {
           const res = await getSpeakingHistoryById(attemptId);
           const raw = (res as any)?.data?.data ?? (res as any)?.data ?? res;
+          if (!raw || typeof raw !== "object") {
+            throw new Error("Speaking result payload is empty.");
+          }
 
-          const totalTimeSec = parseSecondsAny((raw as any).timeUsedSec) ?? 0;
-          const overallBand = Number(
-            raw.overallBand ?? raw.band ?? raw.speakingBand ?? 0
+          const totalTimeSec = parseSeconds(raw.timeUsedSec);
+          const overallBand = toFiniteBand(
+            raw.overallBand ??
+              raw.bandScore ??
+              raw.speakingBand ??
+              raw.writingBand ??
+              raw.band
           );
+          const gradedAt = nonEmptyString(raw.gradedAt);
+          const finishedAt = gradedAt ?? nonEmptyString(raw.submittedAt);
 
           const mappedAttempt: AttemptResult = {
-            attemptId: String(raw.submissionId ?? attemptId),
+            attemptId: String(raw.submissionId ?? raw.id ?? attemptId),
             status: "GRADED",
-            finishedAt: raw.gradedAt ?? new Date().toISOString(),
+            finishedAt,
             timeUsedSec: totalTimeSec,
             correctCount: 0,
             totalPoints: 0,
@@ -228,38 +197,65 @@ export function useAttemptResult(attemptId: string, source: PageSource) {
             totalTime: fmtMinSec(totalTimeSec),
           };
 
+          const transcriptRaw = nonEmptyString(raw.transcriptRaw);
+          const transcriptNormalized = nonEmptyString(raw.transcriptNormalized);
+          const transcript =
+            nonEmptyString(raw.transcript) ??
+            transcriptNormalized ??
+            transcriptRaw;
+
           const detail: SpeakingDetail = {
-            submissionId: raw.submissionId,
+            submissionId: raw.submissionId ?? raw.id ?? attemptId,
             overallBand,
             taskText: raw.taskText ?? "",
-            wordCount: Number(raw.wordCount ?? 0),
-            fluencyAndCoherence: raw.fluencyAndCoherence,
-            lexicalResource: raw.lexicalResource,
-            grammaticalRangeAndAccuracy: raw.grammaticalRangeAndAccuracy,
-            pronunciation: raw.pronunciation,
+            wordCount: Number(raw.wordCount ?? 0) || 0,
+            fluencyAndCoherence: normalizeCriterion(
+              raw.fluencyAndCoherence ?? raw.fluency,
+              raw.fluencyAndCoherenceBand ?? raw.fluencyBand,
+              raw.fluencyAndCoherenceComment ?? raw.fluencyComment
+            ),
+            lexicalResource: normalizeCriterion(
+              raw.lexicalResource ?? raw.lexical,
+              raw.lexicalResourceBand ?? raw.lexicalBand,
+              raw.lexicalResourceComment ?? raw.lexicalComment
+            ),
+            grammaticalRangeAndAccuracy: normalizeCriterion(
+              raw.grammaticalRangeAndAccuracy ?? raw.grammar,
+              raw.grammaticalRangeAndAccuracyBand ?? raw.grammarBand,
+              raw.grammaticalRangeAndAccuracyComment ?? raw.grammarComment
+            ),
+            pronunciation: normalizeCriterion(
+              raw.pronunciation,
+              raw.pronunciationBand,
+              raw.pronunciationComment
+            ),
             suggestions: Array.isArray(raw.suggestions) ? raw.suggestions : [],
-            transcript:
-              raw.transcript ??
-              raw.transcriptNormalized ??
-              raw.transcriptRaw ??
-              "",
-            transcriptRaw: raw.transcriptRaw ?? "",
-            transcriptNormalized: raw.transcriptNormalized ?? "",
+            transcript,
+            transcriptRaw,
+            transcriptNormalized,
             improvedAnswer: raw.improvedAnswer ?? "",
-            gradedAt: raw.gradedAt,
+            gradedAt,
           };
 
+          if (cancelled) return;
           setAttemptData(mappedAttempt);
           setSpeakingDetail(detail);
+          setWritingDetail(null);
         }
       } catch (e) {
         console.error("error:", e);
-        setError("Failed to load results. Please try again.");
+        if (!cancelled) {
+          setError("Failed to load results. Please try again.");
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     })();
-  }, [attemptId, source]);
 
-  return { attemptData, writingDetail, speakingDetail, loading, activeSkill, setActiveSkill, error };
+    return () => {
+      cancelled = true;
+    };
+  }, [attemptId, source, retryCount]);
+
+  return { attemptData, writingDetail, speakingDetail, loading, error, retry };
 }

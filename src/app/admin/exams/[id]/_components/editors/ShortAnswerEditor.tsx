@@ -72,7 +72,7 @@ export function ShortAnswerEditor({
           <button
             type="button"
             onClick={handleAddText}
-            className="px-3 py-1.5 text-xs font-medium rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-slate-900 transition"
+            className="px-3 py-1.5 text-xs font-semibold rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white transition-colors cursor-pointer"
           >
             Add
           </button>
@@ -88,9 +88,12 @@ export function ShortAnswerEditor({
               <button
                 type="button"
                 onClick={() => handleRemoveText(idx)}
-                className="text-slate-500 hover:text-rose-600 leading-none"
+                aria-label="Remove accepted text"
+                className="text-[#64748B] hover:text-rose-600 inline-flex items-center justify-center cursor-pointer"
               >
-                ✕
+                <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
               </button>
             </span>
           ))}
@@ -141,9 +144,12 @@ export function ShortAnswerEditor({
               <button
                 type="button"
                 onClick={() => handleRemoveRegex(idx)}
-                className="text-slate-500 hover:text-rose-600 leading-none"
+                aria-label="Remove regex matcher"
+                className="text-[#64748B] hover:text-rose-600 inline-flex items-center justify-center cursor-pointer"
               >
-                ✕
+                <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
               </button>
             </span>
           ))}

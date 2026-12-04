@@ -7,8 +7,6 @@ export const ExamCategory = {
   GRAMMAR: "GRAMMAR",
 } as const;
 
-export type ExamCategoryType = (typeof ExamCategory)[keyof typeof ExamCategory];
-
 export const ExamLevel = {
   A1: "A1",
   A2: "A2",
@@ -16,9 +14,9 @@ export const ExamLevel = {
   B2: "B2",
   C1: "C1",
   C2: "C2",
+  Academic: "ACADEMIC",
+  General: "GENERAL",
 } as const;
-
-export type ExamLevelType = (typeof ExamLevel)[keyof typeof ExamLevel];
 
 export const ExamStatus = {
   Draft: "DRAFT",
@@ -26,16 +24,12 @@ export const ExamStatus = {
   Archived: "ARCHIVED",
 } as const;
 
-export type ExamStatusType = (typeof ExamStatus)[keyof typeof ExamStatus];
-
 export const QuestionSkill = {
   Speaking: "SPEAKING",
   Listening: "LISTENING",
   Writing: "WRITING",
   Reading: "READING",
 } as const;
-
-export type QuestionSkillType = (typeof QuestionSkill)[keyof typeof QuestionSkill];
 
 export const QuestionType = {
   MultipleChoiceSingle: "MULTIPLE_CHOICE_SINGLE",
@@ -58,8 +52,6 @@ export const QuestionType = {
   Classification: "CLASSIFICATION",
   FlowChart: "FLOW_CHART",
 } as const;
-
-export type QuestionTypeEnum = (typeof QuestionType)[keyof typeof QuestionType];
 
 // Admin DTOs matching backend C# records
 export interface AdminExamCreate {
@@ -291,6 +283,7 @@ export interface InternalDeliveryExam {
   descriptionMd?: string | null;
   category: string;
   level: string;
+  status?: string | null;
   durationMin: number;
   imageUrl?: string | null;
   sections: InternalDeliverySection[];

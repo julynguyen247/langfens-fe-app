@@ -1,8 +1,5 @@
 "use client";
 
-// Filter row at the top of the attempts list. Skill tabs, time range pills,
-// exam type pills, sort pills, and a clear-filters button.
-
 export type SkillTabKey = "reading" | "writing" | "speaking";
 export type TimeRangeKey = "7d" | "30d" | "90d" | "all";
 export type ExamTypeFilter = "all" | "academic" | "general";
@@ -18,6 +15,7 @@ export interface FilterBarProps {
 
   examType: ExamTypeFilter;
   onExamTypeChange: (next: ExamTypeFilter) => void;
+  showExamTypeFilter?: boolean;
 
   sort: SortKey;
   onSortChange: (next: SortKey) => void;
@@ -33,14 +31,14 @@ const SKILL_TABS: Array<{ key: SkillTabKey; label: string }> = [
 ];
 
 const TIME_OPTIONS: Array<{ key: TimeRangeKey; label: string }> = [
-  { key: "7d", label: "7 days" },
-  { key: "30d", label: "30 days" },
-  { key: "90d", label: "90 days" },
   { key: "all", label: "All time" },
+  { key: "7d", label: "Last 7 days" },
+  { key: "30d", label: "Last 30 days" },
+  { key: "90d", label: "Last 90 days" },
 ];
 
 const EXAM_OPTIONS: Array<{ key: ExamTypeFilter; label: string }> = [
-  { key: "all", label: "All" },
+  { key: "all", label: "All exams" },
   { key: "academic", label: "Academic" },
   { key: "general", label: "General Training" },
 ];
@@ -51,48 +49,25 @@ const SORT_OPTIONS: Array<{ key: SortKey; label: string }> = [
   { key: "lowest", label: "Lowest band" },
 ];
 
-function PillRow<T extends string>({
-  options,
-  active,
-  onChange,
-  size = "md",
-}: {
-  options: Array<{ key: T; label: string }>;
-  active: T;
-  onChange: (next: T) => void;
-  size?: "sm" | "md";
-}) {
+function SelectChevron() {
   return (
-    <div className="flex flex-wrap gap-2">
-      {options.map((opt) => {
-        const isActive = active === opt.key;
-        return (
-          <button
-            key={opt.key}
-            type="button"
-            onClick={() => onChange(opt.key)}
-            className={
-              size === "sm"
-                ? `px-3 py-1.5 rounded-full text-xs font-bold border-[2px] transition-all duration-150 ${
-                    isActive
-                      ? "bg-[var(--primary)] text-white border-[var(--primary-dark)] hover:-translate-y-0.5"
-                      : "bg-white text-[var(--text-body)] border-[var(--border)] hover:border-[var(--primary)] hover:-translate-y-0.5"
-                  }`
-                : `px-4 py-2 rounded-full text-sm font-bold border-[2px] transition-all duration-150 ${
-                    isActive
-                      ? "bg-[var(--primary)] text-white border-[var(--primary-dark)] hover:-translate-y-0.5"
-                      : "bg-white text-[var(--text-body)] border-[var(--border)] hover:border-[var(--primary)] hover:-translate-y-0.5"
-                  }`
-            }
-            style={{ fontFamily: "var(--font-heading)" }}
-          >
-            {opt.label}
-          </button>
-        );
-      })}
-    </div>
+    <svg
+      className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#64748B]"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m6 9 6 6 6-6" />
+    </svg>
   );
 }
+
+const SELECT_CLASS =
+  "duo-input h-9 pl-3 pr-8 text-xs font-bold text-[#334155] appearance-none cursor-pointer";
 
 export function FilterBar({
   activeSkill,
@@ -102,15 +77,16 @@ export function FilterBar({
   onTimeRangeChange,
   examType,
   onExamTypeChange,
+  showExamTypeFilter = true,
   sort,
   onSortChange,
   hasActiveFilters,
   onClearFilters,
 }: FilterBarProps) {
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
       {/* Skill tabs */}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {SKILL_TABS.map((tab) => {
           const isActive = activeSkill === tab.key;
           const count = counts[tab.key] ?? 0;
@@ -119,19 +95,18 @@ export function FilterBar({
               key={tab.key}
               type="button"
               onClick={() => onSkillChange(tab.key)}
-              className={`px-4 py-2 rounded-full text-sm font-bold border-[2px] transition-all duration-150 ${
+              className={`inline-flex items-center gap-2 h-10 px-4 rounded-full text-sm font-bold border-2 transition-all cursor-pointer ${
                 isActive
-                  ? "bg-[var(--primary)] text-white border-[var(--primary-dark)] hover:-translate-y-0.5"
-                  : "bg-white text-[var(--text-body)] border-[var(--border)] hover:border-[var(--primary)] hover:-translate-y-0.5"
+                  ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_3px_0_#38BDF8] active:translate-y-[2px] active:shadow-[0_1px_0_#38BDF8]"
+                  : "border-[#E2E8F0] bg-white text-[#334155] shadow-[0_3px_0_#E2E8F0] hover:border-[#7DD3FC] hover:bg-[#F8FAFC] active:translate-y-[2px] active:shadow-[0_1px_0_#CBD5E1]"
               }`}
-              style={{ fontFamily: "var(--font-heading)" }}
             >
-              {tab.label}
+              <span>{tab.label}</span>
               <span
-                className={`ml-2 inline-flex items-center justify-center min-w-6 px-2 h-5 rounded-full text-[10px] font-bold ${
+                className={`inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full text-[11px] font-bold tabular-nums leading-none pt-[1px] ${
                   isActive
-                    ? "bg-white/20 text-white"
-                    : "bg-[var(--background)] text-[var(--text-muted)]"
+                    ? "bg-[#2563EB] text-white"
+                    : "bg-[#F1F5F9] text-[#64748B]"
                 }`}
               >
                 {count}
@@ -141,53 +116,68 @@ export function FilterBar({
         })}
       </div>
 
-      {/* Time range + Exam type + Sort + clear */}
-      <div className="flex flex-col lg:flex-row lg:items-center gap-3 lg:gap-6">
-        <div className="flex flex-col gap-1.5">
-          <p
-            className="text-[11px] font-bold text-[var(--text-muted)]"
-            style={{ fontFamily: "var(--font-heading)" }}
+      {/* Inline filter controls */}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative">
+          <select
+            aria-label="Time range"
+            value={timeRange}
+            onChange={(e) => onTimeRangeChange(e.target.value as TimeRangeKey)}
+            className={SELECT_CLASS}
           >
-            Time range
-          </p>
-          <PillRow options={TIME_OPTIONS} active={timeRange} onChange={onTimeRangeChange} size="sm" />
+            {TIME_OPTIONS.map((opt) => (
+              <option key={opt.key} value={opt.key}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+          <SelectChevron />
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <p
-            className="text-[11px] font-bold text-[var(--text-muted)]"
-            style={{ fontFamily: "var(--font-heading)" }}
-          >
-            Exam type
-          </p>
-          <PillRow options={EXAM_OPTIONS} active={examType} onChange={onExamTypeChange} size="sm" />
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          <p
-            className="text-[11px] font-bold text-[var(--text-muted)]"
-            style={{ fontFamily: "var(--font-heading)" }}
-          >
-            Sort by
-          </p>
-          <PillRow options={SORT_OPTIONS} active={sort} onChange={onSortChange} size="sm" />
-        </div>
-
-        <div className="lg:ml-auto self-end">
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={onClearFilters}
-              className="px-4 py-2 rounded-full text-xs font-bold border-[2px] border-[var(--border)] text-[var(--text-muted)] bg-white hover:border-[var(--primary)] hover:text-[var(--primary)] transition-all"
-              style={{ fontFamily: "var(--font-heading)" }}
+        {showExamTypeFilter && (
+          <div className="relative">
+            <select
+              aria-label="Exam type"
+              value={examType}
+              onChange={(e) => onExamTypeChange(e.target.value as ExamTypeFilter)}
+              className={SELECT_CLASS}
             >
-              Clear filters
-            </button>
-          )}
+              {EXAM_OPTIONS.map((opt) => (
+                <option key={opt.key} value={opt.key}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            <SelectChevron />
+          </div>
+        )}
+
+        <div className="relative">
+          <select
+            aria-label="Sort by"
+            value={sort}
+            onChange={(e) => onSortChange(e.target.value as SortKey)}
+            className={SELECT_CLASS}
+          >
+            {SORT_OPTIONS.map((opt) => (
+              <option key={opt.key} value={opt.key}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+          <SelectChevron />
         </div>
+
+        {hasActiveFilters && (
+          <button
+            type="button"
+            onClick={onClearFilters}
+            className="duo-btn-secondary h-9 px-3.5 text-xs cursor-pointer"
+          >
+            Reset
+          </button>
+        )}
       </div>
     </div>
   );
 }
-
-export default FilterBar;

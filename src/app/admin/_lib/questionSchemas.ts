@@ -514,7 +514,6 @@ JSON shape:
 }`,
   },
 
-// Remove duplicate DiagramLabel constraint + duplicate MapLabel block
   [QuestionType.DiagramLabel]: {
     type: QuestionType.DiagramLabel,
     label: "Diagram Label",

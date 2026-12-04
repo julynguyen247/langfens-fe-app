@@ -1,5 +1,5 @@
 import { type TimeRangeKey } from "../_components/FilterBar";
-import { effectiveBand, type AttemptRecord } from "./utils";
+import { effectiveBand, type AttemptRecord } from "@/lib/attemptDisplay";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -33,17 +33,13 @@ export function bandDescriptorShort(band: number): string {
 }
 
 export function isAcademic(tag: unknown): boolean {
-  if (tag == null) return false;
-  const s = String(tag).toLowerCase();
-  if (s.includes("academic") || s === "ac") return true;
-  if (typeof tag === "number" && tag === 0) return true;
-  return false;
+  if (typeof tag !== "string") return false;
+  const s = tag.trim().toLowerCase();
+  return s.includes("academic") || s === "ac";
 }
 
 export function isGeneral(tag: unknown): boolean {
-  if (tag == null) return false;
-  const s = String(tag).toLowerCase();
-  if (s.includes("general") || s === "gt") return true;
-  if (typeof tag === "number" && tag === 1) return true;
-  return false;
+  if (typeof tag !== "string") return false;
+  const s = tag.trim().toLowerCase();
+  return s.includes("general") || s === "gt";
 }

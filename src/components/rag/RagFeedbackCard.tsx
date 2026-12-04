@@ -1,8 +1,51 @@
-import type { RagFeedbackEnvelope } from "@/types/rag";
+import type { RagDomain, RagFeedbackEnvelope } from "@/types/rag";
 
-function formatBand(b: number | null | undefined): string {
-  if (b == null) return "—";
-  return b.toFixed(1);
+const CRITERION_LABELS: Record<string, string> = {
+  task_response: "Task Response",
+  task_achievement: "Task Achievement",
+  coherence: "Coherence & Cohesion",
+  coherence_cohesion: "Coherence & Cohesion",
+  lexical_resource: "Lexical Resource",
+  grammatical_range: "Grammatical Range & Accuracy",
+  grammatical_range_accuracy: "Grammatical Range & Accuracy",
+  fluency_coherence: "Fluency & Coherence",
+  pronunciation: "Pronunciation",
+};
+
+const SKILL_LABELS: Record<RagDomain, string> = {
+  reading: "Reading",
+  listening: "Listening",
+  grammar: "Grammar",
+  writing: "Writing",
+  speaking: "Speaking",
+};
+
+function hasPositiveBand(b: number | null | undefined): b is number {
+  return typeof b === "number" && Number.isFinite(b) && b > 0;
+}
+
+function formatCriterionName(name: string): string {
+  const key = name.trim().toLowerCase();
+  if (CRITERION_LABELS[key]) return CRITERION_LABELS[key];
+  return name
+    .replace(/[_-]+/g, " ")
+    .trim()
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
+function getSuggestionText(s: unknown): string {
+  if (typeof s === "string") return s.trim();
+  if (s && typeof (s as { text?: unknown }).text === "string") {
+    return (s as { text: string }).text.trim();
+  }
+  return "";
+}
+
+function evidenceHeading(domain: RagDomain): string {
+  if (domain === "reading") return "Passage Evidence";
+  if (domain === "listening") return "Transcript Excerpt";
+  if (domain === "grammar") return "Grammar Reference";
+  return "Supporting Evidence";
 }
 
 function CriterionRow({
@@ -11,38 +54,21 @@ function CriterionRow({
   criterion: RagFeedbackEnvelope["criteria"][number];
 }) {
   return (
-    <div className="flex flex-col gap-2 border-b border-slate-200 py-3 last:border-b-0">
-      <div className="flex items-center justify-between">
-        <span
-          className="text-sm font-semibold text-slate-700"
-          style={{ fontFamily: "var(--font-heading)" }}
-        >
-          {criterion.name.replace(/_/g, " ")}
+    <div className="flex flex-col gap-2 border-b-2 border-[#F1F5F9] py-3.5 last:border-b-0">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-sm font-bold text-[#0F172A]">
+          {formatCriterionName(criterion.name)}
         </span>
-        <span
-          className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700"
-          style={{ fontFamily: "var(--font-heading)" }}
-        >
-          Band {formatBand(criterion.band)}
-        </span>
+        {hasPositiveBand(criterion.band) && (
+          <span className="inline-flex items-center rounded-full border-2 border-[#58CC02] bg-[#F0FDF4] px-2.5 py-0.5 text-xs font-bold tabular-nums text-[#15803D] shadow-[0_2px_0_#BBF7D0]">
+            Band {criterion.band.toFixed(1)}
+          </span>
+        )}
       </div>
-      <p
-        className="text-sm text-slate-600"
-        style={{ fontFamily: "var(--font-heading)" }}
-      >
-        {criterion.comment}
-      </p>
-      {criterion.evidence_ids && criterion.evidence_ids.length > 0 && (
-        <div className="flex flex-wrap gap-1">
-          {criterion.evidence_ids.map((id) => (
-            <span
-              key={id}
-              className="inline-flex items-center rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] text-slate-600"
-            >
-              {id}
-            </span>
-          ))}
-        </div>
+      {criterion.comment?.trim() && (
+        <p className="text-sm text-[#334155] leading-relaxed">
+          {criterion.comment.trim()}
+        </p>
       )}
     </div>
   );
@@ -53,68 +79,113 @@ export function RagFeedbackCard({
 }: {
   envelope: RagFeedbackEnvelope;
 }) {
+  const isObjective =
+    envelope.domain === "reading" ||
+    envelope.domain === "listening" ||
+    envelope.domain === "grammar";
+
+  const skillLabel =
+    SKILL_LABELS[envelope.domain] ??
+    envelope.domain.charAt(0).toUpperCase() + envelope.domain.slice(1);
+
+  const headerTitle = isObjective
+    ? "AI Answer Explanation"
+    : `${skillLabel} Feedback`;
+
+  const visibleCriteria = (envelope.criteria ?? []).filter(
+    (c) => Boolean(c.comment?.trim()) || (!isObjective && hasPositiveBand(c.band))
+  );
+
+  const visibleEvidence = (envelope.evidence ?? []).filter((e) => {
+    const text = e.text?.trim() ?? "";
+    return text.length > 0 && !text.startsWith("---");
+  });
+
+  const visibleSuggestions = (envelope.suggestions ?? [])
+    .map(getSuggestionText)
+    .filter(Boolean);
+
   return (
-    <div
-      className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-2"
-      style={{ fontFamily: "var(--font-heading)" }}
-    >
-      <div className="p-6">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold text-slate-900">
-            Feedback ({envelope.domain})
-          </h2>
-          {envelope.overall_band != null && (
-            <span className="inline-flex items-center rounded-full border-[2px] border-blue-700 bg-blue-600 px-3 py-1 text-xs font-semibold text-white">
-              Overall {formatBand(envelope.overall_band)}
+    <div className="duo-card overflow-hidden">
+      <div className="p-5 sm:p-6 border-b-2 border-[#F1F5F9]">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-bold text-[#0F172A]">{headerTitle}</h2>
+          {isObjective ? (
+            <span className="inline-flex items-center rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] px-3 py-0.5 text-xs font-bold text-[#1D4ED8] shadow-[0_2px_0_#BFDBFE]">
+              {skillLabel}
             </span>
+          ) : (
+            hasPositiveBand(envelope.overall_band) && (
+              <span className="inline-flex items-center rounded-full border-2 border-[#1D4ED8] bg-[#2563EB] px-3 py-1 text-xs font-bold tabular-nums text-white shadow-[0_2px_0_#1D4ED8]">
+                Overall {envelope.overall_band.toFixed(1)}
+              </span>
+            )
           )}
         </div>
-        <p className="mt-1 text-xs text-slate-500">item: {envelope.item_id}</p>
       </div>
-      <div className="flex flex-col gap-4 p-6 pt-0">
-        <div>
-          <h3 className="mb-1 text-sm font-bold tracking-wide text-slate-700">
-            Criteria
-          </h3>
-          {envelope.criteria.map((c) => (
-            <CriterionRow key={c.name} criterion={c} />
-          ))}
-        </div>
 
-        {envelope.evidence.length > 0 && (
-          <div>
-            <h3 className="mb-2 text-sm font-bold tracking-wide text-slate-700">
-              Evidence
-            </h3>
-            <ul className="flex flex-col gap-2">
-              {envelope.evidence.map((e) => (
-                <li
-                  key={e.id}
-                  className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700"
+      <div className="flex flex-col gap-5 p-5 sm:p-6">
+        {visibleCriteria.length > 0 &&
+          (isObjective ? (
+            <div className="flex flex-col gap-2.5">
+              {visibleCriteria.map((c, idx) => (
+                <p
+                  key={`${c.name}-${idx}`}
+                  className="text-sm text-[#334155] leading-relaxed"
                 >
-                  <div className="mb-1 flex items-center justify-between text-xs text-slate-500">
-                    <span>{e.id}</span>
-                    <span>{e.source}</span>
-                  </div>
-                  <p>{e.text}</p>
+                  {c.comment.trim()}
+                </p>
+              ))}
+            </div>
+          ) : (
+            <div>
+              <h3 className="mb-1 text-xs font-bold uppercase tracking-wider text-[#64748B]">
+                Criteria
+              </h3>
+              {visibleCriteria.map((c, idx) => (
+                <CriterionRow key={`${c.name}-${idx}`} criterion={c} />
+              ))}
+            </div>
+          ))}
+
+        {visibleEvidence.length > 0 && (
+          <div>
+            <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-[#64748B]">
+              {evidenceHeading(envelope.domain)}
+            </h3>
+            <ul className="flex flex-col gap-2.5">
+              {visibleEvidence.map((e, idx) => (
+                <li
+                  key={e.id || idx}
+                  className="duo-card-sm bg-[#F8FAFC] p-3.5 text-sm text-[#334155] leading-relaxed"
+                >
+                  <blockquote className="border-l-[3px] border-[#93C5FD] pl-3 italic text-[#1E293B]">
+                    {e.text.trim()}
+                  </blockquote>
                 </li>
               ))}
             </ul>
           </div>
         )}
 
-        {envelope.suggestions.length > 0 && (
+        {visibleSuggestions.length > 0 && (
           <div>
-            <h3 className="mb-2 text-sm font-bold tracking-wide text-slate-700">
-              Suggestions
+            <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-[#64748B]">
+              {visibleSuggestions.length === 1
+                ? "Exam Strategy Tip"
+                : "Exam Strategy Tips"}
             </h3>
-            <ul className="flex flex-col gap-1">
-              {envelope.suggestions.map((s, i) => (
+            <ul className="flex flex-col gap-2">
+              {visibleSuggestions.map((text, i) => (
                 <li
                   key={i}
-                  className="rounded-xl bg-blue-50 px-3 py-2 text-sm text-slate-700"
+                  className="flex items-start gap-2.5 rounded-[14px] border-2 border-[#93C5FD] bg-[#EFF6FF] px-3.5 py-2.5 text-sm text-[#1E293B] shadow-[0_2px_0_#BFDBFE]"
                 >
-                  {s.text}
+                  <span
+                    aria-hidden="true"
+                    className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#2563EB]"
+                  />
+                  <span className="leading-relaxed">{text}</span>
                 </li>
               ))}
             </ul>

@@ -11,21 +11,23 @@ interface StatsRowProps {
 }
 
 function formatTime(minutes: number): string {
-  if (minutes < 60) return `${minutes}`;
+  if (minutes < 60) return `${minutes}m`;
   const hours = Math.floor(minutes / 60);
   const mins = minutes % 60;
   return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
 }
 
 const STATS_CONFIG = [
-  { key: 'tests', label: 'Tests Taken', suffix: '', accent: 'var(--primary)' },
-  { key: 'avg', label: 'Avg Score', suffix: '%', accent: 'var(--skill-speaking)' },
-  { key: 'time', label: 'Study Time', suffix: '', accent: 'var(--skill-listening)', isTime: true },
-  { key: 'streak', label: 'Day Streak', suffix: 'd', accent: 'var(--primary)' },
+  { key: 'tests', label: 'Tests Taken', suffix: '', accentClass: 'text-[#2563EB]' },
+  { key: 'avg', label: 'Avg Score', suffix: '%', accentClass: 'text-[#15803D]' },
+  { key: 'time', label: 'Study Time', suffix: '', accentClass: 'text-[#7C3AED]', isTime: true },
+  { key: 'streak', label: 'Day Streak', suffix: 'd', accentClass: 'text-[#B45309]' },
 ];
 
-// Animated counter hook
-function useAnimatedValue(value: number, isTime: boolean = false, prefersReducedMotion: boolean | null) {
+function useAnimatedValue(
+  value: number,
+  prefersReducedMotion: boolean | null
+) {
   const [displayValue, setDisplayValue] = useState(0);
   const spring = useSpring(0, { stiffness: 100, damping: 20 });
   const ref = useRef<HTMLDivElement>(null);
@@ -40,20 +42,20 @@ function useAnimatedValue(value: number, isTime: boolean = false, prefersReduced
     if (isInView) {
       spring.set(value);
       const unsubscribe = spring.on('change', (v) => {
-        setDisplayValue(isTime ? Math.round(v) : Math.round(v));
+        setDisplayValue(Math.round(v));
       });
       return () => unsubscribe();
     }
-  }, [spring, value, isInView, prefersReducedMotion, isTime]);
+  }, [spring, value, isInView, prefersReducedMotion]);
 
   return { displayValue, ref };
 }
 
-function StatCard({
+function StatTile({
   label,
   value,
   suffix,
-  accent,
+  accentClass,
   isTime,
   prefersReducedMotion,
   index,
@@ -61,37 +63,38 @@ function StatCard({
   label: string;
   value: number;
   suffix: string;
-  accent: string;
+  accentClass: string;
   isTime: boolean;
   prefersReducedMotion: boolean | null;
   index: number;
 }) {
-  const { displayValue, ref } = useAnimatedValue(value, isTime, prefersReducedMotion);
+  const { displayValue, ref } = useAnimatedValue(value, prefersReducedMotion);
 
   return (
     <motion.div
       ref={ref}
-      initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 20 }}
+      initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, delay: index * 0.08, ease: 'easeOut' }}
-      whileHover={{ y: -2, transition: { duration: 0.15 } }}
-      className="flex flex-col items-center p-5 rounded-[2rem] bg-white/80 backdrop-blur-sm border-[3px] border-[var(--border)] cursor-default"
+      transition={{ duration: 0.35, delay: index * 0.06, ease: 'easeOut' }}
+      className="duo-card flex min-w-0 flex-col items-center justify-center p-5 sm:p-6 text-center"
     >
-      <span
-        className="text-2xl sm:text-3xl font-bold"
-        style={{ fontFamily: 'var(--font-mono)', color: accent }}
-      >
+      <span className={`text-2xl sm:text-3xl font-extrabold tabular-nums ${accentClass}`}>
         {isTime ? formatTime(displayValue) : displayValue}
-        {suffix && <span className="text-base">{suffix}</span>}
+        {suffix && <span className="text-base font-bold">{suffix}</span>}
       </span>
-      <span className="text-xs font-semibold text-[var(--text-muted)] mt-2 text-center">
+      <span className="mt-1.5 text-xs font-bold text-[#64748B] text-center">
         {label}
       </span>
     </motion.div>
   );
 }
 
-export function StatsRow({ totalAttempts, avgScore, totalStudyTimeMin, streak }: StatsRowProps) {
+export function StatsRow({
+  totalAttempts,
+  avgScore,
+  totalStudyTimeMin,
+  streak,
+}: StatsRowProps) {
   const prefersReducedMotion = useReducedMotion();
   const values = [
     totalAttempts,
@@ -101,14 +104,14 @@ export function StatsRow({ totalAttempts, avgScore, totalStudyTimeMin, streak }:
   ];
 
   return (
-    <div className="grid grid-cols-4 gap-3">
+    <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
       {STATS_CONFIG.map((stat, i) => (
-        <StatCard
+        <StatTile
           key={stat.key}
           label={stat.label}
           value={values[i]}
           suffix={stat.suffix}
-          accent={stat.accent}
+          accentClass={stat.accentClass}
           isTime={stat.isTime ?? false}
           prefersReducedMotion={prefersReducedMotion}
           index={i}

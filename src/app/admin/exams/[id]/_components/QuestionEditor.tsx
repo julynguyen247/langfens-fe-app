@@ -5,8 +5,8 @@ import {
   InternalDeliveryOption,
   InternalDeliveryQuestion,
   QuestionSkill,
-  QuestionType,
 } from "@/app/admin/_lib/types";
+import Modal from "@/components/Modal";
 import { OptionsEditor } from "./editors/OptionsEditor";
 import { BlankAcceptsEditor } from "./editors/BlankAcceptsEditor";
 import { MatchPairsEditor } from "./editors/MatchPairsEditor";
@@ -25,22 +25,7 @@ import {
   evaluateSmallEditPolicy,
 } from "@/app/admin/_lib/feedbackTaxonomy";
 import {
-  aggregateIssues,
-  validateBlankKeyFormat,
-  validateBlanks,
-  validateDifficultyBounds,
-  validateFlowChart,
-  validateImageUrlRequired,
-  validateMatchingHeadingPrompt,
-  validateMatchingPromptParity,
-  validateMatchPairs,
-  validateMcqIsCorrectCount,
-  validateOptionsLength,
-  validatePromptBlanksCoverage,
   validateQuestionPayload,
-  validateShortAnswer,
-  validateShortAnswerSubQuestionCount,
-  validateTypeSkill,
   ValidationIssue,
 } from "@/app/admin/_lib/validation";
 
@@ -49,7 +34,6 @@ interface QuestionEditorProps {
   sectionId: string;
   sectionPassageMd?: string | null;
   sectionAudioUrl?: string | null;
-  availableSections?: { id: string; title: string }[];
   onSave: (
     updated: InternalDeliveryQuestion,
     feedbackMeta?: { reasons: string[]; comment: string; idempotencyKey?: string }
@@ -62,7 +46,6 @@ export function QuestionEditor({
   sectionId,
   sectionPassageMd,
   sectionAudioUrl,
-  availableSections,
   onSave,
   onDelete,
   onDuplicate,
@@ -73,6 +56,7 @@ export function QuestionEditor({
   const [saveMessage, setSaveMessage] = useState<{ text: string; isError: boolean } | null>(null);
   const [showPreview, setShowPreview] = useState(false);
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<null | "ai-replace" | "duplicate">(null);
   const [draft, setDraft] = useState<InternalDeliveryQuestion>(question);
   const initialRef = useRef<InternalDeliveryQuestion>(question);
   const [selectedReasons, setSelectedReasons] = useState<string[]>([]);
@@ -278,22 +262,9 @@ export function QuestionEditor({
     }
   };
 
-  const handleAiPopulate = async () => {
+  const runAiPopulate = async () => {
     const passage = sectionPassageMd?.trim();
     if (!passage) return;
-
-    const hasCustomContent =
-      (draft.promptMd &&
-        draft.promptMd.trim() !== "" &&
-        !draft.promptMd.startsWith(`Question ${draft.idx} prompt`)) ||
-      isDirty;
-
-    if (hasCustomContent) {
-      const confirmed = window.confirm(
-        "Replace current question draft with AI-generated content from section passage?"
-      );
-      if (!confirmed) return;
-    }
 
     setIsAiGenerating(true);
     try {
@@ -347,7 +318,7 @@ export function QuestionEditor({
       }));
 
       setSaveMessage({
-        text: "✨ Populated draft from section passage! Review and save (Ctrl+S).",
+        text: "Populated draft from section passage! Review and save (Ctrl+S).",
         isError: false,
       });
     } catch (err: unknown) {
@@ -359,6 +330,24 @@ export function QuestionEditor({
     } finally {
       setIsAiGenerating(false);
     }
+  };
+
+  const handleAiPopulate = () => {
+    const passage = sectionPassageMd?.trim();
+    if (!passage) return;
+
+    const hasCustomContent =
+      (draft.promptMd &&
+        draft.promptMd.trim() !== "" &&
+        !draft.promptMd.startsWith(`Question ${draft.idx} prompt`)) ||
+      isDirty;
+
+    if (hasCustomContent) {
+      setConfirmAction("ai-replace");
+      return;
+    }
+
+    void runAiPopulate();
   };
 
   const handleTypeChange = (newType: string) => {
@@ -605,8 +594,8 @@ export function QuestionEditor({
   };
 
   return (
-    <div className="rounded-xl bg-white border border-slate-200 shadow-sm overflow-hidden transition">
-      <div className="flex items-center justify-between px-5 py-3.5 bg-slate-850 border-b border-slate-200">
+    <div className="rounded-[14px] bg-white border border-[#E2E8F0] shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden transition">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0]">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
@@ -675,18 +664,18 @@ export function QuestionEditor({
           <button
             type="button"
             onClick={() => setShowPreview((s) => !s)}
-            className={`px-2.5 py-1.5 text-xs font-medium rounded-lg border transition ${
+            className={`h-8 px-2.5 inline-flex items-center justify-center gap-1 text-xs font-semibold rounded-[8px] border transition-colors cursor-pointer ${
               showPreview
-                ? "bg-blue-50 text-[#1D4ED8] border-blue-300"
-                : "bg-slate-100 text-slate-500 hover:text-slate-800 border-slate-300"
+                ? "bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]"
+                : "bg-white text-[#334155] hover:bg-[#F8FAFC] border-[#E2E8F0]"
             }`}
             title="Toggle preview"
           >
-            <svg className="w-3.5 h-3.5 inline-block mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
               <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
             </svg>
-            {showPreview ? "Hide" : "Preview"}
+            <span>{showPreview ? "Hide" : "Preview"}</span>
           </button>
 
           {sectionPassageMd && (
@@ -694,17 +683,19 @@ export function QuestionEditor({
               type="button"
               disabled={isAiGenerating || isSaving}
               onClick={handleAiPopulate}
-              className="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-gradient-to-r bg-blue-50 hover:bg-blue-100 text-[#1D4ED8] border border-blue-200 transition flex items-center gap-1.5 disabled:opacity-50"
+              className="h-8 px-2.5 inline-flex items-center justify-center gap-1.5 text-xs font-semibold rounded-[8px] bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] border border-[#BFDBFE] transition-colors cursor-pointer disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:border-[#E2E8F0] disabled:opacity-100 disabled:cursor-not-allowed"
               title="Auto-fill question content from section passage with AI"
             >
               {isAiGenerating ? (
                 <>
-                  <span className="w-3.5 h-3.5 border-2 border-violet-300/30 border-t-violet-300 rounded-full animate-spin" />
+                  <span className="w-3.5 h-3.5 border-2 border-[#2563EB] border-t-transparent rounded-full animate-spin" />
                   <span>Generating...</span>
                 </>
               ) : (
                 <>
-                  <span>✨</span>
+                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
+                  </svg>
                   <span>AI Auto-fill</span>
                 </>
               )}
@@ -714,15 +705,11 @@ export function QuestionEditor({
           {onDuplicate && (
             <button
               type="button"
-              onClick={() => {
-                if (window.confirm("Duplicate this question?")) {
-                  onDuplicate(draft);
-                }
-              }}
-              className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-slate-500 hover:text-[#1D4ED8] hover:bg-[#1D4ED8]/10 rounded-lg transition"
+              onClick={() => setConfirmAction("duplicate")}
+              className="h-8 px-2.5 inline-flex items-center justify-center gap-1 text-xs font-semibold text-[#334155] hover:text-[#1D4ED8] bg-white hover:bg-[#EFF6FF] border border-[#E2E8F0] hover:border-[#BFDBFE] rounded-[8px] transition-colors cursor-pointer"
               title="Duplicate question"
             >
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 01-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 011.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 00-1.5-.124H9.375c-.621 0-1.125 1.125 0 3.5m7.5 10.375H9.375a1.125 1.125 0 01-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 00-3.375-3.375h-1.5a1.125 1.125 0 01-1.125-1.125v-1.5a3.375 3.375 0 00-3.375-3.375H9.75" />
               </svg>
               <span>Duplicate</span>
@@ -735,7 +722,7 @@ export function QuestionEditor({
             type="button"
             onClick={handleSave}
             disabled={isSaving || hasErrors}
-            className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-slate-900 shadow-sm transition disabled:opacity-50 disabled:cursor-not-allowed"
+            className="h-8 px-3 inline-flex items-center justify-center text-xs font-semibold rounded-[8px] border border-transparent bg-[#2563EB] hover:bg-[#1D4ED8] text-white transition-colors cursor-pointer disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:border-[#E2E8F0] disabled:opacity-100 disabled:cursor-not-allowed"
           >
             {isSaving ? "Saving..." : "Save Question"}
           </button>
@@ -743,10 +730,11 @@ export function QuestionEditor({
           <button
             type="button"
             onClick={() => onDelete(draft.id, draft.idx)}
-            className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-500/10 rounded-lg transition"
+            className="h-8 w-8 inline-flex items-center justify-center text-[#64748B] hover:text-rose-600 bg-white hover:bg-rose-50 border border-[#E2E8F0] hover:border-rose-200 rounded-[8px] transition-colors cursor-pointer"
             title="Delete question"
+            aria-label="Delete question"
           >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
             </svg>
           </button>
@@ -770,7 +758,9 @@ export function QuestionEditor({
             <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800 space-y-1">
               {warnings.map((w, i) => (
                 <div key={i} className="flex items-start gap-2">
-                  <span>⚠</span>
+                  <svg className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+                  </svg>
                   <span>{w.message}</span>
                 </div>
               ))}
@@ -846,21 +836,19 @@ export function QuestionEditor({
                 </div>
               </div>
 
-              {draft.type !== "CLASSIFICATION" && (
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                    Prompt & Question Stem (Markdown) *
-                  </label>
-                  <textarea
-                    ref={promptRef}
-                    rows={3}
-                    placeholder="Question prompt, text with blanks [1], or instructions..."
-                    value={draft.promptMd || ""}
-                    onChange={(e) => setDraft({ ...draft, promptMd: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-300 font-mono"
-                  />
-                </div>
-              )}
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                  Prompt & Question Stem (Markdown) *
+                </label>
+                <textarea
+                  ref={promptRef}
+                  rows={3}
+                  placeholder="Question prompt, text with blanks [1], or instructions..."
+                  value={draft.promptMd || ""}
+                  onChange={(e) => setDraft({ ...draft, promptMd: e.target.value })}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-300 font-mono"
+                />
+              </div>
 
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
@@ -906,7 +894,7 @@ export function QuestionEditor({
                         <div className="text-[9px] uppercase font-semibold text-rose-600 mb-0.5">Original Version</div>
                         <div className="whitespace-pre-wrap">{beforeQuestionText || "(empty)"}</div>
                       </div>
-                      <div className="p-2 rounded-lg bg-emerald-50 border border-emerald-900/40 text-emerald-800 font-mono overflow-x-auto max-h-32">
+                      <div className="p-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-mono overflow-x-auto max-h-32">
                         <div className="text-[9px] uppercase font-semibold text-emerald-600 mb-0.5">Edited Version</div>
                         <div className="whitespace-pre-wrap">{currentQuestionText || "(empty)"}</div>
                       </div>
@@ -930,10 +918,10 @@ export function QuestionEditor({
                                 prev.includes(r.id) ? prev.filter((id) => id !== r.id) : [...prev, r.id]
                               )
                             }
-                            className={`px-2 py-1 rounded-md text-[11px] font-medium transition-all ${
+                            className={`px-2 py-1 rounded-[6px] text-[11px] font-semibold transition-colors cursor-pointer border ${
                               isSelected
-                                ? "bg-[#2563EB] text-slate-900 shadow-sm ring-1 ring-indigo-400"
-                                : "bg-white text-slate-500 hover:bg-slate-100 hover:text-slate-800 border border-slate-200"
+                                ? "bg-[#2563EB] text-white border-[#2563EB]"
+                                : "bg-white text-[#334155] hover:bg-[#F8FAFC] border-[#E2E8F0]"
                             }`}
                             title={r.description}
                           >
@@ -992,9 +980,12 @@ export function QuestionEditor({
               <button
                 type="button"
                 onClick={() => setIsReviewModalOpen(false)}
-                className="p-1.5 text-slate-500 hover:text-slate-900 rounded-lg hover:bg-slate-100 transition"
+                aria-label="Close modal"
+                className="h-8 w-8 inline-flex items-center justify-center text-[#64748B] hover:text-[#0F172A] rounded-[8px] hover:bg-[#F8FAFC] transition-colors cursor-pointer"
               >
-                ✕
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
               </button>
             </div>
 
@@ -1029,7 +1020,7 @@ export function QuestionEditor({
                   <div className="text-[9px] uppercase font-semibold text-rose-600 mb-1">Original Question</div>
                   <div className="whitespace-pre-wrap">{beforeQuestionText || "(empty)"}</div>
                 </div>
-                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-900/40 text-emerald-800 font-mono overflow-x-auto max-h-40">
+                <div className="p-3 rounded-[10px] bg-emerald-50 border border-emerald-200 text-emerald-800 font-mono overflow-x-auto max-h-40">
                   <div className="text-[9px] uppercase font-semibold text-emerald-600 mb-1">Edited Question</div>
                   <div className="whitespace-pre-wrap">{currentQuestionText || "(empty)"}</div>
                 </div>
@@ -1056,10 +1047,10 @@ export function QuestionEditor({
                           prev.includes(r.id) ? prev.filter((id) => id !== r.id) : [...prev, r.id]
                         )
                       }
-                      className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                      className={`px-2.5 py-1.5 rounded-[8px] text-xs font-semibold transition-colors cursor-pointer border ${
                         isSelected
-                          ? "bg-[#2563EB] text-slate-900 shadow-sm ring-1 ring-indigo-400"
-                          : "bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200"
+                          ? "bg-[#2563EB] text-white border-[#2563EB]"
+                          : "bg-[#F8FAFC] text-[#334155] hover:bg-slate-100 border-[#E2E8F0]"
                       }`}
                       title={r.description}
                     >
@@ -1085,12 +1076,12 @@ export function QuestionEditor({
               />
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
+            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#E2E8F0]">
               <button
                 type="button"
                 onClick={() => setIsReviewModalOpen(false)}
                 disabled={isSaving}
-                className="px-4 py-2 text-xs font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition"
+                className="h-9 px-4 inline-flex items-center justify-center text-xs font-semibold text-[#334155] bg-white border border-[#E2E8F0] hover:bg-[#F8FAFC] rounded-[10px] transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -1098,7 +1089,7 @@ export function QuestionEditor({
                 type="button"
                 onClick={() => executeSave(selectedReasons, curatorComment, actionKey)}
                 disabled={isSaving}
-                className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-slate-900 shadow-lg shadow-blue-600/20 transition disabled:opacity-50"
+                className="h-9 px-4 inline-flex items-center justify-center text-xs font-semibold rounded-[10px] border border-transparent bg-[#2563EB] hover:bg-[#1D4ED8] text-white transition-colors cursor-pointer disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:border-[#E2E8F0] disabled:opacity-100"
               >
                 {isSaving ? "Saving..." : "Confirm & Save Edit"}
               </button>
@@ -1106,6 +1097,47 @@ export function QuestionEditor({
           </div>
         </div>
       )}
+      <Modal
+        open={confirmAction !== null}
+        onClose={() => setConfirmAction(null)}
+        title={
+          confirmAction === "ai-replace"
+            ? "Replace Question Draft?"
+            : "Duplicate Question?"
+        }
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setConfirmAction(null)}
+              className="duo-btn-secondary h-9 px-4 inline-flex items-center justify-center text-xs cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const action = confirmAction;
+                setConfirmAction(null);
+                if (action === "ai-replace") {
+                  void runAiPopulate();
+                } else if (action === "duplicate" && onDuplicate) {
+                  void onDuplicate(draft);
+                }
+              }}
+              className="duo-btn-primary h-9 px-4 inline-flex items-center justify-center text-xs cursor-pointer"
+            >
+              {confirmAction === "ai-replace" ? "Replace Draft" : "Duplicate"}
+            </button>
+          </>
+        }
+      >
+        <p className="text-sm text-[#334155]">
+          {confirmAction === "ai-replace"
+            ? "Replace the current question draft with AI-generated content from the section passage?"
+            : `Create a duplicate copy of Q${draft.idx} in this section?`}
+        </p>
+      </Modal>
     </div>
   );
 }

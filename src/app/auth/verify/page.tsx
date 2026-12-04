@@ -107,64 +107,67 @@ export default function VerifyEmailPage() {
       <AuthBrandPanel description={"Almost there!"} />
 
       {/* Right Panel - Form */}
-      <div className="lg:w-[60%] bg-[var(--background)] flex items-center justify-center px-4 py-10 lg:py-0 lg:min-h-screen">
+      <div className="flex-1 lg:w-[60%] bg-[#F8FAFC] flex items-center justify-center px-4 py-10 lg:py-12">
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.1 }}
-          className="w-full max-w-sm rounded-[2rem] bg-white border-[3px] border-[var(--border)] p-8"
+          className="duo-card w-full max-w-md p-6 sm:p-8"
         >
-          <h1
-            className="text-2xl font-bold text-[var(--primary)]"
-            style={{ fontFamily: "var(--font-heading)" }}
-          >
+          <h1 className="text-[28px] sm:text-3xl font-bold tracking-tight text-[#0F172A] text-center">
             Enter verification code
           </h1>
-          <p className="text-sm text-[var(--text-muted)] mt-2">
-            Code sent to: <span className="font-semibold text-[var(--text-body)]">{email}</span>
+          <p className="text-sm font-normal text-[#64748B] mt-2 text-center">
+            Code sent to: <span className="font-semibold text-[#334155]">{email || "—"}</span>
           </p>
 
-          <div className="mt-6 grid grid-cols-6 gap-2">
+          <div className="mt-7 grid grid-cols-6 gap-2">
             {digits.map((d, i) => (
               <input
                 key={i}
                 ref={(el) => { inputsRef.current[i] = el; }}
+                aria-label={`Verification digit ${i + 1}`}
                 inputMode="numeric"
                 pattern="\d*"
                 maxLength={1}
                 value={d}
                 onChange={(e) => handleChange(i, e.target.value)}
                 onKeyDown={(e) => handleKeyDown(i, e)}
-                className="h-14 text-center text-lg font-bold rounded-xl border-[3px] border-[var(--border)] bg-[var(--surface)] text-[var(--text-heading)] focus:outline-none focus:border-[var(--primary)] transition-colors"
+                className="duo-input h-12 w-full text-center text-lg font-bold tabular-nums text-[#0F172A]"
               />
             ))}
           </div>
 
           {error && (
-            <div className="text-[var(--destructive)] text-sm font-medium mt-3 bg-[var(--destructive)]/10 border-[2px] border-[var(--destructive)]/20 rounded-xl px-4 py-2.5">
+            <div
+              role="alert"
+              className="mt-4 rounded-[14px] border-2 border-[#FDA4AF] bg-[#FFF1F2] px-4 py-2.5 text-sm font-bold text-[#B91C1C]"
+            >
               {error}
             </div>
           )}
           {info && !error && (
-            <div className="text-[var(--primary-dark)] text-sm font-medium mt-3 bg-[var(--primary-light)] border-[2px] border-[var(--primary)]/20 rounded-xl px-4 py-2.5">
+            <div className="mt-4 rounded-[14px] border-2 border-[#93C5FD] bg-[#EFF6FF] px-4 py-2.5 text-sm font-bold text-[#1D4ED8]">
               {info}
             </div>
           )}
 
           <button
+            type="button"
             disabled={!isComplete}
             onClick={submit}
-            className="w-full mt-5 py-3 rounded-full font-semibold text-white bg-[var(--primary)] border-[2px] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)] active:scale-[0.98] transition-all focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none"
+            className="duo-btn-primary h-12 w-full mt-6 px-5 text-sm cursor-pointer disabled:cursor-not-allowed"
           >
             Verify
           </button>
 
-          <div className="mt-5 text-center text-sm text-[var(--text-body)]">
+          <div className="mt-5 text-center text-sm text-[#334155]">
             Did not receive the code?{" "}
             <button
+              type="button"
               disabled={resendCooldown > 0 || resendLoading}
               onClick={handleResend}
-              className="font-bold text-[var(--primary)] hover:underline disabled:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:no-underline cursor-pointer transition-colors"
+              className="font-semibold text-[#2563EB] hover:text-[#1D4ED8] hover:underline tabular-nums disabled:text-[#475569] disabled:cursor-not-allowed disabled:no-underline cursor-pointer transition-colors"
             >
               {resendLoading
                 ? "Sending..."

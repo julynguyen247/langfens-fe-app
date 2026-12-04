@@ -24,18 +24,6 @@ export async function getQuestionTypes(skill?: string) {
   return res;
 }
 
-export async function getQuestionsByType(
-  type: string,
-  skill?: string,
-  page: number = 1,
-  pageSize: number = 20
-) {
-  const res = await apisExam.get("/question-bank/questions", {
-    params: { type, skill, page, pageSize },
-  });
-  return res;
-}
-
 export async function getExamsByQuestionType(
   type?: string,
   page: number = 1,

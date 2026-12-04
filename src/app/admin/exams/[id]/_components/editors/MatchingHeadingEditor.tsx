@@ -321,7 +321,7 @@ export function MatchingHeadingEditor({
                 key={pKey}
                 className="flex items-center gap-2 p-2 rounded-lg bg-slate-50 border border-slate-200"
               >
-                <span className="shrink-0 inline-flex items-center justify-center w-7 h-7 rounded-md bg-indigo-500/20 text-[#1D4ED8] border border-blue-300 font-mono text-xs font-bold">
+                <span className="shrink-0 inline-flex items-center justify-center w-7 h-7 rounded-md bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] tabular-nums text-xs font-bold">
                   {pKey}
                 </span>
                 <input
@@ -402,7 +402,7 @@ export function MatchingHeadingEditor({
           <button
             type="button"
             onClick={handleAddHeading}
-            className="px-2.5 py-1 text-[11px] font-medium rounded bg-[#2563EB] hover:bg-[#1D4ED8] text-slate-900 transition"
+            className="px-2.5 py-1 text-[11px] font-semibold rounded bg-[#2563EB] hover:bg-[#1D4ED8] text-white transition-colors cursor-pointer"
           >
             Add
           </button>
@@ -421,7 +421,7 @@ export function MatchingHeadingEditor({
               key={pKey}
               className="p-3 rounded-xl bg-white border border-slate-200 flex items-center gap-3"
             >
-              <span className="shrink-0 inline-flex items-center justify-center w-7 h-7 rounded-md bg-indigo-500/20 text-[#1D4ED8] border border-blue-300 font-mono text-xs font-bold">
+              <span className="shrink-0 inline-flex items-center justify-center w-7 h-7 rounded-md bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] tabular-nums text-xs font-bold">
                 {pKey}
               </span>
               <span className="flex-1 text-xs text-slate-500 italic truncate" title={preview}>

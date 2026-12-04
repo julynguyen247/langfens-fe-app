@@ -13,7 +13,7 @@ interface Props {
   className?: string;
 }
 
-const REMOVED_CLASS = 'underline decoration-2 decoration-[var(--destructive)]/70 underline-offset-2 line-through text-[var(--destructive)] opacity-80';
+const REMOVED_CLASS = 'line-through decoration-2 decoration-[#DC2626]/80 text-[#DC2626] opacity-85';
 const ADDED_CLASS = 'underline decoration-2 decoration-emerald-600/80 underline-offset-2 text-emerald-700 font-semibold';
 
 type Segment = { kind: 'equal'; text: string } | { kind: 'diff'; type: 'removed' | 'added'; text: string };
@@ -63,18 +63,29 @@ export function WordDiff({ original, improved, side, className }: Props) {
         if (seg.kind === 'equal') {
           return <span key={i}>{seg.text}</span>;
         }
+        const prev = i > 0 ? segments[i - 1] : null;
+        const needsInlineSpacer =
+          side === 'inline' &&
+          prev !== null &&
+          prev.kind === 'diff' &&
+          prev.type !== seg.type &&
+          !/\s$/.test(prev.text) &&
+          !/^\s/.test(seg.text);
+
         if (seg.type === 'removed') {
           if (side === 'right') return null;
           return (
-            <span key={i} className={REMOVED_CLASS}>
-              {seg.text}
+            <span key={i}>
+              {needsInlineSpacer ? ' ' : null}
+              <span className={REMOVED_CLASS}>{seg.text}</span>
             </span>
           );
         }
         if (side === 'left') return null;
         return (
-          <span key={i} className={ADDED_CLASS}>
-            {seg.text}
+          <span key={i}>
+            {needsInlineSpacer ? ' ' : null}
+            <span className={ADDED_CLASS}>{seg.text}</span>
           </span>
         );
       })}

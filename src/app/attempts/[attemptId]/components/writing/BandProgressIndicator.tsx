@@ -1,6 +1,6 @@
-'use client';
+"use client";
 
-import { motion } from 'framer-motion';
+import { motion } from "framer-motion";
 
 interface Props {
   studentBand: number;
@@ -9,28 +9,26 @@ interface Props {
 }
 
 export function BandProgressIndicator({ studentBand, stepUpBand, targetBand }: Props) {
-  // Progress bar maps the user's full 6.5 → 7.0 → 8.0 journey onto a single
-  // filled track. The fill width represents how far the student has climbed
-  // across the three milestones, so a 6.5 student sees meaningful movement
-  // toward 8.0 instead of a half-filled bar.
-  const start = studentBand;
-  const end = targetBand;
-  const span = Math.max(end - start, 0.5);
-  const nextMilestonePct = Math.min(((stepUpBand - start) / span) * 100, 100);
-  const targetPct = Math.min(((targetBand - start) / span) * 100, 100);
+  const safeStudent = Number.isFinite(studentBand) ? Math.max(0, studentBand) : 0;
+  const safeStepUp = Number.isFinite(stepUpBand) ? Math.max(0, stepUpBand) : safeStudent;
+  const safeTarget = Number.isFinite(targetBand) ? Math.max(0, targetBand) : safeStudent + 0.5;
+  const progressPct =
+    safeTarget <= 0
+      ? 0
+      : safeStudent >= safeTarget
+        ? 100
+        : Math.max(0, Math.min((safeStudent / safeTarget) * 100, 100));
+  const stepUpPct =
+    safeTarget > 0 && safeStepUp > safeStudent && safeStepUp < safeTarget
+      ? Math.max(0, Math.min((safeStepUp / safeTarget) * 100, 100))
+      : null;
 
   return (
-    <motion.div
-      className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6"
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, ease: 'easeOut' }}
+    <div
+      className="duo-card p-5 sm:p-6"
       data-testid="band-progress-indicator"
     >
-      <p
-        className="text-xs font-bold text-[var(--text-muted)] mb-4"
-        style={{ fontFamily: 'var(--font-heading)' }}
-      >
+      <p className="text-xs font-bold uppercase tracking-wide text-[#64748B] mb-4">
         Band Progress
       </p>
 
@@ -38,47 +36,43 @@ export function BandProgressIndicator({ studentBand, stepUpBand, targetBand }: P
         <Milestone
           label="You"
           band={studentBand}
-          colorClass="text-[var(--primary)]"
+          colorClass="text-[#2563EB]"
           emphasis
         />
         <Arrow />
         <Milestone
           label="Next step"
           band={stepUpBand}
-          colorClass="text-[var(--skill-writing)]"
+          colorClass="text-[#B45309]"
         />
         <Arrow />
         <Milestone
           label="Target"
           band={targetBand}
-          colorClass="text-emerald-600"
+          colorClass="text-[#15803D]"
         />
       </div>
 
       <div className="relative mt-5">
-        <div className="h-4 rounded-full bg-gray-100 border-[2px] border-[var(--border)] overflow-hidden">
+        <div className="duo-progress-track">
           <motion.div
-            className="h-full rounded-full bg-[var(--primary)]"
+            className="h-full rounded-full bg-gradient-to-r from-[#2563EB] to-[#58CC02] duo-progress-shine"
             initial={{ width: 0 }}
-            animate={{ width: `${nextMilestonePct}%` }}
-            transition={{ duration: 1.0, delay: 0.3, ease: 'easeOut' }}
+            animate={{ width: `${progressPct}%` }}
+            transition={{ duration: 0.8, delay: 0.2, ease: "easeOut" }}
           />
         </div>
-        {/* Tick marks at each milestone so the journey is unambiguous. */}
-        <div className="absolute inset-0 pointer-events-none">
-          <div
-            className="absolute top-0 h-4 w-[2px] bg-[var(--border)]"
-            style={{ left: `${nextMilestonePct}%`, transform: 'translateX(-1px)' }}
-            aria-hidden
-          />
-          <div
-            className="absolute top-0 h-4 w-[2px] bg-emerald-600/60"
-            style={{ left: `${targetPct}%`, transform: 'translateX(-1px)' }}
-            aria-hidden
-          />
-        </div>
+        {stepUpPct !== null && (
+          <div className="absolute inset-0 pointer-events-none">
+            <div
+              className="absolute top-0 h-3.5 w-0.5 bg-[#64748B]"
+              style={{ left: `${stepUpPct}%`, transform: "translateX(-1px)" }}
+              aria-hidden="true"
+            />
+          </div>
+        )}
       </div>
-    </motion.div>
+    </div>
   );
 }
 
@@ -95,17 +89,13 @@ function Milestone({
 }) {
   return (
     <div className="flex flex-col items-center flex-1">
-      <p
-        className="text-[10px] font-bold uppercase tracking-wide text-[var(--text-muted)] mb-1"
-        style={{ fontFamily: 'var(--font-heading)' }}
-      >
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B] mb-1">
         {label}
       </p>
       <span
-        className={`${colorClass} ${emphasis ? 'text-3xl' : 'text-2xl'} font-bold`}
-        style={{ fontFamily: 'var(--font-mono)' }}
+        className={`${colorClass} ${emphasis ? "text-3xl" : "text-2xl"} font-bold tabular-nums`}
       >
-        {band.toFixed(1)}
+        {Number.isFinite(band) ? band.toFixed(1) : "—"}
       </span>
     </div>
   );
@@ -113,11 +103,21 @@ function Milestone({
 
 function Arrow() {
   return (
-    <span
-      className="text-sm text-[var(--text-muted)] pb-2"
-      aria-hidden
-    >
-      →
+    <span className="pb-2 text-[#64748B]" aria-hidden="true">
+      <svg
+        width={16}
+        height={16}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={1.9}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M5 12h14" />
+        <path d="m12 5 7 7-7 7" />
+      </svg>
     </span>
   );
 }

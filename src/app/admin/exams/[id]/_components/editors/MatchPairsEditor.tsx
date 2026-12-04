@@ -31,18 +31,6 @@ function parseChoicesFromPrompt(prompt: string | null | undefined): InlineChoice
   return out;
 }
 
-function parseTargetsFromPrompt(prompt: string | null | undefined): { idx: number; text: string }[] {
-  if (!prompt) return [];
-  const text = prompt.replace(/\\n/g, "\n");
-  const out: { idx: number; text: string }[] = [];
-  const re = /^(\d+)\.\s+(.+)$/gm;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(text)) !== null) {
-    out.push({ idx: parseInt(m[1], 10) - 1, text: m[2].trim() });
-  }
-  return out;
-}
-
 function isClassification(t: string): boolean {
   return t === "CLASSIFICATION";
 }
@@ -60,6 +48,7 @@ export function MatchPairsEditor({
   const [newPromptKey, setNewPromptKey] = useState("");
   const [newGradingKey, setNewGradingKey] = useState("");
   const [newDisplayText, setNewDisplayText] = useState("");
+  const [pairError, setPairError] = useState<string | null>(null);
 
   // ── Sync options pool with prompt categories for Classification ─────────
   // When user types "A. dopamine research" in the prompt, auto-populate the
@@ -143,15 +132,16 @@ export function MatchPairsEditor({
     const pKey = newPromptKey.trim();
     const gKey = newGradingKey.trim();
     if (!pKey || !gKey) {
-      alert("Prompt Key and Answer Key are required");
+      setPairError("Prompt Key and Answer Key are required.");
       return;
     }
 
     if (pairs[pKey]) {
-      alert(`Prompt Key "${pKey}" already exists`);
+      setPairError(`Prompt Key "${pKey}" already exists.`);
       return;
     }
 
+    setPairError(null);
     const nextPairs = {
       ...pairs,
       [pKey]: [gKey, newDisplayText.trim() || gKey],
@@ -330,6 +320,22 @@ export function MatchPairsEditor({
           </div>
         </div>
 
+        {pairError && (
+          <div
+            role="alert"
+            className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center justify-between gap-2"
+          >
+            <span>{pairError}</span>
+            <button
+              type="button"
+              onClick={() => setPairError(null)}
+              className="text-rose-700 hover:text-rose-900 font-semibold shrink-0 cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
         <div className="p-3 rounded-lg bg-white border border-slate-200 grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end">
           <div>
             <label className="block text-[11px] font-semibold text-slate-500 mb-1">
@@ -373,7 +379,7 @@ export function MatchPairsEditor({
           <button
             type="button"
             onClick={handleAddPair}
-            className="w-full py-1.5 text-xs font-semibold rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-slate-900 transition active:scale-95"
+            className="w-full py-1.5 text-xs font-semibold rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white transition-colors cursor-pointer"
           >
             Add Pair
           </button>

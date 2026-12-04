@@ -8,7 +8,7 @@ import VoiceWaveAnimation from "@/components/VoiceWaveAnimation";
 
 type AudioRecorderBarProps = {
   disabled?: boolean;
-  onTranscript: (transcript: string) => void;
+  onTranscript?: (transcript: string) => void;
   onSendAudio?: (audioFile: File) => Promise<void>;
 };
 
@@ -52,9 +52,11 @@ export default function AudioRecorderBar({
   } = useReactMediaRecorder({ audio: true });
 
   const isRecording = status === "recording";
-  const canSubmitRecording = Boolean(mediaBlobUrl) && !isRecording && !submitting;
+  const canSubmitRecording =
+    Boolean(mediaBlobUrl) && !isRecording && !submitting;
   const statusText = useMemo(() => {
-    if (submitting) return onSendAudio ? "Processing audio..." : "Transcribing...";
+    if (submitting)
+      return onSendAudio ? "Processing audio..." : "Transcribing...";
     if (isRecording) return "Recording";
     if (mediaBlobUrl) return "Recorded";
     return "Ready";
@@ -91,8 +93,8 @@ export default function AudioRecorderBar({
     setError("");
     setNotice("");
     try {
-      const file = await webmToWavFile(mediaBlobUrl);
       if (onSendAudio) {
+        const file = await webmToWavFile(mediaBlobUrl);
         await onSendAudio(file);
         setNotice("Audio submitted successfully!");
         clearBlobUrl();
@@ -103,7 +105,7 @@ export default function AudioRecorderBar({
           setError("No transcript detected from this recording.");
           return;
         }
-        onTranscript(transcript);
+        onTranscript?.(transcript);
         setNotice("Transcript inserted from recording.");
         clearBlobUrl();
       }
@@ -117,19 +119,19 @@ export default function AudioRecorderBar({
 
   return (
     <div
-      className={`rounded-2xl border-[2px] p-3.5 transition-colors duration-300 ${
+      className={`rounded-[16px] border-2 p-3.5 transition-colors duration-200 ${
         isRecording
-          ? "border-blue-300 bg-[#EFF6FF]"
-          : "border-[var(--border)] bg-white"
+          ? "border-[#38BDF8] bg-[#EFF6FF] shadow-[0_3px_0_#BAE6FD]"
+          : "border-[#E2E8F0] bg-white shadow-[0_3px_0_#E2E8F0]"
       }`}
     >
       {/* Sound wave visualizer */}
-      <div className="mb-3 overflow-hidden rounded-xl border-[2px] border-[var(--border)] bg-slate-50">
+      <div className="mb-3 overflow-hidden rounded-[12px] border-2 border-[#E2E8F0] bg-[#F8FAFC] px-2.5">
         <VoiceWaveAnimation
           isRecording={isRecording}
           barCount={52}
           height={56}
-          activeColor="#3B82F6"
+          activeColor="#2563EB"
           idleColor="#94A3B8"
         />
       </div>
@@ -140,11 +142,11 @@ export default function AudioRecorderBar({
           type="button"
           onClick={handleRecordToggle}
           disabled={disabled || submitting}
-          className={`relative flex items-center gap-2 rounded-xl border-[2px] px-3.5 py-2 text-xs font-semibold text-white transition-colors duration-200 ${
+          className={`inline-flex h-9 items-center gap-2 px-3.5 text-xs ${
             isRecording
-              ? "border-red-600 bg-red-500 hover:bg-red-600"
-              : "border-[#1D4ED8] bg-[#2563EB] hover:bg-[#1D4ED8]"
-          } disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-300`}
+              ? "rounded-[14px] border-2 border-[#B91C1C] bg-[#DC2626] font-bold text-white shadow-[0_4px_0_#B91C1C] transition-all hover:bg-[#EF4444] active:translate-y-[2px] active:shadow-[0_2px_0_#B91C1C]"
+              : "duo-btn-primary"
+          } disabled:translate-y-0 disabled:cursor-not-allowed disabled:border-[#E2E8F0] disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:shadow-none disabled:opacity-100`}
         >
           {isRecording && (
             <span className="h-2 w-2 rounded-full bg-white animate-pulse" />
@@ -156,23 +158,27 @@ export default function AudioRecorderBar({
           type="button"
           onClick={handleSendRecording}
           disabled={disabled || !canSubmitRecording}
-          className="rounded-xl border-[2px] border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
+          className="duo-btn-secondary inline-flex h-9 items-center px-3.5 text-xs disabled:translate-y-0 disabled:cursor-not-allowed disabled:border-[#E2E8F0] disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:shadow-none disabled:opacity-100"
         >
           {onSendAudio ? "Send Voice" : "Use Recording"}
         </button>
 
         <span
-          className={`ml-auto inline-flex items-center gap-1.5 rounded-full border-[2px] px-2.5 py-1 text-xs font-medium tabular-nums ${
+          className={`ml-auto inline-flex items-center gap-1.5 rounded-full border-2 px-2.5 py-0.5 text-xs font-bold tabular-nums ${
             isRecording
-              ? "border-blue-200 bg-blue-50 text-blue-700"
-              : "border-[var(--border)] bg-slate-50 text-slate-600"
+              ? "border-[#FDA4AF] bg-[#FFF1F2] text-[#B91C1C]"
+              : "border-[#E2E8F0] bg-[#F8FAFC] text-[#475569]"
           }`}
         >
           {isRecording && (
-            <span className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" />
+            <span className="h-1.5 w-1.5 rounded-full bg-[#DC2626] animate-pulse" />
           )}
-          {statusText}
-          {isRecording && <span className="font-mono">{formatSeconds(seconds)}</span>}
+          <span>{statusText}</span>
+          {isRecording && (
+            <span className="font-extrabold tabular-nums">
+              {formatSeconds(seconds)}
+            </span>
+          )}
         </span>
       </div>
 
@@ -180,8 +186,8 @@ export default function AudioRecorderBar({
         <audio controls src={mediaBlobUrl} className="mt-3 h-9 w-full" />
       )}
 
-      {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
-      {notice && <p className="mt-2 text-xs text-emerald-700">{notice}</p>}
+      {error && <p className="mt-2 text-xs font-semibold text-[#B91C1C]">{error}</p>}
+      {notice && <p className="mt-2 text-xs font-semibold text-[#15803D]">{notice}</p>}
     </div>
   );
 }

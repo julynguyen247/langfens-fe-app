@@ -1,15 +1,12 @@
 "use client";
 
 import React, { useEffect } from "react";
-import { useRouter } from "next/navigation";
 
 interface LangfensVisualizerProps {
   onCTA?: () => void;
 }
 
 export default function LangfensVisualizer({ onCTA }: LangfensVisualizerProps) {
-  const router = useRouter();
-
   const handleCTA = () => {
     if (onCTA) {
       onCTA();
@@ -19,8 +16,8 @@ export default function LangfensVisualizer({ onCTA }: LangfensVisualizerProps) {
   };
 
   useEffect(() => {
-    // 1. Link visualizer stylesheet if not present
     const cssId = "langfens-visualizer-css";
+    let createdLink: HTMLLinkElement | null = null;
     if (!document.getElementById(cssId)) {
       const link = document.createElement("link");
       link.id = cssId;
@@ -28,19 +25,25 @@ export default function LangfensVisualizer({ onCTA }: LangfensVisualizerProps) {
       link.crossOrigin = "anonymous";
       link.href = "/assets/index-CQNOYxHy.css";
       document.head.appendChild(link);
+      createdLink = link;
     }
 
-    // 2. Load main visualizer ES module
     const scriptId = "langfens-visualizer-script";
-    let script = document.getElementById(scriptId) as HTMLScriptElement | null;
-    if (!script) {
-      script = document.createElement("script");
+    let createdScript: HTMLScriptElement | null = null;
+    if (!document.getElementById(scriptId)) {
+      const script = document.createElement("script");
       script.id = scriptId;
       script.type = "module";
       script.crossOrigin = "anonymous";
       script.src = "/assets/index-BSPodkCV.js";
       document.body.appendChild(script);
+      createdScript = script;
     }
+
+    return () => {
+      createdLink?.remove();
+      createdScript?.remove();
+    };
   }, []);
 
   return (
@@ -79,10 +82,25 @@ export default function LangfensVisualizer({ onCTA }: LangfensVisualizerProps) {
           position: absolute;
           right: calc(var(--boot-inset) + env(safe-area-inset-right, 0px));
           bottom: calc(var(--boot-inset) + env(safe-area-inset-bottom, 0px));
-          width: min(54vw, 880px);
-          display: flex; flex-direction: column; gap: var(--boot-inset);
+          width: min(52vw, 640px);
+          display: flex; flex-direction: column; align-items: flex-end; text-align: right; gap: 12px;
         }
-        .boot-view img { width: 100%; height: auto; display: block; }
+        .boot-brand-pill {
+          display: inline-flex; align-items: center;
+          padding: 6px 14px; border-radius: 999px;
+          border: 2px solid #93C5FD; background: #EFF6FF; color: #1D4ED8;
+          font-size: 13px; font-weight: 800; letter-spacing: 0.02em;
+          box-shadow: 0 3px 0 #DBEAFE;
+        }
+        .boot-brand-title {
+          margin: 0; color: #0F172A;
+          font-size: clamp(28px, 4vw, 52px); font-weight: 800; line-height: 1.08;
+          letter-spacing: -0.025em;
+        }
+        .boot-brand-subtitle {
+          margin: 0; max-width: 460px; color: #475569;
+          font-size: clamp(14px, 1.4vw, 17px); font-weight: 600; line-height: 1.45;
+        }
         .boot-bar {
           position: absolute;
           top: calc(26px + env(safe-area-inset-top, 0px));
@@ -116,6 +134,7 @@ export default function LangfensVisualizer({ onCTA }: LangfensVisualizerProps) {
             transform: translateX(-50%);
             width: min(86vw, 480px);
             bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+            align-items: center; text-align: center;
           }
           .boot-bar { width: 40vw; height: 24px; }
           .boot-bar i { top: 3px; left: 3px; bottom: 3px; min-width: 18px; max-width: calc(100% - 6px); }
@@ -163,8 +182,11 @@ export default function LangfensVisualizer({ onCTA }: LangfensVisualizerProps) {
       {/* Boot Cover Overlay */}
       <div id="boot-cover">
         <div className="boot-view">
-          <img data-boot-still src="/ui/boot_sign_station.webp" alt="" onError={(e) => e.currentTarget.remove()} />
-          <img src="/ui/boot_sign_soleil.webp" alt="" onError={(e) => e.currentTarget.remove()} />
+          <span className="boot-brand-pill">Langfens IELTS</span>
+          <h1 className="boot-brand-title">Master IELTS with structured AI feedback</h1>
+          <p className="boot-brand-subtitle">
+            Reading, Listening, Writing, and Speaking preparation built for your target band.
+          </p>
         </div>
         <div className="boot-bar"><i data-cover-bar></i></div>
         <div className="boot-pct" data-cover-pct>0%</div>

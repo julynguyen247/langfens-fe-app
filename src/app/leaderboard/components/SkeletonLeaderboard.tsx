@@ -11,11 +11,11 @@ export function SkeletonLeaderboard() {
         </div>
       </div>
       <div className="flex items-end justify-center gap-4 py-6">
-        <div className="w-24 h-40 bg-[var(--border)] rounded-t-xl" />
-        <div className="w-24 h-52 bg-[var(--border)] rounded-t-xl" />
-        <div className="w-24 h-32 bg-[var(--border)] rounded-t-xl" />
+        <div className="w-24 h-40 bg-[#E2E8F0] rounded-t-[16px]" />
+        <div className="w-24 h-52 bg-[#E2E8F0] rounded-t-[16px]" />
+        <div className="w-24 h-32 bg-[#E2E8F0] rounded-t-[16px]" />
       </div>
-      <div className="bg-[var(--border)] rounded-[2rem] h-96" />
+      <div className="duo-card h-96" />
     </div>
   );
 }

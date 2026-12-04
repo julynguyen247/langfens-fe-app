@@ -7,11 +7,72 @@ import { type Suggestion, type DictionaryEntry } from "./types";
 import { readJSON, LS_HISTORY, LS_SAVED, saveJSON } from "./storage";
 import { speakWord } from "../../lib/speech";
 
-// =============================================
-// MAIN COMPONENT
-// =============================================
+function SearchIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="11" cy="11" r="8" />
+      <path d="m21 21-4.3-4.3" />
+    </svg>
+  );
+}
+
+function VolumeIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+      <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+    </svg>
+  );
+}
+
+function BookmarkIcon({ filled, className }: { filled?: boolean; className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill={filled ? "currentColor" : "none"}
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" />
+    </svg>
+  );
+}
+
+const POPULAR_IELTS_WORDS = [
+  "Ubiquitous",
+  "Mitigate",
+  "Pragmatic",
+  "Exacerbate",
+  "Corroborate",
+  "Substantial",
+  "Ephemeral",
+  "Unprecedented",
+] as const;
+
 export default function DictionaryPage() {
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [isFocused, setIsFocused] = useState(false);
   const [selectedIdx, setSelectedIdx] = useState(-1);
@@ -26,41 +87,45 @@ export default function DictionaryPage() {
   const inputRef = useRef<HTMLInputElement>(null);
   const debounceRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Auto-focus on page load
-  useEffect(() => {
-    inputRef.current?.focus();
-  }, []);
-
   // Init localStorage
   useEffect(() => {
-    setHistory(readJSON<string[]>(LS_HISTORY, []));
-    setSaved(readJSON<string[]>(LS_SAVED, []));
+    setHistory(
+      readJSON<unknown[]>(LS_HISTORY, []).filter(
+        (x): x is string => typeof x === "string" && x.trim().length > 0
+      )
+    );
+    setSaved(
+      readJSON<unknown[]>(LS_SAVED, []).filter(
+        (x): x is string => typeof x === "string" && x.trim().length > 0
+      )
+    );
   }, []);
 
   // Keyboard: '/' focus
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === '/' && document.activeElement !== inputRef.current) {
+      if (e.key === "/" && document.activeElement !== inputRef.current) {
         e.preventDefault();
         inputRef.current?.focus();
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
 
   // Fetch suggestions with debounce (300ms per spec)
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
 
-    if (query.trim().length < 2) {
+    const safeQuery = (query ?? "").trim();
+    if (safeQuery.length < 2) {
       setSuggestions([]);
       return;
     }
 
     debounceRef.current = setTimeout(async () => {
       try {
-        const data = await suggestDictionary(query);
+        const data = await suggestDictionary(safeQuery);
         setSuggestions(Array.isArray(data) ? data.slice(0, 5) : []);
         setSelectedIdx(-1);
       } catch {
@@ -75,7 +140,7 @@ export default function DictionaryPage() {
 
   // Search word
   const doSearch = async (term: string) => {
-    const t = term.trim();
+    const t = (term ?? "").trim();
     if (!t) return;
 
     setError(null);
@@ -85,20 +150,27 @@ export default function DictionaryPage() {
 
     try {
       const data = await lookupDictionary(t);
+      if (!data || typeof data.word !== "string" || !data.word.trim()) {
+        setError("Word not found in our dictionary.");
+        setResult(null);
+        return;
+      }
       setResult(data);
-      setQuery(data.word);
+      if (typeof data?.word === "string" && data.word.trim()) {
+        setQuery(data.word);
+      }
 
-      // Update history
       setHistory((prev) => {
         const next = [data.word, ...prev.filter((x) => x !== data.word)].slice(0, 15);
         saveJSON(LS_HISTORY, next);
         return next;
       });
-    } catch (err: any) {
-      if (err?.response?.status === 404) {
+    } catch (err: unknown) {
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      if (status === 404) {
         setError("Word not found in our dictionary.");
       } else {
-        setError("Failed to lookup. Please try again.");
+        setError("Failed to look up word. Please try again.");
       }
       setResult(null);
     } finally {
@@ -106,32 +178,30 @@ export default function DictionaryPage() {
     }
   };
 
-  // Handle keyboard navigation
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (!isFocused || suggestions.length === 0) {
-      if (e.key === 'Enter') doSearch(query);
+      if (e.key === "Enter") doSearch(query);
       return;
     }
 
-    if (e.key === 'ArrowDown') {
+    if (e.key === "ArrowDown") {
       e.preventDefault();
       setSelectedIdx((prev) => Math.min(prev + 1, suggestions.length - 1));
-    } else if (e.key === 'ArrowUp') {
+    } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setSelectedIdx((prev) => Math.max(prev - 1, -1));
-    } else if (e.key === 'Enter') {
+    } else if (e.key === "Enter") {
       e.preventDefault();
       if (selectedIdx >= 0) {
         doSearch(suggestions[selectedIdx].word);
       } else {
         doSearch(query);
       }
-    } else if (e.key === 'Escape') {
+    } else if (e.key === "Escape") {
       setIsFocused(false);
     }
   };
 
-  // Toggle save word
   const toggleSave = () => {
     const w = result?.word;
     if (!w) return;
@@ -147,260 +217,269 @@ export default function DictionaryPage() {
     return result?.word ? saved.includes(result.word) : false;
   }, [result, saved]);
 
-  // Get unique pronunciations by region
-  const ukPronunciation = result?.pronunciations?.find(p => p.region === 'UK');
-  const usPronunciation = result?.pronunciations?.find(p => p.region === 'US');
+  const ukPronunciation = result?.pronunciations?.find((p) => p.region === "UK");
+  const usPronunciation = result?.pronunciations?.find((p) => p.region === "US");
 
   return (
-    <div className="min-h-screen bg-[var(--background)] pb-20">
-
-      {/* Hero & Search */}
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-12 text-center">
-        <h1
-          className="text-3xl sm:text-4xl font-extrabold text-[var(--text-heading)] mb-2"
-          style={{ fontFamily: "var(--font-heading)" }}
-        >
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      {/* Page Header */}
+      <div className="mb-6">
+        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A]">
           Word Explorer
         </h1>
-        <p className="text-[var(--text-muted)] mb-8 font-bold">Academic vocabulary power for IELTS Band 7.0+</p>
+        <p className="mt-1 text-sm font-medium text-[#64748B]">
+          Academic vocabulary power for IELTS Band 7.0+
+        </p>
+      </div>
 
-        <div className="relative" style={{ zIndex: 20 }}>
+      {/* Inline Search Bar */}
+      <div className="relative z-20 max-w-3xl mb-6">
+        <div className="flex items-center gap-2 rounded-[16px] border-2 border-[#CBD5E1] bg-white p-1.5 shadow-[0_4px_0_#E2E8F0] focus-within:border-[#1CB0F6] focus-within:shadow-[0_4px_0_#BAE6FD] transition-all">
+          <SearchIcon className="w-[18px] h-[18px] ml-2.5 shrink-0 text-[#64748B]" />
           <input
             ref={inputRef}
-            className="w-full text-xl rounded-[2rem] border-[2px] border-[var(--border)] focus:border-[var(--primary)] px-6 py-4 bg-white text-[var(--foreground)] placeholder:text-[var(--text-muted)] outline-none font-bold transition-colors"
-            style={{ fontFamily: "var(--font-heading)" }}
+            type="text"
+            className="flex-1 min-w-0 bg-transparent py-1.5 text-base font-semibold text-[#0F172A] placeholder:font-normal placeholder:text-[#64748B] outline-none"
             placeholder="Type a word (e.g., 'mitigate')..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onFocus={() => setIsFocused(true)}
             onBlur={() => setTimeout(() => setIsFocused(false), 200)}
             onKeyDown={handleKeyDown}
+            aria-label="Search dictionary word"
           />
-
-          {/* Suggestions Dropdown */}
-          {isFocused && suggestions.length > 0 && (
-            <div
-              className="absolute top-full mt-2 left-0 w-full bg-white rounded-[2rem] border-[3px] border-[var(--border)] overflow-hidden py-2"
-              style={{ zIndex: 20 }}
-            >
-              {suggestions.map((s, i) => (
-                <button
-                  key={s.id}
-                  onMouseDown={() => doSearch(s.word)}
-                  className={`w-full text-left px-6 py-3 flex items-center justify-between transition-colors ${
-                    i === selectedIdx ? 'bg-[var(--primary-light)]' : 'hover:bg-[var(--background)]'
-                  }`}
-                >
-                  <span className="font-bold text-[var(--foreground)]" style={{ fontFamily: "var(--font-heading)" }}>
-                    {s.word}
-                  </span>
-                  <span className="text-xs font-bold text-[var(--text-muted)] bg-[var(--background)] px-2 py-1 rounded-full border-[2px] border-[var(--border)]">
-                    {s.pos}
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
+          <button
+            type="button"
+            onClick={() => doSearch(query)}
+            disabled={loading || !(query ?? "").trim()}
+            className="duo-btn-primary h-10 px-5 text-sm shrink-0 inline-flex items-center justify-center"
+          >
+            {loading ? (
+              <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+            ) : (
+              "Search"
+            )}
+          </button>
         </div>
 
-        {/* Search button below input */}
-        <button
-          onClick={() => doSearch(query)}
-          disabled={loading}
-          className="mt-4 h-12 px-8 rounded-full bg-[var(--primary)] text-white font-bold border-[2px] border-[var(--primary-dark)] active:scale-[0.98] transition-all disabled:opacity-50"
-        >
-          {loading ? (
-            <div className="w-6 h-6 border-2 border-white/30 border-t-white rounded-full animate-spin mx-auto" />
-          ) : (
-            "Search"
-          )}
-        </button>
+        {/* Suggestions Dropdown */}
+        {isFocused && suggestions.length > 0 && (
+          <div className="duo-card-sm absolute top-full mt-2.5 left-0 w-full overflow-hidden py-1.5 z-20 shadow-[0_6px_0_#E2E8F0]">
+            {suggestions.map((s, i) => (
+              <button
+                key={s.id}
+                type="button"
+                onMouseDown={() => doSearch(s.word)}
+                className={`w-full text-left px-4 py-2.5 flex items-center justify-between transition-colors ${
+                  i === selectedIdx ? "bg-[#EFF6FF]" : "hover:bg-[#F8FAFC]"
+                }`}
+              >
+                <span className="text-sm font-bold text-[#0F172A]">
+                  {s.word}
+                </span>
+                <span className="rounded-full border-2 border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-0.5 text-xs font-bold text-[#475569]">
+                  {s.pos}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Main Content Area */}
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
-
+      <div className="max-w-3xl space-y-6">
         {/* Loading State */}
         {loading && (
-          <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-12 text-center">
-            <div className="w-14 h-14 border-4 border-[var(--border)] border-t-[var(--primary)] rounded-full animate-spin mx-auto mb-6" />
-            <p className="text-[var(--text-muted)] font-bold text-lg">Looking up the word...</p>
+          <div className="duo-card p-10 text-center">
+            <div className="w-10 h-10 border-2 border-[#E2E8F0] border-t-[#1CB0F6] rounded-full animate-spin mx-auto mb-4" />
+            <p className="text-sm font-bold text-[#64748B]">Looking up the word...</p>
           </div>
         )}
 
         {/* Error State */}
         {error && !loading && (
-          <div className="rounded-[2rem] border-[3px] border-[var(--destructive)] bg-white p-12 text-center">
-            <h3
-              className="text-xl font-bold text-[var(--foreground)] mb-2"
-              style={{ fontFamily: "var(--font-heading)" }}
-            >
+          <div className="rounded-[20px] border-2 border-[#FDA4AF] bg-[#FFF1F2] p-8 text-center shadow-[0_4px_0_#FECDD3]">
+            <h2 className="text-base font-extrabold text-[#B91C1C] mb-1.5">
               Word Not Found
-            </h3>
-            <p className="text-[var(--text-muted)] mb-6">{error}</p>
+            </h2>
+            <p className="text-sm font-medium text-[#7F1D1D] mb-5">{error}</p>
             <button
-              onClick={() => { setQuery(''); setError(null); inputRef.current?.focus(); }}
-              className="text-[var(--primary)] font-bold hover:text-[var(--primary-hover)] transition-colors"
+              type="button"
+              onClick={() => {
+                setQuery("");
+                setError(null);
+                inputRef.current?.focus();
+              }}
+              className="duo-btn-secondary h-10 px-5 text-[13.5px] text-[#1D4ED8]"
             >
               Try another word
             </button>
           </div>
         )}
 
-        {/* Empty State: Word of the Day */}
+        {/* Empty State: Popular IELTS Academic Words */}
         {!result && !loading && !error && (
-          <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-12 text-center relative overflow-hidden transition-all hover:border-[var(--primary)]">
-            <div className="absolute top-0 left-0 w-full h-[4px] bg-[var(--primary)]"></div>
-            <div className="inline-flex items-center gap-2 bg-[var(--primary-light)] text-[var(--primary)] px-4 py-1.5 rounded-full mb-6 mt-2 border-[2px] border-[var(--skill-reading-border)]">
-              <span className="text-xs font-bold">Word of the Day</span>
+          <div className="duo-card p-6 sm:p-8">
+            <div className="inline-flex items-center rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] px-3.5 py-1 mb-3 shadow-[0_2px_0_#DBEAFE]">
+              <span className="text-xs font-extrabold text-[#1D4ED8]">IELTS Academic</span>
             </div>
-            <h2
-              className="text-5xl font-bold text-[var(--text-heading)] mb-4"
-              style={{ fontFamily: "var(--font-heading)" }}
-            >
-              Serendipity
+            <h2 className="text-xl sm:text-2xl font-extrabold text-[#0F172A] mb-1.5">
+              Popular IELTS Academic Words
             </h2>
-            <div
-              className="text-lg text-[var(--text-muted)] mb-8"
-              style={{ fontFamily: "var(--font-mono)" }}
-            >
-              /ser.enˈdɪp.e.ti/
-            </div>
-            <p className="text-xl text-[var(--text-body)] max-w-2xl mx-auto leading-relaxed">
-              "The occurrence and development of events by chance in a happy or beneficial way."
+            <p className="text-sm font-medium text-[#64748B] mb-5">
+              Select a high-frequency Band 7.0+ word to view definitions, pronunciation, and examples.
             </p>
+            <div className="flex flex-wrap gap-2.5">
+              {POPULAR_IELTS_WORDS.map((word) => (
+                <button
+                  key={word}
+                  type="button"
+                  onClick={() => {
+                    setQuery(word);
+                    void doSearch(word);
+                  }}
+                  className="duo-chip px-4 py-2 text-sm font-bold text-[#1E293B] hover:border-[#1CB0F6] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] transition-all cursor-pointer"
+                >
+                  {word}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
         {/* Result Card */}
         {result && !loading && (
-          <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-8 md:p-10">
-
+          <div className="duo-card p-6 sm:p-8">
             {/* Word Header */}
-            <div className="border-b-[2px] border-[var(--border)] pb-8 mb-8 flex flex-col md:flex-row md:items-end justify-between gap-6">
+            <div className="border-b-2 border-[#F1F5F9] pb-6 mb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
               <div>
-                <div className="flex items-baseline gap-4 mb-3">
-                  <h2
-                    className="text-3xl font-bold text-[var(--text-heading)]"
-                    style={{ fontFamily: "var(--font-heading)" }}
-                  >
+                <div className="flex flex-wrap items-baseline gap-3 mb-3">
+                  <h2 className="text-3xl font-extrabold text-[#0F172A]">
                     {result.word}
                   </h2>
-                  <span className="rounded-full bg-[var(--primary-light)] text-[var(--primary)] px-3 py-1 text-sm font-bold border-[2px] border-[var(--skill-reading-border)]">
-                    {result.pos}
-                  </span>
+                  {(result.pos || (result as unknown as { partOfSpeech?: string }).partOfSpeech) && (
+                    <span className="rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] text-[#1D4ED8] px-3 py-0.5 text-xs font-bold">
+                      {result.pos || (result as unknown as { partOfSpeech?: string }).partOfSpeech}
+                    </span>
+                  )}
                 </div>
                 {/* Phonetics List with Audio */}
-                <div className="flex flex-wrap gap-3">
+                <div className="flex flex-wrap gap-2.5">
                   {ukPronunciation && (
                     <button
-                      onClick={() => speakWord(result.word, 'UK')}
-                      className="flex items-center gap-2 px-4 py-2 rounded-full border-[2px] border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] hover:bg-[var(--primary-light)] active:scale-[0.98] transition-all group"
+                      type="button"
+                      onClick={() => speakWord(result.word, "UK")}
+                      className="inline-flex items-center gap-2 h-9 px-3.5 rounded-full border-2 border-[#E2E8F0] bg-[#F8FAFC] shadow-[0_2px_0_#E2E8F0] hover:border-[#1CB0F6] hover:bg-[#EFF6FF] hover:shadow-[0_2px_0_#BAE6FD] active:translate-y-[1px] active:shadow-[0_1px_0_#BAE6FD] transition-all group"
                     >
-                      <span className="text-[10px] font-bold text-[var(--primary)]">UK</span>
-                      <span
-                        className="text-[var(--text-muted)] text-sm group-hover:text-[var(--primary)]"
-                        style={{ fontFamily: "var(--font-mono)" }}
-                      >
+                      <span className="text-[11px] font-extrabold text-[#1D4ED8]">UK</span>
+                      <span className="font-sans tracking-wide text-sm font-semibold text-[#475569] group-hover:text-[#1D4ED8]">
                         {ukPronunciation.ipa}
                       </span>
-                      <span className="text-[var(--text-muted)] text-xs font-bold group-hover:text-[var(--primary)]">Play</span>
+                      <VolumeIcon className="w-3.5 h-3.5 text-[#64748B] group-hover:text-[#1D4ED8]" />
                     </button>
                   )}
                   {usPronunciation && (
                     <button
-                      onClick={() => speakWord(result.word, 'US')}
-                      className="flex items-center gap-2 px-4 py-2 rounded-full border-[2px] border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] hover:bg-[var(--primary-light)] active:scale-[0.98] transition-all group"
+                      type="button"
+                      onClick={() => speakWord(result.word, "US")}
+                      className="inline-flex items-center gap-2 h-9 px-3.5 rounded-full border-2 border-[#E2E8F0] bg-[#F8FAFC] shadow-[0_2px_0_#E2E8F0] hover:border-[#1CB0F6] hover:bg-[#EFF6FF] hover:shadow-[0_2px_0_#BAE6FD] active:translate-y-[1px] active:shadow-[0_1px_0_#BAE6FD] transition-all group"
                     >
-                      <span className="text-[10px] font-bold text-blue-700">US</span>
-                      <span
-                        className="text-[var(--text-muted)] text-sm group-hover:text-[var(--primary)]"
-                        style={{ fontFamily: "var(--font-mono)" }}
-                      >
+                      <span className="text-[11px] font-extrabold text-[#1D4ED8]">US</span>
+                      <span className="font-sans tracking-wide text-sm font-semibold text-[#475569] group-hover:text-[#1D4ED8]">
                         {usPronunciation.ipa}
                       </span>
-                      <span className="text-[var(--text-muted)] text-xs font-bold group-hover:text-[var(--primary)]">Play</span>
+                      <VolumeIcon className="w-3.5 h-3.5 text-[#64748B] group-hover:text-[#1D4ED8]" />
                     </button>
                   )}
                 </div>
               </div>
               <button
+                type="button"
                 onClick={toggleSave}
-                className={`flex items-center gap-2 text-sm font-bold px-4 py-2 rounded-full transition-all border-[2px] active:scale-[0.98] ${
+                className={
                   isSaved
-                    ? 'text-[var(--skill-writing)] bg-[var(--skill-writing-light)] border-[var(--skill-writing-border)] hover:bg-[var(--skill-writing-light)]'
-                    : 'text-[var(--primary)] border-[var(--border)] hover:border-[var(--primary)] hover:bg-[var(--primary-light)]'
-                }`}
+                    ? "inline-flex items-center gap-2 h-10 px-4 rounded-[14px] text-[13.5px] font-bold border-2 border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_3px_0_#38BDF8] active:translate-y-[2px] active:shadow-[0_1px_0_#38BDF8] transition-all self-start sm:self-end"
+                    : "duo-btn-secondary inline-flex items-center gap-2 h-10 px-4 text-[13.5px] self-start sm:self-end"
+                }
               >
-                {isSaved ? 'Saved' : 'Save Word'}
+                <BookmarkIcon filled={isSaved} className="w-4 h-4" />
+                {isSaved ? "Saved" : "Save Word"}
               </button>
             </div>
 
             {/* Definitions (Senses) */}
-            <div className="space-y-10">
+            <div className="space-y-6">
               {result.senses && result.senses.length > 0 ? (
                 result.senses.map((sense, idx) => (
-                  <div key={sense.id || idx}>
-                    <div className="flex gap-4">
-                      {/* Index Number */}
-                      <span
-                        className="shrink-0 flex items-center justify-center w-7 h-7 rounded-full bg-[var(--primary)] text-white text-xs font-bold mt-1 border-[2px] border-[var(--primary-dark)]"
-                        style={{ fontFamily: "var(--font-mono)" }}
-                      >
-                        {idx + 1}
-                      </span>
+                  <div key={sense.id || idx} className="flex gap-3.5">
+                    <span className="shrink-0 inline-flex items-center justify-center leading-none pt-[1px] w-6 h-6 mt-0.5 rounded-full border-2 border-[#1D4ED8] bg-[#2563EB] text-white text-xs font-extrabold tabular-nums shadow-[0_2px_0_#1D4ED8]">
+                      {idx + 1}
+                    </span>
 
-                      <div className="flex-1 space-y-3">
-                        {/* English Definition */}
-                        <div className="text-xl text-[var(--foreground)] font-bold leading-relaxed">
-                          {sense.definitionEn}
-                          {/* Vietnamese Badge */}
-                          {sense.vietnameseTerms && sense.vietnameseTerms.length > 0 && (
-                            <span className="ml-2 inline-flex items-center px-2.5 py-0.5 rounded-full text-sm font-bold bg-[var(--primary-light)] text-[var(--primary)] align-middle border-[2px] border-[var(--skill-reading-border)]">
-                              {sense.vietnameseTerms.join(', ')}
+                    <div className="flex-1 min-w-0">
+                      <p className="text-base font-bold leading-6 text-[#0F172A]">
+                        {sense.definitionEn || (sense as unknown as { definition?: string }).definition}
+                      </p>
+
+                      {sense.vietnameseTerms && sense.vietnameseTerms.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 mt-2">
+                          {sense.vietnameseTerms.map((term, termIdx) => (
+                            <span
+                              key={termIdx}
+                              className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#EFF6FF] text-[#1D4ED8] border-2 border-[#93C5FD]"
+                            >
+                              {term}
                             </span>
-                          )}
+                          ))}
                         </div>
+                      )}
 
-                        {/* Labels */}
-                        {sense.labels && sense.labels.length > 0 && (
-                          <div className="text-xs font-bold text-[var(--text-muted)]">
-                            {sense.labels.join(', ')}
-                          </div>
-                        )}
+                      {sense.labels && sense.labels.length > 0 && (
+                        <div className="mt-1.5 text-xs font-semibold text-[#64748B]">
+                          {sense.labels.join(", ")}
+                        </div>
+                      )}
 
-                        {/* Examples Block */}
-                        {sense.examples && sense.examples.length > 0 && (
-                          <div className="pl-4 border-l-[4px] border-[var(--primary)] bg-[var(--background)] py-3 pr-4 rounded-r-[1rem] mt-3">
-                            <ul className="space-y-2">
-                              {sense.examples.slice(0, 2).map((ex, k) => (
-                                <li key={k} className="italic text-[var(--text-body)] text-lg">
-                                  "{ex}"
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-                        )}
-                      </div>
+                      {sense.examples && sense.examples.length > 0 && (
+                        <div className="pl-4 border-l-4 border-[#1CB0F6] bg-[#F8FAFC] py-2.5 pr-4 rounded-r-[14px] mt-3">
+                          <ul className="space-y-1.5">
+                            {sense.examples.slice(0, 2).map((ex, k) => (
+                              <li key={k} className="italic text-[#334155] text-sm leading-relaxed">
+                                &ldquo;{ex}&rdquo;
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))
               ) : (
-                <p className="text-[var(--text-muted)] font-bold">No definitions available.</p>
+                <p className="text-sm text-[#64748B]">No definitions available.</p>
               )}
             </div>
 
             {/* Footer: Forms */}
             {result.forms && result.forms.length > 0 && (
-              <div className="mt-12 pt-6 border-t-[2px] border-[var(--border)]">
-                <span className="font-bold text-[var(--text-muted)] text-sm mr-2">Forms</span>
-                <div className="mt-3 flex flex-wrap gap-2 overflow-x-auto">
+              <div className="mt-8 pt-6 border-t-2 border-[#F1F5F9]">
+                <h3 className="text-xs font-extrabold uppercase tracking-wide text-[#64748B] mb-3">
+                  Related Forms
+                </h3>
+                <div className="flex flex-wrap gap-2">
                   {result.forms.map((f, i) => (
                     <span
                       key={i}
-                      className="text-[var(--text-body)] bg-[var(--background)] px-3 py-1.5 rounded-full font-bold border-[2px] border-[var(--border)] text-sm whitespace-nowrap"
+                      className="text-xs font-bold text-[#334155] bg-[#F8FAFC] px-3 py-1 rounded-full border-2 border-[#E2E8F0] whitespace-nowrap"
                     >
-                      {f.form} <span className="text-[var(--text-muted)] text-xs">({f.tags.join(', ')})</span>
+                      {f.form}
+                      {Array.isArray(f.tags) && f.tags.length > 0 && (
+                        <>
+                          {" "}
+                          <span className="font-medium text-[#64748B]">
+                            ({f.tags.join(", ")})
+                          </span>
+                        </>
+                      )}
                     </span>
                   ))}
                 </div>
@@ -411,21 +490,22 @@ export default function DictionaryPage() {
 
         {/* History & Saved Words */}
         {(history.length > 0 || saved.length > 0) && (
-          <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {history.length > 0 && (
-              <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6">
-                <h3
-                  className="font-bold text-[var(--text-body)] mb-4 text-sm"
-                  style={{ fontFamily: "var(--font-heading)" }}
-                >
+              <div className="duo-card p-5 sm:p-6">
+                <h2 className="text-base font-extrabold text-[#0F172A] mb-3">
                   Recent Searches
-                </h3>
+                </h2>
                 <div className="flex flex-wrap gap-2">
                   {history.slice(0, 8).map((h) => (
                     <button
                       key={h}
-                      onClick={() => { setQuery(h); doSearch(h); }}
-                      className="text-sm font-bold text-[var(--text-body)] bg-[var(--background)] border-[2px] border-[var(--border)] px-3 py-1.5 rounded-full hover:bg-[var(--primary-light)] hover:border-[var(--primary)] hover:text-[var(--primary)] transition-all"
+                      type="button"
+                      onClick={() => {
+                        setQuery(h);
+                        doSearch(h);
+                      }}
+                      className="duo-chip text-xs font-bold text-[#334155] px-3 py-1.5"
                     >
                       {h}
                     </button>
@@ -435,25 +515,25 @@ export default function DictionaryPage() {
             )}
 
             {saved.length > 0 && (
-              <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6">
-                <h3
-                  className="font-bold text-[var(--text-body)] mb-4 flex items-center gap-2 text-sm"
-                  style={{ fontFamily: "var(--font-heading)" }}
-                >
-                  Saved Words
-                  <span
-                    className="ml-auto text-xs font-bold text-[var(--text-muted)] bg-[var(--background)] px-2 py-0.5 rounded-full border-[2px] border-[var(--border)]"
-                    style={{ fontFamily: "var(--font-mono)" }}
-                  >
+              <div className="duo-card p-5 sm:p-6">
+                <div className="flex items-center justify-between mb-3">
+                  <h2 className="text-base font-extrabold text-[#0F172A]">
+                    Saved Words
+                  </h2>
+                  <span className="text-xs font-extrabold tabular-nums text-[#1D4ED8] bg-[#EFF6FF] px-2.5 py-0.5 rounded-full border-2 border-[#93C5FD]">
                     {saved.length}
                   </span>
-                </h3>
+                </div>
                 <div className="flex flex-wrap gap-2">
                   {saved.slice(0, 10).map((w) => (
                     <button
                       key={w}
-                      onClick={() => { setQuery(w); doSearch(w); }}
-                      className="text-sm font-bold text-[var(--primary)] bg-[var(--primary-light)] border-[2px] border-[var(--skill-reading-border)] px-3 py-1.5 rounded-full hover:bg-[var(--skill-reading-light)] transition-all"
+                      type="button"
+                      onClick={() => {
+                        setQuery(w);
+                        doSearch(w);
+                      }}
+                      className="duo-chip-active text-xs font-bold px-3 py-1.5 hover:bg-[#DBEAFE] transition-colors"
                     >
                       {w}
                     </button>
@@ -463,7 +543,6 @@ export default function DictionaryPage() {
             )}
           </div>
         )}
-
       </div>
     </div>
   );

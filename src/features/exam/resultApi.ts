@@ -39,7 +39,7 @@ export async function fetchAttemptResult(attemptId: string): Promise<AttemptResu
     rawScore: typeof result.rawScore === "number" ? result.rawScore : correctCount,
     scorePct: typeof result.scorePct === "number" ? result.scorePct : (totalQuestion ? 100 * correctCount / totalQuestion : 0),
     correctCount, totalQuestion,
-    ieltsBand: typeof result.ieltsBand === "number" ? result.ieltsBand : 0,
+    ieltsBand: typeof result.ieltsBand === "number" && Number.isFinite(result.ieltsBand) ? result.ieltsBand : null,
     answers, paper: normalized,
   };
 }

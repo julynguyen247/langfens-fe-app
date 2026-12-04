@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { QUESTION_TYPE_REGISTRY, listByCategory } from "@/app/admin/_lib/questionTypeRegistry";
+import { listByCategory } from "@/app/admin/_lib/questionTypeRegistry";
 import { getSchema } from "@/app/admin/_lib/questionSchemas";
 import {
   AiConfig,
@@ -65,11 +65,7 @@ export function AiAuthorModal({
     genExtra: string
   ) => {
     if (!configured) {
-      setError(
-        config.provider === "server-proxy"
-          ? "AI endpoint not configured. Set NEXT_PUBLIC_AI_SERVICE_URL or NEXT_PUBLIC_GATEWAY_URL."
-          : "AI not configured. Set NEXT_PUBLIC_AI_API_KEY in .env.local"
-      );
+      setError("AI authoring service is not configured.");
       return;
     }
     if (!genPassage.trim()) {
@@ -137,37 +133,40 @@ export function AiAuthorModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-white backdrop-blur-sm p-4">
-      <div className="w-full max-w-3xl rounded-2xl bg-white border border-slate-200 shadow-2xl max-h-[90vh] flex flex-col">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 shrink-0">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4">
+      <div className="w-full max-w-3xl rounded-[14px] bg-white border border-[#E2E8F0] shadow-xl max-h-[90vh] flex flex-col">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#E2E8F0] shrink-0">
           <div>
-            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <span>✨</span> AI Author Question
+            <h2 className="text-base font-bold text-[#0F172A] flex items-center gap-2">
+              <svg className="w-4 h-4 text-[#2563EB]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
+              </svg>
+              <span>AI Author Question</span>
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-[#64748B] mt-0.5">
               Generate grounded question content using a large language model.
             </p>
           </div>
-          <button onClick={onCancel} className="text-slate-500 hover:text-slate-700 text-xl">
-            ✕
+          <button
+            type="button"
+            onClick={onCancel}
+            aria-label="Close modal"
+            className="h-8 w-8 rounded-[8px] inline-flex items-center justify-center text-[#64748B] hover:text-[#0F172A] hover:bg-[#F8FAFC] transition-colors cursor-pointer"
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
           </button>
         </div>
 
         {!configured && (
-          <div className="mx-6 mt-4 p-3 rounded-md bg-amber-50 border border-amber-200 text-xs text-amber-800">
-            ⚠ AI is not configured.{" "}
-            {config.provider === "server-proxy" ? (
-              <>
-                Set <code className="px-1 bg-slate-100 rounded">NEXT_PUBLIC_GATEWAY_URL</code> or{" "}
-                <code className="px-1 bg-slate-100 rounded">NEXT_PUBLIC_AI_SERVICE_URL</code> to enable generation.
-              </>
-            ) : (
-              <>
-                Set <code className="px-1 bg-slate-100 rounded">NEXT_PUBLIC_AI_API_KEY</code> in{" "}
-                <code className="px-1 bg-slate-100 rounded">.env.local</code> to enable generation.
-              </>
-            )}
-            {" "}The schema reference below is still available for manual authoring.
+          <div className="mx-6 mt-4 p-3 rounded-[10px] bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-start gap-2">
+            <svg className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+            </svg>
+            <div>
+              AI generation is currently unavailable because no authoring endpoint is configured. The schema reference below is still available for manual authoring.
+            </div>
           </div>
         )}
 
@@ -230,7 +229,9 @@ export function AiAuthorModal({
             <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-base shrink-0">📄</span>
+                  <svg className="w-4 h-4 text-[#2563EB] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
+                  </svg>
                   <div className="truncate">
                     <span className="text-xs font-semibold text-slate-800">
                       Using Section Passage:{" "}
@@ -287,8 +288,10 @@ export function AiAuthorModal({
                 )}
               </div>
               {!initialPassage && (
-                <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-700 flex items-center gap-2">
-                  <span>ℹ</span>
+                <div className="p-2.5 rounded-[10px] bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-center gap-2">
+                  <svg className="w-4 h-4 shrink-0 text-amber-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
+                  </svg>
                   <span>Section has no passage yet. Paste your reading passage or transcript below:</span>
                 </div>
               )}
@@ -349,18 +352,21 @@ export function AiAuthorModal({
           )}
 
           {parsedQuestions && parsedQuestions.length > 0 && (
-            <div className="p-3 rounded-md bg-emerald-50 border border-emerald-900/40">
-              <div className="text-xs font-bold text-emerald-800 mb-2">
-                ✓ Parsed {parsedQuestions.length} question(s) — review then save
+            <div className="p-3 rounded-[10px] bg-emerald-50 border border-emerald-200">
+              <div className="text-xs font-bold text-emerald-800 mb-2 flex items-center gap-1.5">
+                <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                </svg>
+                <span>Parsed {parsedQuestions.length} question(s) — review then save</span>
               </div>
               <div className="space-y-1.5 max-h-40 overflow-y-auto">
                 {parsedQuestions.map((item, i) => (
                   <div key={i} className="text-[11px] text-emerald-800/80 flex items-center gap-2">
-                    <span className="font-mono">#{i + 1}</span>
+                    <span className="tabular-nums font-semibold">#{i + 1}</span>
                     <span className="font-bold">{item.upsert.Type}</span>
                     <span className="truncate flex-1">{(item.upsert.PromptMd || "").slice(0, 80)}…</span>
                     {item.options && (
-                      <span className="text-slate-500 text-[10px]">({item.options.length} options)</span>
+                      <span className="text-[#64748B] text-[10px]">({item.options.length} options)</span>
                     )}
                   </div>
                 ))}
@@ -369,17 +375,20 @@ export function AiAuthorModal({
           )}
 
           {savedCount > 0 && (
-            <div className="p-3 rounded-md bg-emerald-50 border border-emerald-900/50 text-xs text-emerald-800">
-              ✓ Saved {savedCount} question(s) to the section.
+            <div className="p-3 rounded-[10px] bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center gap-1.5">
+              <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+              </svg>
+              <span>Saved {savedCount} question(s) to the section.</span>
             </div>
           )}
         </div>
 
-        <div className="px-6 py-4 border-t border-slate-200 flex items-center justify-end gap-2 shrink-0">
+        <div className="px-6 py-4 border-t border-[#E2E8F0] flex items-center justify-end gap-2.5 shrink-0">
           <button
             type="button"
             onClick={onCancel}
-            className="px-4 py-2 text-xs font-medium text-slate-500 hover:text-slate-800 rounded-lg transition"
+            className="h-9 px-4 inline-flex items-center justify-center text-xs font-semibold text-[#334155] bg-white border border-[#E2E8F0] hover:bg-[#F8FAFC] rounded-[10px] transition-colors cursor-pointer"
           >
             Cancel
           </button>
@@ -388,7 +397,7 @@ export function AiAuthorModal({
               type="button"
               onClick={handleSaveAll}
               disabled={saving || validationErrors.length > 0}
-              className="px-4 py-2 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/30 transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="h-9 px-4 inline-flex items-center justify-center text-xs font-semibold rounded-[10px] border border-transparent bg-emerald-600 hover:bg-emerald-700 text-white transition-colors cursor-pointer disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:border-[#E2E8F0] disabled:opacity-100 disabled:cursor-not-allowed"
             >
               {saving
                 ? "Saving…"
@@ -401,11 +410,11 @@ export function AiAuthorModal({
               type="button"
               onClick={handleGenerate}
               disabled={!configured || generating}
-              className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-slate-900 shadow-lg shadow-blue-600/20 transition active:scale-95 disabled:opacity-50 flex items-center gap-2"
+              className="h-9 px-4 inline-flex items-center justify-center gap-2 text-xs font-semibold rounded-[10px] border border-transparent bg-[#2563EB] hover:bg-[#1D4ED8] text-white transition-colors cursor-pointer disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:border-[#E2E8F0] disabled:opacity-100 disabled:cursor-not-allowed"
             >
               {generating ? (
                 <>
-                  <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                   <span>Generating…</span>
                 </>
               ) : (

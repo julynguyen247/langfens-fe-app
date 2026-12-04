@@ -245,7 +245,7 @@ export function MatchingFeaturesEditor({
                 key={k}
                 className="p-3 rounded-xl bg-white border border-slate-200 flex flex-col sm:flex-row sm:items-center gap-3"
               >
-                <span className="shrink-0 inline-flex items-center justify-center w-7 h-7 rounded-md bg-indigo-500/20 text-[#1D4ED8] border border-blue-300 font-mono text-xs font-bold">
+                <span className="shrink-0 inline-flex items-center justify-center w-7 h-7 rounded-md bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] tabular-nums text-xs font-bold">
                   {k}
                 </span>
                 <input

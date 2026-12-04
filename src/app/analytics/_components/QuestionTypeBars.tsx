@@ -1,9 +1,5 @@
 "use client";
 
-// Question-type performance, grouped by skill via pill tabs at the top.
-// Each row shows the type label, an animated accuracy bar coloured by tier,
-// and the right-aligned accuracy number in mono font.
-
 import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import {
@@ -26,15 +22,16 @@ const SKILL_TABS: { key: SkillTabKey; label: string }[] = [
   { key: "SPEAKING", label: "Speaking" },
 ];
 
-const TAB_ACTIVE =
-  "bg-[var(--primary)] text-white border-[var(--primary-dark)]";
-const TAB_INACTIVE =
-  "bg-white text-[var(--text-body)] border-[var(--border)] hover:border-[var(--primary)]";
+const TIER_BG: Record<"high" | "mid" | "low", string> = {
+  high: "bg-[#58CC02]",
+  mid: "bg-[#FF9600]",
+  low: "bg-[#FF4B4B]",
+};
 
-const TIER_COLOR: Record<"high" | "mid" | "low", string> = {
-  high: "var(--skill-speaking)",
-  mid: "var(--accent-gold)",
-  low: "var(--destructive)",
+const TIER_TEXT: Record<"high" | "mid" | "low", string> = {
+  high: "text-[#15803D]",
+  mid: "text-[#B45309]",
+  low: "text-[#B91C1C]",
 };
 
 export function QuestionTypeBars({ items }: QuestionTypeBarsProps) {
@@ -53,9 +50,13 @@ export function QuestionTypeBars({ items }: QuestionTypeBarsProps) {
           return (
             <button
               key={t.key}
+              type="button"
               onClick={() => setTab(t.key)}
-              className={`px-3.5 py-1.5 rounded-full border-[2px] text-xs font-bold transition-all ${active ? TAB_ACTIVE : TAB_INACTIVE}`}
-              style={{ fontFamily: "var(--font-heading)" }}
+              className={`h-8 px-3.5 rounded-full border-2 text-xs font-bold transition-all cursor-pointer ${
+                active
+                  ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#38BDF8] active:translate-y-[1px] active:shadow-[0_1px_0_#38BDF8]"
+                  : "border-[#E2E8F0] bg-white text-[#334155] shadow-[0_2px_0_#E2E8F0] hover:border-[#7DD3FC] hover:bg-[#F8FAFC] active:translate-y-[1px] active:shadow-[0_1px_0_#CBD5E1]"
+              }`}
             >
               {t.label}
             </button>
@@ -64,7 +65,7 @@ export function QuestionTypeBars({ items }: QuestionTypeBarsProps) {
       </div>
 
       {filtered.length === 0 ? (
-        <div className="text-sm text-[var(--text-muted)] py-8 text-center">
+        <div className="text-sm text-[#64748B] py-8 text-center">
           No question-type data for this filter.
         </div>
       ) : (
@@ -72,18 +73,16 @@ export function QuestionTypeBars({ items }: QuestionTypeBarsProps) {
           {filtered.map((item, idx) => {
             const pct = Math.max(0, Math.min(100, Math.round(item.accuracy)));
             const tier = getAccuracyTier(pct);
-            const color = TIER_COLOR[tier];
             return (
               <div key={item.type} className="flex items-center gap-3">
                 <span
-                  className="w-44 text-sm text-[var(--text-body)] flex-shrink-0 truncate"
-                  style={{ fontFamily: "var(--font-heading)" }}
+                  className="w-40 text-sm font-medium text-[#334155] shrink-0 truncate"
                   title={formatQuestionType(item.type)}
                 >
                   {formatQuestionType(item.type)}
                 </span>
                 <div
-                  className="flex-1 h-6 bg-[var(--background)] rounded-full overflow-hidden border-[2px] border-[var(--border)]"
+                  className="duo-progress-track flex-1"
                   role="progressbar"
                   aria-valuemin={0}
                   aria-valuemax={100}
@@ -93,17 +92,15 @@ export function QuestionTypeBars({ items }: QuestionTypeBarsProps) {
                     initial={{ width: 0 }}
                     animate={{ width: `${pct}%` }}
                     transition={{
-                      duration: 0.6,
-                      delay: Math.min(idx * 0.04, 0.4),
+                      duration: 0.5,
+                      delay: Math.min(idx * 0.04, 0.35),
                       ease: "easeOut",
                     }}
-                    className="h-full rounded-full"
-                    style={{ backgroundColor: color }}
+                    className={`h-full rounded-full duo-progress-shine ${TIER_BG[tier]}`}
                   />
                 </div>
                 <span
-                  className="w-12 text-sm font-bold text-right flex-shrink-0"
-                  style={{ fontFamily: "var(--font-code)", color }}
+                  className={`w-11 text-sm font-bold tabular-nums text-right shrink-0 ${TIER_TEXT[tier]}`}
                 >
                   {pct}%
                 </span>
@@ -116,48 +113,87 @@ export function QuestionTypeBars({ items }: QuestionTypeBarsProps) {
   );
 }
 
-/**
- * Heuristic: question-type enums don't always carry a skill prefix. We map the
- * known READING question-types to "READING", the LISTENING set to "LISTENING",
- * everything else to the "ALL" bucket. This matches what the legacy analytics
- * page did implicitly (no skill grouping was attempted there).
- */
+function normaliseTypeKey(type: string): string {
+  return type
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "_")
+    .replace(/^_|_$/g, "");
+}
+
 function matchesTab(type: string, tab: SkillTabKey): boolean {
   if (tab === "ALL") return true;
-  const upper = type.toUpperCase();
+  const norm = normaliseTypeKey(type);
+
   const listeningTypes = new Set([
     "MCQ_SINGLE_LISTENING",
     "MCQ_MULTIPLE_LISTENING",
+    "MCQ_SINGLE",
+    "MCQ_MULTIPLE",
+    "MULTIPLE_CHOICE",
+    "MULTIPLE_CHOICE_SINGLE",
+    "MULTIPLE_CHOICE_MULTIPLE",
+    "MULTIPLE_CHOICE_SINGLE_IMAGE",
+    "MULTIPLE_SELECTION",
+    "MULTIPLE_SELECT",
     "FORM_COMPLETION",
     "NOTE_COMPLETION",
+    "TABLE_COMPLETION",
     "TABLE_COMPLETION_LISTENING",
+    "SENTENCE_COMPLETION",
     "SENTENCE_COMPLETION_LISTENING",
+    "SUMMARY_COMPLETION",
+    "SHORT_ANSWER",
     "SHORT_ANSWER_LISTENING",
+    "MAP_LABEL",
+    "MAP_LABELLING",
     "MAP_LABEL_LISTENING",
+    "DIAGRAM_LABEL",
+    "DIAGRAM_LABELLING",
     "DIAGRAM_LABEL_LISTENING",
+    "FLOW_CHART",
+    "MATCHING_FEATURES",
+    "CLASSIFICATION",
   ]);
   const readingTypes = new Set([
     "MCQ_SINGLE",
     "MCQ_MULTIPLE",
+    "MULTIPLE_CHOICE",
+    "MULTIPLE_CHOICE_SINGLE",
+    "MULTIPLE_CHOICE_MULTIPLE",
+    "MULTIPLE_CHOICE_SINGLE_IMAGE",
+    "MULTIPLE_SELECTION",
+    "MULTIPLE_SELECT",
     "TRUE_FALSE_NOT_GIVEN",
+    "T_F_NG",
     "YES_NO_NOT_GIVEN",
+    "Y_N_NG",
     "NOT_GIVEN",
     "MATCHING_HEADING",
+    "MATCHING_HEADINGS",
     "MATCHING_INFORMATION",
+    "MATCHING_INFO",
     "MATCHING_FEATURES",
+    "MATCHING_ENDINGS",
     "MATCHING_SENTENCE_ENDING",
+    "MATCHING_SENTENCE_ENDINGS",
+    "CLASSIFICATION",
     "SUMMARY_COMPLETION",
+    "NOTE_COMPLETION",
+    "FORM_COMPLETION",
     "TABLE_COMPLETION",
     "FLOW_CHART",
     "DIAGRAM_LABEL",
+    "DIAGRAM_LABELLING",
     "MAP_LABEL",
+    "MAP_LABELLING",
     "SENTENCE_COMPLETION",
     "SHORT_ANSWER",
   ]);
-  if (tab === "LISTENING") return listeningTypes.has(upper) || upper.includes("LISTENING");
-  if (tab === "READING") return readingTypes.has(upper) || upper.includes("READING");
-  if (tab === "WRITING") return upper.includes("WRITING");
-  if (tab === "SPEAKING") return upper.includes("SPEAKING");
+
+  if (tab === "LISTENING") return listeningTypes.has(norm) || norm.includes("LISTENING");
+  if (tab === "READING") return readingTypes.has(norm) || norm.includes("READING");
+  if (tab === "WRITING") return norm.includes("WRITING") || norm === "LONG_TEXT" || norm === "ESSAY";
+  if (tab === "SPEAKING") return norm.includes("SPEAKING") || norm === "AUDIO_RESPONSE";
   return true;
 }
 

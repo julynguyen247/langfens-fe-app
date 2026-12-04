@@ -24,68 +24,79 @@
   --primary-light: #DBEAFE;
   --primary-foreground: #FFFFFF;
 
-  /* Accent colors - Unified Blue & Neutral Slate */
-  --accent-amber: #2563EB;
-  --accent-gold: #2563EB;
-  --accent-gold-bg: #EFF6FF;
-  --accent-gold-border: #BFDBFE;
-  --accent-gold-light: #EFF6FF;
+  /* Accent colors - Duolingo Gamification (Flame Orange/Gold, Feather Green, Macaw Purple) */
+  --accent-amber: #FF9600;
+  --accent-gold: #D97706;
+  --accent-gold-bg: #FFFBEB;
+  --accent-gold-border: #FCD34D;
+  --accent-gold-light: #FFFBEB;
   --accent-silver: #64748B;
   --accent-silver-light: #F1F5F9;
   --accent-silver-border: #CBD5E1;
-  --accent-bronze: #3B82F6;
-  --accent-bronze-light: #EFF6FF;
-  --accent-bronze-border: #BFDBFE;
+  --accent-bronze: #C2410C;
+  --accent-bronze-light: #FFF7ED;
+  --accent-bronze-border: #FDBA74;
 
-  /* Podium colors - Unified Blue & Slate hierarchy */
-  --podium-gold: #2563EB;
-  --podium-gold-border: #1D4ED8;
+  /* Podium colors - Duolingo Gold / Silver / Bronze */
+  --podium-gold: #D97706;
+  --podium-gold-border: #F59E0B;
   --podium-silver: #64748B;
-  --podium-silver-border: #475569;
-  --podium-bronze: #94A3B8;
-  --podium-bronze-border: #64748B;
+  --podium-silver-border: #94A3B8;
+  --podium-bronze: #C2410C;
+  --podium-bronze-border: #FB923C;
 
-  /* Tier colors - Unified Blue shades */
+  /* Tier colors - Duolingo Gamified Tiers (WCAG AA compliant) */
   --tier-common: #64748B;
   --tier-common-light: #F1F5F9;
   --tier-common-border: #CBD5E1;
-  --tier-rare: #3B82F6;
+  --tier-rare: #2563EB;
   --tier-rare-light: #EFF6FF;
-  --tier-rare-border: #BFDBFE;
-  --tier-epic: #2563EB;
-  --tier-epic-light: #DBEAFE;
-  --tier-epic-border: #93C5FD;
-  --tier-legendary: #1D4ED8;
-  --tier-legendary-light: #DBEAFE;
-  --tier-legendary-border: #60A5FA;
+  --tier-rare-border: #93C5FD;
+  --tier-epic: #7C3AED;
+  --tier-epic-light: #F5F3FF;
+  --tier-epic-border: #C4B5FD;
+  --tier-legendary: #B45309;
+  --tier-legendary-light: #FFFBEB;
+  --tier-legendary-border: #FCD34D;
+
+  /* Duolingo Semantic Accents */
+  --duo-green: #58CC02;
+  --duo-green-lip: #46A302;
+  --duo-green-text: #15803D;
+  --duo-sky: #1CB0F6;
+  --duo-sky-lip: #38BDF8;
+  --duo-orange: #FF9600;
+  --duo-gold: #FFC800;
+  --duo-red: #FF4B4B;
+  --duo-purple: #A855F7;
 
   /* Typography */
   --text-heading: #0F172A;
   --text-body: #334155;
-  --text-muted: #526277;
+  --text-muted: #64748B;
 
   /* Borders */
   --border: #E2E8F0;
   --border-light: #F1F5F9;
 
-  /* Skill colors - Unified Blue shades (WCAG AA compliant) */
+  /* Skill colors - Distinct Duolingo Multi-Color Palette (all >= 5.0:1 WCAG AA) */
   --skill-reading: #2563EB;
   --skill-reading-light: #EFF6FF;
-  --skill-reading-border: #BFDBFE;
-  --skill-listening: #1D4ED8;
-  --skill-listening-light: #EFF6FF;
-  --skill-listening-border: #BFDBFE;
-  --skill-listening-dark: #1E40AF;
-  --skill-writing: #1E40AF;
-  --skill-writing-light: #DBEAFE;
-  --skill-writing-border: #93C5FD;
-  --skill-speaking: #0369A1;
-  --skill-speaking-light: #E0F2FE;
-  --skill-speaking-border: #BAE6FD;
+  --skill-reading-border: #93C5FD;
+  --skill-listening: #0F766E;
+  --skill-listening-light: #F0FDFA;
+  --skill-listening-border: #5EEAD4;
+  --skill-listening-dark: #115E59;
+  --skill-writing: #B45309;
+  --skill-writing-light: #FFFBEB;
+  --skill-writing-border: #FCD34D;
+  --skill-speaking: #7C3AED;
+  --skill-speaking-light: #F5F3FF;
+  --skill-speaking-border: #C4B5FD;
 
-  /* Fonts - Fredoka primary + Nunito per-glyph fallback for Vietnamese diacritics */
-  --font-sans: var(--font-fredoka), var(--font-nunito), "Fredoka", "Nunito", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-fredoka), var(--font-nunito), "Fredoka", "Nunito", ui-sans-serif, system-ui, sans-serif;
+  /* Fonts - Nunito soft rounded sans (Duolingo tactile feel, full Latin + Vietnamese) */
+  --font-sans: var(--font-nunito), "Nunito", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-serif: var(--font-nunito), "Nunito", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, monospace;
   --font-heading: var(--font-sans);
   --font-body: var(--font-sans);
@@ -99,7 +110,7 @@
   --secondary: #F1F5F9;
   --secondary-foreground: #1E293B;
   --muted: #F1F5F9;
-  --muted-foreground: #526277;
+  --muted-foreground: #64748B;
   --accent: #EFF6FF;
   --accent-foreground: #1E40AF;
   --destructive: #DC2626;
@@ -135,8 +146,8 @@
   --color-border-light: var(--border-light);
   --color-destructive-light: var(--destructive-light);
   --color-destructive-border: var(--destructive-border);
-  --font-sans: var(--font-fredoka), var(--font-nunito), "Fredoka", "Nunito", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-fredoka), var(--font-nunito), "Fredoka", "Nunito", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-nunito), "Nunito", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-serif: var(--font-nunito), "Nunito", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, monospace;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -213,13 +224,13 @@
   --color-accent-bronze-border: var(--accent-bronze-border);
 }
 
-/* Font utilities - Fredoka with Nunito Vietnamese fallback */
+/* Font utilities - Unified Nunito soft rounded sans */
 .font-serif {
-  font-family: var(--font-fredoka), var(--font-nunito), "Fredoka", "Nunito", ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-nunito), "Nunito", ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
 
 .font-sans {
-  font-family: var(--font-fredoka), var(--font-nunito), "Fredoka", "Nunito", ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-nunito), "Nunito", ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
 
 body {
@@ -247,11 +258,6 @@ body {
 
 ::-webkit-scrollbar-thumb:hover {
   background-color: #94A3B8;
-}
-
-/* Material Icons sizing */
-.material-symbols-rounded {
-  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
 }
 
 /* Fade in animation for content */
@@ -341,107 +347,349 @@ body {
   }
 }
 
-/* Markdown content (ReactMarkdown output) — ensure consistent Fredoka
-   rendering for p/blockquote/strong/em/code/ul/ol/li/h1-h6 produced
-   inside components that use the `prose` class. The project does not
-   install @tailwindcss/typography, so `prose` is a no-op and we need
-   to define the typographic defaults ourselves. */
-.prose {
-  color: var(--text-body);
-  font-family: var(--font-heading);
-  line-height: 1.72;
-  overflow-wrap: break-word;
+/* Markdown content (ReactMarkdown output) — wrapped in @layer components so
+   Tailwind v4 utility classes (text-[#0F172A], leading-[22px], etc.) cleanly
+   override defaults without cascade collisions. */
+@layer components {
+  .prose {
+    color: var(--text-body);
+    font-family: var(--font-heading);
+    line-height: 1.72;
+    overflow-wrap: break-word;
+  }
+  .prose p {
+    margin: 0 0 0.85em 0;
+  }
+  .prose p:last-child {
+    margin-bottom: 0;
+  }
+  .prose strong {
+    font-weight: 700;
+    color: var(--foreground);
+  }
+  .prose em {
+    font-style: italic;
+  }
+  .prose a {
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .prose h1,
+  .prose h2,
+  .prose h3,
+  .prose h4,
+  .prose h5,
+  .prose h6 {
+    font-family: var(--font-heading);
+    font-weight: 700;
+    color: var(--foreground);
+    margin: 1em 0 0.5em;
+    line-height: 1.3;
+  }
+  .prose h1 { font-size: 1.5rem; }
+  .prose h2 { font-size: 1.25rem; }
+  .prose h3 { font-size: 1.125rem; }
+  .prose h4 { font-size: 1rem; }
+  .prose ul,
+  .prose ol {
+    margin: 0 0 0.75em 0;
+    padding-left: 1.5rem;
+  }
+  .prose ul { list-style: disc; }
+  .prose ol { list-style: decimal; }
+  .prose li {
+    margin: 0.25em 0;
+  }
+  .prose blockquote {
+    margin: 0.75em 0;
+    padding-left: 1em;
+    border-left: 3px solid var(--primary);
+    color: var(--text-body);
+    font-style: normal;
+    font-family: var(--font-heading);
+  }
+  .prose code {
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+    background: var(--secondary);
+    padding: 0.1em 0.35em;
+    border-radius: 0.35em;
+    border: 1px solid var(--border);
+  }
+  .prose pre {
+    font-family: var(--font-mono);
+    background: var(--secondary);
+    padding: 0.75em 1em;
+    border-radius: 0.75rem;
+    border: 1px solid var(--border);
+    overflow-x: auto;
+  }
+  .prose pre code {
+    background: transparent;
+    border: 0;
+    padding: 0;
+  }
+  .prose hr {
+    border: 0;
+    border-top: 1px solid var(--border);
+    margin: 1em 0;
+  }
+  .prose table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0.75em 0;
+  }
+  .prose th,
+  .prose td {
+    border: 1px solid var(--border);
+    padding: 0.5em 0.75em;
+    text-align: left;
+  }
+  .prose th {
+    background: var(--secondary);
+    font-weight: 700;
+  }
+
+  /* ====================================
+     ACADEMIC IELTS EXAM & GRAMMAR SURFACE
+     Unified Nunito soft rounded typography + tabular-nums + crisp 5px scrollbars
+     ==================================== */
+  .academic-ui {
+    --font-sans: var(--font-nunito), "Nunito", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    --font-heading: var(--font-nunito), "Nunito", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    --font-body: var(--font-nunito), "Nunito", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-family: var(--font-nunito), "Nunito", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
+  }
+  .academic-ui .font-sans,
+  .academic-ui .font-serif,
+  .academic-ui .prose,
+  .academic-ui .prose h1,
+  .academic-ui .prose h2,
+  .academic-ui .prose h3,
+  .academic-ui .prose h4,
+  .academic-ui .prose blockquote {
+    font-family: var(--font-nunito), "Nunito", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  }
+  .academic-ui .prose {
+    line-height: 1.62;
+  }
+  .academic-ui .prose p {
+    margin: 0 0 0.55em 0;
+  }
+  .academic-ui .prose p:last-child {
+    margin-bottom: 0;
+  }
+  .academic-ui .prose ul,
+  .academic-ui .prose ol {
+    margin: 0.35em 0 0.55em 0;
+    padding-left: 1.5rem;
+  }
+  .academic-ui .prose li {
+    margin: 0.15em 0;
+  }
+
+  /* ====================================
+     DUOLINGO 3D TACTILE SYSTEM PRIMITIVES
+     Symmetric border-2 + hard zero-blur bottom lip (zero flexbox centering drift)
+     ==================================== */
+  .duo-card {
+    border-radius: 20px;
+    border: 2px solid #E2E8F0;
+    background-color: #FFFFFF;
+    box-shadow: 0 4px 0 #E2E8F0;
+  }
+  .duo-card-sm {
+    border-radius: 16px;
+    border: 2px solid #E2E8F0;
+    background-color: #FFFFFF;
+    box-shadow: 0 3px 0 #E2E8F0;
+  }
+  .duo-card-interactive {
+    border-radius: 20px;
+    border: 2px solid #E2E8F0;
+    background-color: #FFFFFF;
+    box-shadow: 0 4px 0 #E2E8F0;
+    transition: transform 120ms ease, box-shadow 120ms ease, border-color 150ms ease, background-color 150ms ease;
+  }
+  .duo-card-interactive:hover {
+    transform: translateY(-1px);
+    border-color: #38BDF8;
+    box-shadow: 0 5px 0 #BAE6FD;
+  }
+  .duo-card-interactive:active {
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 #BAE6FD;
+  }
+  .duo-btn-primary {
+    border-radius: 14px;
+    border: 2px solid #1D4ED8;
+    background-color: #2563EB;
+    color: #FFFFFF;
+    font-weight: 700;
+    box-shadow: 0 4px 0 #1D4ED8;
+    transition: transform 100ms ease, box-shadow 100ms ease, background-color 120ms ease;
+  }
+  .duo-btn-primary:hover:not(:disabled) {
+    background-color: #3B82F6;
+  }
+  .duo-btn-primary:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 #1D4ED8;
+  }
+  .duo-btn-primary:disabled {
+    transform: none;
+    border-color: #E2E8F0;
+    background-color: #F1F5F9;
+    color: #475569;
+    box-shadow: none;
+    opacity: 1;
+  }
+  .duo-btn-secondary {
+    border-radius: 14px;
+    border: 2px solid #CBD5E1;
+    background-color: #FFFFFF;
+    color: #334155;
+    font-weight: 700;
+    box-shadow: 0 4px 0 #CBD5E1;
+    transition: transform 100ms ease, box-shadow 100ms ease, border-color 120ms ease, background-color 120ms ease, color 120ms ease;
+  }
+  .duo-btn-secondary:hover:not(:disabled) {
+    border-color: #38BDF8;
+    background-color: #F0F9FF;
+    color: #1D4ED8;
+    box-shadow: 0 4px 0 #7DD3FC;
+  }
+  .duo-btn-secondary:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 #7DD3FC;
+  }
+  .duo-btn-secondary:disabled {
+    transform: none;
+    border-color: #E2E8F0;
+    background-color: #F1F5F9;
+    color: #475569;
+    box-shadow: none;
+    opacity: 1;
+  }
+  .duo-btn-success {
+    border-radius: 14px;
+    border: 2px solid #166534;
+    background-color: #15803D;
+    color: #FFFFFF;
+    font-weight: 700;
+    box-shadow: 0 4px 0 #166534;
+    transition: transform 100ms ease, box-shadow 100ms ease, background-color 120ms ease;
+  }
+  .duo-btn-success:hover:not(:disabled) {
+    background-color: #16A34A;
+  }
+  .duo-btn-success:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 #166534;
+  }
+  .duo-choice {
+    border-radius: 14px;
+    border: 2px solid #E2E8F0;
+    background-color: #FFFFFF;
+    box-shadow: 0 3px 0 #E2E8F0;
+    transition: transform 100ms ease, box-shadow 100ms ease, border-color 120ms ease, background-color 120ms ease;
+  }
+  .duo-choice:hover:not(:disabled) {
+    border-color: #7DD3FC;
+    background-color: #F8FAFC;
+    box-shadow: 0 3px 0 #BAE6FD;
+  }
+  .duo-choice:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #CBD5E1;
+  }
+  .duo-choice-active {
+    border-radius: 14px;
+    border: 2px solid #1CB0F6;
+    background-color: #EFF6FF;
+    color: #0F172A;
+    box-shadow: 0 3px 0 #38BDF8;
+    transition: transform 100ms ease, box-shadow 100ms ease, border-color 120ms ease, background-color 120ms ease;
+  }
+  .duo-choice-active:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #38BDF8;
+  }
+  .duo-chip {
+    border-radius: 12px;
+    border: 2px solid #CBD5E1;
+    background-color: #FFFFFF;
+    box-shadow: 0 3px 0 #CBD5E1;
+    transition: transform 100ms ease, box-shadow 100ms ease, border-color 120ms ease, background-color 120ms ease;
+  }
+  .duo-chip:hover:not(:disabled) {
+    border-color: #1CB0F6;
+    background-color: #F0F9FF;
+    box-shadow: 0 3px 0 #38BDF8;
+  }
+  .duo-chip:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #38BDF8;
+  }
+  .duo-chip-active {
+    border-radius: 12px;
+    border: 2px solid #1CB0F6;
+    background-color: #EFF6FF;
+    color: #1D4ED8;
+    box-shadow: 0 3px 0 #38BDF8;
+  }
+  .duo-input {
+    border-radius: 14px;
+    border: 2px solid #CBD5E1;
+    background-color: #F8FAFC;
+    transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+  }
+  .duo-input:focus {
+    border-color: #1CB0F6;
+    background-color: #FFFFFF;
+    box-shadow: 0 0 0 3px rgba(28, 176, 246, 0.18);
+    outline: none;
+  }
+  .duo-progress-track {
+    height: 14px;
+    border-radius: 9999px;
+    border: 1px solid #E2E8F0;
+    background-color: #E2E8F0;
+    overflow: hidden;
+  }
+  .duo-progress-shine {
+    position: relative;
+  }
+  .duo-progress-shine::after {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    top: 2px;
+    height: 3px;
+    border-radius: 9999px;
+    background-color: rgba(255, 255, 255, 0.35);
+  }
 }
-.prose p {
-  margin: 0 0 0.85em 0;
+.exam-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #CBD5E1 transparent;
 }
-.prose p:last-child {
-  margin-bottom: 0;
+.exam-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
 }
-.prose strong {
-  font-weight: 700;
-  color: var(--foreground);
-}
-.prose em {
-  font-style: italic;
-}
-.prose a {
-  color: var(--primary);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-.prose h1,
-.prose h2,
-.prose h3,
-.prose h4,
-.prose h5,
-.prose h6 {
-  font-family: var(--font-heading);
-  font-weight: 700;
-  color: var(--foreground);
-  margin: 1em 0 0.5em;
-  line-height: 1.3;
-}
-.prose h1 { font-size: 1.5rem; }
-.prose h2 { font-size: 1.25rem; }
-.prose h3 { font-size: 1.125rem; }
-.prose h4 { font-size: 1rem; }
-.prose ul,
-.prose ol {
-  margin: 0 0 0.75em 0;
-  padding-left: 1.5em;
-}
-.prose ul { list-style: disc; }
-.prose ol { list-style: decimal; }
-.prose li {
-  margin: 0.25em 0;
-}
-.prose blockquote {
-  margin: 0.75em 0;
-  padding-left: 1em;
-  border-left: 3px solid var(--primary);
-  color: var(--text-body);
-  font-style: normal;
-  font-family: var(--font-heading);
-}
-.prose code {
-  font-family: var(--font-mono);
-  font-size: 0.9em;
-  background: var(--secondary);
-  padding: 0.1em 0.35em;
-  border-radius: 0.35em;
-  border: 1px solid var(--border);
-}
-.prose pre {
-  font-family: var(--font-mono);
-  background: var(--secondary);
-  padding: 0.75em 1em;
-  border-radius: 0.75rem;
-  border: 1px solid var(--border);
-  overflow-x: auto;
-}
-.prose pre code {
+.exam-scroll::-webkit-scrollbar-track {
   background: transparent;
-  border: 0;
-  padding: 0;
 }
-.prose hr {
-  border: 0;
-  border-top: 1px solid var(--border);
-  margin: 1em 0;
+.exam-scroll::-webkit-scrollbar-thumb {
+  background-color: #CBD5E1;
+  border-radius: 9999px;
 }
-.prose table {
-  width: 100%;
-  border-collapse: collapse;
-  margin: 0.75em 0;
-}
-.prose th,
-.prose td {
-  border: 1px solid var(--border);
-  padding: 0.5em 0.75em;
-  text-align: left;
-}
-.prose th {
-  background: var(--secondary);
-  font-weight: 700;
+.exam-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: #94A3B8;
 }

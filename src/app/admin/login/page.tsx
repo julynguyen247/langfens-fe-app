@@ -43,84 +43,97 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#F8FAFC] text-slate-900 p-4 font-sans">
-      <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_top,_rgba(37,99,235,0.10),_transparent_55%)]" />
-      <div className="relative w-full max-w-md rounded-3xl bg-white border-2 border-slate-200 p-8 shadow-xl shadow-slate-200/70 space-y-6">
-        <div className="text-center space-y-2">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] flex items-center justify-center font-extrabold text-white shadow-lg shadow-blue-600/25 mx-auto text-xl tracking-tight">
-            LF
-          </div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
-            Langfens Admin Portal
-          </h1>
-          <p className="text-sm text-slate-500">
-            Sign in to author IELTS exams, review drafts, and manage question banks.
-          </p>
-        </div>
-
-        <div className="p-3.5 rounded-2xl bg-blue-50/70 border border-blue-200/80 text-xs text-slate-700 space-y-1">
-          <div className="flex items-center gap-2 font-semibold text-[#1D4ED8]">
-            <span className="w-2 h-2 rounded-full bg-emerald-500" />
-            Protected Administrator Access
-          </div>
-          <p className="text-slate-600">
-            Authenticates against <span className="font-mono text-[11px]">auth-service</span> and enforces Admin JWT role claims on Gateway routes.
-          </p>
-        </div>
-
-        {error && (
-          <div role="alert" className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700 text-center">
-            {error}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label htmlFor="admin-email" className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-              Email Address
-            </label>
-            <input
-              id="admin-email"
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="admin@langfens.com"
-              className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-[#2563EB] focus:ring-2 focus:ring-blue-500/20 font-mono transition"
-            />
+    <div className="fixed inset-0 z-[100] overflow-y-auto bg-[#F8FAFC] text-[#0F172A] px-4 py-8 font-sans">
+      <div className="min-h-full flex items-center justify-center">
+        <div className="duo-card relative w-full max-w-md p-6 sm:p-8 space-y-6">
+          <div className="text-center space-y-2">
+            <div className="w-12 h-12 rounded-[14px] border-2 border-[#1D4ED8] bg-[#2563EB] shadow-[0_3px_0_#1D4ED8] inline-flex items-center justify-center font-bold text-white mx-auto text-lg leading-none pt-[1px] tracking-tight">
+              LF
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A]">
+              Langfens Admin Portal
+            </h1>
+            <p className="text-sm font-normal text-[#64748B]">
+              Sign in to author IELTS exams, review drafts, and manage question banks.
+            </p>
           </div>
 
-          <div>
-            <label htmlFor="admin-password" className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-              Password
-            </label>
-            <input
-              id="admin-password"
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-[#2563EB] focus:ring-2 focus:ring-blue-500/20 font-mono transition"
-            />
+          <div className="p-3.5 rounded-[14px] bg-[#EFF6FF] border-2 border-[#93C5FD] text-xs text-[#334155] space-y-1">
+            <div className="flex items-center gap-2 font-bold text-[#1D4ED8]">
+              <span className="w-2 h-2 rounded-full bg-[#58CC02]" />
+              Protected Administrator Access
+            </div>
+            <p className="text-[#334155]">
+              Administrator credentials are verified and protected with role-based access control.
+            </p>
           </div>
 
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="w-full py-3 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-bold shadow-md shadow-blue-600/25 transition active:scale-[0.99] disabled:opacity-50 cursor-pointer mt-2"
-          >
-            {isSubmitting ? "Signing In..." : "Sign In as Admin"}
-          </button>
-        </form>
+          {error && (
+            <div
+              role="alert"
+              className="p-3.5 rounded-[14px] bg-[#FFF1F2] border-2 border-[#FDA4AF] text-xs font-bold text-[#B91C1C] text-center"
+            >
+              {error}
+            </div>
+          )}
 
-        <div className="pt-4 text-center border-t border-slate-200">
-          <Link
-            href="/home"
-            className="text-xs font-semibold text-slate-500 hover:text-[#2563EB] transition"
-          >
-            ← Back to Learner Application
-          </Link>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="admin-email"
+                className="block text-xs font-bold uppercase tracking-wider text-[#334155]"
+              >
+                Email Address
+              </label>
+              <input
+                id="admin-email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="admin@langfens.com"
+                className="duo-input h-11 w-full px-3.5 text-sm font-sans font-medium text-[#0F172A] placeholder:text-[#64748B]"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="admin-password"
+                className="block text-xs font-bold uppercase tracking-wider text-[#334155]"
+              >
+                Password
+              </label>
+              <input
+                id="admin-password"
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter your password"
+                className="duo-input h-11 w-full px-3.5 text-sm font-sans font-medium text-[#0F172A] placeholder:text-[#64748B]"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="duo-btn-primary h-11 w-full px-4 text-sm cursor-pointer disabled:cursor-not-allowed mt-2"
+            >
+              {isSubmitting ? "Signing In..." : "Sign In as Admin"}
+            </button>
+          </form>
+
+          <div className="pt-4 text-center border-t border-[#E2E8F0]">
+            <Link
+              href="/home"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#64748B] hover:text-[#2563EB] transition-colors"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+              </svg>
+              <span>Back to Learner Application</span>
+            </Link>
+          </div>
         </div>
       </div>
     </div>

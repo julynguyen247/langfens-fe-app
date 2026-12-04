@@ -6,38 +6,38 @@ export type StudyCard = {
   front: string;
   back: string;
   example?: string;
+  hint?: string;
 };
 
 export type Grade = "again" | "hard" | "good" | "easy";
 
 export type SRStats = {
-  /** Số thẻ mới trong phiên (ước lượng đơn giản) */
+  /** Number of new cards in the current session */
   new: number;
-  /** Số thẻ đang “học lại” trong phiên */
+  /** Number of cards currently being relearned in the session */
   learning: number;
-  /** Số thẻ đã hoàn tất trong phiên */
+  /** Number of cards completed in the session */
   review: number;
-  /** Số thẻ còn lại cần làm trong phiên (due in session) */
+  /** Number of remaining cards due in this session */
   dueToday: number;
 };
 
 type Options = {
-  /** Callback (không blocking) khi chấm độ khó — dùng để gọi BE */
+  /** Non-blocking callback invoked when a card is graded */
   onGrade?: (card: StudyCard, grade: Grade) => void | Promise<void>;
-  /** Số bước “đẩy lùi” cho grade=hard (mặc định 3) */
+  /** Number of queue slots to defer a "hard" card (default: 3) */
   hardOffset?: number;
 };
 
 export default function useDeckStudy(items: StudyCard[], opts: Options = {}) {
   const { onGrade, hardOffset = 3 } = opts;
 
-  // ===== Core states =====
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
-  const [order, setOrder] = useState<number[]>([]); // queue theo index của items gốc
+  const [order, setOrder] = useState<number[]>([]);
+  const [shuffle, setShuffle] = useState(false);
   const total = items.length;
 
-  // Session stats (đơn giản, phục vụ UI)
   const [stats, setStats] = useState<SRStats>({
     new: 0,
     learning: 0,
@@ -45,34 +45,32 @@ export default function useDeckStudy(items: StudyCard[], opts: Options = {}) {
     dueToday: 0,
   });
 
-  // Lưu tổng ban đầu để ước lượng "new" trong phiên
-  const [initialTotal, setInitialTotal] = useState(0);
   const router = useRouter();
 
-  // ===== Re-init khi items thay đổi =====
+  // Re-initialize queue whenever deck length changes
   useEffect(() => {
     if (!total) {
       setIndex(0);
       setOrder([]);
+      setShuffle(false);
       setFlipped(false);
       setStats({ new: 0, learning: 0, review: 0, dueToday: 0 });
-      setInitialTotal(0);
       return;
     }
     const base = Array.from({ length: total }, (_, i) => i);
     setOrder(base);
     setIndex(0);
+    setShuffle(false);
     setFlipped(false);
-    setInitialTotal(total);
     setStats({
-      new: total, // ước lượng: tất cả là “new” lúc vào phiên
+      new: total,
       learning: 0,
       review: 0,
       dueToday: total,
     });
   }, [total]);
 
-  // ===== Card hiện tại (theo order) =====
+  // Active card resolved via queue order
   const card = useMemo(() => {
     if (!order.length) return undefined;
     const realIdx = order[index];
@@ -84,20 +82,6 @@ export default function useDeckStudy(items: StudyCard[], opts: Options = {}) {
     Math.max(0, Math.min(prefer, Math.max(arrLen - 1, 0)));
 
   const setDue = (len: number) => setStats((s) => ({ ...s, dueToday: len }));
-
-  const bumpLearning = () =>
-    setStats((s) => ({
-      ...s,
-      learning: s.learning + 1,
-      new: Math.max(0, s.new - 1),
-    }));
-
-  const bumpReview = () =>
-    setStats((s) => ({
-      ...s,
-      review: s.review + 1,
-      new: Math.max(0, s.new - 1),
-    }));
 
   // ===== Actions =====
   const flip = useCallback(() => setFlipped((v) => !v), []);
@@ -112,111 +96,94 @@ export default function useDeckStudy(items: StudyCard[], opts: Options = {}) {
     setFlipped(false);
   }, []);
 
-  /** SR: di chuyển lại phần tử hiện tại theo độ khó */
+  /** Reposition or remove the current card based on the selected grade */
   const grade = useCallback(
     (g: Grade) => {
       if (!order.length) return;
 
-      setOrder((o) => {
-        const curPos = index;
-        const cur = o[curPos];
-        const rest = o.filter((_, i) => i !== curPos);
+      const curPos = clampIndex(order.length, index);
+      const cur = order[curPos];
+      const rest = order.filter((_, i) => i !== curPos);
 
-        let newOrder = rest;
-        let newIndex = curPos; // sau thao tác, index sẽ trỏ tới thẻ kế tiếp (vị trí curPos trong mảng mới)
+      let newOrder = rest;
+      const newIndex = curPos;
 
-        switch (g) {
-          case "again": {
-            // Đẩy về CUỐI queue → sẽ gặp lại cuối phiên
-            newOrder = [...rest, cur];
-            bumpLearning();
-            break;
-          }
-          case "hard": {
-            // Đẩy “lùi” vài vị trí (mặc định 3) để sớm gặp lại
-            const insertPos = Math.min(rest.length, curPos + hardOffset);
-            newOrder = [
-              ...rest.slice(0, insertPos),
-              cur,
-              ...rest.slice(insertPos),
-            ];
-            bumpLearning();
-            break;
-          }
-          case "good":
-          case "easy": {
-            // Hoàn tất: bỏ khỏi queue của phiên
-            newOrder = rest;
-            newIndex = curPos; // trỏ tới phần tử mới đang ở vị trí curPos
-            bumpReview();
-            break;
-          }
+      switch (g) {
+        case "again": {
+          // Move card to the end of the session queue
+          newOrder = [...rest, cur];
+          break;
         }
-
-        // Cập nhật index & flipped
-        const nextIdx = clampIndex(newOrder.length, newIndex);
-        setIndex(nextIdx);
-        setFlipped(false);
-
-        // Cập nhật dueToday
-        setDue(newOrder.length);
-
-        // Callback ra ngoài (không blocking)
-        if (card && onGrade) {
-          try {
-            Promise.resolve(onGrade(card, g)).catch(() => {});
-          } catch {}
+        case "hard": {
+          // Re-insert card a few positions ahead
+          const insertPos = Math.min(rest.length, curPos + hardOffset);
+          newOrder = [
+            ...rest.slice(0, insertPos),
+            cur,
+            ...rest.slice(insertPos),
+          ];
+          break;
         }
+        case "good":
+        case "easy": {
+          // Complete card and remove from session queue
+          newOrder = rest;
+          break;
+        }
+      }
 
-        return newOrder;
-      });
+      const nextIdx = clampIndex(newOrder.length, newIndex);
+      setOrder(newOrder);
+      setIndex(nextIdx);
+      setFlipped(false);
+      setStats((s) => ({
+        ...s,
+        learning: g === "again" || g === "hard" ? s.learning + 1 : s.learning,
+        review: g === "good" || g === "easy" ? s.review + 1 : s.review,
+        new: Math.max(0, s.new - 1),
+        dueToday: newOrder.length,
+      }));
+
+      if (card && onGrade) {
+        try {
+          Promise.resolve(onGrade(card, g)).catch(() => {});
+        } catch {}
+      }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [order.length, index, card, onGrade, hardOffset]
+    [order, index, card, onGrade, hardOffset]
   );
 
-  /** Back-compat: map lại về grade */
   const again = useCallback(() => grade("again"), [grade]);
   const know = useCallback(() => grade("good"), [grade]);
 
-  const shuffle = useMemo(
-    () => order.length > 0 && !order.every((v, i) => v === i),
-    [order]
-  );
-
   const toggleShuffle = useCallback(() => {
-    setOrder((o) => {
-      if (!o.length) return o;
-      const isShuffled = !o.every((v, i) => v === i);
-      if (isShuffled) {
-        // trở lại thứ tự gốc (dựa vào items hiện tại)
-        const next = Array.from({ length: o.length }, (_, i) => i);
-        setIndex(0);
-        setFlipped(false);
-        setDue(next.length);
-        return next;
-      }
-      // trộn Fisher–Yates
-      const arr = Array.from({ length: o.length }, (_, i) => i);
+    if (!order.length) return;
+    if (shuffle) {
+      const sorted = [...order].sort((a, b) => a - b);
+      setOrder(sorted);
+      setShuffle(false);
+    } else {
+      const arr = [...order];
       for (let i = arr.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [arr[i], arr[j]] = [arr[j], arr[i]];
       }
-      setIndex(0);
-      setFlipped(false);
-      setDue(arr.length);
-      return arr;
-    });
-  }, []);
+      setOrder(arr);
+      setShuffle(true);
+    }
+    setIndex(0);
+    setFlipped(false);
+    setDue(order.length);
+  }, [order, shuffle]);
 
   const handleExit = useCallback(() => {
     router.back();
-  }, []);
+  }, [router]);
 
   return {
     card,
     index,
-    total: order.length || total, // phản ánh danh sách hiện hành
+    total: order.length || total,
     flipped,
     flip,
     prev,

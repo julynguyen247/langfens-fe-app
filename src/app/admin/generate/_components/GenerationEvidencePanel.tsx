@@ -6,29 +6,29 @@ export function GenerationEvidencePanel({ evidence }: { evidence: GenerationEvid
   return (
     <section
       aria-label="Historical generation evidence"
-      className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs"
+      className="duo-card space-y-4 p-5 sm:p-6"
     >
-      <div className="space-y-1.5 pb-4 border-b border-slate-100">
+      <div className="space-y-1.5 pb-4 border-b-2 border-[#E2E8F0]">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-extrabold text-slate-900">
+          <h2 className="text-base font-bold text-[#0F172A]">
             Historical AI generation · revalidated offline
           </h2>
-          <span className="text-xs font-bold px-3 py-1 rounded-full bg-blue-50 text-[#1D4ED8] border border-blue-200">
+          <span className="text-xs font-bold px-3 py-1 rounded-full bg-[#EFF6FF] text-[#1D4ED8] border-2 border-[#93C5FD] tabular-nums">
             Rules PASS in Main: A {all.A}/{count} · B {all.B}/{count} · C {all.C}/{count}
           </span>
         </div>
-        <p className="text-sm text-slate-600">
-          Reading and Grammar artifacts from a previous run of <span className="font-semibold text-slate-800">{evidence.model}</span>.
+        <p className="text-sm text-[#334155]">
+          Reading and Grammar artifacts from a previous run of <span className="font-semibold text-[#0F172A]">{evidence.model}</span>.
         </p>
-        <p className="break-all font-mono text-xs text-slate-400">Run: {evidence.run_id}</p>
+        <p className="break-all text-xs text-[#64748B]">Run: {evidence.run_id}</p>
       </div>
 
       <div className="space-y-4">
         {evidence.examples.map((example) => (
-          <article className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/50 p-5" key={example.jobId}>
+          <article className="duo-card-sm space-y-3 bg-[#F8FAFC] p-4 sm:p-5" key={example.jobId}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-base font-bold text-slate-900">{example.title}</h3>
-              <span className="text-xs font-bold uppercase px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600">
+              <h3 className="text-base font-bold text-[#0F172A]">{example.title}</h3>
+              <span className="text-xs font-bold uppercase px-2.5 py-0.5 rounded-full bg-white border-2 border-[#E2E8F0] text-[#334155]">
                 {example.domain}
               </span>
             </div>
@@ -43,15 +43,15 @@ export function GenerationEvidencePanel({ evidence }: { evidence: GenerationEvid
               rules={example.gates.rules}
             />
 
-            <div className="text-xs text-slate-600 space-y-1">
+            <div className="text-xs text-[#334155] space-y-1">
               <p>
-                Topic: <span className="font-semibold text-slate-800">{example.topic}</span> · {example.created.slice(0, 10)} UTC
+                Topic: <span className="font-semibold text-[#0F172A]">{example.topic}</span> · <span className="tabular-nums">{example.created.slice(0, 10)} UTC</span>
               </p>
-              <p className="font-mono text-[11px] text-slate-500">
+              <p className="text-xs text-[#64748B] tabular-nums">
                 {example.jobId} · {example.model_calls} model calls · {example.subagent_calls} specialist dispatches · {(example.wall_ms / 1000).toFixed(1)} s in the recorded run
               </p>
-              <p className="text-slate-700 font-medium">
-                Revision scores (automated): <span className="font-mono font-bold text-[#1D4ED8]">{example.revisions.map((rev) => rev.score).join(" → ")}</span>
+              <p className="text-[#334155] font-medium">
+                Revision scores (automated): <span className="font-bold text-[#1D4ED8] tabular-nums">{example.revisions.map((rev) => rev.score).join(" → ")}</span>
               </p>
             </div>
 

@@ -97,17 +97,20 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label="Edit Section Modal"
-        className="fixed inset-0 z-50 flex items-center justify-center bg-white backdrop-blur-xs p-4"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4"
       >
-        <div className="w-full max-w-2xl rounded-2xl bg-white border border-slate-200 p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
-          <div className="flex items-center justify-between pb-4 border-b border-slate-200">
-            <h2 className="text-base font-bold text-slate-900">Edit Section</h2>
+        <div className="w-full max-w-2xl rounded-[14px] bg-white border border-[#E2E8F0] p-6 shadow-xl max-h-[90vh] overflow-y-auto">
+          <div className="flex items-center justify-between pb-4 border-b border-[#E2E8F0]">
+            <h2 className="text-base font-bold text-[#0F172A]">Edit Section</h2>
             <button
               type="button"
               onClick={onClose}
-              className="text-slate-500 hover:text-slate-700 text-lg leading-none"
+              aria-label="Close modal"
+              className="h-8 w-8 rounded-[8px] inline-flex items-center justify-center text-[#64748B] hover:text-[#0F172A] hover:bg-[#F8FAFC] transition-colors cursor-pointer"
             >
-              ✕
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
             </button>
           </div>
 
@@ -160,20 +163,20 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
+            <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-[#E2E8F0]">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 text-xs font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition"
+                className="h-9 px-4 inline-flex items-center justify-center text-xs font-semibold text-[#334155] bg-white border border-[#E2E8F0] hover:bg-[#F8FAFC] rounded-[10px] transition-colors cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-slate-900 transition disabled:opacity-50"
+                className="h-9 px-4 inline-flex items-center justify-center text-xs font-semibold rounded-[10px] border border-transparent bg-[#2563EB] hover:bg-[#1D4ED8] text-white transition-colors cursor-pointer disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:border-[#E2E8F0] disabled:opacity-100"
               >
-                Review & Save
+                Review &amp; Save
               </button>
             </div>
           </form>
@@ -186,30 +189,35 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label="Review Substantive Section Edit"
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 backdrop-blur-xs p-4 overflow-y-auto"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 overflow-y-auto"
         >
-          <div className="relative w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl space-y-5 text-slate-900 my-8 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-3">
+          <div className="relative w-full max-w-2xl rounded-[14px] border border-[#E2E8F0] bg-white p-6 shadow-xl space-y-5 text-[#0F172A] my-8 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-start justify-between gap-4 border-b border-[#E2E8F0] pb-3">
               <div>
-                <h3 className="text-base font-bold text-slate-900 tracking-tight">
+                <h3 className="text-base font-bold text-[#0F172A] tracking-tight">
                   Review Section Edit Confirmation
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-[#64748B] mt-0.5">
                   Target: <span className="text-[#1D4ED8] font-medium">{origTitle || "Section"}</span>
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setIsReviewConfirmOpen(false)}
-                className="p-1.5 text-slate-500 hover:text-slate-900 rounded-lg hover:bg-slate-100 transition"
+                aria-label="Close modal"
+                className="h-8 w-8 inline-flex items-center justify-center text-[#64748B] hover:text-[#0F172A] rounded-[8px] hover:bg-[#F8FAFC] transition-colors cursor-pointer"
               >
-                ✕
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
               </button>
             </div>
 
             {(localError || errorBanner) && (
-              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
-                <span>⚠️</span>
+              <div className="p-3 rounded-[10px] bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
+                <svg className="w-4 h-4 shrink-0 text-rose-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+                </svg>
                 <span>{localError || errorBanner}</span>
               </div>
             )}
@@ -217,14 +225,14 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
             {/* Title Diff */}
             {isTitleChanged && (
               <div className="space-y-1 text-xs">
-                <span className="text-[10px] uppercase font-semibold text-slate-500">Section Title Diff:</span>
+                <span className="text-[10px] uppercase font-semibold text-[#64748B]">Section Title Diff:</span>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
-                  <div className="p-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-800">
+                  <div className="p-2 rounded-[8px] bg-rose-50 border border-rose-200 text-rose-800">
                     <div className="text-[9px] uppercase font-semibold text-rose-600 mb-0.5">Original Title</div>
                     <div>{origTitle || "(empty)"}</div>
                   </div>
-                  <div className="p-2 rounded-lg bg-emerald-50 border border-emerald-900/40 text-emerald-800">
-                    <div className="text-[9px] uppercase font-semibold text-emerald-600 mb-0.5">Edited Title</div>
+                  <div className="p-2 rounded-[8px] bg-emerald-50 border border-emerald-200 text-emerald-800">
+                    <div className="text-[9px] uppercase font-semibold text-emerald-700 mb-0.5">Edited Title</div>
                     <div>{title || "(empty)"}</div>
                   </div>
                 </div>
@@ -234,17 +242,17 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
             {/* Passage Diff */}
             {isPassageChanged && (
               <div className="space-y-1 text-xs">
-                <div className="flex items-center justify-between text-[10px] uppercase font-semibold text-slate-500">
+                <div className="flex items-center justify-between text-[10px] uppercase font-semibold text-[#64748B]">
                   <span>Passage Text Diff</span>
-                  <span className="font-mono text-amber-600">Words: {origWords} → {newWords}</span>
+                  <span className="tabular-nums text-amber-700">Words: {origWords} → {newWords}</span>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
-                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 font-mono overflow-x-auto max-h-36">
+                  <div className="p-3 rounded-[10px] bg-rose-50 border border-rose-200 text-rose-800 font-mono overflow-x-auto max-h-36">
                     <div className="text-[9px] uppercase font-semibold text-rose-600 mb-1">Original Passage ({origWords} words)</div>
                     <div className="whitespace-pre-wrap">{origPassage || "(empty)"}</div>
                   </div>
-                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-900/40 text-emerald-800 font-mono overflow-x-auto max-h-36">
-                    <div className="text-[9px] uppercase font-semibold text-emerald-600 mb-1">Edited Passage ({newWords} words)</div>
+                  <div className="p-3 rounded-[10px] bg-emerald-50 border border-emerald-200 text-emerald-800 font-mono overflow-x-auto max-h-36">
+                    <div className="text-[9px] uppercase font-semibold text-emerald-700 mb-1">Edited Passage ({newWords} words)</div>
                     <div className="whitespace-pre-wrap">{passageMd || "(empty)"}</div>
                   </div>
                 </div>
@@ -253,7 +261,7 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
 
             {/* Taxonomy Reasons */}
             <div className="space-y-2 text-xs">
-              <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block">
+              <span className="text-[10px] font-semibold text-[#64748B] uppercase tracking-wider block">
                 Select Reason Taxonomy Tags:
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -262,10 +270,10 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
                   return (
                     <label
                       key={r.id}
-                      className={`flex items-start gap-2.5 p-2.5 rounded-xl border transition-all cursor-pointer ${
+                      className={`flex items-start gap-2.5 p-2.5 rounded-[10px] border transition-colors cursor-pointer ${
                         isChecked
-                          ? "bg-blue-50 border-blue-300 ring-1 ring-indigo-500/40"
-                          : "bg-slate-50 border-slate-200 hover:border-slate-300"
+                          ? "bg-[#EFF6FF] border-[#2563EB] ring-1 ring-[#2563EB]/25"
+                          : "bg-[#F8FAFC] border-[#E2E8F0] hover:border-[#CBD5E1]"
                       }`}
                     >
                       <input
@@ -276,11 +284,11 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
                             prev.includes(r.id) ? prev.filter((id) => id !== r.id) : [...prev, r.id]
                           )
                         }
-                        className="mt-0.5 rounded border-slate-300 bg-white text-indigo-600 focus:ring-blue-500/30"
+                        className="mt-0.5 rounded border-[#CBD5E1] bg-white accent-[#2563EB]"
                       />
                       <div className="space-y-0.5">
-                        <div className="font-semibold text-slate-800 text-xs">{r.label}</div>
-                        <div className="text-[10px] text-slate-500 leading-tight">{r.description}</div>
+                        <div className="font-semibold text-[#0F172A] text-xs">{r.label}</div>
+                        <div className="text-[10px] text-[#64748B] leading-tight">{r.description}</div>
                       </div>
                     </label>
                   );
@@ -290,7 +298,7 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
 
             {/* Curator Comments */}
             <div className="space-y-1 text-xs">
-              <label className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block">
+              <label className="text-[10px] font-semibold text-[#64748B] uppercase tracking-wider block">
                 Curator Justification / Comment (Optional):
               </label>
               <textarea
@@ -298,15 +306,15 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
                 value={curatorComment}
                 onChange={(e) => setCuratorComment(e.target.value)}
                 placeholder="Describe reason for passage/title revision..."
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-blue-300 font-sans"
+                className="w-full rounded-[10px] border border-[#CBD5E1] bg-white p-2.5 text-xs text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB] font-sans"
               />
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 text-xs">
+            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#E2E8F0] text-xs">
               <button
                 type="button"
                 onClick={() => setIsReviewConfirmOpen(false)}
-                className="px-4 py-2 font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition"
+                className="h-9 px-4 inline-flex items-center justify-center font-semibold text-[#334155] bg-white border border-[#E2E8F0] hover:bg-[#F8FAFC] rounded-[10px] transition-colors cursor-pointer"
               >
                 Back to Edit
               </button>
@@ -314,7 +322,7 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
                 type="button"
                 disabled={isSubmitting}
                 onClick={handleConfirmSave}
-                className="px-5 py-2 font-semibold rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-slate-900 transition disabled:opacity-50 shadow-md shadow-blue-600/20"
+                className="h-9 px-4 inline-flex items-center justify-center font-semibold rounded-[10px] border border-transparent bg-[#2563EB] hover:bg-[#1D4ED8] text-white transition-colors cursor-pointer disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:border-[#E2E8F0] disabled:opacity-100"
               >
                 {isSubmitting ? "Saving..." : "Confirm & Save Section"}
               </button>

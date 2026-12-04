@@ -1,7 +1,7 @@
 export {
-  QuestionType, QuestionSkill, ExamCategory, ExamLevel,
-  type InternalDeliveryExam, type InternalDeliverySection, type InternalDeliveryQuestionGroup,
-  type InternalDeliveryQuestion, type InternalDeliveryOption, type InternalFlowChartNode,
+  QuestionType,
+  type InternalDeliveryExam, type InternalDeliveryQuestionGroup,
+  type InternalDeliveryQuestion, type InternalDeliveryOption,
 } from "@/app/admin/_lib/types";
 import type { InternalDeliveryExam } from "@/app/admin/_lib/types";
 
@@ -32,7 +32,7 @@ export interface AttemptResultData {
   scorePct?: number | null;
   correctCount: number;
   totalQuestion: number;
-  ieltsBand: number;
+  ieltsBand: number | null;
   answers: AttemptAnswerItem[];
   paper: InternalDeliveryExam;
 }

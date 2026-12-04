@@ -81,7 +81,7 @@ Output JSON array of ${count} question(s).`;
       return `Passage:\n"""\n${passage}\n"""\n\nGenerate ${count} MCQ (multiple answer) question(s) with 5-8 options each. 2-4 options are isCorrect=true. Output JSON array.`;
 
     case "TRUE_FALSE_NOT_GIVEN":
-      return `Passage:\n"""\n${passage}\n"""\n\nGenerate ${count} TRUE/FALSE/NOT GIVEN statement(s). Each must be ambiguous between "False" and "Not Given" so candidate must read carefully. Output JSON array.`;
+      return `Passage:\n"""\n${passage}\n"""\n\nGenerate ${count} TRUE/FALSE/NOT GIVEN statement(s). Each must have an unambiguous answer that clearly distinguishes False (directly contradicted) from Not Given (not mentioned in the passage). Output JSON array.`;
 
     case "SUMMARY_COMPLETION":
       return `Passage:\n"""\n${passage}\n"""\n\nGenerate ${count} SUMMARY_COMPLETION question(s) with 2-4 blanks each. Output JSON array.`

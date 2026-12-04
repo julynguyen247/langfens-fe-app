@@ -1,7 +1,7 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { GrammarExplainerCard } from './GrammarExplainerCard';
+import { GrammarExplainerCard, formatGrammarCategory } from './GrammarExplainerCard';
 import type { GrammarAnalysisState } from '@/hooks/useGrammarAnalysis';
 import type { GrammarError } from '../../types';
 
@@ -19,13 +19,13 @@ function LoadingSkeleton() {
       {[1, 2, 3].map((i) => (
         <div
           key={i}
-          className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6 animate-pulse"
+          className="duo-card p-5 sm:p-6 animate-pulse"
         >
           <div className="flex items-center gap-2 mb-3">
-            <div className="h-6 w-20 bg-gray-200 rounded-full" />
+            <div className="h-5 w-20 bg-slate-200 rounded-[6px]" />
           </div>
-          <div className="h-4 w-3/4 bg-gray-200 rounded mb-2" />
-          <div className="h-4 w-1/2 bg-gray-200 rounded" />
+          <div className="h-4 w-3/4 bg-slate-200 rounded-[6px] mb-2" />
+          <div className="h-4 w-1/2 bg-slate-100 rounded-[6px]" />
         </div>
       ))}
     </div>
@@ -38,27 +38,28 @@ function EssayErrorsPanel({ errors }: { errors: GrammarError[] }) {
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, delay: 0.2, ease: 'easeOut' }}
-      className="rounded-[2rem] border-[3px] border-[var(--skill-writing-border)] bg-white p-6"
+      transition={{ duration: 0.25, delay: 0.1, ease: 'easeOut' }}
+      className="duo-card p-5 sm:p-6"
     >
-      <div className="flex items-center gap-2 mb-4">
-        <span
-          className="w-8 h-8 rounded-lg bg-[var(--skill-writing)] text-white border-[2px] border-[var(--primary-dark)] flex items-center justify-center font-bold text-sm"
-          style={{ fontFamily: 'var(--font-heading)' }}
-        >
-          !
+      <div className="flex items-center gap-3 mb-4">
+        <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] border-2 border-[#93C5FD] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#BFDBFE]">
+          <svg
+            className="h-4 w-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.9}
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="9" />
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4m0 4h.01" />
+          </svg>
         </span>
         <div>
-          <p
-            className="text-sm font-bold text-[var(--skill-writing)] leading-tight"
-            style={{ fontFamily: 'var(--font-heading)' }}
-          >
+          <p className="text-sm font-bold text-[#0F172A] leading-tight">
             Grammar issues in your essay
           </p>
-          <p
-            className="text-[11px] text-[var(--text-muted)] font-bold leading-tight"
-            style={{ fontFamily: 'var(--font-heading)' }}
-          >
+          <p className="mt-0.5 text-xs font-medium tabular-nums text-[#64748B] leading-tight">
             {errors.length} {errors.length === 1 ? 'issue' : 'issues'} the grader spotted in your submission
           </p>
         </div>
@@ -67,38 +68,26 @@ function EssayErrorsPanel({ errors }: { errors: GrammarError[] }) {
         {errors.map((e, i) => (
           <div
             key={i}
-            className="rounded-2xl bg-[var(--background)] border-[2px] border-[var(--border)] p-4 space-y-2"
+            className="duo-card-sm bg-[#F8FAFC] p-4 space-y-2"
           >
             <div className="flex items-center gap-2 flex-wrap">
-              <span
-                className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[var(--skill-writing)] text-white border-[2px] border-[var(--primary-dark)] text-[10px] font-bold uppercase tracking-wider"
-                style={{ fontFamily: 'var(--font-heading)' }}
-              >
-                {e.category || 'grammar'}
+              <span className="inline-flex items-center rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] px-2.5 py-0.5 text-[11.5px] font-bold text-[#1D4ED8]">
+                {formatGrammarCategory(e.category || 'grammar')}
               </span>
             </div>
             <div className="space-y-1">
-              <p
-                className="text-sm text-[var(--text-body)]"
-                style={{ fontFamily: 'var(--font-heading)' }}
-              >
-                <span className="font-bold text-[var(--destructive)]">You wrote: </span>
+              <p className="text-sm text-[#1E293B]">
+                <span className="font-semibold text-[#DC2626]">You wrote: </span>
                 <span className="italic">&ldquo;{e.quote}&rdquo;</span>
               </p>
-              <p
-                className="text-sm text-[var(--text-body)]"
-                style={{ fontFamily: 'var(--font-heading)' }}
-              >
-                <span className="font-bold text-[var(--skill-writing)]">Suggested: </span>
+              <p className="text-sm text-[#1E293B]">
+                <span className="font-semibold text-[#1D4ED8]">Suggested: </span>
                 <span className="italic">&ldquo;{e.fix}&rdquo;</span>
               </p>
             </div>
             {e.reason && (
-              <p
-                className="text-xs text-[var(--text-muted)] pt-2 border-t border-[var(--border)]"
-                style={{ fontFamily: 'var(--font-heading)' }}
-              >
-                <span className="font-bold">Why: </span>
+              <p className="text-xs text-[#64748B] pt-2 border-t border-[#E2E8F0]">
+                <span className="font-semibold text-[#334155]">Why: </span>
                 {e.reason}
               </p>
             )}
@@ -114,29 +103,20 @@ function GraderAnalysisPanel({ comment, band }: { comment: string; band?: number
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, delay: 0.1, ease: 'easeOut' }}
-      className="rounded-[2rem] border-[3px] border-[var(--skill-writing-border)] bg-white p-6"
+      transition={{ duration: 0.25, delay: 0.05, ease: 'easeOut' }}
+      className="duo-card p-5 sm:p-6"
     >
-      <div className="flex items-center justify-between mb-3">
-        <p
-          className="text-xs font-bold text-[var(--skill-writing)] uppercase tracking-wider"
-          style={{ fontFamily: 'var(--font-heading)' }}
-        >
-          Grader's analysis
+      <div className="flex items-center justify-between gap-3 mb-3">
+        <p className="text-xs font-bold text-[#1D4ED8] uppercase tracking-wider">
+          Grader&apos;s analysis
         </p>
         {typeof band === 'number' && (
-          <span
-            className="px-3 py-1 rounded-full border-[2px] border-[var(--skill-writing-border)] bg-[var(--skill-writing-light)] text-[var(--skill-writing)] text-xs font-bold"
-            style={{ fontFamily: 'var(--font-heading)' }}
-          >
-            Band {band}
+          <span className="rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] px-2.5 py-0.5 text-[11.5px] font-bold tabular-nums text-[#1D4ED8]">
+            Band {band.toFixed(1)}
           </span>
         )}
       </div>
-      <p
-        className="text-base text-[var(--text-body)] leading-relaxed"
-        style={{ fontFamily: 'var(--font-heading)' }}
-      >
+      <p className="text-sm sm:text-[15px] text-[#334155] leading-relaxed">
         {comment}
       </p>
     </motion.div>
@@ -153,33 +133,33 @@ export function GrammarBatchView({
   const isLoading = analysis.phase === 'detecting' || analysis.phase === 'explaining';
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <motion.div
-        className="flex items-center gap-2"
-        initial={{ opacity: 0, y: 10 }}
+        className="flex items-center gap-3"
+        initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, ease: 'easeOut' }}
+        transition={{ duration: 0.25, ease: 'easeOut' }}
       >
-        <span
-          className="w-9 h-9 rounded-lg bg-[var(--skill-writing)] text-white border-[2px] border-[var(--primary-dark)] flex items-center justify-center font-bold text-base"
-          style={{ fontFamily: 'var(--font-heading)' }}
-        >
-          G
+        <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] border-2 border-[#93C5FD] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#BFDBFE]">
+          <svg
+            className="h-4 w-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.9}
+            aria-hidden="true"
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h10M4 18h7m7-4l2 2 4-4" />
+          </svg>
         </span>
         <div>
-          <p
-            className="text-lg font-bold text-[var(--foreground)] leading-tight"
-            style={{ fontFamily: 'var(--font-heading)' }}
-          >
+          <p className="text-base font-bold text-[#0F172A] leading-tight">
             Grammar
           </p>
-          <p
-            className="text-[11px] text-[var(--text-muted)] font-bold leading-tight"
-            style={{ fontFamily: 'var(--font-heading)' }}
-          >
+          <p className="mt-0.5 text-xs font-medium text-[#64748B] leading-tight">
             {isLoading
               ? 'Detecting grammar patterns in your essay...'
-              : 'Rubric used by the grader, plus the issues found in your essay.'}
+              : 'Grammar issues and rule explanations found in your essay.'}
           </p>
         </div>
       </motion.div>
@@ -187,15 +167,16 @@ export function GrammarBatchView({
       {isLoading && <LoadingSkeleton />}
 
       {analysis.phase === 'error' && (
-        <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-8 text-center">
-          <p role="alert" className="text-[var(--destructive)] font-bold mb-4">Phân tích thất bại</p>
+        <div className="duo-card !border-[#FDA4AF] !shadow-[0_4px_0_#FECDD3] p-6 text-center">
+          <p role="alert" className="text-sm font-bold text-[#B91C1C] mb-4">
+            Analysis failed
+          </p>
           <button
             type="button"
             onClick={onRetry}
-            className="px-6 py-2.5 rounded-full bg-[var(--primary)] text-white font-bold text-sm border-[2px] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)] hover:-translate-y-0.5 transition-all duration-150"
-            style={{ fontFamily: 'var(--font-heading)' }}
+            className="duo-btn-primary inline-flex h-10 items-center justify-center px-5 text-sm cursor-pointer"
           >
-            Thử lại
+            Retry
           </button>
         </div>
       )}
@@ -207,30 +188,27 @@ export function GrammarBatchView({
         <>
           <motion.div
             className="flex items-center justify-between flex-wrap gap-3"
-            initial={{ opacity: 0, y: 10 }}
+            initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, ease: 'easeOut' }}
+            transition={{ duration: 0.25, ease: 'easeOut' }}
           >
-            <h3
-              className="text-lg font-bold text-[var(--foreground)]"
-              style={{ fontFamily: 'var(--font-heading)' }}
-            >
+            <h3 className="text-base font-bold tabular-nums text-[#0F172A]">
               {analysis.rows.length} grammar {analysis.rows.length === 1 ? 'issue' : 'issues'} found
             </h3>
             <div className="flex gap-2 flex-wrap">
               {Object.entries(analysis.categoryCounts).map(([cat, count]) => (
                 <span
                   key={cat}
-                  className="px-3 py-1 rounded-full text-xs font-bold border-[2px] border-blue-200 bg-[var(--primary-light)] text-[var(--primary)]"
+                  className="rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] px-2.5 py-0.5 text-[11.5px] font-bold tabular-nums text-[#1D4ED8]"
                 >
-                  {cat}: {count}
+                  {formatGrammarCategory(cat)}: {count}
                 </span>
               ))}
             </div>
           </motion.div>
 
           {analysis.failedCount > 0 && (
-            <p className="text-xs text-[var(--text-muted)]">
+            <p className="text-xs font-medium tabular-nums text-[#64748B]">
               {analysis.failedCount} of {analysis.rows.length} issues could not be explained.
             </p>
           )}
@@ -249,19 +227,22 @@ export function GrammarBatchView({
       )}
 
       {analysis.phase === 'done' && analysis.rows.length === 0 && (
-        <div role="status" className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-8 text-center">
-          <p className="text-[var(--text-muted)] font-bold">Không phát hiện lỗi ngữ pháp</p>
+        <div
+          role="status"
+          className="duo-card p-6 text-center"
+        >
+          <p className="text-sm font-bold text-[#334155]">No grammar issues detected</p>
           {essayErrors.length > 0 && (
-            <p className="mt-1 text-sm text-[var(--text-muted)]">
-              Kết quả của bộ kiểm tra AI độc lập với nhận xét chấm bài ở trên.
+            <p className="mt-1 text-sm text-[#64748B]">
+              The AI grammar checker runs independently of the grader&apos;s feedback above.
             </p>
           )}
         </div>
       )}
 
       {analysis.phase === 'idle' && !graderComment && essayErrors.length === 0 && (
-        <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-8 text-center">
-          <p className="text-[var(--text-muted)] font-bold">No grammar data available.</p>
+        <div className="duo-card p-6 text-center">
+          <p className="text-sm font-semibold text-[#64748B]">No grammar data available.</p>
         </div>
       )}
     </div>

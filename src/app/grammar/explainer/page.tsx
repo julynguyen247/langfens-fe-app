@@ -2,8 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { GrammarExplainerCard } from "@/app/attempts/[attemptId]/components/grammar/GrammarExplainerCard";
-import { useGrammarAnalysis } from "@/hooks/useGrammarAnalysis";
+import {
+  GrammarExplainerCard,
+  formatGrammarCategory,
+} from "@/app/attempts/[attemptId]/components/grammar/GrammarExplainerCard";
+import { WordDiff } from "@/app/attempts/[attemptId]/components/WordDiff";
+import { useGrammarAnalysis, type GrammarAnalysisRow } from "@/hooks/useGrammarAnalysis";
 import type { GrammarExplainResponse } from "@/types/writing";
 import { GRAMMAR_EXPLAIN_SEED_KEY } from "../_lib/grammarData";
 
@@ -44,7 +48,7 @@ const FALLBACK_EXAMPLES: Array<{ errorText: string; data: GrammarExplainResponse
   {
     errorText: "I am agree with this opinion.",
     data: {
-      category: "tense",
+      category: "word-order",
       correct_form: "I agree with this opinion.",
       rule_description: "Use 'agree' as a main stative verb without an extra 'be' auxiliary.",
       explanation:
@@ -58,7 +62,7 @@ const FALLBACK_EXAMPLES: Array<{ errorText: string; data: GrammarExplainResponse
   {
     errorText: "People should reduce use plastic bags.",
     data: {
-      category: "article",
+      category: "preposition",
       correct_form: "People should reduce their use of plastic bags.",
       rule_description: "Insert a determiner + 'of' when linking a transitive noun like 'use' to its object.",
       explanation:
@@ -73,16 +77,107 @@ const FALLBACK_EXAMPLES: Array<{ errorText: string; data: GrammarExplainResponse
 
 const STUDIO_MAX_ERRORS = 15;
 
+interface TextSpanMatch {
+  key: string;
+  start: number;
+  end: number;
+  errorText: string;
+  correction: string;
+}
+
+function buildAnnotatedSpans(
+  source: string,
+  rows: readonly GrammarAnalysisRow[]
+): {
+  segments: Array<{ kind: "plain"; text: string } | { kind: "error"; span: TextSpanMatch }>;
+  correctedText: string;
+} {
+  const candidates: TextSpanMatch[] = [];
+  let cursor = 0;
+
+  for (const row of rows) {
+    const edit = row.edit;
+    const correction = row.explanation?.correct_form || edit?.correct_form || row.errorText;
+    let start = -1;
+    let end = -1;
+
+    if (
+      edit &&
+      typeof edit.span_start === "number" &&
+      typeof edit.span_end === "number" &&
+      edit.span_start >= 0 &&
+      edit.span_end > edit.span_start &&
+      edit.span_end <= source.length
+    ) {
+      start = edit.span_start;
+      end = edit.span_end;
+    } else if (row.errorText.trim()) {
+      const idx = source.indexOf(row.errorText, cursor);
+      const fallbackIdx = idx >= 0 ? idx : source.indexOf(row.errorText);
+      if (fallbackIdx >= 0) {
+        start = fallbackIdx;
+        end = fallbackIdx + row.errorText.length;
+        cursor = end;
+      }
+    }
+
+    if (start >= 0 && end > start) {
+      candidates.push({
+        key: row.key,
+        start,
+        end,
+        errorText: source.slice(start, end),
+        correction,
+      });
+    }
+  }
+
+  candidates.sort((a, b) => a.start - b.start || b.end - a.end);
+  const nonOverlapping: TextSpanMatch[] = [];
+  let lastEnd = 0;
+  for (const span of candidates) {
+    if (span.start < lastEnd) continue;
+    nonOverlapping.push(span);
+    lastEnd = span.end;
+  }
+
+  const segments: Array<
+    { kind: "plain"; text: string } | { kind: "error"; span: TextSpanMatch }
+  > = [];
+  let pos = 0;
+  let corrected = "";
+  for (const span of nonOverlapping) {
+    if (span.start > pos) {
+      const plain = source.slice(pos, span.start);
+      segments.push({ kind: "plain", text: plain });
+      corrected += plain;
+    }
+    segments.push({ kind: "error", span });
+    corrected += span.correction;
+    pos = span.end;
+  }
+  if (pos < source.length) {
+    const tail = source.slice(pos);
+    segments.push({ kind: "plain", text: tail });
+    corrected += tail;
+  }
+
+  return { segments, correctedText: corrected };
+}
+
 export default function GrammarExplainerPage() {
   const [text, setText] = useState("");
   const [submittedText, setSubmittedText] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [showExamples, setShowExamples] = useState(false);
+  const [previewMode, setPreviewMode] = useState<"highlighted" | "corrected">("highlighted");
+  const [copiedCorrected, setCopiedCorrected] = useState(false);
+
   const { analysis, refetch } = useGrammarAnalysis(
     submittedText ?? "",
     submittedText !== null,
     undefined,
-    STUDIO_MAX_ERRORS,
+    STUDIO_MAX_ERRORS
   );
   const { phase } = analysis;
   const isLoading = phase === "detecting" || phase === "explaining";
@@ -105,14 +200,21 @@ export default function GrammarExplainerPage() {
   );
 
   const rows = phase === "done" ? analysis.rows : undefined;
-  const visibleRows = selectedCategory === "all"
-    ? rows
-    : rows?.filter(({ explanation }) => explanation?.category === selectedCategory);
+  const visibleRows =
+    selectedCategory === "all"
+      ? rows
+      : rows?.filter(({ explanation }) => explanation?.category === selectedCategory);
   const firstExplanationKey = visibleRows?.find(({ explanation }) => explanation)?.key;
+
+  const annotated = useMemo(() => {
+    if (!submittedText || !rows?.length) return null;
+    return buildAnnotatedSpans(submittedText, rows);
+  }, [submittedText, rows]);
 
   const updateText = (value: string) => {
     setText(value);
     setSubmittedText(null);
+    setCopiedCorrected(false);
   };
 
   const runCheck = () => {
@@ -120,51 +222,75 @@ export default function GrammarExplainerPage() {
     if (!trimmed || isLoading) return;
     setSubmittedText(trimmed);
     setSelectedCategory("all");
+    setPreviewMode("highlighted");
+    setCopiedCorrected(false);
     refetch();
   };
 
+  const handleCopyCorrected = async () => {
+    if (!annotated?.correctedText) return;
+    try {
+      await navigator.clipboard.writeText(annotated.correctedText);
+      setCopiedCorrected(true);
+      setTimeout(() => setCopiedCorrected(false), 2000);
+    } catch {
+      /* ignore clipboard error */
+    }
+  };
+
+  const scrollToRuleCard = (key: string) => {
+    setSelectedCategory("all");
+    requestAnimationFrame(() => {
+      document.getElementById(`grammar-row-${key}`)?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    });
+  };
+
   return (
-    <div className="min-h-screen w-full bg-[var(--background)]">
-      <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="academic-ui w-full">
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <Link
             href="/grammar"
-            className="rounded-full border-[2px] border-[var(--border)] bg-white px-4 py-2 text-sm font-bold text-[var(--foreground)] transition-colors hover:border-[var(--primary)] hover:text-[var(--primary)]"
-            style={{ fontFamily: "var(--font-heading)" }}
+            className="duo-btn-secondary inline-flex h-10 items-center px-4 text-[13.5px]"
           >
-            Back to Grammar Studio
+            &larr; Back to Grammar Studio
           </Link>
 
-          <span className="rounded-full border-[2px] border-blue-200 bg-[var(--primary-light)] px-4 py-1.5 text-xs font-bold text-[var(--primary-dark)]">
+          <span className="inline-flex h-8 items-center gap-2 rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] px-3.5 text-[12px] font-bold text-[#1D4ED8] shadow-[0_2px_0_#DBEAFE]">
+            <span className="h-2 w-2 rounded-full bg-[#1CB0F6]" aria-hidden="true" />
             Live AI grammar explainer
           </span>
         </div>
 
         {/* Input Studio */}
-        <section className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6 sm:p-8">
-          <h1
-            className="text-2xl font-extrabold text-[var(--foreground)] sm:text-3xl"
-            style={{ fontFamily: "var(--font-heading)" }}
-          >
-            AI Grammar Checker & Explainer
+        <section className="duo-card p-5 sm:p-6">
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A]">
+            AI Grammar Checker &amp; Explainer
           </h1>
-          <p className="mt-2 max-w-2xl text-sm text-[var(--text-body)] sm:text-base">
-            Paste your English sentences or paragraph below. Our grammar engine highlights mistakes and breaks down the exact rule with corrected examples.
+          <p className="mt-1.5 max-w-2xl text-sm font-medium leading-relaxed text-[#475569]">
+            Paste your English sentences or paragraph below. Our grammar engine highlights mistakes inline, builds a corrected version, and breaks down every rule.
           </p>
 
           {/* Sample Sentence Chips */}
-          <div className="mt-5 flex flex-wrap items-center gap-2">
-            <span className="text-xs font-bold text-[var(--text-muted)]">Try sample:</span>
-            {SAMPLE_PROMPTS.map((sample) => (
-              <button
-                key={sample.label}
-                type="button"
-                onClick={() => updateText(sample.text)}
-                className="rounded-full border-[2px] border-[var(--border)] bg-[var(--background)] px-3.5 py-1.5 text-xs font-bold text-[var(--text-body)] transition-colors hover:border-[var(--primary)] hover:text-[var(--primary)]"
-              >
-                {sample.label}
-              </button>
-            ))}
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-start">
+            <span className="shrink-0 pt-1.5 text-[12px] font-bold text-[#64748B]">
+              Try sample:
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {SAMPLE_PROMPTS.map((sample) => (
+                <button
+                  key={sample.label}
+                  type="button"
+                  onClick={() => updateText(sample.text)}
+                  className="duo-chip inline-flex h-8 items-center px-3 text-[12px] font-bold text-[#334155]"
+                >
+                  {sample.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <textarea
@@ -172,14 +298,11 @@ export default function GrammarExplainerPage() {
             onChange={(e) => updateText(e.target.value)}
             placeholder="Write or paste English sentences here to detect grammar issues and generate rule cards..."
             aria-label="English sentences to check"
-            className="mt-4 min-h-[160px] w-full resize-y rounded-2xl border-[2px] border-[var(--border)] bg-[var(--background)] p-4 text-base leading-relaxed text-[var(--foreground)] placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] focus:bg-white focus:outline-none sm:p-5"
+            className="duo-input mt-4 min-h-[150px] w-full resize-none px-4 py-3 text-[15px] leading-[1.65] text-[#0F172A] placeholder:text-[#64748B]"
           />
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-            <span
-              className="text-xs font-bold text-[var(--text-muted)]"
-              style={{ fontFamily: "var(--font-mono)" }}
-            >
+            <span className="text-[12.5px] font-bold tabular-nums text-[#64748B]">
               {wordCount} words
             </span>
 
@@ -189,7 +312,7 @@ export default function GrammarExplainerPage() {
                   type="button"
                   onClick={() => updateText("")}
                   disabled={isLoading}
-                  className="rounded-full border-[2px] border-[var(--border)] bg-white px-5 py-2.5 text-sm font-bold text-[var(--text-body)] hover:border-[var(--primary)] disabled:opacity-50"
+                  className="duo-btn-secondary inline-flex h-10 items-center justify-center px-5 text-[13.5px]"
                 >
                   Clear
                 </button>
@@ -198,8 +321,7 @@ export default function GrammarExplainerPage() {
                 type="button"
                 onClick={runCheck}
                 disabled={!text.trim() || isLoading}
-                className="rounded-full border-[2px] border-[var(--primary-dark)] bg-[var(--primary)] px-6 py-2.5 text-sm font-bold text-white transition-all hover:bg-[var(--primary-hover)] active:scale-[0.98] disabled:opacity-50"
-                style={{ fontFamily: "var(--font-heading)" }}
+                className="duo-btn-primary inline-flex h-10 items-center justify-center px-5 text-[13.5px]"
               >
                 {phase === "detecting"
                   ? "Detecting issues..."
@@ -215,39 +337,120 @@ export default function GrammarExplainerPage() {
         {isLoading && (
           <div
             role="status"
-            className="mt-6 rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6 text-center"
+            className="duo-card mt-6 p-6 text-center"
           >
-            <p className="text-sm font-bold text-[var(--primary-dark)]">
+            <p className="text-sm font-bold text-[#1D4ED8]">
               {phase === "detecting"
                 ? "Scanning sentences for grammar patterns..."
-                : "Building Error -> Rule -> Examples cards..."}
+                : "Building Error → Rule → Examples cards..."}
             </p>
           </div>
         )}
 
         {/* Zero-Error State */}
         {phase === "done" && analysis.rows.length === 0 && (
-          <div role="status" className="mt-6 rounded-[2rem] border-[3px] border-emerald-200 bg-white p-6 sm:p-8">
-            <h2
-              className="mt-3 text-xl font-bold text-[var(--foreground)]"
-              style={{ fontFamily: "var(--font-heading)" }}
-            >
-              Không phát hiện lỗi ngữ pháp
+          <div
+            role="status"
+            className="mt-6 rounded-[20px] border-2 border-[#58CC02] bg-[#F0FDF4] p-5 sm:p-6 shadow-[0_4px_0_#86EFAC]"
+          >
+            <h2 className="text-base font-extrabold text-[#15803D]">
+              No grammar issues detected
             </h2>
-            <p className="mt-1 text-sm text-[var(--text-body)]">
-              Bộ kiểm tra không tìm thấy lỗi trong đoạn văn này.
+            <p className="mt-1 text-sm font-medium text-[#166534]">
+              The checker did not find any grammar issues in this passage.
             </p>
           </div>
         )}
 
         {/* Live AI Results */}
         {phase === "done" && analysis.rows.length > 0 && (
-          <section className="mt-6 space-y-4">
+          <section className="mt-6 space-y-5">
+            {/* Interactive Annotated Passage + Corrected Version */}
+            {annotated && submittedText && (
+              <div className="duo-card space-y-4 p-5 sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="inline-flex items-center gap-1 rounded-[14px] border-2 border-[#E2E8F0] bg-[#F8FAFC] p-1">
+                    {(
+                      [
+                        { id: "highlighted", label: "Highlighted errors" },
+                        { id: "corrected", label: "Corrected version" },
+                      ] as const
+                    ).map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setPreviewMode(m.id)}
+                        aria-pressed={previewMode === m.id}
+                        className={`inline-flex h-8 items-center rounded-[10px] border-2 px-3.5 text-[12.5px] font-bold transition-all ${
+                          previewMode === m.id
+                            ? "border-[#1D4ED8] bg-[#2563EB] text-white shadow-[0_2px_0_#1D4ED8]"
+                            : "border-transparent text-[#64748B] hover:text-[#0F172A]"
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyCorrected()}
+                      className="duo-btn-secondary inline-flex h-9 items-center px-4 text-[13px]"
+                    >
+                      {copiedCorrected ? "Copied!" : "Copy corrected text"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updateText(annotated.correctedText)}
+                      className="duo-btn-secondary inline-flex h-9 items-center border-[#93C5FD] bg-[#EFF6FF] px-4 text-[13px] text-[#1D4ED8] shadow-[0_4px_0_#BFDBFE]"
+                    >
+                      Apply to editor
+                    </button>
+                  </div>
+                </div>
+
+                {previewMode === "highlighted" ? (
+                  <p className="rounded-[14px] border-2 border-[#E2E8F0] bg-[#F8FAFC] p-4 text-sm sm:text-base leading-[1.9] text-[#0F172A] whitespace-pre-wrap">
+                    {annotated.segments.map((seg, idx) => {
+                      if (seg.kind === "plain") {
+                        return <span key={idx}>{seg.text}</span>;
+                      }
+                      return (
+                        <button
+                          key={seg.span.key}
+                          type="button"
+                          onClick={() => scrollToRuleCard(seg.span.key)}
+                          title={`Suggested: ${seg.span.correction}`}
+                          className="mx-0.5 inline rounded-[8px] border-2 border-[#FDA4AF] bg-[#FFF1F2] px-1.5 py-0.5 font-bold text-[#B91C1C] underline decoration-[#FF4B4B] decoration-wavy underline-offset-2 transition-colors hover:bg-[#FFE4E6]"
+                        >
+                          {seg.span.errorText}
+                        </button>
+                      );
+                    })}
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="rounded-[14px] border-2 border-[#86EFAC] bg-[#F0FDF4] p-4 text-sm sm:text-base leading-[1.9] text-[#0F172A] whitespace-pre-wrap">
+                      {annotated.correctedText}
+                    </div>
+                    <div className="rounded-[14px] border-2 border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm leading-relaxed">
+                      <span className="mr-2 text-xs font-extrabold uppercase tracking-wide text-[#64748B]">
+                        Changes:
+                      </span>
+                      <WordDiff
+                        original={submittedText}
+                        improved={annotated.correctedText}
+                        side="inline"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2
-                className="text-xl font-bold text-[var(--foreground)]"
-                style={{ fontFamily: "var(--font-heading)" }}
-              >
+              <h2 className="text-base font-extrabold tabular-nums text-[#0F172A]">
                 {analysis.rows.length} grammar {analysis.rows.length === 1 ? "issue" : "issues"} found
               </h2>
 
@@ -256,10 +459,10 @@ export default function GrammarExplainerPage() {
                   type="button"
                   onClick={() => setSelectedCategory("all")}
                   aria-pressed={selectedCategory === "all"}
-                  className={`rounded-full border-[2px] px-3.5 py-1 text-xs font-bold ${
+                  className={`inline-flex h-8 items-center rounded-full border-2 px-3.5 text-[12px] font-bold tabular-nums transition-all active:translate-y-[1px] ${
                     selectedCategory === "all"
-                      ? "border-[var(--primary-dark)] bg-[var(--primary)] text-white"
-                      : "border-[var(--border)] bg-white text-[var(--text-body)] hover:border-[var(--primary)]"
+                      ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#38BDF8]"
+                      : "border-[#E2E8F0] bg-white text-[#475569] shadow-[0_2px_0_#E2E8F0] hover:border-[#7DD3FC] hover:text-[#0F172A]"
                   }`}
                 >
                   All ({analysis.rows.length})
@@ -270,32 +473,33 @@ export default function GrammarExplainerPage() {
                     type="button"
                     onClick={() => setSelectedCategory(cat)}
                     aria-pressed={selectedCategory === cat}
-                    className={`rounded-full border-[2px] px-3.5 py-1 text-xs font-bold ${
+                    className={`inline-flex h-8 items-center rounded-full border-2 px-3.5 text-[12px] font-bold tabular-nums transition-all active:translate-y-[1px] ${
                       selectedCategory === cat
-                        ? "border-[var(--primary-dark)] bg-[var(--primary)] text-white"
-                        : "border-[var(--border)] bg-white text-[var(--text-body)] hover:border-[var(--primary)]"
+                        ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#38BDF8]"
+                        : "border-[#E2E8F0] bg-white text-[#475569] shadow-[0_2px_0_#E2E8F0] hover:border-[#7DD3FC] hover:text-[#0F172A]"
                     }`}
                   >
-                    {cat} ({count})
+                    {formatGrammarCategory(cat)} ({count})
                   </button>
                 ))}
               </div>
             </div>
 
             {analysis.failedCount > 0 && (
-              <p className="text-xs font-semibold text-[var(--text-muted)]">
+              <p className="text-xs font-bold tabular-nums text-[#64748B]">
                 {analysis.failedCount} of {analysis.rows.length} issues could not be explained.
               </p>
             )}
 
             <div className="space-y-4">
               {visibleRows?.map(({ key, errorText, explanation }) => (
-                <GrammarExplainerCard
-                  key={key}
-                  data={explanation}
-                  errorText={errorText}
-                  defaultExpanded={key === firstExplanationKey}
-                />
+                <div key={key} id={`grammar-row-${key}`} className="scroll-mt-24">
+                  <GrammarExplainerCard
+                    data={explanation}
+                    errorText={errorText}
+                    defaultExpanded={key === firstExplanationKey}
+                  />
+                </div>
               ))}
             </div>
           </section>
@@ -303,27 +507,25 @@ export default function GrammarExplainerPage() {
 
         {/* Error State with Retry + Offline Reference Cards */}
         {phase === "error" && (
-          <div
-            className="mt-6 rounded-[2rem] border-[3px] border-red-200 bg-white p-6 text-center"
-          >
-            <p role="alert" className="font-bold text-[var(--destructive)]">
-              Phân tích thất bại
+          <div className="mt-6 rounded-[20px] border-2 border-[#FDA4AF] bg-[#FFF1F2] p-6 text-center shadow-[0_4px_0_#FECDD3]">
+            <p role="alert" className="text-base font-extrabold text-[#B91C1C]">
+              Analysis failed
             </p>
-            <p className="mt-1 text-sm text-[var(--text-muted)]">
-              Không thể hoàn tất phân tích ngữ pháp. Hãy thử lại hoặc xem các ví dụ bên dưới.
+            <p className="mt-1 text-sm font-medium text-[#7F1D1D]">
+              Could not complete grammar analysis. Please try again or view the sample explanations below.
             </p>
             <div className="mt-4 flex flex-wrap justify-center gap-3">
               <button
                 type="button"
                 onClick={runCheck}
-                className="rounded-full border-[2px] border-[var(--primary-dark)] bg-[var(--primary)] px-5 py-2 text-sm font-bold text-white hover:bg-[var(--primary-hover)]"
+                className="duo-btn-primary inline-flex h-10 items-center justify-center px-5 text-[13.5px]"
               >
-                Thử lại
+                Retry
               </button>
               <button
                 type="button"
                 onClick={() => setShowExamples(true)}
-                className="rounded-full border-[2px] border-[var(--border)] bg-white px-5 py-2 text-sm font-bold text-[var(--foreground)] hover:border-[var(--primary)]"
+                className="duo-btn-secondary inline-flex h-10 items-center justify-center px-5 text-[13.5px]"
               >
                 View sample explanations
               </button>
@@ -334,14 +536,11 @@ export default function GrammarExplainerPage() {
         {/* Reference examples toggle when idle or explicitly requested */}
         {(phase === "idle" || showExamples) && (
           <section className="mt-8 space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <h2
-                className="text-lg font-bold text-[var(--foreground)]"
-                style={{ fontFamily: "var(--font-heading)" }}
-              >
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-base font-bold text-[#0F172A]">
                 Example grammar breakdowns
               </h2>
-              <span className="text-xs font-bold text-[var(--text-muted)]">
+              <span className="text-[12.5px] font-medium text-[#64748B]">
                 Click any card to expand
               </span>
             </div>

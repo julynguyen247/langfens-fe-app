@@ -9,6 +9,7 @@ import { getGenerationArtifact } from "../generationApi";
 import { AdminPreviewFrame } from "@/components/admin/preview/AdminPreviewFrame";
 import { QuestionRenderer } from "@/features/exam/components/QuestionRenderer";
 import { normalizeExamPaper } from "@/features/exam/contract";
+import { hasInlineCompletionPrompt } from "@/features/exam/questionFormatting";
 import type { InternalDeliveryExam, InternalDeliveryQuestion, UserAnswerValue } from "@/features/exam/types";
 
 interface GenerationResultPreviewProps {
@@ -20,6 +21,7 @@ type PreviewTab = "student_preview" | "admin_answers" | "verification_gate" | "r
 
 export function GenerationResultPreview({ result, domain }: GenerationResultPreviewProps) {
   const [activeTab, setActiveTab] = useState<PreviewTab>("student_preview");
+  const [activeSectionIdx, setActiveSectionIdx] = useState(0);
   const [candidateAnswers, setCandidateAnswers] = useState<Record<string, UserAnswerValue>>({});
   const [downloadError, setDownloadError] = useState(false);
 
@@ -38,8 +40,9 @@ export function GenerationResultPreview({ result, domain }: GenerationResultPrev
   }
 
   const normalizedExam: InternalDeliveryExam = normalizeExamPaper(result.studentPreview);
-  const firstSection = normalizedExam.sections?.[0];
-  const passageMd = firstSection?.passageMd || "";
+  const sections = normalizedExam.sections ?? [];
+  const activeSection = sections[activeSectionIdx] ?? sections[0];
+  const passageMd = activeSection?.passageMd || "";
 
   const handleCandidateAnswerChange = (questionId: string, val: UserAnswerValue) => {
     setCandidateAnswers((prev) => ({ ...prev, [questionId]: val }));
@@ -49,20 +52,20 @@ export function GenerationResultPreview({ result, domain }: GenerationResultPrev
     switch (status) {
       case "PASS":
         return (
-          <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full text-[11px] font-bold">
+          <span className="bg-[#F0FDF4] text-[#15803D] border-2 border-[#58CC02] px-2.5 py-0.5 rounded-full text-[11px] font-bold">
             PASS
           </span>
         );
       case "FAIL":
         return (
-          <span className="bg-rose-50 text-rose-700 border border-rose-200 px-2.5 py-0.5 rounded-full text-[11px] font-bold">
+          <span className="bg-[#FFF1F2] text-[#B91C1C] border-2 border-[#FDA4AF] px-2.5 py-0.5 rounded-full text-[11px] font-bold">
             FAIL
           </span>
         );
       case "UNVERIFIED":
       default:
         return (
-          <span className="bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-0.5 rounded-full text-[11px] font-bold">
+          <span className="bg-[#FFFBEB] text-[#B45309] border-2 border-[#FCD34D] px-2.5 py-0.5 rounded-full text-[11px] font-bold">
             UNVERIFIED
           </span>
         );
@@ -70,27 +73,27 @@ export function GenerationResultPreview({ result, domain }: GenerationResultPrev
   };
 
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-2xs space-y-5">
+    <div className="duo-card p-5 sm:p-6 space-y-5">
       {/* Header & Tabs */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b-2 border-[#E2E8F0]">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className="text-lg font-extrabold text-slate-900 tracking-tight">
+            <h2 className="text-base font-bold text-[#0F172A]">
               Generated IELTS {domain === "reading" ? "Reading" : "Grammar"} Content
             </h2>
             {statusBadge(result.overallStatus)}
-            <span className="text-xs bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-full border border-slate-200 font-mono font-semibold">
+            <span className="text-xs bg-[#F1F5F9] text-[#334155] px-2.5 py-0.5 rounded-full border-2 border-[#E2E8F0] tabular-nums font-bold">
               {result.questionCount} Questions • {result.answerSlotCount} Scoring Units
             </span>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Exam Artifact: <span className="font-mono text-slate-700">exam.json</span> • Run:{" "}
-            <span className="font-mono text-slate-700">{result.runId}</span>
+          <p className="text-xs text-[#64748B] mt-1">
+            Exam Artifact: <span className="font-semibold text-[#334155]">exam.json</span> • Run:{" "}
+            <span className="font-semibold text-[#334155]">{result.runId}</span>
           </p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="bg-slate-100 p-1 rounded-xl border border-slate-200 flex items-center flex-wrap gap-0.5">
+          <div className="duo-card-sm bg-[#F8FAFC] p-1 inline-flex items-center flex-wrap gap-1">
             {(
               [
                 ["student_preview", "Student Preview"],
@@ -103,10 +106,10 @@ export function GenerationResultPreview({ result, domain }: GenerationResultPrev
                 key={tab}
                 type="button"
                 onClick={() => setActiveTab(tab)}
-                className={`px-3 py-1.5 rounded-lg text-xs transition-all cursor-pointer ${
+                className={`h-8 px-3 inline-flex items-center justify-center rounded-[10px] text-xs border-2 transition-all cursor-pointer ${
                   activeTab === tab
-                    ? "bg-[#2563EB] text-white shadow-xs font-bold"
-                    : "text-slate-600 hover:text-slate-900 font-medium"
+                    ? "bg-[#EFF6FF] text-[#1D4ED8] border-[#1CB0F6] font-bold shadow-[0_2px_0_#38BDF8]"
+                    : "border-transparent text-[#334155] hover:text-[#0F172A] font-semibold"
                 }`}
               >
                 {label}
@@ -117,10 +120,10 @@ export function GenerationResultPreview({ result, domain }: GenerationResultPrev
           <button
             type="button"
             onClick={() => void downloadArtifact()}
-            className="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-bold border border-slate-300 flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="duo-btn-secondary h-9 px-3.5 text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
           >
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
             </svg>
             <span>Download Artifact</span>
           </button>
@@ -128,17 +131,17 @@ export function GenerationResultPreview({ result, domain }: GenerationResultPrev
       </div>
 
       {downloadError && (
-        <p role="alert" className="text-sm font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2">
+        <p role="alert" className="text-sm font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-[10px] px-3.5 py-2">
           Could not download the authenticated artifact.
         </p>
       )}
       {result.artifactSha256 && (
-        <p className="break-all text-xs text-slate-500">
-          Artifact SHA-256: <code className="font-mono text-slate-700">{result.artifactSha256}</code>
+        <p className="break-all text-xs text-[#64748B]">
+          Artifact SHA-256: <code className="font-mono text-[#334155]">{result.artifactSha256}</code>
         </p>
       )}
       {result.ruleGates && (
-        <p className="text-xs font-semibold text-slate-600">
+        <p className="text-xs font-semibold text-[#334155]">
           {Object.entries(result.ruleGates)
             .map(([gate, check]) => `${gate}: ${check.status}`)
             .join(" · ")}
@@ -151,70 +154,98 @@ export function GenerationResultPreview({ result, domain }: GenerationResultPrev
 
       {/* TAB 1: Student-Safe Preview */}
       {activeTab === "student_preview" && (
-        <div className="space-y-6">
+        <div className="space-y-4">
+          {sections.length > 1 && (
+            <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Exam sections">
+              {sections.map((sec, idx) => {
+                const isSelected = idx === activeSectionIdx;
+                return (
+                  <button
+                    key={sec.id || idx}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    onClick={() => setActiveSectionIdx(idx)}
+                    className={`h-9 px-3.5 rounded-[10px] text-xs font-semibold border transition-colors cursor-pointer ${
+                      isSelected
+                        ? "border-[#2563EB] bg-[#EFF6FF] text-[#1D4ED8]"
+                        : "border-[#E2E8F0] bg-white text-[#334155] hover:bg-[#F8FAFC]"
+                    }`}
+                  >
+                    {sec.title || `Section ${idx + 1}`}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           <AdminPreviewFrame
             title="STUDENT-FACING DELIVERY VIEW — Verified Private Field Stripping"
             hint="Private keys, explanations, and evidence spans are completely excluded"
             variant="light"
           >
-            <div className="space-y-8">
-              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-6">
-                <h3 className="text-xl font-bold text-slate-900 mb-4 pb-2 border-b border-slate-200">
-                  {firstSection?.title || normalizedExam.title}
+            <div className="space-y-6">
+              <div>
+                <h3 className="text-lg font-bold text-[#0F172A] pb-3 border-b border-[#E2E8F0]">
+                  {activeSection?.title || normalizedExam.title}
                 </h3>
-                {firstSection?.instructionsMd && (
-                  <div className="italic text-sm text-slate-600 mb-6 bg-white p-3.5 rounded-xl border border-slate-200">
-                    <ReactMarkdown remarkPlugins={[remarkGfm]}>{firstSection.instructionsMd}</ReactMarkdown>
+                {activeSection?.instructionsMd && (
+                  <div className="mt-4 italic text-sm text-[#334155] bg-[#F8FAFC] border-l-2 border-[#2563EB] px-4 py-2.5 rounded-r-[8px]">
+                    <ReactMarkdown remarkPlugins={[remarkGfm]}>{activeSection.instructionsMd}</ReactMarkdown>
                   </div>
                 )}
-                <div className="prose prose-slate max-w-none text-slate-800 leading-relaxed text-base space-y-4">
-                  <ReactMarkdown remarkPlugins={[remarkGfm]}>{passageMd}</ReactMarkdown>
-                </div>
-              </div>
-
-              <div className="space-y-6">
-                {firstSection?.questionGroups?.map((group, grpIdx) => (
-                  <div key={group.id || grpIdx} className="bg-slate-50 border border-slate-200 rounded-2xl p-6 space-y-5">
-                    <div className="border-b border-slate-200 pb-3">
-                      <span className="text-xs font-bold uppercase tracking-wider text-[#1D4ED8] bg-blue-50 border border-blue-200 px-3 py-0.5 rounded-full">
-                        Questions {group.startIdx} – {group.endIdx}
-                      </span>
-                      {group.instructionMd && (
-                        <div className="text-sm font-medium text-slate-800 mt-2">
-                          <ReactMarkdown remarkPlugins={[remarkGfm]}>{group.instructionMd}</ReactMarkdown>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="space-y-4">
-                      {group.questions?.map((q: InternalDeliveryQuestion) => (
-                        <div key={q.id} className="p-4 bg-white rounded-xl border border-slate-200 shadow-2xs space-y-3">
-                          <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
-                            <span className="font-bold text-sm text-slate-900">
-                              Question {q.displayIdx ?? q.idx}
-                            </span>
-                            <span className="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">
-                              {q.type.replace(/_/g, " ")}
-                            </span>
-                          </div>
-
-                          {q.promptMd && (
-                            <div className="text-sm text-slate-800 prose prose-sm max-w-none">
-                              <ReactMarkdown remarkPlugins={[remarkGfm]}>{q.promptMd}</ReactMarkdown>
-                            </div>
-                          )}
-
-                          <QuestionRenderer
-                            question={q}
-                            value={candidateAnswers[q.id || String(q.idx)] || ""}
-                            onChange={(val) => handleCandidateAnswerChange(q.id || String(q.idx), val)}
-                          />
-                        </div>
-                      ))}
-                    </div>
+                {passageMd && (
+                  <div className="mt-4 prose max-w-none text-[15px] leading-relaxed text-[#1E293B]">
+                    <ReactMarkdown remarkPlugins={[remarkGfm]}>{passageMd}</ReactMarkdown>
                   </div>
-                ))}
+                )}
               </div>
+
+              {activeSection?.questionGroups && activeSection.questionGroups.length > 0 && (
+                <div className="space-y-6 pt-5 border-t border-[#E2E8F0]">
+                  {activeSection.questionGroups.map((group, grpIdx) => (
+                    <div key={group.id || grpIdx} className="space-y-4">
+                      <div className="pb-2 border-b border-[#E2E8F0]">
+                        <span className="inline-flex items-center text-xs font-bold uppercase tracking-wider text-[#1D4ED8] bg-[#EFF6FF] border border-[#BFDBFE] px-2.5 py-0.5 rounded-full tabular-nums">
+                          Questions {group.startIdx} – {group.endIdx}
+                        </span>
+                        {group.instructionMd && (
+                          <div className="text-sm font-medium text-[#1E293B] mt-2 leading-relaxed">
+                            <ReactMarkdown remarkPlugins={[remarkGfm]}>{group.instructionMd}</ReactMarkdown>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="space-y-3">
+                        {group.questions?.map((q: InternalDeliveryQuestion) => (
+                          <div key={q.id} className="p-4 bg-[#F8FAFC] rounded-[10px] border border-[#E2E8F0] space-y-3">
+                            <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#E2E8F0]">
+                              <span className="font-bold text-sm text-[#0F172A] tabular-nums">
+                                Question {q.displayIdx ?? q.idx}
+                              </span>
+                              <span className="text-[11px] font-semibold text-[#64748B] bg-white border border-[#E2E8F0] px-2 py-0.5 rounded-[6px]">
+                                {q.type.replace(/_/g, " ")}
+                              </span>
+                            </div>
+
+                            {q.promptMd && !hasInlineCompletionPrompt(q) && (
+                              <div className="prose max-w-none text-sm leading-relaxed text-[#1E293B]">
+                                <ReactMarkdown remarkPlugins={[remarkGfm]}>{q.promptMd}</ReactMarkdown>
+                              </div>
+                            )}
+
+                            <QuestionRenderer
+                              question={q}
+                              value={candidateAnswers[q.id || String(q.idx)] || ""}
+                              onChange={(val) => handleCandidateAnswerChange(q.id || String(q.idx), val)}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </AdminPreviewFrame>
         </div>
@@ -282,7 +313,7 @@ export function GenerationResultPreview({ result, domain }: GenerationResultPrev
                     </span>
                     {Object.entries(q.blankAcceptTexts).map(([slot, accepts]) => (
                       <div key={slot} className="font-mono font-semibold text-emerald-700">
-                        Blank [{slot}]: {Array.isArray(accepts) ? accepts.join(" | ") : String(accepts)}
+                        #{slot}: {Array.isArray(accepts) ? accepts.join(" | ") : String(accepts)}
                       </div>
                     ))}
                   </div>
@@ -391,14 +422,14 @@ export function GenerationResultPreview({ result, domain }: GenerationResultPrev
       {activeTab === "raw_json" && (
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
               Raw Exam JSON Artifact (Canonical Container Format)
             </span>
-            <span className="text-[11px] text-slate-400 font-mono">
+            <span className="text-xs text-[#64748B]">
               Reference: {result.artifactRef}
             </span>
           </div>
-          <pre className="p-4 bg-slate-950 rounded-xl border border-slate-800 font-mono text-xs text-slate-200 overflow-x-auto max-h-[500px]">
+          <pre className="p-4 bg-[#F8FAFC] rounded-[16px] border-2 border-[#CBD5E1] font-mono text-xs text-[#0F172A] overflow-x-auto max-h-[500px]">
             {JSON.stringify(result.studentPreview, null, 2)}
           </pre>
         </div>

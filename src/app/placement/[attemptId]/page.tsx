@@ -12,13 +12,11 @@ import { normalizeExamPaper, sectionQuestions, hasAnswer } from "@/features/exam
 import { useExamSession } from "@/features/exam/useExamSession";
 import { getAttemptDeadline } from "@/features/exam/deadline";
 import type { InternalDeliveryExam } from "@/features/exam/types";
-import ListeningAudioBar from "../../do-test/[skill]/[attemptId]/components/listening/ListeningAudioBar";
 import QuestionPanel from "@/features/exam/components/QuestionPanel";
 import PassageView from "@/features/exam/components/PassageView";
 import YouTubePlayer from "@/features/exam/components/AudioPlayer";
 import { useReactMediaRecorder } from "react-media-recorder";
 import { useLoadingStore } from "@/stores/loading";
-import BookmarkButton from "@/components/BookmarkButton";
 import { Group, Panel } from "react-resizable-panels";
 import { formatTestTime as formatTime } from "@/lib/time";
 
@@ -26,6 +24,25 @@ type QA = Record<string, string>;
 type Tab = "reading" | "listening" | "writing" | "speaking";
 
 type SpeakingSource = "none" | "record" | "upload";
+type NoticeState = { kind: "error" | "success"; text: string } | null;
+
+function deriveWritingWordTarget(
+  section?: { title?: string; instructionsMd?: string | null } | null,
+  question?: { promptMd?: string | null } | null
+): number {
+  const combined = `${section?.title ?? ""} ${section?.instructionsMd ?? ""} ${question?.promptMd ?? ""}`;
+  const explicitMatch = combined.match(
+    /(?:at\s+least|minimum(?:\s+of)?)\s+(\d{2,3})\s+words?/i
+  );
+  if (explicitMatch) {
+    const parsed = Number(explicitMatch[1]);
+    if (Number.isFinite(parsed) && parsed >= 50 && parsed <= 500) return parsed;
+  }
+  if (/\btask\s*2\b/i.test(combined)) return 250;
+  if (/\btask\s*1\b/i.test(combined)) return 150;
+  if (/\bessay\b/i.test(combined)) return 250;
+  return 150;
+}
 
 export default function MultiSkillAttemptPage() {
   const router = useRouter();
@@ -34,6 +51,11 @@ export default function MultiSkillAttemptPage() {
   const attempt = useAttemptStore((s) => s.byId[attemptId]);
   const { setLoading } = useLoadingStore();
   const [activeTab, setActiveTab] = useState<Tab>("reading");
+  const [readingSecIdx, setReadingSecIdx] = useState(0);
+  const [listeningSecIdx, setListeningSecIdx] = useState(0);
+  const [writingTaskIdx, setWritingTaskIdx] = useState(0);
+  const [speakingTaskIdx, setSpeakingTaskIdx] = useState(0);
+  const [notice, setNotice] = useState<NoticeState>(null);
   const [submitting, setSubmitting] = useState(false);
   const lastAnswersRef = useRef<QA>({});
   const [speakingSource, setSpeakingSource] = useState<SpeakingSource>("none");
@@ -54,6 +76,7 @@ export default function MultiSkillAttemptPage() {
     clearBlobUrl();
     setSeconds(0);
     setSpeakingSource("none");
+    setNotice(null);
     if (speakingQuestion) {
       const next = { ...lastAnswersRef.current };
       next[String(speakingQuestion.id)] = "";
@@ -84,103 +107,108 @@ export default function MultiSkillAttemptPage() {
 
   const readingQuestionsApi = useMemo(
     () =>
-      allQuestions.filter(q => q.skill.toLowerCase() === "reading"),
+      allQuestions.filter((q) => String(q.skill).toLowerCase() === "reading"),
     [allQuestions]
   );
 
-  const readingSection = useMemo(
+  const readingSections = useMemo(
     () =>
-      sections.find((s: any) =>
-        (s.questionGroups ?? []).some((g: any) =>
-          (g.questions ?? []).some(
-            (q: any) => String(q.skill).toLowerCase() === "reading"
-          )
+      sections.filter((s) =>
+        sectionQuestions(s).some(
+          (q) => String(q.skill).toLowerCase() === "reading"
         )
       ),
     [sections]
   );
 
-  const listeningSection = useMemo(
+  const activeReadingSection =
+    readingSections[readingSecIdx] ?? readingSections[0];
+
+  const listeningSections = useMemo(
     () =>
-      sections.find((s: any) => !!s.audioUrl) ??
-      sections.find((s: any) =>
-        (s.questionGroups ?? []).some((g: any) =>
-          (g.questions ?? []).some(
-            (q: any) => String(q.skill).toLowerCase() === "listening"
-          )
-        )
+      sections.filter(
+        (s) =>
+          sectionQuestions(s).some(
+            (q) => String(q.skill).toLowerCase() === "listening"
+          ) ||
+          (Boolean(s.audioUrl) &&
+            !sectionQuestions(s).some((q) =>
+              ["reading", "writing", "speaking"].includes(
+                String(q.skill).toLowerCase()
+              )
+            ))
       ),
     [sections]
   );
+
+  const activeListeningSection =
+    listeningSections[listeningSecIdx] ?? listeningSections[0];
 
   const listeningQuestionsApi = useMemo(
     () =>
-      allQuestions.filter(q => q.skill.toLowerCase() === "listening"),
+      allQuestions.filter((q) => String(q.skill).toLowerCase() === "listening"),
     [allQuestions]
   );
 
-  const writingSection = useMemo(
+  const writingTasks = useMemo(
     () =>
-      sections.find((s: any) =>
-        (s.questionGroups ?? []).some((g: any) =>
-          (g.questions ?? []).some(
-            (q: any) => String(q.skill).toLowerCase() === "writing"
-          )
-        )
+      sections.flatMap((section) =>
+        sectionQuestions(section)
+          .filter((q) => String(q.skill).toLowerCase() === "writing")
+          .map((question) => ({ section, question }))
       ),
     [sections]
   );
 
-  const writingQuestion = useMemo(() => {
-    if (!writingSection) return null;
-    const allQuestions = (writingSection.questionGroups ?? []).flatMap((g: any) => g.questions ?? []);
-    return (
-      allQuestions.find(
-        (q: any) => String(q.skill).toLowerCase() === "writing"
-      ) ?? null
-    );
-  }, [writingSection]);
+  const activeWritingTask = writingTasks[writingTaskIdx] ?? writingTasks[0] ?? null;
+  const writingSection = activeWritingTask?.section ?? null;
+  const writingQuestion = activeWritingTask?.question ?? null;
 
-  const speakingSection = useMemo(
+  const speakingTasks = useMemo(
     () =>
-      sections.find((s: any) =>
-        (s.questionGroups ?? []).some((g: any) =>
-          (g.questions ?? []).some(
-            (q: any) => String(q.skill).toLowerCase() === "speaking"
-          )
-        )
+      sections.flatMap((section) =>
+        sectionQuestions(section)
+          .filter((q) => String(q.skill).toLowerCase() === "speaking")
+          .map((question) => ({ section, question }))
       ),
     [sections]
   );
 
-  const speakingQuestion = useMemo(() => {
-    if (!speakingSection) return null;
-    const allQuestions = (speakingSection.questionGroups ?? []).flatMap((g: any) => g.questions ?? []);
-    return (
-      allQuestions.find(
-        (q: any) => String(q.skill).toLowerCase() === "speaking"
-      ) ?? null
-    );
-  }, [speakingSection]);
+  const activeSpeakingTask =
+    speakingTasks[speakingTaskIdx] ?? speakingTasks[0] ?? null;
+  const speakingSection = activeSpeakingTask?.section ?? null;
+  const speakingQuestion = activeSpeakingTask?.question ?? null;
 
-  const readingUiQuestions = useMemo(
-    () =>
-      readingQuestionsApi
-        .slice()
-        .sort((a, b) => (a.displayIdx ?? a.idx) - (b.displayIdx ?? b.idx)),
-    [readingQuestionsApi]
-  );
+  const readingUiQuestions = useMemo(() => {
+    const source =
+      readingSections.length > 1 && activeReadingSection
+        ? sectionQuestions(activeReadingSection).filter(
+            (q) => String(q.skill).toLowerCase() === "reading"
+          )
+        : readingQuestionsApi;
+    return source
+      .slice()
+      .sort((a, b) => (a.displayIdx ?? a.idx) - (b.displayIdx ?? b.idx));
+  }, [readingSections.length, activeReadingSection, readingQuestionsApi]);
 
-  const listeningUiQuestions = useMemo(
-    () =>
-      listeningQuestionsApi
-        .slice()
-        .sort((a, b) => (a.displayIdx ?? a.idx) - (b.displayIdx ?? b.idx)),
-    [listeningQuestionsApi]
-  );
+  const listeningUiQuestions = useMemo(() => {
+    const source =
+      listeningSections.length > 1 && activeListeningSection
+        ? sectionQuestions(activeListeningSection).filter(
+            (q) => String(q.skill).toLowerCase() === "listening"
+          )
+        : listeningQuestionsApi;
+    return source
+      .slice()
+      .sort((a, b) => (a.displayIdx ?? a.idx) - (b.displayIdx ?? b.idx));
+  }, [listeningSections.length, activeListeningSection, listeningQuestionsApi]);
 
   // Completion is progress, not an estimate of language ability.
-  const totalQuestions = readingUiQuestions.length + listeningUiQuestions.length + (writingQuestion ? 1 : 0) + (speakingQuestion ? 1 : 0);
+  const totalQuestions =
+    readingQuestionsApi.length +
+    listeningQuestionsApi.length +
+    writingTasks.length +
+    speakingTasks.length;
   const answeredCount = Object.values(answers).filter(textAnswer => hasAnswer({ textAnswer })).length;
 
   const mergeAndAutoSave = (partial: QA) => session.changeAnswers(partial);
@@ -216,6 +244,7 @@ export default function MultiSkillAttemptPage() {
   async function handleSubmit(auto = false) {
     if (submitting) return;
 
+    setNotice(null);
     setLoading(true);
     try {
       setSubmitting(true);
@@ -223,15 +252,21 @@ export default function MultiSkillAttemptPage() {
 
       setLoading(false);
       router.push(`/attempts/${attemptId}`);
-    } catch (e) {
+    } catch {
       setSubmitting(false);
       setLoading(false);
-      if (!auto) alert("Submission failed. Please try again.");
+      if (!auto) {
+        setNotice({
+          kind: "error",
+          text: "Submission failed. Please try again.",
+        });
+      }
     }
   }
 
   const handleStartRecording = () => {
     if (uploading || speakingSource === "upload") return;
+    setNotice(null);
     setSeconds(0);
     setSpeakingSource("record");
     startRecording();
@@ -249,11 +284,15 @@ export default function MultiSkillAttemptPage() {
 
   const handleGrade = async () => {
     if (!mediaBlobUrl) {
-      alert("No recording available to upload.");
+      setNotice({
+        kind: "error",
+        text: "No recording available to upload.",
+      });
       return;
     }
 
     try {
+      setNotice(null);
       setUploading(true);
       setSpeakingSource("record");
 
@@ -262,14 +301,23 @@ export default function MultiSkillAttemptPage() {
       const serializedAnswer = res.data?.serializedResponse;
 
       if (!serializedAnswer) {
-        alert("No serialized answer received from server.");
+        setNotice({
+          kind: "error",
+          text: "Could not save your speaking answer. Please try again.",
+        });
         return;
       }
 
       handleSpeakingChange(serializedAnswer);
-      alert("Audio uploaded and speaking answer saved.");
-    } catch (e) {
-      alert("Audio upload failed.");
+      setNotice({
+        kind: "success",
+        text: "Audio uploaded and speaking answer saved.",
+      });
+    } catch {
+      setNotice({
+        kind: "error",
+        text: "Audio upload failed. Please try again.",
+      });
     } finally {
       setUploading(false);
     }
@@ -279,6 +327,7 @@ export default function MultiSkillAttemptPage() {
     if (!speakingQuestion) return;
 
     try {
+      setNotice(null);
       setUploading(true);
       setSpeakingSource("upload");
 
@@ -286,30 +335,39 @@ export default function MultiSkillAttemptPage() {
       const serializedAnswer = res.data?.serializedResponse;
 
       if (!serializedAnswer) {
-        alert("No serialized answer received from server.");
+        setNotice({
+          kind: "error",
+          text: "Could not save your speaking answer. Please try again.",
+        });
         return;
       }
 
       handleSpeakingChange(serializedAnswer);
-      alert("Audio uploaded and speaking answer saved.");
-    } catch (e) {
-      alert("Audio upload failed.");
+      setNotice({
+        kind: "success",
+        text: "Audio uploaded and speaking answer saved.",
+      });
+    } catch {
+      setNotice({
+        kind: "error",
+        text: "Audio upload failed. Please try again.",
+      });
       setSpeakingSource("none");
     } finally {
       setUploading(false);
     }
   };
 
-  const listeningAudioUrl = listeningSection?.audioUrl ?? "";
+  const listeningAudioUrl = activeListeningSection?.audioUrl ?? "";
   const writingValue =
     (writingQuestion && answers[String(writingQuestion.id)]) || "";
+  const writingWordCount = writingValue.trim().split(/\s+/).filter(Boolean).length;
+  const writingWordTarget = deriveWritingWordTarget(writingSection, writingQuestion);
 
   const handleWritingChange = (value: string) => {
     if (!writingQuestion) return;
     mergeAndAutoSave({ [String(writingQuestion.id)]: value });
   };
-
-  const examTitle = "English Placement Test";
 
   const TAB_ITEMS: { id: Tab; label: string }[] = [
     { id: "reading", label: "Reading" },
@@ -381,6 +439,33 @@ export default function MultiSkillAttemptPage() {
         </div>
       </header>
 
+      {/* INLINE DISMISSIBLE NOTIFICATION BANNER */}
+      {notice && (
+        <div className="shrink-0 bg-[var(--background)] px-6 pt-3">
+          <div
+            role={notice.kind === "error" ? "alert" : "status"}
+            className={`flex items-center justify-between gap-3 rounded-[16px] border-2 px-4 py-2.5 text-sm font-bold ${
+              notice.kind === "error"
+                ? "border-[#FDA4AF] bg-[#FFF1F2] text-[#B91C1C] shadow-[0_3px_0_#FECDD3]"
+                : "border-[#58CC02] bg-[#F0FDF4] text-[#15803D] shadow-[0_3px_0_#BBF7D0]"
+            }`}
+          >
+            <span>{notice.text}</span>
+            <button
+              type="button"
+              onClick={() => setNotice(null)}
+              className={`shrink-0 rounded-full border-2 bg-white px-3 py-1 text-xs font-extrabold cursor-pointer ${
+                notice.kind === "error"
+                  ? "border-[#FDA4AF] text-[#B91C1C] hover:bg-[#FFE4E6]"
+                  : "border-[#86EFAC] text-[#15803D] hover:bg-[#DCFCE7]"
+              }`}
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* MAIN CONTENT VIEWPORT */}
       <main className="flex-1 min-h-0 overflow-hidden relative">
 
@@ -389,16 +474,38 @@ export default function MultiSkillAttemptPage() {
           <div className="h-full flex overflow-hidden">
             <Group orientation="horizontal">
               <Panel defaultSize={55} minSize={35} className="overflow-hidden">
-                <div className="h-full border-r-[2px] border-[var(--border)]">
-                  <div className="h-full overflow-hidden bg-white">
+                <div className="h-full flex flex-col border-r-[2px] border-[var(--border)] bg-white overflow-hidden">
+                  {readingSections.length > 1 && (
+                    <div className="shrink-0 flex flex-wrap items-center gap-2 border-b-2 border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5">
+                      {readingSections.map((sec, idx) => {
+                        const active = idx === readingSecIdx;
+                        return (
+                          <button
+                            key={sec.id || idx}
+                            type="button"
+                            onClick={() => setReadingSecIdx(idx)}
+                            aria-pressed={active}
+                            className={`h-8 px-3.5 rounded-full border-2 text-xs font-bold transition-all cursor-pointer ${
+                              active
+                                ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#38BDF8]"
+                                : "border-[#E2E8F0] bg-white text-[#475569] shadow-[0_2px_0_#E2E8F0] hover:border-[#93C5FD]"
+                            }`}
+                          >
+                            {sec.title || `Passage ${idx + 1}`}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <div className="flex-1 min-h-0 overflow-hidden bg-white">
                     <PassageView
                       passage={{
-                        title: readingSection?.title || "Reading Passage",
-                        content: readingSection?.passageMd || "",
+                        title: activeReadingSection?.title || "Reading Passage",
+                        content: activeReadingSection?.passageMd || "",
                       }}
                       imageUrl={attempt?.paper?.imageUrl}
                       attemptId={attemptId}
-                      sectionId={readingSection?.id}
+                      sectionId={activeReadingSection?.id}
                     />
                   </div>
                 </div>
@@ -415,7 +522,7 @@ export default function MultiSkillAttemptPage() {
                         Questions
                       </h2>
                       <span
-                        className="text-sm font-bold text-[var(--text-muted)] bg-[var(--primary-light)] px-3 py-1 rounded-full border-[2px] border-[var(--border)]"
+                        className="text-sm font-bold tabular-nums text-[var(--text-muted)] bg-[var(--primary-light)] px-3 py-1 rounded-full border-[2px] border-[var(--border)]"
                         style={{ fontFamily: "var(--font-mono)" }}
                       >
                         {readingUiQuestions.length} questions
@@ -433,7 +540,12 @@ export default function MultiSkillAttemptPage() {
                     <QuestionPanel
                       attemptId={attemptId}
                       questions={readingUiQuestions}
-                      questionGroups={sections.flatMap(s => s.questionGroups ?? [])}
+                      questionGroups={
+                        readingSections.length > 1 && activeReadingSection
+                          ? activeReadingSection.questionGroups ?? []
+                          : sections.flatMap((s) => s.questionGroups ?? [])
+                      }
+                      sectionInstructions={activeReadingSection?.instructionsMd}
                       answers={session.answers}
                       onAnswersChange={session.changeAnswers}
                     />
@@ -450,23 +562,45 @@ export default function MultiSkillAttemptPage() {
             <Group orientation="horizontal">
               <Panel>
                 <div className="h-full flex flex-col overflow-hidden bg-white">
-                  <div className="shrink-0 h-[280px] overflow-hidden border-b-[2px] border-[var(--border)] bg-black relative">
+                  {listeningSections.length > 1 && (
+                    <div className="shrink-0 flex flex-wrap items-center gap-2 border-b-2 border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5">
+                      {listeningSections.map((sec, idx) => {
+                        const active = idx === listeningSecIdx;
+                        return (
+                          <button
+                            key={sec.id || idx}
+                            type="button"
+                            onClick={() => setListeningSecIdx(idx)}
+                            aria-pressed={active}
+                            className={`h-8 px-3.5 rounded-full border-2 text-xs font-bold transition-all cursor-pointer ${
+                              active
+                                ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#38BDF8]"
+                                : "border-[#E2E8F0] bg-white text-[#475569] shadow-[0_2px_0_#E2E8F0] hover:border-[#93C5FD]"
+                            }`}
+                          >
+                            {sec.title || `Part ${idx + 1}`}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <div className="shrink-0 h-[280px] overflow-hidden border-b-[2px] border-[var(--border)] bg-[#F8FAFC] relative">
                     {listeningAudioUrl.includes("youtube.com") || listeningAudioUrl.includes("youtu.be") ? (
-                      <YouTubePlayer src={listeningAudioUrl} />
+                      <YouTubePlayer key={activeListeningSection?.id ?? listeningSecIdx} src={listeningAudioUrl} />
                     ) : listeningAudioUrl ? (
-                      <div className="h-full flex items-center justify-center bg-[var(--foreground)]">
-                        <audio controls className="w-4/5">
+                      <div className="h-full flex items-center justify-center bg-[#F8FAFC] px-6">
+                        <audio key={activeListeningSection?.id ?? listeningSecIdx} controls className="w-full max-w-md">
                           <source src={listeningAudioUrl} />
                         </audio>
                       </div>
                     ) : (
-                      <div className="h-full flex items-center justify-center text-[var(--text-muted)] bg-[var(--foreground)]">
-                        <span className="text-lg font-bold">Audio Player</span>
+                      <div className="h-full flex items-center justify-center text-[#64748B] bg-[#F8FAFC]">
+                        <span className="text-sm font-bold">Audio unavailable for this section</span>
                       </div>
                     )}
                   </div>
                   <div className="flex-1 min-h-0 overflow-y-auto p-5">
-                    {listeningSection?.passageMd && (
+                    {activeListeningSection?.passageMd && (
                       <div className="p-5 bg-white rounded-[2rem] border-[3px] border-[var(--border)]">
                         <div className="prose prose-sm max-w-none
                           [&_h1]:text-[var(--foreground)] [&_h1]:font-bold [&_h1]:text-xl [&_h1]:mb-4
@@ -476,7 +610,7 @@ export default function MultiSkillAttemptPage() {
                           [&_strong]:text-[var(--foreground)] [&_strong]:font-semibold
                           [&_li]:text-[var(--foreground)] [&_li]:my-1
                           [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-5">
-                          <ReactMarkdown>{listeningSection.passageMd}</ReactMarkdown>
+                          <ReactMarkdown>{activeListeningSection.passageMd}</ReactMarkdown>
                         </div>
                       </div>
                     )}
@@ -492,10 +626,10 @@ export default function MultiSkillAttemptPage() {
                         className="text-lg font-bold text-[var(--foreground)]"
                         style={{ fontFamily: "var(--font-heading)" }}
                       >
-                        Listening
+                        {activeListeningSection?.title || "Listening"}
                       </h2>
                       <p
-                        className="text-xs font-bold text-[var(--text-muted)]"
+                        className="text-xs font-bold tabular-nums text-[var(--text-muted)]"
                         style={{ fontFamily: "var(--font-mono)" }}
                       >
                         {listeningUiQuestions.length} questions
@@ -506,7 +640,12 @@ export default function MultiSkillAttemptPage() {
                     <QuestionPanel
                       attemptId={attemptId}
                       questions={listeningUiQuestions}
-                      questionGroups={sections.flatMap(s => s.questionGroups ?? [])}
+                      questionGroups={
+                        listeningSections.length > 1 && activeListeningSection
+                          ? activeListeningSection.questionGroups ?? []
+                          : sections.flatMap((s) => s.questionGroups ?? [])
+                      }
+                      sectionInstructions={activeListeningSection?.instructionsMd}
                       answers={session.answers}
                       onAnswersChange={session.changeAnswers}
                     />
@@ -521,13 +660,35 @@ export default function MultiSkillAttemptPage() {
         {activeTab === "writing" && (
           <div className="flex h-full overflow-hidden">
             <div className="w-1/2 h-full overflow-y-auto bg-[var(--background)] border-r-[2px] border-[var(--border)] p-6">
+              {writingTasks.length > 1 && (
+                <div className="mb-4 flex flex-wrap gap-2">
+                  {writingTasks.map((item, idx) => {
+                    const active = idx === writingTaskIdx;
+                    return (
+                      <button
+                        key={item.question.id || idx}
+                        type="button"
+                        onClick={() => setWritingTaskIdx(idx)}
+                        aria-pressed={active}
+                        className={`h-8 px-3.5 rounded-full border-2 text-xs font-bold transition-all cursor-pointer ${
+                          active
+                            ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#38BDF8]"
+                            : "border-[#E2E8F0] bg-white text-[#475569] shadow-[0_2px_0_#E2E8F0] hover:border-[#93C5FD]"
+                        }`}
+                      >
+                        {item.section.title || `Writing Task ${idx + 1}`}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
               <div className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] p-8 min-h-full">
                 <div className="flex items-center justify-between mb-6">
                   <span className="font-bold text-xs text-white bg-[var(--foreground)] px-4 py-1.5 rounded-full">
-                    Writing Task
+                    {writingSection?.title || "Writing Task"}
                   </span>
-                  <span className="text-xs font-bold text-[var(--primary-dark)] bg-[var(--primary-light)] px-3 py-1 rounded-full border-[2px] border-blue-200">
-                    Optional
+                  <span className="text-xs font-bold tabular-nums text-[var(--primary-dark)] bg-[var(--primary-light)] px-3 py-1 rounded-full border-[2px] border-blue-200">
+                    Target: {writingWordTarget} words
                   </span>
                 </div>
 
@@ -574,13 +735,14 @@ export default function MultiSkillAttemptPage() {
                 <div className="flex flex-col">
                   <span className="text-xs font-bold text-[var(--text-muted)]">Word Count</span>
                   <span
-                    className={`text-lg font-extrabold ${writingValue.trim().split(/\s+/).filter(Boolean).length >= 150 ? 'text-[var(--skill-speaking)]' : 'text-[var(--foreground)]'}`}
+                    className={`text-lg font-extrabold tabular-nums ${writingWordCount >= writingWordTarget ? "text-[#15803D]" : "text-[var(--foreground)]"}`}
                     style={{ fontFamily: "var(--font-mono)" }}
                   >
-                    {writingValue.trim().split(/\s+/).filter(Boolean).length}
+                    {writingWordCount} / {writingWordTarget}
                   </span>
                 </div>
                 <button
+                  type="button"
                   onClick={() => setActiveTab("speaking")}
                   className="text-sm font-bold text-[var(--primary)] bg-[var(--primary-light)] px-4 py-2 rounded-full border-[2px] border-[var(--border)] hover:bg-[var(--primary)] hover:text-white hover:border-[var(--primary-dark)] transition-all"
                 >
@@ -595,6 +757,28 @@ export default function MultiSkillAttemptPage() {
         {activeTab === "speaking" && (
           <div className="h-full overflow-y-auto bg-[var(--background)] p-8">
             <div className="max-w-3xl mx-auto space-y-8">
+              {speakingTasks.length > 1 && (
+                <div className="flex flex-wrap justify-center gap-2">
+                  {speakingTasks.map((item, idx) => {
+                    const active = idx === speakingTaskIdx;
+                    return (
+                      <button
+                        key={item.question.id || idx}
+                        type="button"
+                        onClick={() => setSpeakingTaskIdx(idx)}
+                        aria-pressed={active}
+                        className={`h-8 px-3.5 rounded-full border-2 text-xs font-bold transition-all cursor-pointer ${
+                          active
+                            ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#38BDF8]"
+                            : "border-[#E2E8F0] bg-white text-[#475569] shadow-[0_2px_0_#E2E8F0] hover:border-[#93C5FD]"
+                        }`}
+                      >
+                        {item.section.title || `Speaking Part ${idx + 1}`}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
               {/* Topic Card */}
               <motion.div

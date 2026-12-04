@@ -22,10 +22,36 @@ export function normaliseSkill(raw: string | undefined | null): SkillKey | null 
   return null;
 }
 
+// Convert a 0–100 percentage score to an official Academic IELTS 40-question band
+// matching backend IeltsBandConverter.FromScaledPercent.
+export function scaledPercentToIeltsBand(pct: number): number {
+  if (!Number.isFinite(pct)) return 0;
+  const clamped = Math.max(0, Math.min(100, pct));
+  const raw40 = Math.round((clamped / 100) * 40);
+  if (raw40 >= 39) return 9.0;
+  if (raw40 >= 37) return 8.5;
+  if (raw40 >= 35) return 8.0;
+  if (raw40 >= 33) return 7.5;
+  if (raw40 >= 30) return 7.0;
+  if (raw40 >= 27) return 6.5;
+  if (raw40 >= 23) return 6.0;
+  if (raw40 >= 19) return 5.5;
+  if (raw40 >= 15) return 5.0;
+  if (raw40 >= 13) return 4.5;
+  if (raw40 >= 10) return 4.0;
+  if (raw40 >= 8) return 3.5;
+  if (raw40 >= 6) return 3.0;
+  if (raw40 >= 4) return 2.5;
+  if (raw40 >= 2) return 2.0;
+  if (raw40 >= 1) return 1.0;
+  return 0.0;
+}
+
 // CEFR mapping (IELTS → CEFR) — accepts numeric band rounded to 0.5.
 export function cefrForBand(band: number | null | undefined): string {
   if (band == null || Number.isNaN(band)) return "—";
   const b = Math.round(band * 2) / 2;
+  if (b < 1.0) return "—";
   if (b >= 8.5) return "C2";
   if (b >= 7.0) return "C1";
   if (b >= 5.5) return "B2";
@@ -49,19 +75,11 @@ export function bandDescriptor(band: number | null | undefined): string {
   return "Did not attempt";
 }
 
-// Full-band IELTS long label, used in legends / hover tooltips.
-export function bandTitle(band: number | null | undefined): string {
-  if (band == null || Number.isNaN(band)) return "Not graded";
-  const b = Math.round(band * 2) / 2;
-  return `Band ${b.toFixed(1)} — ${bandDescriptor(b)}`;
-}
-
-// Render a band number as a UI string. `null/NaN` → "—".
+// Render a band number as a 1-decimal IELTS string (e.g. "6.0", "7.5"). `null/NaN` → "—".
 export function formatBand(band: number | null | undefined): string {
   if (band == null || Number.isNaN(band)) return "—";
   const b = Math.round(band * 2) / 2;
-  // Drop trailing .0
-  return Number.isInteger(b) ? b.toFixed(1) : b.toFixed(1);
+  return b.toFixed(1);
 }
 
 // IELTS date format: "14 March 2026"
@@ -110,19 +128,62 @@ export function formatDuration(seconds: number | null | undefined): string {
   return `${minutes}m ${secs.toString().padStart(2, "0")}s`;
 }
 
-// Extract a numeric exam-type label from various backend shapes.
-export function examTypeLabel(input: unknown): string {
+const EXAM_TYPE_LABELS: Record<string, string> = {
+  WRITING_TASK1: "Writing Task 1",
+  WRITING_TASK_1: "Writing Task 1",
+  WRITING_TASK2: "Writing Task 2",
+  WRITING_TASK_2: "Writing Task 2",
+  SPEAKING_PART1: "Speaking Part 1",
+  SPEAKING_PART_1: "Speaking Part 1",
+  SPEAKING_PART2: "Speaking Part 2",
+  SPEAKING_PART_2: "Speaking Part 2",
+  SPEAKING_PART3: "Speaking Part 3",
+  SPEAKING_PART_3: "Speaking Part 3",
+};
+
+function toTitleCase(raw: string): string {
+  return raw
+    .split(/[_\s-]+/)
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(" ");
+}
+
+// Extract a human-readable exam-type label from various backend shapes.
+export function examTypeLabel(input: unknown, skill?: SkillKey): string {
   if (input == null) return "";
-  if (typeof input === "number") {
-    return input === 1 ? "General Training" : "Academic";
+  const raw =
+    typeof input === "number"
+      ? Number.isFinite(input)
+        ? String(input)
+        : ""
+      : String(input).trim();
+  if (!raw) return "";
+
+  if (/^\d+$/.test(raw)) {
+    const n = Number(raw);
+    if (skill === "writing") {
+      if (n === 1) return "Writing Task 1";
+      if (n === 2) return "Writing Task 2";
+      return "";
+    }
+    if (skill === "speaking") {
+      if (n === 1) return "Speaking Part 1";
+      if (n === 2) return "Speaking Part 2";
+      if (n === 3) return "Speaking Part 3";
+      return "";
+    }
+    return "";
   }
-  const s = String(input).toLowerCase();
-  if (!s) return "";
-  if (s.includes("general")) return "General Training";
-  if (s.includes("academic")) return "Academic";
-  if (s.includes("gt")) return "General Training";
-  if (s.includes("ac")) return "Academic";
-  return s.charAt(0).toUpperCase() + s.slice(1);
+
+  const enumKey = raw.toUpperCase().replace(/[\s-]+/g, "_");
+  if (EXAM_TYPE_LABELS[enumKey]) return EXAM_TYPE_LABELS[enumKey];
+
+  const s = raw.toLowerCase();
+  if (s === "gt" || s.includes("general")) return "General Training";
+  if (s === "ac" || s.includes("academic")) return "Academic";
+
+  return toTitleCase(raw);
 }
 
 export function normaliseStatus(raw: string | undefined | null): {
@@ -137,7 +198,7 @@ export function normaliseStatus(raw: string | undefined | null): {
     return { key: "in_progress", label: "In progress" };
   }
   if (s === "EXPIRED") return { key: "expired", label: "Expired" };
-  return { key: "unknown", label: raw };
+  return { key: "unknown", label: toTitleCase(s) || "Unknown" };
 }
 
 // Read an attempt row and return the best-known band, regardless of which

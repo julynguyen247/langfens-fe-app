@@ -29,7 +29,7 @@ export function ScoreCounter({ value, duration = 1.5, decimals = 1, className = 
   }, [value, duration, decimals, count, prefersReducedMotion]);
 
   return (
-    <span className={className} style={{ fontFamily: 'var(--font-mono)' }}>
+    <span className={`font-sans tabular-nums ${className}`}>
       {displayValue}
     </span>
   );

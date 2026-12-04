@@ -9,45 +9,6 @@ interface GenerationTerminalProps {
   runId?: string;
 }
 
-const STANDBY_SYSTEM_LOGS: LogEntry[] = [
-  {
-    timestamp: new Date().toISOString(),
-    level: "info",
-    source: "runtime",
-    message: "Langfens Generation Harness v1.0.0 (Native Subagents & Core Loop)",
-  },
-  {
-    timestamp: new Date().toISOString(),
-    level: "info",
-    source: "runtime",
-    message: "Engine: Headless JSON-Lines RPC (:5050) • Isolation: Dedicated Per-Run Workspaces",
-  },
-  {
-    timestamp: new Date().toISOString(),
-    level: "agent",
-    source: "exam-designer",
-    message: "Waiting for the selected domain’s specialists.",
-  },
-  {
-    timestamp: new Date().toISOString(),
-    level: "tool",
-    source: "validation",
-    message: "The domain toolset will initialize with the job.",
-  },
-  {
-    timestamp: new Date().toISOString(),
-    level: "gate",
-    source: "completion-gate",
-    message: "Verification results will appear when the job completes.",
-  },
-  {
-    timestamp: new Date().toISOString(),
-    level: "info",
-    source: "system",
-    message: "Harness standby: enter an academic topic in the form above and click 'Start Generation Job'.",
-  },
-];
-
 export function GenerationTerminal({ logs, status, runId }: GenerationTerminalProps) {
   const [autoScroll, setAutoScroll] = useState(true);
   const [filterLevel, setFilterLevel] = useState<string>("ALL");
@@ -56,15 +17,18 @@ export function GenerationTerminal({ logs, status, runId }: GenerationTerminalPr
 
   const terminalBodyRef = useRef<HTMLDivElement>(null);
 
-  const activeLogs = logs.length > 0 ? logs : STANDBY_SYSTEM_LOGS;
   const isIdle = !runId || status === "idle";
+  const errorCount = useMemo(
+    () => logs.filter((l) => l.level === "error").length,
+    [logs]
+  );
 
   useEffect(() => {
     if (!autoScroll || isCollapsed) return;
     if (terminalBodyRef.current) {
       terminalBodyRef.current.scrollTop = terminalBodyRef.current.scrollHeight;
     }
-  }, [activeLogs, autoScroll, isCollapsed]);
+  }, [logs, autoScroll, isCollapsed]);
 
   const handleScroll = () => {
     if (!terminalBodyRef.current) return;
@@ -73,9 +37,9 @@ export function GenerationTerminal({ logs, status, runId }: GenerationTerminalPr
   };
 
   const filteredLogs = useMemo(() => {
-    if (filterLevel === "ALL") return activeLogs;
-    return activeLogs.filter((l) => l.level.toUpperCase() === filterLevel.toUpperCase());
-  }, [activeLogs, filterLevel]);
+    if (filterLevel === "ALL") return logs;
+    return logs.filter((l) => l.level.toUpperCase() === filterLevel.toUpperCase());
+  }, [logs, filterLevel]);
 
   const handleCopyLogs = async () => {
     const text = filteredLogs
@@ -99,18 +63,18 @@ export function GenerationTerminal({ logs, status, runId }: GenerationTerminalPr
   const levelBadge = (level: LogEntry["level"]) => {
     switch (level) {
       case "agent":
-        return "text-sky-300 bg-sky-950 border-sky-800";
+        return "text-[#1D4ED8] bg-[#EFF6FF] border-[#93C5FD]";
       case "tool":
-        return "text-cyan-300 bg-cyan-950 border-cyan-800";
+        return "text-[#0F766E] bg-[#F0FDFA] border-[#5EEAD4]";
       case "gate":
-        return "text-amber-300 bg-amber-950 border-amber-800";
+        return "text-[#B45309] bg-[#FFFBEB] border-[#FCD34D]";
       case "error":
-        return "text-rose-300 bg-rose-950 border-rose-800";
+        return "text-[#B91C1C] bg-[#FFF1F2] border-[#FDA4AF]";
       case "warn":
-        return "text-orange-300 bg-orange-950 border-orange-800";
+        return "text-[#C2410C] bg-[#FFF7ED] border-[#FDBA74]";
       case "info":
       default:
-        return "text-slate-300 bg-slate-900 border-slate-700";
+        return "text-[#475569] bg-[#F1F5F9] border-[#CBD5E1]";
     }
   };
 
@@ -119,7 +83,7 @@ export function GenerationTerminal({ logs, status, runId }: GenerationTerminalPr
       case "running":
         return "LIVE STREAM";
       case "completed":
-        return "SETTLED • 0 ERRORS";
+        return `SETTLED • ${errorCount} ${errorCount === 1 ? "ERROR" : "ERRORS"}`;
       case "cancelled":
         return "CANCELLED";
       case "failed":
@@ -135,72 +99,86 @@ export function GenerationTerminal({ logs, status, runId }: GenerationTerminalPr
   const statusBadgeStyle = () => {
     switch (status) {
       case "running":
-        return "bg-blue-500/20 text-blue-300 border-blue-500/40 animate-pulse";
+        return "bg-[#EFF6FF] text-[#1D4ED8] border-[#93C5FD] animate-pulse";
       case "completed":
-        return "bg-emerald-500/20 text-emerald-300 border-emerald-500/40";
+        return "bg-[#F0FDF4] text-[#15803D] border-[#58CC02]";
       case "cancelled":
-        return "bg-amber-500/20 text-amber-300 border-amber-500/40";
+        return "bg-[#FFFBEB] text-[#B45309] border-[#FCD34D]";
       case "failed":
-        return "bg-rose-500/20 text-rose-300 border-rose-500/40";
+        return "bg-[#FFF1F2] text-[#B91C1C] border-[#FDA4AF]";
       case "idle":
       default:
-        return "bg-emerald-500/15 text-emerald-300 border-emerald-500/30";
+        return "bg-[#F0FDF4] text-[#15803D] border-[#86EFAC]";
     }
   };
 
   return (
-    <div className="bg-slate-950 border border-slate-200 rounded-2xl overflow-hidden shadow-md font-mono text-xs">
+    <div className="duo-card overflow-hidden text-xs">
       {/* Terminal Header Bar */}
-      <div className="bg-slate-900 px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 select-none">
+      <div className="bg-[#F8FAFC] px-4 py-3 border-b-2 border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3 select-none">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-rose-500/80 inline-block" />
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-400/80 inline-block" />
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400/80 inline-block" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#FF4B4B] inline-block" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#FFC800] inline-block" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#58CC02] inline-block" />
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="text-white font-bold text-xs tracking-tight flex items-center gap-1.5">
-              <svg className="w-4 h-4 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            <span className="text-[#0F172A] font-bold text-xs tracking-tight flex items-center gap-1.5">
+              <svg className="w-4 h-4 text-[#2563EB]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
               </svg>
               Harness Agent Terminal Console
             </span>
             {runId ? (
-              <span className="text-[11px] text-slate-300 font-normal bg-slate-800 px-2 py-0.5 rounded-md border border-slate-700">
+              <span className="text-[11px] text-[#334155] font-semibold bg-white px-2 py-0.5 rounded-full border-2 border-[#E2E8F0]">
                 Run: {runId}
               </span>
             ) : (
-              <span className="text-[11px] text-slate-400 font-normal">(Standby Profile)</span>
+              <span className="text-[11px] text-[#64748B] font-medium">(Standby Profile)</span>
             )}
           </div>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <span className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border ${statusBadgeStyle()}`}>
+          <span className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border-2 ${statusBadgeStyle()}`}>
             {statusLabel()}
           </span>
 
-          <select
-            value={filterLevel}
-            onChange={(e) => setFilterLevel(e.target.value)}
-            className="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1 text-[11px] text-slate-200 focus:outline-none focus:border-blue-500 cursor-pointer"
-          >
-            <option value="ALL">All ({activeLogs.length})</option>
-            <option value="AGENT">Agents</option>
-            <option value="TOOL">Tools</option>
-            <option value="GATE">Gates</option>
-            <option value="ERROR">Errors</option>
-          </select>
+          <div className="relative">
+            <select
+              value={filterLevel}
+              onChange={(e) => setFilterLevel(e.target.value)}
+              className="duo-input h-8 appearance-none bg-white pl-2.5 pr-7 text-[11px] font-bold text-[#334155] cursor-pointer"
+            >
+              <option value="ALL">All ({logs.length})</option>
+              <option value="AGENT">Agents</option>
+              <option value="TOOL">Tools</option>
+              <option value="GATE">Gates</option>
+              <option value="ERROR">Errors</option>
+            </select>
+            <svg
+              className="pointer-events-none absolute right-2 top-1/2 h-3 w-3 -translate-y-1/2 text-[#64748B]"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.9}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </div>
 
           <button
             type="button"
             onClick={() => setAutoScroll((prev) => !prev)}
             title={autoScroll ? "Auto-scroll enabled" : "Auto-scroll paused"}
-            className={`px-2.5 py-1 rounded-lg text-[11px] border transition-colors cursor-pointer ${
+            className={`h-8 px-2.5 inline-flex items-center justify-center rounded-[10px] text-[11px] font-bold border-2 transition-all cursor-pointer ${
               autoScroll
-                ? "bg-blue-500/20 text-blue-300 border-blue-500/40"
-                : "bg-slate-900 text-slate-400 border-slate-700 hover:text-slate-200"
+                ? "bg-[#EFF6FF] text-[#1D4ED8] border-[#93C5FD]"
+                : "bg-white text-[#334155] border-[#CBD5E1] hover:border-[#7DD3FC]"
             }`}
           >
             {autoScroll ? "Auto-Scroll: ON" : "Auto-Scroll: OFF"}
@@ -210,7 +188,7 @@ export function GenerationTerminal({ logs, status, runId }: GenerationTerminalPr
             type="button"
             onClick={handleCopyLogs}
             disabled={filteredLogs.length === 0}
-            className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 rounded-lg text-[11px] border border-slate-700 transition-colors cursor-pointer"
+            className="duo-btn-secondary h-8 px-2.5 inline-flex items-center justify-center text-[11px] cursor-pointer disabled:cursor-not-allowed"
           >
             {copied ? "Copied!" : "Copy Logs"}
           </button>
@@ -218,7 +196,7 @@ export function GenerationTerminal({ logs, status, runId }: GenerationTerminalPr
           <button
             type="button"
             onClick={() => setIsCollapsed((prev) => !prev)}
-            className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-[11px] border border-slate-700 cursor-pointer"
+            className="duo-btn-secondary h-8 px-2.5 inline-flex items-center justify-center text-[11px] cursor-pointer"
           >
             {isCollapsed ? "Expand" : "Collapse"}
           </button>
@@ -229,61 +207,69 @@ export function GenerationTerminal({ logs, status, runId }: GenerationTerminalPr
         <div
           ref={terminalBodyRef}
           onScroll={handleScroll}
-          className="p-4 overflow-y-auto max-h-80 min-h-[220px] space-y-2 bg-slate-950 text-slate-200 select-text"
+          className="p-4 overflow-y-auto max-h-80 min-h-[220px] space-y-2 bg-white text-[#1E293B] font-mono select-text"
         >
-          {filteredLogs.map((log, index) => {
-            const timeStr = new Date(log.timestamp).toLocaleTimeString([], {
-              hour12: false,
-              hour: "2-digit",
-              minute: "2-digit",
-              second: "2-digit",
-            });
+          {filteredLogs.length === 0 ? (
+            <div className="py-10 text-center text-xs text-[#64748B] font-sans">
+              {logs.length === 0
+                ? "Harness on standby. Enter an academic topic above and start a generation job to stream live execution logs."
+                : "No log entries match the selected filter."}
+            </div>
+          ) : (
+            filteredLogs.map((log, index) => {
+              const timeStr = new Date(log.timestamp).toLocaleTimeString([], {
+                hour12: false,
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit",
+              });
 
-            return (
-              <div
-                key={index}
-                className="flex items-start gap-2.5 leading-relaxed hover:bg-slate-900/70 px-1.5 py-0.5 rounded transition-colors"
-              >
-                <span className="text-slate-500 select-none shrink-0 text-[11px] font-mono">{timeStr}</span>
-                <span className={`text-[9px] uppercase font-bold px-1.5 py-0.5 rounded border shrink-0 ${levelBadge(log.level)}`}>
-                  {log.level}
-                </span>
-                {log.source && <span className="text-blue-400 font-semibold shrink-0">@{log.source}</span>}
-                <span
-                  className={`break-words ${
-                    log.level === "error"
-                      ? "text-rose-300 font-semibold"
-                      : log.level === "gate"
-                      ? "text-amber-200 font-semibold"
-                      : log.level === "agent"
-                      ? "text-sky-200"
-                      : log.level === "tool"
-                      ? "text-cyan-200"
-                      : "text-slate-300"
-                  }`}
+              return (
+                <div
+                  key={index}
+                  className="flex items-start gap-2.5 leading-relaxed hover:bg-[#F8FAFC] px-2 py-1 rounded-[8px] transition-colors"
                 >
-                  {log.message}
-                </span>
-              </div>
-            );
-          })}
+                  <span className="text-[#64748B] select-none shrink-0 text-[11px] font-mono tabular-nums">{timeStr}</span>
+                  <span className={`text-[9px] uppercase font-bold px-2 py-0.5 rounded-full border shrink-0 ${levelBadge(log.level)}`}>
+                    {log.level}
+                  </span>
+                  {log.source && <span className="text-[#1D4ED8] font-bold shrink-0">@{log.source}</span>}
+                  <span
+                    className={`break-words ${
+                      log.level === "error"
+                        ? "text-[#B91C1C] font-bold"
+                        : log.level === "gate"
+                        ? "text-[#B45309] font-semibold"
+                        : log.level === "agent"
+                        ? "text-[#1D4ED8]"
+                        : log.level === "tool"
+                        ? "text-[#0F766E]"
+                        : "text-[#334155]"
+                    }`}
+                  >
+                    {log.message}
+                  </span>
+                </div>
+              );
+            })
+          )}
 
-          <div className="flex items-center gap-2 text-slate-500 pt-2 border-t border-slate-900">
-            <span className="text-emerald-400 font-bold select-none">admin@langfens-harness:~$</span>
+          <div className="flex items-center gap-2 text-[#64748B] pt-2 border-t-2 border-[#F1F5F9]">
+            <span className="text-[#15803D] font-bold select-none">admin@langfens-harness:~$</span>
             {status === "running" ? (
               <>
-                <span className="text-blue-300 text-xs">running native agent specialist loop...</span>
-                <span className="w-2 h-4 bg-blue-400 animate-pulse inline-block" />
+                <span className="text-[#1D4ED8] text-xs font-semibold">running native agent specialist loop...</span>
+                <span className="w-2 h-4 bg-[#2563EB] animate-pulse inline-block rounded-xs" />
               </>
             ) : isIdle ? (
               <>
-                <span className="text-slate-400 text-xs">ready for generation job dispatch</span>
-                <span className="w-2 h-4 bg-emerald-400 animate-pulse inline-block" />
+                <span className="text-[#64748B] text-xs">ready for generation job dispatch</span>
+                <span className="w-2 h-4 bg-[#58CC02] animate-pulse inline-block rounded-xs" />
               </>
             ) : (
               <>
-                <span className="text-slate-400 text-xs">session settled</span>
-                <span className="w-2 h-4 bg-slate-600 inline-block" />
+                <span className="text-[#64748B] text-xs">session settled</span>
+                <span className="w-2 h-4 bg-[#94A3B8] inline-block rounded-xs" />
               </>
             )}
           </div>

@@ -9,10 +9,10 @@ import {
   getAchievements,
   dailyCheckin,
 } from "@/services/gamification";
-import { getAnalyticsSummary } from "@/services/analytics";
+import { getAnalyticsSummary, getPredictedBand } from "@/services/analytics";
+import { createStudyGoal, getActiveStudyGoal } from "@/services/studyPlan";
 import { useUserStore } from "@/stores/userStore";
 import { SkillProgressBar } from "@/components/ui/SkillProgressBar";
-import { SkillBadge } from "@/components/ui/SkillBadge";
 
 import {
   type UserStats,
@@ -27,8 +27,107 @@ import {
   formatXpSource,
   formatDate,
   normaliseAnalyticsSummary,
+  normalisePredictedBand,
   normaliseUserStats,
 } from "./utils";
+
+function TrophyIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+      <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+      <path d="M4 22h16" />
+      <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+      <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+      <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+    </svg>
+  );
+}
+
+function LockIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+    </svg>
+  );
+}
+
+function ChevronRightIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      width={14}
+      height={14}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m9 18 6-6-6-6" />
+    </svg>
+  );
+}
+
+function ChevronDownIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      width={16}
+      height={16}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  );
+}
+
+type ActiveStudyGoal = {
+  id?: string;
+  targetBandScore: number;
+  targetDate: string;
+  focusSkills: string[];
+  studyHoursPerDay: number;
+};
+
+function formatGoalDateInput(raw?: string): string {
+  if (!raw) return "";
+  const isoMatch = /^\d{4}-\d{2}-\d{2}/.exec(raw);
+  if (isoMatch) return isoMatch[0];
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return "";
+  const y = parsed.getFullYear();
+  const m = String(parsed.getMonth() + 1).padStart(2, "0");
+  const d = String(parsed.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -38,6 +137,7 @@ export default function ProfilePage() {
   const [xpHistory, setXpHistory] = useState<XpHistoryItem[]>([]);
   const [allAchievements, setAllAchievements] = useState<Achievement[]>([]);
   const [analyticsSummary, setAnalyticsSummary] = useState<AnalyticsSummary | null>(null);
+  const [predictedSummary, setPredictedSummary] = useState<AnalyticsSummary | null>(null);
   const [loadingStats, setLoadingStats] = useState(true);
   const [checkinLoading, setCheckinLoading] = useState(false);
   const [checkinResult, setCheckinResult] = useState<{
@@ -46,6 +146,25 @@ export default function ProfilePage() {
     xpEarned?: number;
   } | null>(null);
   const [activeTab, setActiveTab] = useState<TabKey>("overview");
+  const [activeGoal, setActiveGoal] = useState<ActiveStudyGoal | null>(null);
+  const [displayNameInput, setDisplayNameInput] = useState<string | null>(null);
+  const [targetBand, setTargetBand] = useState("7.0");
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [settingsFeedback, setSettingsFeedback] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+
+  useEffect(() => {
+    try {
+      const storedBand = localStorage.getItem("langfens_target_band");
+      if (storedBand) setTargetBand(storedBand);
+      const storedName = localStorage.getItem("langfens_display_name");
+      if (storedName) setDisplayNameInput(storedName);
+    } catch {
+      // ignore storage access errors
+    }
+  }, []);
 
   const loadData = useCallback((isCancelled?: () => boolean) => {
     setLoadingStats(true);
@@ -77,7 +196,22 @@ export default function ProfilePage() {
       .then((achievementsRes) => {
         if (isCancelled?.()) return;
         const achievementsData = (achievementsRes as any)?.data?.data ?? (achievementsRes as any)?.data ?? [];
-        setAllAchievements(Array.isArray(achievementsData) ? achievementsData : []);
+        setAllAchievements(
+          Array.isArray(achievementsData)
+            ? achievementsData.map((a: any, idx: number) => ({
+                id: String(a.id ?? a.achievementId ?? idx),
+                slug: String(a.slug ?? ""),
+                title: String(a.title ?? a.name ?? "Achievement"),
+                description: String(a.description ?? ""),
+                iconUrl: a.iconUrl,
+                category: String(a.category ?? ""),
+                requiredValue: Number(a.requiredValue ?? 0),
+                xpReward: Number(a.xpReward ?? 0),
+                isUnlocked: Boolean(a.isUnlocked ?? a.unlocked),
+                unlockedAt: a.unlockedAt,
+              }))
+            : []
+        );
       })
       .catch(() => {});
 
@@ -86,6 +220,37 @@ export default function ProfilePage() {
         if (isCancelled?.()) return;
         const analyticsData = (analyticsRes as any)?.data?.data ?? (analyticsRes as any)?.data;
         setAnalyticsSummary(normaliseAnalyticsSummary(analyticsData));
+      })
+      .catch(() => {});
+
+    getPredictedBand()
+      .then((predictedRes) => {
+        if (isCancelled?.()) return;
+        setPredictedSummary(normalisePredictedBand(predictedRes));
+      })
+      .catch(() => {});
+
+    getActiveStudyGoal()
+      .then((goalRes) => {
+        if (isCancelled?.()) return;
+        const goalData = (goalRes as any)?.data?.data ?? (goalRes as any)?.data;
+        if (
+          goalData &&
+          typeof goalData.targetBandScore === "number" &&
+          Number.isFinite(goalData.targetBandScore) &&
+          goalData.targetDate
+        ) {
+          setActiveGoal({
+            id: goalData.id ? String(goalData.id) : undefined,
+            targetBandScore: goalData.targetBandScore,
+            targetDate: String(goalData.targetDate),
+            focusSkills: Array.isArray(goalData.focusSkills)
+              ? goalData.focusSkills
+              : ["reading", "listening", "writing", "speaking"],
+            studyHoursPerDay: Number(goalData.studyHoursPerDay) || 2,
+          });
+          setTargetBand(goalData.targetBandScore.toFixed(1));
+        }
       })
       .catch(() => {});
   }, [fetchUser]);
@@ -98,12 +263,13 @@ export default function ProfilePage() {
     };
   }, [loadData]);
 
+  const userRecord = user as (typeof user & { fullName?: string }) | null;
   const userProfile: UserProfile | null = user
     ? {
         id: user.id,
         email: user.email,
         username: user.username,
-        displayName: user.displayName || user.name,
+        displayName: user.displayName || userRecord?.fullName || user.name,
         createdAt: user.createdAt,
       }
     : null;
@@ -129,7 +295,7 @@ export default function ProfilePage() {
           message: "You've already checked in today!",
         });
       }
-    } catch (error) {
+    } catch {
       setCheckinResult({
         success: false,
         message: "Could not check in. Please try again!",
@@ -139,39 +305,130 @@ export default function ProfilePage() {
     }
   }
 
+  const totalXpTarget = stats ? Math.max(1, stats.xpForNextLevel) : 1000;
+
   const xpProgress = stats
-    ? Math.min(100, ((stats.totalXp % stats.xpForNextLevel) / stats.xpForNextLevel) * 100)
+    ? Math.max(0, Math.min(100, (stats.totalXp / totalXpTarget) * 100))
     : 0;
 
-  const totalXpTarget = stats
-    ? (stats.level * stats.xpForNextLevel) + stats.xpForNextLevel
-    : 10000;
-
-  // Rank-based ring color
   const level = stats?.level ?? 1;
-  const ringColor =
+  const avatarRingClass =
     level >= 20
-      ? "var(--accent-gold)"
+      ? "ring-[#D97706]"
       : level >= 10
-        ? "var(--skill-listening)"
-        : "var(--primary)";
+        ? "ring-[#7C3AED]"
+        : "ring-[#2563EB]";
 
-  const displayName = userProfile?.displayName || userProfile?.username || "IELTS Learner";
+  const baseDisplayName = userProfile?.displayName || userProfile?.username || "IELTS Learner";
+  const displayName = (displayNameInput ?? baseDisplayName).trim() || baseDisplayName;
   const initials = displayName
     .split(" ")
+    .filter(Boolean)
     .map((w) => w.charAt(0))
     .join("")
     .slice(0, 2)
     .toUpperCase();
 
-  const avgBand = analyticsSummary?.averageBandScore ?? 0;
+  async function handleSaveSettings() {
+    setSavingSettings(true);
+    setSettingsFeedback(null);
+    try {
+      const nextName = (displayNameInput ?? baseDisplayName).trim();
+      if (nextName) {
+        localStorage.setItem("langfens_display_name", nextName);
+        setDisplayNameInput(nextName);
+        const currentUser = useUserStore.getState().user;
+        if (currentUser) {
+          useUserStore.getState().setUser({
+            ...currentUser,
+            displayName: nextName,
+            name: nextName,
+          });
+        }
+      }
+      localStorage.setItem("langfens_target_band", targetBand);
+
+      const parsedBand = Number.parseFloat(targetBand);
+      const goalDate = formatGoalDateInput(activeGoal?.targetDate);
+      if (
+        activeGoal &&
+        goalDate &&
+        Number.isFinite(parsedBand) &&
+        parsedBand >= 5 &&
+        parsedBand <= 9
+      ) {
+        const focusSkills =
+          activeGoal.focusSkills.length > 0
+            ? activeGoal.focusSkills
+            : ["reading", "listening", "writing", "speaking"];
+        const studyHoursPerDay = Math.min(
+          4,
+          Math.max(1, Math.round(activeGoal.studyHoursPerDay || 2))
+        );
+        try {
+          await createStudyGoal({
+            targetBandScore: parsedBand,
+            targetDate: goalDate,
+            focusSkills,
+            studyHoursPerDay,
+          });
+          setActiveGoal((prev) =>
+            prev ? { ...prev, targetBandScore: parsedBand } : prev
+          );
+          setSettingsFeedback({
+            type: "success",
+            text: "Target band synced to Study Plan. Display name saved on this browser.",
+          });
+        } catch {
+          setSettingsFeedback({
+            type: "error",
+            text: "Display name saved on this browser, but we could not sync your target band. Please try again.",
+          });
+        }
+      } else {
+        setSettingsFeedback({
+          type: "success",
+          text: "Display preferences saved on this browser.",
+        });
+      }
+    } catch {
+      setSettingsFeedback({
+        type: "error",
+        text: "Could not save preferences on this browser. Please check storage permissions and try again.",
+      });
+    } finally {
+      setSavingSettings(false);
+    }
+  }
+
+  const avgBand =
+    predictedSummary?.averageBandScore ||
+    analyticsSummary?.averageBandScore ||
+    0;
+
+  const skillBandScores = {
+    reading:
+      predictedSummary?.skillScores?.reading ||
+      analyticsSummary?.skillScores?.reading ||
+      0,
+    listening:
+      predictedSummary?.skillScores?.listening ||
+      analyticsSummary?.skillScores?.listening ||
+      0,
+    writing:
+      predictedSummary?.skillScores?.writing ||
+      analyticsSummary?.skillScores?.writing ||
+      0,
+    speaking:
+      predictedSummary?.skillScores?.speaking ||
+      analyticsSummary?.skillScores?.speaking ||
+      0,
+  };
 
   if (loading) {
     return (
-      <div className="min-h-screen w-full bg-[var(--background)]">
-        <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-          <SkeletonProfile />
-        </main>
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <SkeletonProfile />
       </div>
     );
   }
@@ -183,437 +440,381 @@ export default function ProfilePage() {
   ];
 
   return (
-    <div className="min-h-screen w-full bg-[var(--background)]">
-      <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
+      {/* ============================================ */}
+      {/* HERO — Player Card                           */}
+      {/* ============================================ */}
+      <div className="duo-card overflow-hidden">
+        <div className="relative p-6 sm:p-8 flex flex-col items-center text-center">
+          {/* Edit button */}
+          <button
+            type="button"
+            onClick={() => setActiveTab("settings")}
+            className="duo-btn-secondary absolute top-5 right-5 h-9 px-3.5 text-sm cursor-pointer"
+          >
+            Edit
+          </button>
 
-        {/* ============================================ */}
-        {/* HERO — Player Card                           */}
-        {/* ============================================ */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, ease: "easeOut" }}
-          className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white overflow-hidden"
-        >
-          <div className="relative p-8 sm:p-10 flex flex-col items-center text-center">
-            {/* Edit button */}
-            <button
-              onClick={() => router.push("/settings")}
-              className="absolute top-5 right-5 text-[var(--text-muted)] hover:text-[var(--foreground)] px-3 py-1.5 rounded-full border-[2px] border-[var(--border)] hover:border-[var(--primary)] active:scale-[0.98] transition-all font-bold text-sm"
+          {/* Avatar circle with single clean ring + Lv pill */}
+          <div className="relative mb-5">
+            <div
+              className={`w-[88px] h-[88px] rounded-full bg-[#EFF6FF] flex items-center justify-center ring-2 ring-offset-2 ${avatarRingClass}`}
             >
-              Edit
-            </button>
+              <span className="text-2xl font-bold text-[#2563EB] leading-none pt-[1px]">
+                {initials}
+              </span>
+            </div>
 
-            {/* Avatar circle with colored ring */}
-            <motion.div
-              className="relative mb-4 group"
-              whileHover={{ scale: 1.04 }}
-              transition={{ type: "spring", stiffness: 300 }}
+            <span className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 inline-flex items-center justify-center h-6 px-2.5 rounded-full bg-[#2563EB] text-white text-[11px] font-bold leading-none pt-[1px] tabular-nums border-2 border-white shadow-[0_2px_0_#1D4ED8] whitespace-nowrap">
+              Lv. {stats?.level ?? 1}
+            </span>
+          </div>
+
+          {/* Username */}
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A] mb-2">
+            {displayName}
+          </h1>
+
+          {/* Title badge */}
+          <div className="flex items-center justify-center gap-2.5 mb-5 flex-wrap">
+            <span
+              className={`text-xs font-bold px-3 py-0.5 rounded-full border-2 ${
+                level >= 20
+                  ? "text-[#B45309] bg-[#FFFBEB] border-[#FCD34D]"
+                  : level >= 10
+                    ? "text-[#7C3AED] bg-[#F5F3FF] border-[#C4B5FD]"
+                    : "text-[#1D4ED8] bg-[#EFF6FF] border-[#93C5FD]"
+              }`}
             >
-              {/* Rotating ring */}
+              {level >= 20 ? "Master Scholar" : level >= 10 ? "Senior Scholar" : "Scholar"}
+            </span>
+            <span className="text-xs font-semibold text-[#64748B]">
+              {userProfile?.createdAt
+                ? `Joined ${new Date(userProfile.createdAt).toLocaleDateString("en-US", { month: "short", year: "numeric" })}`
+                : "IELTS Candidate"}
+            </span>
+          </div>
+
+          {/* XP bar progress */}
+          <div className="w-full max-w-sm">
+            <div className="flex justify-between text-xs font-bold text-[#64748B] mb-1.5">
+              <span>XP to next level</span>
+              <span className="tabular-nums text-[#B45309]">
+                {stats?.totalXp.toLocaleString("en-US") ?? 0} / {totalXpTarget.toLocaleString("en-US")}
+              </span>
+            </div>
+            <div className="duo-progress-track">
               <motion.div
-                className="absolute inset-0 rounded-full"
-                style={{
-                  width: 104,
-                  height: 104,
-                  border: `4px solid ${ringColor}`,
-                  borderTopColor: "transparent",
-                  top: -4,
-                  left: -4,
-                }}
-                animate={{ rotate: 0 }}
-                whileHover={{ rotate: 360 }}
-                transition={{ duration: 2, ease: "linear" }}
+                initial={{ width: 0 }}
+                animate={{ width: `${xpProgress}%` }}
+                transition={{ duration: 0.7, ease: "easeOut", delay: 0.2 }}
+                className="h-full rounded-full bg-gradient-to-r from-[#FF9600] to-[#FFC800] duo-progress-shine"
               />
-              <div
-                className="w-24 h-24 rounded-full flex items-center justify-center overflow-hidden"
-                style={{
-                  background: "var(--primary-light)",
-                  border: `4px solid ${ringColor}`,
-                }}
-              >
-                <span
-                  className="text-3xl font-bold"
-                  style={{ color: "var(--primary)", fontFamily: "var(--font-heading)" }}
+            </div>
+          </div>
+
+          {/* Daily check-in */}
+          <div className="mt-5 flex items-center gap-3 flex-wrap justify-center">
+            <button
+              type="button"
+              onClick={handleCheckin}
+              disabled={checkinLoading}
+              className="duo-btn-primary h-10 px-5 text-sm cursor-pointer disabled:cursor-not-allowed"
+            >
+              {checkinLoading ? "Checking in..." : "Daily check-in"}
+            </button>
+            <AnimatePresence>
+              {checkinResult && (
+                <motion.span
+                  initial={{ opacity: 0, x: -6 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0 }}
+                  className={`inline-flex items-center text-xs font-bold px-3 py-1 rounded-full border-2 ${
+                    checkinResult.success
+                      ? "bg-[#F0FDF4] text-[#15803D] border-[#58CC02] shadow-[0_2px_0_#86EFAC]"
+                      : "bg-[#FFFBEB] text-[#B45309] border-[#FCD34D] shadow-[0_2px_0_#FDE68A]"
+                  }`}
                 >
-                  {initials}
-                </span>
-              </div>
+                  {checkinResult.message}
+                  {checkinResult.xpEarned && (
+                    <span className="ml-1 tabular-nums">
+                      +{checkinResult.xpEarned} XP
+                    </span>
+                  )}
+                </motion.span>
+              )}
+            </AnimatePresence>
+          </div>
+        </div>
+      </div>
 
-              {/* Level badge */}
-              <div
-                className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full border-[2px] border-[var(--primary-dark)] text-white text-xs font-bold whitespace-nowrap"
-                style={{
-                  fontFamily: "var(--font-mono)",
-                  backgroundColor: "var(--primary)",
-                }}
-              >
-                Lv. {stats?.level ?? 1}
-              </div>
-            </motion.div>
-
-            {/* Username */}
-            <h1
-              className="text-2xl sm:text-3xl font-bold text-[var(--foreground)] mt-3 mb-2"
-              style={{ fontFamily: "var(--font-heading)" }}
-            >
-              {displayName}
-            </h1>
-
-            {/* Title badge */}
-            <div className="flex items-center justify-center gap-2 mb-5 flex-wrap">
-              <span className="text-xs font-bold text-[var(--primary)] bg-[var(--primary-light)] px-3 py-1 rounded-full border-[2px] border-[var(--border)]">
-                {level >= 20 ? "Advanced" : level >= 10 ? "Intermediate" : "Beginner"}
-              </span>
-              <span className="text-xs text-[var(--text-muted)] font-bold">
-                {userProfile?.createdAt
-                  ? `Joined ${new Date(userProfile.createdAt).toLocaleDateString("en-US", { month: "short", year: "numeric" })}`
-                  : "IELTS Candidate"}
-              </span>
+      {/* ============================================ */}
+      {/* STATS ROW — 4 inline stat cards              */}
+      {/* ============================================ */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        {[
+          { label: "Total XP", value: stats?.totalXp.toLocaleString("en-US") ?? "0", accent: "text-[#B45309]" },
+          { label: "Streak days", value: String(stats?.currentStreak ?? 0), accent: "text-[#C2410C]" },
+          { label: "Tests taken", value: String(stats?.totalTestsCompleted ?? 0), accent: "text-[#2563EB]" },
+          { label: "Avg band", value: avgBand ? avgBand.toFixed(1) : "—", accent: "text-[#7C3AED]" },
+        ].map((stat) => (
+          <div
+            key={stat.label}
+            className="duo-card p-5 text-center"
+          >
+            <div className={`text-2xl sm:text-3xl font-bold tabular-nums mb-1 ${stat.accent}`}>
+              {stat.value}
             </div>
-
-            {/* XP bar progress */}
-            <div className="w-full max-w-sm">
-              <div className="flex justify-between text-xs font-bold text-[var(--text-muted)] mb-1.5">
-                <span>XP to next level</span>
-                <span style={{ fontFamily: "var(--font-mono)" }}>
-                  {stats?.totalXp.toLocaleString() ?? 0} / {totalXpTarget.toLocaleString()}
-                </span>
-              </div>
-              <div className="h-3.5 bg-[var(--primary-light)] rounded-full overflow-hidden border-[2px] border-[var(--border)]">
-                <motion.div
-                  initial={{ width: 0 }}
-                  animate={{ width: `${xpProgress}%` }}
-                  transition={{ duration: 0.8, ease: "easeOut", delay: 0.3 }}
-                  className="h-full rounded-full"
-                  style={{ backgroundColor: "var(--primary)" }}
-                />
-              </div>
-            </div>
-
-            {/* Daily check-in */}
-            <div className="mt-5 flex items-center gap-3 flex-wrap justify-center">
-              <button
-                onClick={handleCheckin}
-                disabled={checkinLoading}
-                className="rounded-full bg-[var(--primary)] text-white font-bold border-[2px] border-[var(--primary-dark)] active:scale-[0.98] px-6 py-2.5 text-sm transition-all disabled:opacity-50"
-              >
-                {checkinLoading ? "Checking in..." : "Daily check-in"}
-              </button>
-              <AnimatePresence>
-                {checkinResult && (
-                  <motion.span
-                    initial={{ opacity: 0, x: -8 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0 }}
-                    className={`text-xs font-bold px-3 py-1.5 rounded-full border-[2px] ${
-                      checkinResult.success
-                        ? "bg-[var(--skill-speaking-light)] text-[var(--skill-speaking)] border-[var(--skill-speaking-border)]"
-                        : "bg-[var(--skill-writing-light)] text-[var(--skill-writing)] border-[var(--skill-writing-border)]"
-                    }`}
-                  >
-                    {checkinResult.message}
-                    {checkinResult.xpEarned && (
-                      <span className="ml-1" style={{ fontFamily: "var(--font-mono)" }}>
-                        +{checkinResult.xpEarned} XP
-                      </span>
-                    )}
-                  </motion.span>
-                )}
-              </AnimatePresence>
+            <div className="text-xs font-bold text-[#64748B]">
+              {stat.label}
             </div>
           </div>
-        </motion.div>
+        ))}
+      </div>
 
-        {/* ============================================ */}
-        {/* STATS ROW — 4 inline stat cards              */}
-        {/* ============================================ */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1, duration: 0.5, ease: "easeOut" }}
-          className="grid grid-cols-2 sm:grid-cols-4 gap-4"
-        >
-          {[
-            { label: "Total XP", value: stats?.totalXp.toLocaleString() ?? "0" },
-            { label: "Streak days", value: String(stats?.currentStreak ?? 0) },
-            { label: "Tests taken", value: String(stats?.totalTestsCompleted ?? 0) },
-            { label: "Avg band", value: avgBand ? avgBand.toFixed(1) : "--" },
-          ].map((stat, idx) => (
-            <motion.div
-              key={stat.label}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.15 + idx * 0.06, duration: 0.4, ease: "easeOut" }}
-              className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-5 text-center"
+      {/* ============================================ */}
+      {/* TABS                                         */}
+      {/* ============================================ */}
+      <div>
+        {/* Tab bar */}
+        <div className="flex flex-wrap gap-2.5 mb-5">
+          {TABS.map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setActiveTab(tab.key)}
+              className={`h-10 px-4 rounded-full font-bold text-sm border-2 transition-all cursor-pointer ${
+                activeTab === tab.key
+                  ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_3px_0_#38BDF8] active:translate-y-[2px] active:shadow-[0_1px_0_#38BDF8]"
+                  : "border-[#E2E8F0] bg-white text-[#334155] shadow-[0_3px_0_#E2E8F0] hover:border-[#7DD3FC] hover:bg-[#F8FAFC] active:translate-y-[2px] active:shadow-[0_1px_0_#CBD5E1]"
+              }`}
             >
-              <div
-                className="text-2xl font-bold text-[var(--foreground)] mb-1"
-                style={{ fontFamily: "var(--font-mono)" }}
-              >
-                {stat.value}
-              </div>
-              <div className="text-xs font-bold text-[var(--text-muted)]">
-                {stat.label}
-              </div>
-            </motion.div>
+              {tab.label}
+            </button>
           ))}
-        </motion.div>
+        </div>
 
-        {/* ============================================ */}
-        {/* TABS                                         */}
-        {/* ============================================ */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2, duration: 0.5, ease: "easeOut" }}
-        >
-          {/* Tab bar */}
-          <div className="flex gap-2 mb-6">
-            {TABS.map((tab) => (
-              <button
-                key={tab.key}
-                onClick={() => setActiveTab(tab.key)}
-                className={`px-5 py-2 rounded-full font-bold text-sm transition-all border-[2px] active:scale-[0.98] ${
-                  activeTab === tab.key
-                    ? "bg-[var(--primary)] text-white border-[var(--primary-dark)]"
-                    : "bg-white text-[var(--text-muted)] border-[var(--border)] hover:text-[var(--foreground)] hover:border-[var(--primary)]"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Tab content */}
-          <AnimatePresence mode="wait">
-            {activeTab === "overview" && (
-              <motion.div
-                key="overview"
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.3 }}
-                className="space-y-6"
-              >
-                {/* Skill Progress Bars */}
-                <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6 sm:p-8">
-                  <h3
-                    className="font-bold text-lg text-[var(--foreground)] mb-5"
-                    style={{ fontFamily: "var(--font-heading)" }}
-                  >
-                    Skill breakdown
-                  </h3>
-                  <div className="space-y-4">
-                    {(["Reading", "Listening", "Writing", "Speaking"] as const).map(
-                      (skill, idx) => (
-                        <SkillProgressBar
-                          key={skill}
-                          skill={skill}
-                          score={
-                            analyticsSummary?.skillScores?.[
-                              skill.toLowerCase() as keyof NonNullable<AnalyticsSummary["skillScores"]>
-                            ] ?? 0
-                          }
-                          delay={0.1 * idx}
-                        />
-                      )
-                    )}
-                  </div>
-                  <div className="flex gap-2 mt-5 flex-wrap">
-                    {(["Reading", "Listening", "Writing", "Speaking"] as const).map((s) => (
-                      <SkillBadge key={s} skill={s} size="sm" />
-                    ))}
-                  </div>
-                </div>
-
-                {/* Recent Activity Timeline */}
-                <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6 sm:p-8">
-                  <h3
-                    className="font-bold text-lg text-[var(--foreground)] mb-5"
-                    style={{ fontFamily: "var(--font-heading)" }}
-                  >
-                    Recent activity
-                  </h3>
-
-                  {xpHistory.length > 0 ? (
-                    <div className="relative pl-8 border-l-[3px] border-[var(--border)] ml-1 space-y-0">
-                      {xpHistory.slice(0, 8).map((item, idx) => (
-                        <div key={item.id} className="relative">
-                          {/* Timeline Dot */}
-                          <div className="absolute -left-[calc(2rem+6px)] top-4 w-3 h-3 rounded-full bg-[var(--primary)] ring-4 ring-white" />
-                          {/* Content */}
-                          <div
-                            className={`py-4 ${
-                              idx < Math.min(xpHistory.length, 8) - 1
-                                ? "border-b-[2px] border-[var(--border)]"
-                                : ""
-                            }`}
-                          >
-                            <div className="flex items-start justify-between gap-4">
-                              <div>
-                                <p className="text-sm font-bold text-[var(--text-body)]">
-                                  {formatXpSource(item.source)}
-                                </p>
-                                <p
-                                  className="text-xs text-[var(--text-muted)] mt-1"
-                                  style={{ fontFamily: "var(--font-mono)" }}
-                                >
-                                  {formatDate(item.createdAt)}
-                                </p>
-                              </div>
-                              <span
-                                className="text-xs font-bold text-[var(--skill-speaking)] bg-[var(--skill-speaking-light)] px-2.5 py-1 rounded-full border-[2px] border-[var(--skill-speaking-border)] shrink-0"
-                                style={{ fontFamily: "var(--font-mono)" }}
-                              >
-                                +{item.amount} XP
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="text-center py-8 text-[var(--text-muted)]">
-                      <p className="text-sm font-bold">No activity yet. Start learning!</p>
-                    </div>
+        {/* Tab content */}
+        <AnimatePresence mode="wait">
+          {activeTab === "overview" && (
+            <motion.div
+              key="overview"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2 }}
+              className="space-y-6"
+            >
+              {/* Skill Progress Bars */}
+              <div className="duo-card p-5 sm:p-6">
+                <h2 className="text-base font-bold text-[#0F172A] mb-4">
+                  Skill Breakdown
+                </h2>
+                <div className="space-y-4">
+                  {(["Reading", "Listening", "Writing", "Speaking"] as const).map(
+                    (skill, idx) => (
+                      <SkillProgressBar
+                        key={skill}
+                        skill={skill}
+                        score={
+                          skillBandScores[
+                            skill.toLowerCase() as keyof typeof skillBandScores
+                          ]
+                        }
+                        delay={0.08 * idx}
+                      />
+                    )
                   )}
                 </div>
-              </motion.div>
-            )}
+              </div>
 
-            {activeTab === "achievements" && (
-              <motion.div
-                key="achievements"
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.3 }}
-              >
-                <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6 sm:p-8">
-                  <div className="flex items-center justify-between mb-6">
-                    <h3
-                      className="font-bold text-lg text-[var(--foreground)]"
-                      style={{ fontFamily: "var(--font-heading)" }}
-                    >
-                      Achievements
-                    </h3>
-                    <button
-                      onClick={() => router.push("/achievements")}
-                      className="text-xs text-[var(--primary)] hover:text-[var(--primary-hover)] font-bold"
-                    >
-                      View all
-                    </button>
-                  </div>
+              {/* Recent Activity Timeline */}
+              <div className="duo-card p-5 sm:p-6">
+                <h2 className="text-base font-bold text-[#0F172A] mb-4">
+                  Recent Activity
+                </h2>
 
-                  {allAchievements.length > 0 ? (
-                    <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-4">
-                      {allAchievements.map((achievement) => (
-                        <motion.div
-                          key={achievement.id}
-                          whileHover={{ y: -3 }}
-                          className="flex flex-col items-center gap-2"
+                {xpHistory.length > 0 ? (
+                  <div className="relative pl-8 border-l-2 border-[#E2E8F0] ml-2 space-y-0">
+                    {xpHistory.slice(0, 8).map((item, idx) => (
+                      <div key={item.id} className="relative">
+                        <div className="absolute -left-[calc(2rem+7px)] top-4 w-3 h-3 rounded-full bg-[#2563EB] ring-4 ring-white" />
+                        <div
+                          className={`py-3.5 ${
+                            idx < Math.min(xpHistory.length, 8) - 1
+                              ? "border-b border-[#E2E8F0]"
+                              : ""
+                          }`}
                         >
-                          <div
-                            className={`w-14 h-14 rounded-full flex items-center justify-center border-[2px] ${
-                              achievement.isUnlocked
-                                ? "bg-[var(--accent-gold-bg)] border-[var(--accent-gold-border)]"
-                                : "bg-[var(--background)] border-[var(--border)] opacity-50"
-                            }`}
-                          >
-                            <span
-                              className={`text-lg font-bold ${
-                                achievement.isUnlocked
-                                  ? "text-[var(--accent-gold)]"
-                                  : "text-[var(--text-muted)]"
-                              }`}
-                            >
-                              {achievement.isUnlocked ? "A" : "?"}
+                          <div className="flex items-start justify-between gap-4">
+                            <div>
+                              <p className="text-sm font-bold text-[#0F172A]">
+                                {formatXpSource(item.source)}
+                              </p>
+                              <p className="text-xs font-medium tabular-nums text-[#64748B] mt-0.5">
+                                {formatDate(item.createdAt)}
+                              </p>
+                            </div>
+                            <span className="inline-flex items-center text-xs font-bold tabular-nums text-[#15803D] bg-[#F0FDF4] px-2.5 py-0.5 rounded-full border-2 border-[#86EFAC] shrink-0">
+                              +{item.amount} XP
                             </span>
                           </div>
-                          <span className="text-[10px] font-bold text-[var(--text-muted)] text-center leading-tight max-w-[72px] truncate">
-                            {achievement.title}
-                          </span>
-                        </motion.div>
-                      ))}
-                    </div>
-                  ) : stats?.recentAchievements && stats.recentAchievements.length > 0 ? (
-                    <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-4">
-                      {stats.recentAchievements.map((achievement) => (
-                        <motion.div
-                          key={achievement.id}
-                          whileHover={{ y: -3 }}
-                          className="flex flex-col items-center gap-2"
-                        >
-                          <div className="w-14 h-14 rounded-full flex items-center justify-center border-[2px] bg-[var(--accent-gold-bg)] border-[var(--accent-gold-border)]">
-                            <span className="text-lg font-bold text-[var(--accent-gold)]">A</span>
-                          </div>
-                          <span className="text-[10px] font-bold text-[var(--text-muted)] text-center leading-tight max-w-[72px] truncate">
-                            {achievement.title}
-                          </span>
-                        </motion.div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="text-center py-10 text-[var(--text-muted)]">
-                      <p className="text-sm font-bold">No achievements unlocked yet.</p>
-                      <p className="text-xs mt-1">Keep practicing to earn badges!</p>
-                    </div>
-                  )}
-                </div>
-              </motion.div>
-            )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-8 text-[#64748B]">
+                    <p className="text-sm font-medium">No activity yet. Start learning!</p>
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          )}
 
-            {activeTab === "settings" && (
-              <motion.div
-                key="settings"
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.3 }}
-              >
-                <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6 sm:p-8">
-                  <h3
-                    className="font-bold text-lg text-[var(--foreground)] mb-6"
-                    style={{ fontFamily: "var(--font-heading)" }}
+          {activeTab === "achievements" && (
+            <motion.div
+              key="achievements"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2 }}
+            >
+              <div className="duo-card p-5 sm:p-6">
+                <div className="flex items-center justify-between mb-5">
+                  <h2 className="text-base font-bold text-[#0F172A]">
+                    Achievements
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => router.push("/achievements")}
+                    className="text-xs font-bold text-[#2563EB] hover:text-[#1D4ED8] transition-colors cursor-pointer"
                   >
-                    Settings
-                  </h3>
-                  <div className="space-y-5 max-w-md">
-                    {/* Display name */}
-                    <div>
-                      <label className="block text-sm font-bold text-[var(--text-body)] mb-1.5">
-                        Display name
-                      </label>
-                      <input
-                        type="text"
-                        defaultValue={displayName}
-                        className="w-full rounded-[1rem] border-[2px] border-[var(--border)] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] transition-colors"
-                        style={{ fontFamily: "var(--font-heading)" }}
-                      />
-                    </div>
-                    {/* Email */}
-                    <div>
-                      <label className="block text-sm font-bold text-[var(--text-body)] mb-1.5">
-                        Email
-                      </label>
-                      <input
-                        type="email"
-                        defaultValue={userProfile?.email ?? ""}
-                        disabled
-                        className="w-full rounded-[1rem] border-[2px] border-[var(--border)] bg-[var(--background)] px-4 py-2.5 text-sm font-semibold text-[var(--text-muted)] focus:outline-none cursor-not-allowed"
-                        style={{ fontFamily: "var(--font-heading)" }}
-                      />
-                    </div>
-                    {/* Target band */}
-                    <div>
-                      <label className="block text-sm font-bold text-[var(--text-body)] mb-1.5">
-                        Target band score
-                      </label>
+                    View all
+                  </button>
+                </div>
+
+                {allAchievements.length > 0 ? (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+                    {allAchievements.map((achievement) => (
+                      <div
+                        key={achievement.id}
+                        className={`duo-card-sm flex flex-col items-center gap-2.5 p-4 text-center ${
+                          achievement.isUnlocked
+                            ? "!border-[#C4B5FD] !bg-[#F5F3FF]/60 !shadow-[0_3px_0_#DDD6FE]"
+                            : "!bg-[#F8FAFC]"
+                        }`}
+                      >
+                        <div
+                          className={`w-12 h-12 rounded-[14px] flex items-center justify-center border-2 ${
+                            achievement.isUnlocked
+                              ? "bg-[#FFFBEB] border-[#FCD34D] text-[#B45309] shadow-[0_2px_0_#FDE68A]"
+                              : "bg-white border-[#E2E8F0] text-[#64748B]"
+                          }`}
+                        >
+                          {achievement.isUnlocked ? (
+                            <TrophyIcon className="w-5 h-5" />
+                          ) : (
+                            <LockIcon className="w-5 h-5" />
+                          )}
+                        </div>
+                        <span className="text-xs font-bold text-[#0F172A] text-center leading-snug line-clamp-2">
+                          {achievement.title || "Achievement"}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : stats?.recentAchievements && stats.recentAchievements.length > 0 ? (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+                    {stats.recentAchievements.map((achievement, idx) => (
+                      <div
+                        key={achievement.id || idx}
+                        className="duo-card-sm flex flex-col items-center gap-2.5 !border-[#C4B5FD] !bg-[#F5F3FF]/60 !shadow-[0_3px_0_#DDD6FE] p-4 text-center"
+                      >
+                        <div className="w-12 h-12 rounded-[14px] flex items-center justify-center border-2 bg-[#FFFBEB] border-[#FCD34D] text-[#B45309] shadow-[0_2px_0_#FDE68A]">
+                          <TrophyIcon className="w-5 h-5" />
+                        </div>
+                        <span className="text-xs font-bold text-[#0F172A] text-center leading-snug line-clamp-2">
+                          {achievement.title || (achievement as any).name || "Achievement"}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-8 text-[#64748B]">
+                    <p className="text-sm font-medium">No achievements unlocked yet.</p>
+                    <p className="text-xs mt-1">Keep practicing to earn badges!</p>
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          )}
+
+          {activeTab === "settings" && (
+            <motion.div
+              key="settings"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2 }}
+            >
+              <div className="duo-card p-5 sm:p-6">
+                <h2 className="text-base font-bold text-[#0F172A] mb-5">
+                  Settings
+                </h2>
+                <div className="space-y-4 max-w-md">
+                  <div>
+                    <label
+                      htmlFor="profile-display-name"
+                      className="block text-sm font-bold text-[#334155] mb-1.5"
+                    >
+                      Display name
+                    </label>
+                    <input
+                      id="profile-display-name"
+                      type="text"
+                      value={displayNameInput ?? baseDisplayName}
+                      onChange={(e) => {
+                        setDisplayNameInput(e.target.value);
+                        setSettingsFeedback(null);
+                      }}
+                      className="duo-input w-full h-11 px-3.5 text-sm font-medium text-[#0F172A] placeholder:text-[#64748B]"
+                    />
+                    <p className="mt-1.5 text-xs font-medium text-[#64748B]">
+                      Saved locally on this browser.
+                    </p>
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="profile-email"
+                      className="block text-sm font-bold text-[#334155] mb-1.5"
+                    >
+                      Email
+                    </label>
+                    <input
+                      id="profile-email"
+                      type="email"
+                      value={userProfile?.email ?? ""}
+                      disabled
+                      className="w-full h-11 rounded-[14px] border-2 border-[#E2E8F0] bg-[#F1F5F9] px-3.5 text-sm font-medium text-[#475569] disabled:text-[#475569] disabled:opacity-100 cursor-not-allowed focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="profile-target-band"
+                      className="block text-sm font-bold text-[#334155] mb-1.5"
+                    >
+                      Target band score
+                    </label>
+                    <div className="relative">
                       <select
-                        defaultValue="7.0"
-                        className="w-full rounded-[1rem] border-[2px] border-[var(--border)] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] transition-colors appearance-none"
-                        style={{ fontFamily: "var(--font-heading)" }}
+                        id="profile-target-band"
+                        value={targetBand}
+                        onChange={(e) => {
+                          setTargetBand(e.target.value);
+                          setSettingsFeedback(null);
+                        }}
+                        className="duo-input w-full h-11 pl-3.5 pr-9 text-sm font-semibold tabular-nums text-[#0F172A] appearance-none cursor-pointer"
                       >
                         {["5.0", "5.5", "6.0", "6.5", "7.0", "7.5", "8.0", "8.5", "9.0"].map(
                           (v) => (
@@ -623,47 +824,67 @@ export default function ProfilePage() {
                           )
                         )}
                       </select>
+                      <ChevronDownIcon className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#64748B]" />
                     </div>
+                    <p className="mt-1.5 text-xs font-medium text-[#64748B]">
+                      {activeGoal
+                        ? "Updates your active Study Plan target band."
+                        : "Saved locally on this browser until you create a Study Plan."}
+                    </p>
+                  </div>
 
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
                     <button
-                      className="rounded-full bg-[var(--primary)] text-white font-bold border-[2px] border-[var(--primary-dark)] active:scale-[0.98] px-6 py-2.5 text-sm transition-all"
+                      type="button"
+                      onClick={handleSaveSettings}
+                      disabled={savingSettings}
+                      className="duo-btn-primary h-10 px-5 text-sm cursor-pointer disabled:cursor-not-allowed"
                     >
-                      Save changes
+                      {savingSettings ? "Saving..." : "Save changes"}
                     </button>
+                    {settingsFeedback && (
+                      <span
+                        role={settingsFeedback.type === "error" ? "alert" : "status"}
+                        className={`inline-flex items-center rounded-full border-2 px-3 py-1 text-xs font-bold ${
+                          settingsFeedback.type === "error"
+                            ? "border-[#FDA4AF] bg-[#FFF1F2] text-[#B91C1C] shadow-[0_2px_0_#FECDD3]"
+                            : "border-[#58CC02] bg-[#F0FDF4] text-[#15803D] shadow-[0_2px_0_#86EFAC]"
+                        }`}
+                      >
+                        {settingsFeedback.text}
+                      </span>
+                    )}
                   </div>
                 </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-          {/* Quick links below tabs */}
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.35, duration: 0.4, ease: "easeOut" }}
-            className="mt-6 rounded-[2rem] border-[3px] border-[var(--border)] bg-white divide-y-[2px] divide-[var(--border)] overflow-hidden"
+        {/* Quick links below tabs */}
+        <div className="mt-6 duo-card divide-y-2 divide-[#F1F5F9] overflow-hidden">
+          <button
+            type="button"
+            onClick={() => router.push("/leaderboard")}
+            className="w-full flex items-center justify-between gap-3 px-5 py-4 hover:bg-[#F8FAFC] transition-colors text-left cursor-pointer"
           >
-            <button
-              onClick={() => router.push("/leaderboard")}
-              className="w-full flex items-center gap-3 p-4 hover:bg-[var(--primary-light)] transition-colors text-left"
-            >
-              <span className="flex-1 text-sm font-bold text-[var(--text-body)]">
-                Leaderboard
-              </span>
-              <span className="text-[var(--text-muted)] font-bold text-xs">{">"}</span>
-            </button>
-            <button
-              onClick={() => router.push("/analytics")}
-              className="w-full flex items-center gap-3 p-4 hover:bg-[var(--primary-light)] transition-colors text-left"
-            >
-              <span className="flex-1 text-sm font-bold text-[var(--text-body)]">
-                Analytics
-              </span>
-              <span className="text-[var(--text-muted)] font-bold text-xs">{">"}</span>
-            </button>
-          </motion.div>
-        </motion.div>
-      </main>
+            <span className="text-sm font-bold text-[#0F172A]">
+              Leaderboard
+            </span>
+            <ChevronRightIcon className="text-[#64748B] shrink-0" />
+          </button>
+          <button
+            type="button"
+            onClick={() => router.push("/analytics")}
+            className="w-full flex items-center justify-between gap-3 px-5 py-4 hover:bg-[#F8FAFC] transition-colors text-left cursor-pointer"
+          >
+            <span className="text-sm font-bold text-[#0F172A]">
+              Analytics
+            </span>
+            <ChevronRightIcon className="text-[#64748B] shrink-0" />
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

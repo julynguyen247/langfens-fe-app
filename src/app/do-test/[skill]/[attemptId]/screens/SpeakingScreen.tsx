@@ -24,6 +24,12 @@ type SpeakingExam = {
 
 type AudioSource = "none" | "record" | "upload";
 
+const SAFE_AUDIO_ERRORS = new Set([
+  "Recording is unavailable.",
+  "Use a non-empty recording up to 25 MiB.",
+  "The recording is no longer available. Please record again.",
+]);
+
 export function SpeakingScreen({ attemptId }: { attemptId: string }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -192,7 +198,13 @@ export function SpeakingScreen({ attemptId }: { attemptId: string }) {
       }
       await Promise.all(tasks);
     } catch (cause) {
-      if (current()) setAudioError(cause instanceof Error ? cause.message : "Could not read this recording. Please select or record audio again.");
+      if (current()) {
+        const message =
+          cause instanceof Error && SAFE_AUDIO_ERRORS.has(cause.message)
+            ? cause.message
+            : "Could not read this recording. Please select or record audio again.";
+        setAudioError(message);
+      }
     } finally {
       if (current()) { setGrading(false); gradingRef.current = false; }
     }
@@ -212,25 +224,25 @@ export function SpeakingScreen({ attemptId }: { attemptId: string }) {
 
   if (loadingExam) {
     return (
-      <div className="min-h-screen bg-[var(--background)] flex flex-col items-center justify-center gap-4">
-        <div className="h-10 w-10 animate-spin rounded-full border-[4px] border-[var(--border)] border-t-[var(--primary)]" />
-        <p className="text-sm text-[var(--text-muted)] font-bold">Loading speaking test...</p>
+      <div className="h-full bg-[#F8FAFC] flex flex-col items-center justify-center gap-3">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#E2E8F0] border-t-[#2563EB]" />
+        <p className="text-sm text-[#64748B] font-semibold">Loading speaking test...</p>
       </div>
     );
   }
 
   if (errorExam) {
     return (
-      <div className="min-h-screen bg-[var(--background)] flex items-center justify-center">
-        <p className="text-sm text-[var(--destructive)] font-bold">{errorExam}</p>
+      <div className="h-full bg-[#F8FAFC] flex items-center justify-center p-6">
+        <p className="text-sm text-[#DC2626] font-semibold">{errorExam}</p>
       </div>
     );
   }
 
   if (!exam) {
     return (
-      <div className="min-h-screen bg-[var(--background)] flex items-center justify-center">
-        <p className="text-sm text-[var(--text-muted)] font-bold">
+      <div className="h-full bg-[#F8FAFC] flex items-center justify-center p-6">
+        <p className="text-sm text-[#64748B] font-semibold">
           Speaking test not found. Go back and try again.
         </p>
       </div>
@@ -238,57 +250,51 @@ export function SpeakingScreen({ attemptId }: { attemptId: string }) {
   }
 
   const title = exam.title || "Speaking test";
+  const promptText = exam.description?.trim() || exam.taskText?.trim() || "";
   const description =
-    exam.description ??
-    exam.taskText ??
-    "You will speak about the topic below. Try to give full, natural answers.";
+    promptText ||
+    "Speak clearly and naturally about the title topic above. Try to give full, well-developed answers.";
 
   return (
     <>
-      <div className="h-full overflow-y-auto bg-[var(--background)]">
-        <div className="max-w-7xl mx-auto my-4 sm:my-8 w-full px-4 sm:px-6 lg:px-8">
-          <main className="min-w-0 space-y-5 pb-8">
+      <div className="h-full overflow-y-auto exam-scroll bg-[#F8FAFC]">
+        <div className="max-w-7xl mx-auto my-5 sm:my-6 w-full px-4 sm:px-6 lg:px-8">
+          <div className="min-w-0 space-y-5 pb-8">
             {/* Header Card */}
-            <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] px-4 sm:px-8 py-4 sm:py-5 flex flex-wrap items-center justify-between gap-3">
+            <div className="duo-card px-5 sm:px-6 py-4 sm:py-5 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="text-xs text-[var(--text-muted)] font-bold">
+                <p className="text-xs text-[#7C3AED] font-bold uppercase tracking-wide">
                   IELTS Speaking
                 </p>
-                <p className="mt-1 max-w-xl text-xs text-[var(--text-muted)]">Submit your recording once to see pronunciation findings here, without leaving the test. Up to 3 minutes / 25 MiB. Private audio expires after 24 hours and can be deleted here. The band grader remains transcript-based.</p>
-                <h2
-                  className="text-lg sm:text-xl font-bold text-[var(--foreground)] mt-1"
-                  style={{ fontFamily: "var(--font-heading)" }}
-                >
+                <p className="mt-1 max-w-xl text-xs text-[#64748B]">Submit your recording once to see pronunciation findings here, without leaving the test. Up to 3 minutes / 25 MiB. Private audio expires after 24 hours and can be deleted here. The band grader remains transcript-based.</p>
+                <h2 className="text-lg sm:text-xl font-bold text-[#0F172A] mt-1">
                   {title}
                 </h2>
               </div>
 
-              <div className="flex items-center gap-4 sm:gap-6 text-sm">
+              <div className="flex items-center gap-4 sm:gap-5 text-sm">
                 <div className="flex flex-col items-end">
-                  <span className="text-xs text-[var(--text-muted)] font-bold">Timer</span>
-                  <span
-                    className="font-bold text-lg text-[var(--foreground)]"
-                    style={{ fontFamily: "var(--font-mono)" }}
-                  >
+                  <span className="text-[11px] text-[#64748B] font-bold">Timer</span>
+                  <span className="font-bold tabular-nums text-lg text-[#0F172A]">
                     {formatTime(seconds)}
                   </span>
                 </div>
                 <span
-                  className={`inline-flex items-center px-4 py-1.5 rounded-full border-[2px] text-xs font-bold ${
+                  className={`inline-flex items-center px-3 py-1 rounded-full border-2 text-xs font-bold ${
                     status === "recording"
-                      ? "border-red-300 bg-red-50 text-red-700"
+                      ? "border-[#FDA4AF] bg-[#FFF1F2] text-[#B91C1C] shadow-[0_2px_0_#FECDD3]"
                       : status === "stopped"
-                      ? "border-[var(--skill-speaking-border)] bg-[var(--skill-speaking-light)] text-[var(--skill-speaking)]"
-                      : "border-[var(--border)] bg-[var(--background)] text-[var(--text-muted)]"
+                      ? "border-[#58CC02] bg-[#F0FDF4] text-[#15803D] shadow-[0_2px_0_#86EFAC]"
+                      : "border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] shadow-[0_2px_0_#E2E8F0]"
                   }`}
                 >
                   <span
-                    className={`mr-2 h-2.5 w-2.5 rounded-full ${
+                    className={`mr-2 h-2 w-2 rounded-full ${
                       status === "recording"
-                        ? "bg-red-500 animate-pulse"
+                        ? "bg-[#FF4B4B] animate-pulse"
                         : status === "stopped"
-                        ? "bg-[var(--skill-speaking)]"
-                        : "bg-[var(--text-muted)]"
+                        ? "bg-[#58CC02]"
+                        : "bg-[#94A3B8]"
                     }`}
                   />
                   {status === "idle" && "Ready"}
@@ -300,15 +306,12 @@ export function SpeakingScreen({ attemptId }: { attemptId: string }) {
 
             <div className="flex flex-col lg:flex-row gap-5 pb-6 lg:pb-0">
               {/* Task question card */}
-              <section className="flex-1 bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-5 sm:p-7 flex flex-col min-h-0">
+              <section className="flex-1 duo-card p-5 sm:p-6 flex flex-col min-h-0">
                 <div>
-                  <h3
-                    className="text-base font-bold text-[var(--foreground)]"
-                    style={{ fontFamily: "var(--font-heading)" }}
-                  >
+                  <h3 className="text-base font-bold text-[#0F172A]">
                     Task question
                   </h3>
-                  <p className="text-base text-[var(--text-body)] leading-relaxed whitespace-pre-line mt-2">
+                  <p className="text-[15px] text-[#1E293B] leading-relaxed whitespace-pre-line mt-2">
                     {description}
                   </p>
                 </div>
@@ -333,46 +336,42 @@ export function SpeakingScreen({ attemptId }: { attemptId: string }) {
 
               {/* Recording panel */}
               <section className="w-full lg:max-w-md flex flex-col gap-4">
-                <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-5 sm:p-6 flex flex-col gap-4">
-                  <h3
-                    className="text-sm font-bold text-[var(--foreground)]"
-                    style={{ fontFamily: "var(--font-heading)" }}
-                  >
+                <div className="duo-card p-5 sm:p-6 flex flex-col gap-4">
+                  <h3 className="text-sm font-bold text-[#0F172A]">
                     Recording panel
                   </h3>
 
-                  <div className="flex justify-center my-4 sm:my-6">
-                    <div className="relative flex items-center justify-center w-full max-w-[16rem] h-24 bg-slate-50 rounded-xl border-[2px] border-slate-200 overflow-hidden">
+                  <div className="flex justify-center my-3 sm:my-4">
+                    <div className="relative flex items-center justify-center w-full max-w-[16rem] h-24 bg-[#F8FAFC] rounded-[16px] border-2 border-[#E2E8F0] overflow-hidden">
                       {isRecording ? (
                         <VoiceWaveAnimation
                           isRecording={isRecording}
                           barCount={32}
                           height={64}
-                          activeColor="#317EFF"
+                          activeColor="#2563EB"
                           idleColor="#94A3B8"
                         />
                       ) : (
-                        <div className="flex flex-col items-center justify-center text-slate-400">
-                          <Icon name="mic" className="text-4xl" />
-                          <span className="text-xs font-semibold mt-1">Ready</span>
+                        <div className="flex flex-col items-center justify-center text-[#64748B]">
+                          <Icon name="mic" className="text-3xl" />
+                          <span className="text-xs font-bold mt-1">Ready</span>
                         </div>
                       )}
 
-                      <div className="absolute top-2 right-3 text-[11px] text-slate-500 font-mono bg-white px-2 py-0.5 rounded-full border border-slate-200">
+                      <div className="absolute top-2 right-2.5 text-[11px] font-bold tabular-nums text-[#475569] bg-white px-2.5 py-0.5 rounded-full border-2 border-[#E2E8F0] shadow-[0_2px_0_#E2E8F0]">
                         {formatTime(seconds)}
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap sm:flex-nowrap gap-2.5 sm:gap-3 mt-3">
+                  <div className="flex flex-wrap sm:flex-nowrap gap-2.5 mt-2">
                     <label
                       htmlFor="speaking-upload"
-                      className={`flex-1 px-4 py-2.5 rounded-full font-bold text-sm text-center transition-all duration-150 ${
+                      className={`flex-1 h-10 px-3 text-sm inline-flex items-center justify-center text-center ${
                         isRecording || grading || !!mediaBlobUrl
-                          ? "bg-[var(--background)] text-[var(--text-muted)] cursor-not-allowed pointer-events-none border-[2px] border-[var(--border)]"
-                          : "bg-white text-[var(--primary)] border-[2px] border-[var(--primary)] cursor-pointer hover:bg-[var(--primary-light)]"
+                          ? "rounded-[14px] border-2 border-[#E2E8F0] bg-[#F1F5F9] font-bold text-[#475569] cursor-not-allowed pointer-events-none"
+                          : "duo-btn-secondary cursor-pointer"
                       }`}
-                      style={{ fontFamily: "var(--font-heading)" }}
                     >
                       Upload audio
                     </label>
@@ -385,14 +384,7 @@ export function SpeakingScreen({ attemptId }: { attemptId: string }) {
                         grading ||
                         audioSource === "upload"
                       }
-                      className={`flex-1 px-4 py-2.5 rounded-full font-bold text-sm transition-all duration-150 ${
-                        isRecording ||
-                        grading ||
-                        audioSource === "upload"
-                          ? "bg-[var(--background)] text-[var(--text-muted)] cursor-not-allowed border-[2px] border-[var(--border)]"
-                          : "bg-[var(--primary)] text-white border-[2px] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)]"
-                      }`}
-                      style={{ fontFamily: "var(--font-heading)" }}
+                      className="duo-btn-primary flex-1 h-10 px-3 text-sm inline-flex items-center justify-center"
                     >
                       Start
                     </button>
@@ -401,21 +393,16 @@ export function SpeakingScreen({ attemptId }: { attemptId: string }) {
                       type="button"
                       onClick={handleStop}
                       disabled={!isRecording || grading}
-                      className={`flex-1 px-4 py-2.5 rounded-full font-bold text-sm transition-all duration-150 ${
-                        !isRecording || grading
-                          ? "bg-[var(--background)] text-[var(--text-muted)] cursor-not-allowed border-[2px] border-[var(--border)]"
-                          : "bg-[var(--destructive)] text-white border-[2px] border-red-700 hover:bg-red-700"
-                      }`}
-                      style={{ fontFamily: "var(--font-heading)" }}
+                      className="flex-1 h-10 px-3 rounded-[14px] border-2 border-[#B91C1C] bg-[#DC2626] font-bold text-sm text-white shadow-[0_4px_0_#B91C1C] transition-all hover:bg-[#EF4444] active:translate-y-[2px] active:shadow-[0_2px_0_#B91C1C] disabled:translate-y-0 disabled:cursor-not-allowed disabled:border-[#E2E8F0] disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:shadow-none disabled:opacity-100 inline-flex items-center justify-center"
                     >
                       Stop
                     </button>
                   </div>
 
-                  {uploadedFile && <p className="text-sm text-[var(--text-body)]">Selected recording: {uploadedFile.name}</p>}
+                  {uploadedFile && <p className="text-sm text-[#334155]">Selected recording: {uploadedFile.name}</p>}
                   {(uploadPreview || mediaBlobUrl) && <audio controls src={uploadPreview || mediaBlobUrl} aria-label="Preview your speaking recording" className="w-full" />}
-                  {audioError && <p role="alert" className="text-sm text-red-700">{audioError}</p>}
-                  <Button type="button" onClick={handleOpenConfirmGrade} disabled={!hasAudio || grading || isRecording || submitted} className="mt-3 w-full">
+                  {audioError && <p role="alert" className="text-sm font-semibold text-[#DC2626]">{audioError}</p>}
+                  <Button type="button" onClick={handleOpenConfirmGrade} disabled={!hasAudio || grading || isRecording || submitted} className="mt-2 w-full">
                     {grading ? "Submitting recording…" : submitted ? "Recording submitted" : submission || pronunciationId ? "Retry unavailable feedback" : "Submit recording"}
                   </Button>
 
@@ -423,8 +410,7 @@ export function SpeakingScreen({ attemptId }: { attemptId: string }) {
                     <button
                       type="button"
                       onClick={resetAudio}
-                      className="w-full text-xs text-[var(--text-muted)] hover:text-[var(--destructive)] font-bold underline mt-2"
-                      style={{ fontFamily: "var(--font-heading)" }}
+                      className="w-full text-xs text-[#64748B] hover:text-[#DC2626] font-bold underline mt-1"
                     >
                       Reset audio & try again
                     </button>
@@ -433,21 +419,21 @@ export function SpeakingScreen({ attemptId }: { attemptId: string }) {
               </section>
             </div>
             {hasFeedback && <section aria-label="Feedback on your speaking submission" className="space-y-5 pb-8">
-              <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6 space-y-3">
-                <h2 className="text-2xl font-bold">Feedback on this recording</h2>
-                <p className="text-sm text-[var(--text-muted)]">Audio pronunciation analysis and transcript-based band grading run separately. A delay or failure in one does not hide feedback from the other.</p>
+              <div className="duo-card p-6 space-y-3">
+                <h2 className="text-xl font-bold text-[#0F172A]">Feedback on this recording</h2>
+                <p className="text-sm text-[#64748B]">Audio pronunciation analysis and transcript-based band grading run separately. A delay or failure in one does not hide feedback from the other.</p>
                 {grading && !submission && <p role="status">Transcript-based band grading is in progress. You can inspect pronunciation feedback below as it arrives.</p>}
                 {grading && !pronunciationId && !pronunciationError && <p role="status">Submitting your recording for pronunciation analysis…</p>}
-                {gradeError && <p role="alert" className="text-sm text-red-700">{gradeError}</p>}
-                {pronunciationError && <p role="alert" className="text-sm text-red-700">{pronunciationError}</p>}
+                {gradeError && <p role="alert" className="text-sm text-[#DC2626]">{gradeError}</p>}
+                {pronunciationError && <p role="alert" className="text-sm text-[#DC2626]">{pronunciationError}</p>}
                 {submission && <p role="status">Transcript-based grading finished.{submission.overallBand !== undefined && ` Estimated band: ${submission.overallBand.toFixed(1)}.`} This is not a sound-by-sound pronunciation grade.</p>}
-                {submission && !grading && <Link className="text-sm font-semibold text-blue-700 underline" href={`/attempts/${encodeURIComponent(submission.id)}?source=speaking&pronunciationId=${encodeURIComponent(pronunciationId ?? "unavailable")}`}>View detailed band feedback</Link>}
+                {submission && !grading && <Link className="text-sm font-bold text-[#2563EB] underline" href={`/attempts/${encodeURIComponent(submission.id)}?source=speaking&pronunciationId=${encodeURIComponent(pronunciationId ?? "unavailable")}`}>View detailed band feedback</Link>}
               </div>
               {pronunciationId && <PronunciationAnalysisPanel key={pronunciationId} analysisId={pronunciationId} onDeleted={() => {
                 setPronunciationId(null); rememberFeedback("pronunciationId", null);
               }} />}
             </section>}
-          </main>
+          </div>
         </div>
       </div>
 
@@ -456,27 +442,25 @@ export function SpeakingScreen({ attemptId }: { attemptId: string }) {
         onClose={() => setConfirmOpen(false)}
         title="Submit speaking recording"
         footer={
-          <div className="flex justify-end gap-3">
+          <div className="flex justify-end gap-2.5">
             <button
               type="button"
               onClick={() => setConfirmOpen(false)}
-              className="px-5 py-2.5 rounded-full border-[2px] border-[var(--border)] text-[var(--text-body)] font-bold text-sm hover:border-[var(--primary)] transition-all duration-150"
-              style={{ fontFamily: "var(--font-heading)" }}
+              className="duo-btn-secondary inline-flex h-10 items-center justify-center px-4 text-sm"
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={handleConfirmGrade}
-              className="px-5 py-2.5 rounded-full bg-[var(--primary)] text-white font-bold text-sm border-[2px] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)] transition-all duration-150"
-              style={{ fontFamily: "var(--font-heading)" }}
+              className="duo-btn-primary inline-flex h-10 items-center justify-center px-5 text-sm"
             >
               Submit
             </button>
           </div>
         }
       >
-        <p className="text-sm text-[var(--text-body)]">
+        <p className="text-sm text-[#334155]">
           Submit this recording for band feedback and whole-recording pronunciation analysis?
           <br />
           Your findings will appear on this page. You do not need to upload the audio again or open a separate analysis page.

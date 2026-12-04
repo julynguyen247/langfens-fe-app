@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { motion, useMotionValue, useTransform } from "framer-motion";
+import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 
 type Card = {
@@ -22,35 +21,6 @@ export default function Flashcard({
   onFlip: () => void;
 }) {
   const [anim, setAnim] = useState(false);
-  const constraintsRef = useRef<HTMLDivElement>(null);
-
-  /* Swipe state */
-  const x = useMotionValue(0);
-  const rotateZ = useTransform(x, [-200, 0, 200], [-8, 0, 8]);
-  const bgLeft = useTransform(
-    x,
-    [-200, -80, 0],
-    [
-      "rgba(239,68,68,0.12)",
-      "rgba(239,68,68,0.04)",
-      "rgba(0,0,0,0)",
-    ]
-  );
-  const bgRight = useTransform(
-    x,
-    [0, 80, 200],
-    [
-      "rgba(0,0,0,0)",
-      "rgba(16,185,129,0.04)",
-      "rgba(16,185,129,0.12)",
-    ]
-  );
-  const swipeBg = useTransform(
-    x,
-    (latest) => (latest < 0 ? bgLeft.get() : bgRight.get())
-  );
-  const leftLabelOpacity = useTransform(x, [-200, -60, 0], [1, 0.5, 0]);
-  const rightLabelOpacity = useTransform(x, [0, 60, 200], [0, 0.5, 1]);
 
   useEffect(() => {
     setAnim(true);
@@ -59,41 +29,16 @@ export default function Flashcard({
   }, [card.id]);
 
   return (
-    <div ref={constraintsRef} className="relative mx-auto max-w-2xl">
-      {/* Swipe labels */}
-      <motion.div
-        className="absolute left-4 top-1/2 -translate-y-1/2 z-10 rounded-full bg-[var(--destructive)] px-4 py-2 text-sm font-bold text-white pointer-events-none"
-        style={{ opacity: leftLabelOpacity }}
-      >
-        Don&apos;t Know
-      </motion.div>
-      <motion.div
-        className="absolute right-4 top-1/2 -translate-y-1/2 z-10 rounded-full bg-emerald-600 px-4 py-2 text-sm font-bold text-white pointer-events-none"
-        style={{ opacity: rightLabelOpacity }}
-      >
-        Know
-      </motion.div>
-
-      {/* Card with perspective flip + drag */}
-      <motion.div
-        drag="x"
-        dragConstraints={constraintsRef}
-        dragElastic={0.15}
-        onDragEnd={(_, info) => {
-          if (Math.abs(info.offset.x) < 80) return;
-          /* swipe completed -- just flip for now, grading handled externally */
-        }}
-        style={{ x, rotateZ, backgroundColor: swipeBg }}
-        className="rounded-[2rem] [transform-style:preserve-3d]"
-      >
+    <div className="relative mx-auto max-w-2xl">
+      <div className="rounded-[20px] [transform-style:preserve-3d]">
         <div
-          className="h-[350px] sm:h-[440px] w-full cursor-pointer select-none"
+          className="h-[340px] sm:h-[400px] w-full cursor-pointer select-none"
           style={{ perspective: "1200px", transformStyle: "preserve-3d" }}
           onClick={onFlip}
         >
           <div
             className={`relative h-full w-full transition-transform duration-[600ms] ${
-              anim ? "ring-2 ring-[var(--primary-light)]" : ""
+              anim ? "ring-2 ring-[#7DD3FC] rounded-[20px]" : ""
             }`}
             style={{
               transformStyle: "preserve-3d",
@@ -102,50 +47,31 @@ export default function Flashcard({
           >
             {/* Front Face */}
             <div
-              className="absolute inset-0 flex flex-col items-center justify-center gap-3 sm:gap-5 overflow-hidden rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6 sm:p-10"
+              className="duo-card absolute inset-0 flex flex-col items-center justify-center gap-4 overflow-hidden p-6 sm:p-8 shadow-[0_5px_0_#E2E8F0]"
               style={{
                 backfaceVisibility: "hidden",
                 WebkitBackfaceVisibility: "hidden",
                 transform: "rotateY(0deg)",
               }}
             >
-              <span
-                className="text-xs font-bold tracking-wide text-[var(--primary)]"
-                style={{ fontFamily: "var(--font-heading)" }}
-              >
+              <span className="inline-flex items-center rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] px-3.5 py-1 text-xs font-bold tracking-wide text-[#1D4ED8]">
                 {card.hint ? card.hint : "Term"}
               </span>
 
-              <div className="w-full flex-1 overflow-y-auto text-center text-[var(--foreground)] flex items-center justify-center">
+              <div className="w-full flex-1 overflow-y-auto text-center text-[#0F172A] flex items-center justify-center">
                 <ReactMarkdown
                   components={{
-                    h1: ({ node, ...props }) => (
-                      <h1
-                        className="text-4xl sm:text-5xl font-extrabold leading-tight text-[var(--primary-dark)]"
-                        style={{ fontFamily: "var(--font-heading)" }}
-                        {...props}
-                      />
+                    h1: ({ node: _node, ...props }) => (
+                      <h2 className="text-3xl sm:text-4xl font-extrabold leading-tight text-[#0F172A]" {...props} />
                     ),
-                    h2: ({ node, ...props }) => (
-                      <h2
-                        className="text-3xl sm:text-4xl font-extrabold leading-tight text-[var(--primary-dark)]"
-                        style={{ fontFamily: "var(--font-heading)" }}
-                        {...props}
-                      />
+                    h2: ({ node: _node, ...props }) => (
+                      <h2 className="text-2xl sm:text-3xl font-extrabold leading-tight text-[#0F172A]" {...props} />
                     ),
-                    h3: ({ node, ...props }) => (
-                      <h3
-                        className="text-2xl sm:text-3xl font-bold leading-tight text-[var(--primary-dark)]"
-                        style={{ fontFamily: "var(--font-heading)" }}
-                        {...props}
-                      />
+                    h3: ({ node: _node, ...props }) => (
+                      <h3 className="text-xl sm:text-2xl font-bold leading-tight text-[#0F172A]" {...props} />
                     ),
-                    p: ({ node, ...props }) => (
-                      <p
-                        className="text-2xl sm:text-3xl font-bold leading-snug text-[var(--primary-dark)]"
-                        style={{ fontFamily: "var(--font-heading)" }}
-                        {...props}
-                      />
+                    p: ({ node: _node, ...props }) => (
+                      <p className="text-2xl sm:text-3xl font-extrabold leading-snug text-[#0F172A]" {...props} />
                     ),
                   }}
                 >
@@ -154,13 +80,12 @@ export default function Flashcard({
               </div>
 
               <button
+                type="button"
                 onClick={(e) => {
                   e.stopPropagation();
                   onFlip();
                 }}
-                className="mt-2 shrink-0 rounded-full border-[2px] border-[var(--primary-dark)] bg-[var(--primary)] px-7 py-2.5
-                text-sm font-bold text-white hover:bg-[var(--primary-hover)] active:scale-[0.98] transition-all"
-                style={{ fontFamily: "var(--font-heading)" }}
+                className="duo-btn-primary shrink-0 h-10 px-6 text-[13.5px]"
               >
                 Flip Card
               </button>
@@ -168,50 +93,31 @@ export default function Flashcard({
 
             {/* Back Face */}
             <div
-              className="absolute inset-0 flex flex-col items-center justify-center gap-3 sm:gap-5 overflow-hidden rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6 sm:p-10"
+              className="duo-card absolute inset-0 flex flex-col items-center justify-center gap-4 overflow-hidden p-6 sm:p-8 shadow-[0_5px_0_#E2E8F0]"
               style={{
                 backfaceVisibility: "hidden",
                 WebkitBackfaceVisibility: "hidden",
                 transform: "rotateY(180deg)",
               }}
             >
-              <span
-                className="text-xs font-bold tracking-wide text-[var(--primary)]"
-                style={{ fontFamily: "var(--font-heading)" }}
-              >
+              <span className="inline-flex items-center rounded-full border-2 border-[#86EFAC] bg-[#F0FDF4] px-3.5 py-1 text-xs font-bold tracking-wide text-[#15803D]">
                 Definition
               </span>
 
-              <div className="w-full flex-1 overflow-y-auto text-center text-[var(--foreground)] flex items-center justify-center">
+              <div className="w-full flex-1 overflow-y-auto text-center text-[#0F172A] flex items-center justify-center">
                 <ReactMarkdown
                   components={{
-                    h1: ({ node, ...props }) => (
-                      <h1
-                        className="text-3xl sm:text-4xl font-extrabold leading-tight text-[var(--foreground)]"
-                        style={{ fontFamily: "var(--font-heading)" }}
-                        {...props}
-                      />
+                    h1: ({ node: _node, ...props }) => (
+                      <h2 className="text-2xl sm:text-3xl font-extrabold leading-tight text-[#0F172A]" {...props} />
                     ),
-                    h2: ({ node, ...props }) => (
-                      <h2
-                        className="text-2xl sm:text-3xl font-extrabold leading-tight text-[var(--foreground)]"
-                        style={{ fontFamily: "var(--font-heading)" }}
-                        {...props}
-                      />
+                    h2: ({ node: _node, ...props }) => (
+                      <h2 className="text-xl sm:text-2xl font-extrabold leading-tight text-[#0F172A]" {...props} />
                     ),
-                    h3: ({ node, ...props }) => (
-                      <h3
-                        className="text-xl sm:text-2xl font-bold leading-tight text-[var(--foreground)]"
-                        style={{ fontFamily: "var(--font-heading)" }}
-                        {...props}
-                      />
+                    h3: ({ node: _node, ...props }) => (
+                      <h3 className="text-lg sm:text-xl font-bold leading-tight text-[#0F172A]" {...props} />
                     ),
-                    p: ({ node, ...props }) => (
-                      <p
-                        className="text-lg sm:text-xl font-semibold leading-relaxed text-[var(--text-body)]"
-                        style={{ fontFamily: "var(--font-heading)" }}
-                        {...props}
-                      />
+                    p: ({ node: _node, ...props }) => (
+                      <p className="text-base sm:text-lg font-semibold leading-relaxed text-[#334155]" {...props} />
                     ),
                   }}
                 >
@@ -220,11 +126,8 @@ export default function Flashcard({
               </div>
 
               {card.example && (
-                <div
-                  className="w-full shrink-0 rounded-2xl border-[3px] border-[var(--primary)] bg-[var(--primary-light)] p-4 text-base sm:text-lg text-[var(--text-body)]"
-                  style={{ fontFamily: "var(--font-heading)" }}
-                >
-                  <span className="block text-xs font-bold tracking-wide text-[var(--primary-dark)] mb-1">
+                <div className="w-full shrink-0 rounded-[14px] border-2 border-[#93C5FD] bg-[#EFF6FF] p-3.5 text-sm text-[#1E293B] shadow-[0_3px_0_#DBEAFE]">
+                  <span className="block text-xs font-extrabold uppercase tracking-wide text-[#1D4ED8] mb-0.5">
                     Example
                   </span>
                   <span className="italic">&ldquo;{card.example}&rdquo;</span>
@@ -232,29 +135,25 @@ export default function Flashcard({
               )}
 
               {card.hint && !card.example && (
-                <div
-                  className="shrink-0 rounded-full border-[2px] border-[var(--border)] bg-[var(--background)] px-4 py-1.5 text-sm font-bold text-[var(--text-muted)]"
-                  style={{ fontFamily: "var(--font-heading)" }}
-                >
+                <div className="shrink-0 rounded-full border-2 border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-1 text-xs font-bold text-[#64748B]">
                   {card.hint}
                 </div>
               )}
 
               <button
+                type="button"
                 onClick={(e) => {
                   e.stopPropagation();
                   onFlip();
                 }}
-                className="mt-2 shrink-0 rounded-full border-[2px] border-[var(--border)] bg-white px-7 py-2.5
-                text-sm font-bold text-[var(--foreground)] hover:border-[var(--primary)] hover:text-[var(--primary)] active:scale-[0.98] transition-all"
-                style={{ fontFamily: "var(--font-heading)" }}
+                className="duo-btn-secondary shrink-0 h-10 px-6 text-[13.5px]"
               >
                 Flip Back
               </button>
             </div>
           </div>
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 }

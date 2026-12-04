@@ -1,7 +1,7 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { motion, useReducedMotion } from 'framer-motion';
+import Link from 'next/link';
+import { SkillBadge } from '@/components/ui/SkillBadge';
 
 interface ContinueLearningProps {
   weakestSkill?: string;
@@ -10,11 +10,11 @@ interface ContinueLearningProps {
   lastAttemptHref?: string;
 }
 
-const SKILL_COLORS: Record<string, { bg: string; color: string; border: string }> = {
-  Reading: { bg: 'var(--skill-reading-light)', color: 'var(--skill-reading)', border: 'var(--skill-reading-border)' },
-  Listening: { bg: 'var(--skill-listening-light)', color: 'var(--skill-listening)', border: 'var(--skill-listening-border)' },
-  Writing: { bg: 'var(--skill-writing-light)', color: 'var(--skill-writing)', border: 'var(--skill-writing-border)' },
-  Speaking: { bg: 'var(--skill-speaking-light)', color: 'var(--skill-speaking)', border: 'var(--skill-speaking-border)' },
+const SKILL_TO_HREF: Record<string, string> = {
+  Reading: '/practice/reading',
+  Listening: '/practice/listening',
+  Writing: '/practice/writing',
+  Speaking: '/practice/speaking',
 };
 
 export function ContinueLearning({
@@ -23,18 +23,7 @@ export function ContinueLearning({
   lastAttemptSkill,
   lastAttemptHref,
 }: ContinueLearningProps) {
-  const router = useRouter();
-  const prefersReducedMotion = useReducedMotion();
-
   const activeSkill = lastAttemptSkill || weakestSkill || 'Reading';
-  const colors = SKILL_COLORS[activeSkill] ?? SKILL_COLORS.Reading;
-
-  const skillToHref: Record<string, string> = {
-    Reading: '/practice?skill=reading',
-    Listening: '/practice?skill=listening',
-    Writing: '/writing',
-    Speaking: '/speaking',
-  };
 
   const title = lastAttemptTitle
     ? `Continue: ${lastAttemptTitle}`
@@ -45,60 +34,52 @@ export function ContinueLearning({
   const subtitle = lastAttemptTitle
     ? `Pick up where you left off in ${lastAttemptSkill}`
     : weakestSkill
-      ? `${weakestSkill} is your weakest skill. Let's work on it!`
-      : 'Choose a skill to begin your IELTS journey.';
+      ? `${weakestSkill} is your lowest average skill right now. Focus here for the biggest score jump.`
+      : 'Choose a skill to begin your IELTS preparation.';
 
   const href = lastAttemptHref
     ? lastAttemptHref
     : weakestSkill
-      ? skillToHref[weakestSkill] ?? '/practice'
-      : '/practice';
+      ? SKILL_TO_HREF[weakestSkill] ?? '/practice/reading'
+      : '/practice/reading';
 
   return (
-    <motion.div
-      whileHover={prefersReducedMotion ? {} : { y: -3, transition: { duration: 0.15 } }}
-      className="relative rounded-[2rem] border-[3px] overflow-hidden cursor-pointer transition-colors"
-      style={{
-        background: colors.bg,
-        borderColor: colors.border,
-      }}
-      onClick={() => router.push(href)}
-    >
-      {/* Accent bar at top */}
-      <div className="h-1.5 w-full" style={{ background: colors.color }} />
+    <section className="rounded-[20px] border-2 border-[#93C5FD] bg-[#EFF6FF] p-6 shadow-[0_4px_0_#BFDBFE]">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0 flex-1">
+          <div className="mb-2 flex items-center gap-2">
+            <SkillBadge skill={activeSkill} size="sm" />
+            <span className="text-xs font-extrabold uppercase tracking-wide text-[#1D4ED8]">
+              {lastAttemptTitle ? 'Continue' : 'Recommended'}
+            </span>
+          </div>
 
-      <div className="p-6">
-        <div className="flex items-center gap-2 mb-2">
-          <span
-            className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-white"
-            style={{ background: colors.color }}
-          >
-            {activeSkill.charAt(0)}
-          </span>
-          <span className="text-xs font-bold" style={{ color: colors.color }}>
-            {lastAttemptTitle ? 'Continue' : 'Recommended'}
-          </span>
+          <h2 className="text-base font-extrabold text-[#0F172A] mb-1 truncate">
+            {title}
+          </h2>
+          <p className="text-sm font-medium text-[#334155]">{subtitle}</p>
         </div>
 
-        <h3 className="text-base font-bold text-[var(--foreground)] mb-1">{title}</h3>
-        <p className="text-sm text-[var(--text-muted)] mb-4">{subtitle}</p>
-
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            router.push(href);
-          }}
-          className="text-white px-6 py-2.5 rounded-full font-bold border-[2px] border-[var(--primary-dark)] transition-all duration-150 active:scale-[0.98]"
-          style={{
-            background: colors.color,
-            filter: 'brightness(1)',
-          }}
-          onMouseEnter={(e) => (e.currentTarget.style.filter = 'brightness(1.1)')}
-          onMouseLeave={(e) => (e.currentTarget.style.filter = 'brightness(1)')}
+        <Link
+          href={href}
+          className="duo-btn-primary inline-flex h-11 shrink-0 items-center justify-center gap-2 px-5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
         >
-          Continue
-        </button>
+          <span>Continue</span>
+          <svg
+            className="h-4 w-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2.2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M5 12h14" />
+            <path d="m12 5 7 7-7 7" />
+          </svg>
+        </Link>
       </div>
-    </motion.div>
+    </section>
   );
 }

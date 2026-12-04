@@ -1,8 +1,5 @@
 "use client";
 
-// Single attempt row rendered in the main list. Click navigates to the
-// attempts result page with the appropriate `?source=` query string.
-
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
@@ -18,13 +15,11 @@ import {
   SKILL_LABEL,
   type AttemptRecord,
   type SkillKey,
-} from "../_lib/utils";
+} from "@/lib/attemptDisplay";
 
 export interface AttemptCardProps {
   attempt: AttemptRecord;
-  /** Which tab the user is currently viewing (drives the routing destination). */
   source: SkillKey;
-  /** Stagger delay in seconds for the parent's reveal animation. */
   index: number;
 }
 
@@ -36,11 +31,11 @@ const SKILL_PILL: Record<SkillKey, string> = {
 };
 
 const STATUS_STYLE: Record<string, string> = {
-  graded: "bg-[var(--skill-speaking-light)] text-[var(--skill-speaking)] border-[var(--skill-speaking-border)]",
-  submitted: "bg-[var(--primary-light)] text-[var(--primary-dark)] border-[var(--skill-reading-border)]",
-  in_progress: "bg-blue-50 text-blue-700 border-blue-200",
-  expired: "bg-red-50 text-[var(--destructive)] border-red-200",
-  unknown: "bg-slate-50 text-slate-600 border-slate-200",
+  graded: "bg-[#F0FDF4] text-[#15803D] border-[#86EFAC]",
+  submitted: "bg-[#EFF6FF] text-[#1D4ED8] border-[#93C5FD]",
+  in_progress: "bg-[#EFF6FF] text-[#1D4ED8] border-[#93C5FD]",
+  expired: "bg-[#FFF1F2] text-[#B91C1C] border-[#FDA4AF]",
+  unknown: "bg-[#F8FAFC] text-[#64748B] border-[#E2E8F0]",
 };
 
 export function AttemptCard({ attempt, source, index }: AttemptCardProps) {
@@ -51,170 +46,118 @@ export function AttemptCard({ attempt, source, index }: AttemptCardProps) {
   const statusStyle = STATUS_STYLE[status.key] ?? STATUS_STYLE.unknown;
   const cefr = cefrForBand(band);
   const descriptor = bandDescriptor(band);
-  const examType = examTypeLabel(attempt.examType);
+  const examType = examTypeLabel(attempt.examType, source);
 
   const href =
     source === "reading"
       ? `/attempts/${attempt.id}`
       : source === "listening"
-      ? `/attempts/${attempt.id}?source=attempt`
-      : `/attempts/${attempt.id}?source=${source}`;
+        ? `/attempts/${attempt.id}?source=attempt`
+        : `/attempts/${attempt.id}?source=${source}`;
 
   const handleClick = () => {
     if (status.key === "in_progress") {
-      // Send users back to the test runner for unfinished work.
       router.push(`/do-test/${attempt.skill ?? "reading"}/${attempt.id}`);
       return;
     }
     router.push(href);
   };
 
-  // Read/listening row shows the "X/Y correct" accuracy figure; writing/speaking
-  // show the overall band — they don't have per-question counts.
   const showAccuracy =
     (source === "reading" || source === "listening") &&
     typeof attempt.correctCount === "number" &&
     typeof attempt.totalQuestions === "number" &&
     attempt.totalQuestions > 0;
 
-  const stagger = Math.min(index * 0.04, 0.4);
+  const stagger = Math.min(index * 0.03, 0.3);
 
   return (
     <motion.button
       type="button"
       onClick={handleClick}
-      initial={{ opacity: 0, y: 10 }}
+      initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35, delay: stagger, ease: "easeOut" }}
-      className="w-full text-left bg-white rounded-[2rem] border-[3px] border-[var(--border)] p-5 sm:p-6 hover:-translate-y-0.5 hover:border-[var(--primary)] transition-all duration-150 cursor-pointer"
+      transition={{ duration: 0.25, delay: stagger, ease: "easeOut" }}
+      className="duo-card-interactive w-full text-left p-5 cursor-pointer"
     >
       <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-        {/* Left cluster: skill pill + title + meta */}
+        {/* Left cluster */}
         <div className="flex-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2 mb-2">
             <span
-              className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border-[2px] ${pillStyle}`}
-              style={{ fontFamily: "var(--font-heading)" }}
+              className={`inline-flex items-center h-6 px-2.5 rounded-full text-[11px] font-bold border-2 ${pillStyle}`}
             >
               {SKILL_LABEL[source]}
             </span>
             <span
-              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold border-[2px] ${statusStyle}`}
-              style={{ fontFamily: "var(--font-heading)" }}
+              className={`inline-flex items-center h-6 px-2.5 rounded-full text-[11px] font-bold border-2 ${statusStyle}`}
             >
               {status.label}
             </span>
-            {band != null && (
-              <span
-                className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold border-[2px] bg-slate-100 text-slate-700 border-slate-200"
-                style={{ fontFamily: "var(--font-heading)" }}
-              >
+            {band != null && cefr !== "—" && (
+              <span className="inline-flex items-center h-6 px-2.5 rounded-full text-[11px] font-bold border-2 bg-[#F8FAFC] text-[#334155] border-[#E2E8F0]">
                 CEFR {cefr}
               </span>
             )}
             {examType && (
-              <span
-                className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold border-[2px] bg-white text-[var(--text-muted)] border-[var(--border)]"
-                style={{ fontFamily: "var(--font-heading)" }}
-              >
+              <span className="inline-flex items-center h-6 px-2.5 rounded-full text-[11px] font-bold border-2 bg-white text-[#64748B] border-[#E2E8F0]">
                 {examType}
               </span>
             )}
           </div>
 
-          <h3
-            className="text-base sm:text-lg font-bold text-[var(--foreground)] truncate"
-            style={{ fontFamily: "var(--font-heading)" }}
-          >
+          <h3 className="text-base font-bold text-[#0F172A] truncate">
             {attempt.examTitle || "Untitled attempt"}
           </h3>
 
-          <div className="mt-1.5 flex items-center gap-2 text-xs text-[var(--text-muted)]">
-            <span style={{ fontFamily: "var(--font-heading)" }}>
-              {formatAttemptDate(attempt.finishedAt)}
-            </span>
+          <div className="mt-1 flex items-center gap-2 text-xs text-[#64748B] tabular-nums">
+            <span>{formatAttemptDate(attempt.finishedAt)}</span>
             {relativeTime(attempt.finishedAt) && (
               <>
                 <span aria-hidden="true">·</span>
-                <span style={{ fontFamily: "var(--font-heading)" }}>
-                  {relativeTime(attempt.finishedAt)}
-                </span>
+                <span>{relativeTime(attempt.finishedAt)}</span>
               </>
             )}
           </div>
         </div>
 
-        {/* Middle: accuracy (R/L) or band chip (W/S) */}
-        <div className="flex items-center gap-4 sm:gap-6">
+        {/* Middle: accuracy / duration */}
+        <div className="flex items-center gap-5 sm:gap-6">
           {showAccuracy && (
-            <div className="text-center sm:text-right">
-              <p
-                className="text-base font-bold text-[var(--foreground)]"
-                style={{ fontFamily: "var(--font-code)" }}
-              >
+            <div className="text-left sm:text-right">
+              <p className="text-base font-bold tabular-nums text-[#0F172A]">
                 {attempt.correctCount}/{attempt.totalQuestions}
               </p>
-              <p
-                className="text-[10px] text-[var(--text-muted)] mt-0.5"
-                style={{ fontFamily: "var(--font-heading)" }}
-              >
-                Correct
-              </p>
+              <p className="text-xs text-[#64748B]">Correct</p>
             </div>
           )}
 
           {typeof attempt.timeSpentSeconds === "number" &&
             attempt.timeSpentSeconds > 0 && (
-              <div className="text-center sm:text-right">
-                <p
-                  className="text-base font-bold text-[var(--foreground)]"
-                  style={{ fontFamily: "var(--font-code)" }}
-                >
+              <div className="text-left sm:text-right">
+                <p className="text-base font-bold tabular-nums text-[#0F172A]">
                   {formatDuration(attempt.timeSpentSeconds)}
                 </p>
-                <p
-                  className="text-[10px] text-[var(--text-muted)] mt-0.5"
-                  style={{ fontFamily: "var(--font-heading)" }}
-                >
-                  Time
-                </p>
+                <p className="text-xs text-[#64748B]">Time</p>
               </div>
             )}
         </div>
 
         {/* Far right: band chip */}
-        <div className="sm:w-[140px] flex-shrink-0">
+        <div className="sm:w-[132px] shrink-0">
           {band != null ? (
-            <div className="flex sm:flex-col items-center sm:items-end gap-3 sm:gap-1">
-              <div className="text-center sm:text-right">
-                <p
-                  className="text-3xl sm:text-4xl font-bold text-[var(--primary)] leading-none"
-                  style={{ fontFamily: "var(--font-code)" }}
-                >
-                  {formatBand(band)}
-                </p>
-              </div>
-              <p
-                className="text-[10px] text-[var(--text-muted)] sm:text-right"
-                style={{ fontFamily: "var(--font-heading)" }}
-              >
+            <div className="flex sm:flex-col items-baseline sm:items-end gap-2 sm:gap-0.5">
+              <p className="text-3xl font-bold tabular-nums text-[#2563EB] leading-none">
+                {formatBand(band)}
+              </p>
+              <p className="text-xs text-[#64748B] sm:text-right">
                 {descriptor}
               </p>
             </div>
           ) : (
-            <div className="text-center sm:text-right">
-              <p
-                className="text-xl font-bold text-[var(--text-muted)]"
-                style={{ fontFamily: "var(--font-code)" }}
-              >
-                —
-              </p>
-              <p
-                className="text-[10px] text-[var(--text-muted)] sm:mt-0.5"
-                style={{ fontFamily: "var(--font-heading)" }}
-              >
-                Not graded
-              </p>
+            <div className="text-left sm:text-right">
+              <p className="text-xl font-bold tabular-nums text-[#64748B]">—</p>
+              <p className="text-xs text-[#64748B]">Not graded</p>
             </div>
           )}
         </div>
@@ -222,5 +165,3 @@ export function AttemptCard({ attempt, source, index }: AttemptCardProps) {
     </motion.button>
   );
 }
-
-export default AttemptCard;

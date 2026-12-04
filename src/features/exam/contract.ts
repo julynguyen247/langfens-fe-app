@@ -132,3 +132,73 @@ export function hasAnswer(answer?: WireAnswer, question?: InternalDeliveryQuesti
     !!v && typeof v === "object" && Object.values(v).some(nonempty);
   return nonempty(value);
 }
+
+export interface FooterQuestionItem {
+  key: string;
+  questionId: string;
+  number: number;
+  answered: boolean;
+}
+
+/** Expand composite questions (multi-key matchPairs, blanks, or flowchart inline blanks)
+ *  into individual footer navigator pills and accurate answered counts without altering wire payloads. */
+export function expandQuestionSubItems(
+  question: InternalDeliveryQuestion,
+  answer?: WireAnswer,
+): FooterQuestionItem[] {
+  const baseNumber = question.displayIdx ?? question.idx;
+  const qId = question.id ?? `q-${baseNumber}`;
+
+  const flowNodeBlanks = Array.isArray(question.flowChartNodes)
+    ? question.flowChartNodes.flatMap((n) =>
+        Array.from((n?.label ?? "").matchAll(/\[(\d+)\]/g), (m) => m[1])
+      )
+    : [];
+
+  let subKeys: string[] = [];
+  if (MATCHING_ANSWER_TYPES.has(question.type)) {
+    subKeys = getTargetKeys(question);
+  } else if (COMPLETION_ANSWER_TYPES.has(question.type)) {
+    subKeys = getBlankKeys(question);
+  } else if (question.type === "FLOW_CHART") {
+    subKeys = sortAnswerKeys([...getBlankKeys(question), ...flowNodeBlanks]);
+  }
+
+  if (subKeys.length <= 1) {
+    return [
+      {
+        key: qId,
+        questionId: qId,
+        number: baseNumber,
+        answered: hasAnswer(answer, question),
+      },
+    ];
+  }
+
+  const decoded = decodeAnswer(answer, question);
+  let dict: Record<string, string> = {};
+  if (decoded && typeof decoded === "object" && !Array.isArray(decoded)) {
+    const maybeFlow = decoded as { labels?: Record<string, string> };
+    dict =
+      maybeFlow.labels && typeof maybeFlow.labels === "object"
+        ? maybeFlow.labels
+        : (decoded as Record<string, string>);
+  }
+
+  const allPositiveInts = subKeys.every((k) => {
+    const n = Number(k);
+    return Number.isInteger(n) && n > 0;
+  });
+
+  return subKeys.map((k, idx) => {
+    const num = allPositiveInts ? Number(k) : baseNumber + idx;
+    const rawVal = dict[k];
+    const answered = typeof rawVal === "string" && rawVal.trim().length > 0;
+    return {
+      key: `${qId}::${k}`,
+      questionId: qId,
+      number: num,
+      answered,
+    };
+  });
+}

@@ -45,20 +45,6 @@ export async function createBulkCards(
   return res;
 }
 
-export async function updateDeck(
-  deckId: string,
-  payload: {
-    slug: string;
-    title: string;
-    description: string;
-    category: string;
-    status: "draft" | "published";
-  }
-) {
-  const res = await apisVocabulary.put(`/users/deck/${deckId}`, payload);
-  return res;
-}
-
 export async function updateCard(
   cardId: string,
   payload: {
@@ -68,11 +54,6 @@ export async function updateCard(
   }
 ) {
   const res = await apisVocabulary.put(`/users/deck/card/${cardId}`, payload);
-  return res;
-}
-
-export async function deleteCard(cardId: string) {
-  const res = await apisVocabulary.delete(`/users/deck/card/${cardId}`);
   return res;
 }
 
@@ -107,11 +88,6 @@ export async function reviewFlashcard(
   return res;
 }
 
-export async function getFlashcardProgress(userId: string) {
-  const res = await apisVocabulary.get(`/users/${userId}/flashcard/progress`);
-  return res;
-}
-
 export async function getPublicHandler(params?: {
   status?: string;
   category?: string;
@@ -142,13 +118,6 @@ export async function getUserSubscriptions(userId: string) {
 export async function unsubscribeDeck(userId: string, deckId: string) {
   const res = await apisVocabulary.delete(`/users/${userId}/subscribe/${deckId}`);
   return res;
-}
-
-export async function enrichVocabulary(word: string) {
-  const res = await apisVocabulary.get("/vocabulary/enrich", {
-    params: { word },
-  });
-  return res.data;
 }
 
 export async function extractVocabulary(passageText: string, maxWords: number = 10) {

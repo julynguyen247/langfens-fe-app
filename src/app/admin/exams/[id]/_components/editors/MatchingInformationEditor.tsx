@@ -22,23 +22,15 @@ function extractQuestions(pairs: Record<string, string[] | null>): string[] {
   return lettered.sort();
 }
 
-function extractParagraphLabels(pairs: Record<string, string[] | null>): Record<string, string> {
+function parseQuestionsFromPrompt(prompt: string | null | undefined): Record<string, string> {
+  if (!prompt) return {};
   const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(pairs)) {
-    if (v && v[1]) out[k] = v[1];
+  const re = /^(\d+)\.\s+(.+)$/gm;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(prompt)) !== null) {
+    out[m[1]] = m[2].trim();
   }
   return out;
-}
-
-function questionsToPrompt(
-  intro: string,
-  questions: { key: string; text: string }[]
-): string {
-  const lines = [intro];
-  for (const q of questions) {
-    if (q.text) lines.push(`${q.key}. ${q.text}`);
-  }
-  return lines.join("\n");
 }
 
 export function MatchingInformationEditor({
@@ -49,7 +41,6 @@ export function MatchingInformationEditor({
 }: MatchingInformationEditorProps) {
   const pairs = matchPairs || {};
   const questions = useMemo(() => extractQuestions(pairs), [pairs]);
-  const initialLabels = useMemo(() => extractParagraphLabels(pairs), [pairs]);
 
   const [questionTexts, setQuestionTexts] = useState<Record<string, string>>(() => {
     const fromPrompt = parseQuestionsFromPrompt(promptMd);
@@ -60,24 +51,6 @@ export function MatchingInformationEditor({
     return out;
   });
 
-  function parseQuestionsFromPrompt(prompt: string | null | undefined): Record<string, string> {
-    if (!prompt) return {};
-    const out: Record<string, string> = {};
-    const re = /^(\d+)\.\s+(.+)$/gm;
-    let m: RegExpExecArray | null;
-    while ((m = re.exec(prompt)) !== null) {
-      out[m[1]] = m[2].trim();
-    }
-    return out;
-  }
-
-  const [intro, setIntro] = useState(() => {
-    if (!promptMd) return "";
-    const lines = promptMd.replace(/\\n/g, "\n").split("\n");
-    const firstQ = lines.findIndex((l) => /^\d+\./.test(l.trim()));
-    return firstQ > 0 ? lines.slice(0, firstQ).join("\n").trim() : "";
-  });
-
   const persist = (nextQuestions: string[], nextTexts: Record<string, string>) => {
     const nextPairs: Record<string, string[] | null> = {};
     for (const q of nextQuestions) {
@@ -86,13 +59,6 @@ export function MatchingInformationEditor({
       nextPairs[q] = ans ? [ans, display] : null;
     }
     onChange(nextPairs, options);
-    if (onPromptChangeLocal) {
-      onPromptChangeLocal(questionsToPrompt(intro, nextQuestions.map((k) => ({ key: k, text: nextTexts[k] || "" }))));
-    }
-  };
-
-  const onPromptChangeLocal = (val: string) => {
-    // no-op placeholder — admin updates prompt via top-level field
   };
 
   const handleAddQuestion = () => {

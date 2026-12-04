@@ -106,13 +106,13 @@ export default function Modal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 overflow-y-auto"
+      className="fixed inset-0 z-[80] overflow-y-auto"
       aria-modal="true"
       role="dialog"
       aria-labelledby={title ? "modal-title" : undefined}
     >
       <div
-        className="fixed inset-0 bg-black/40 animate-in fade-in duration-150"
+        className="fixed inset-0 bg-slate-900/40 backdrop-blur-[1px] animate-in fade-in duration-150"
         onClick={() => closeOnBackdrop && onClose()}
         aria-hidden="true"
       />
@@ -121,31 +121,24 @@ export default function Modal({
         <div
           ref={panelRef}
           tabIndex={-1}
-          className={`w-full max-w-md rounded-[2rem] border-[3px] animate-in fade-in zoom-in slide-in-from-top duration-150 ${className}`}
-          style={{
-            backgroundColor: "var(--card)",
-            color: "var(--foreground)",
-            borderColor: "var(--border)",
-          }}
+          className={`w-full max-w-md rounded-[22px] border-2 border-[#E2E8F0] bg-white text-[#0F172A] shadow-[0_6px_0_#CBD5E1] animate-in fade-in zoom-in-95 duration-150 ${className}`}
         >
           {(title || showCloseButton) && (
-            <div className="flex items-center justify-between gap-4 p-2 border-b" style={{ borderColor: "var(--border)" }}>
-              <h2 id="modal-title" className="text-md font-semibold leading-6">
+            <div className="flex items-center justify-between gap-4 px-5 py-4 border-b-2 border-[#E2E8F0]">
+              <h2 id="modal-title" className="text-base font-extrabold leading-6 text-[#0F172A]">
                 {title}
               </h2>
               {showCloseButton && (
                 <button
                   ref={closeBtnRef}
+                  type="button"
                   onClick={onClose}
-                  className="shrink-0 rounded-lg p-2 transition font-bold text-sm focus:outline-none focus:ring-2"
-                  style={{
-                    color: "var(--text-muted)",
-                    // @ts-ignore
-                    "--tw-ring-color": "var(--primary)",
-                  } as React.CSSProperties}
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border-2 border-transparent text-[#64748B] hover:border-[#E2E8F0] hover:bg-[#F8FAFC] hover:text-[#0F172A] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
                   aria-label="Close modal"
                 >
-                  <span className="material-symbols-rounded text-sm">close</span>
+                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
                 </button>
               )}
             </div>
@@ -154,7 +147,7 @@ export default function Modal({
           <div className="p-5">{children}</div>
 
           {footer && (
-            <div className="p-5 pt-0 flex flex-wrap items-center justify-end gap-3">
+            <div className="px-5 pb-5 pt-0 flex flex-wrap items-center justify-end gap-2.5">
               {footer}
             </div>
           )}

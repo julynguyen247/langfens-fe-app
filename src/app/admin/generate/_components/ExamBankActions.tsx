@@ -7,10 +7,12 @@ import { approveExamRevision, getExamReview, importDraft, publishExam } from "..
 import type { ArtifactSource, ExamReviewStatus, ImportedExam } from "../types";
 
 const primaryButton =
-  "rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] px-3.5 py-2 text-xs font-bold text-white shadow-sm shadow-blue-600/20 disabled:opacity-50 disabled:cursor-not-allowed transition cursor-pointer";
+  "duo-btn-primary h-9 px-4 inline-flex items-center justify-center text-xs cursor-pointer disabled:cursor-not-allowed";
 const secondaryButton =
-  "rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 px-3.5 py-2 text-xs font-bold text-[#1D4ED8] disabled:opacity-50 disabled:cursor-not-allowed transition cursor-pointer";
-const badgeStyle = "rounded-full border px-2.5 py-0.5 text-[11px] font-bold";
+  "duo-btn-secondary h-9 px-4 inline-flex items-center justify-center text-xs !border-[#93C5FD] !bg-[#EFF6FF] !text-[#1D4ED8] !shadow-[0_3px_0_#BFDBFE] cursor-pointer disabled:cursor-not-allowed";
+const neutralButton =
+  "duo-btn-secondary h-9 px-4 inline-flex items-center justify-center text-xs cursor-pointer disabled:cursor-not-allowed";
+const badgeStyle = "rounded-full border-2 px-2.5 py-0.5 text-[11px] font-bold";
 
 export function ExamBankActions({ source, rules }: { source: ArtifactSource; rules?: string }) {
   const [imported, setImported] = useState<ImportedExam | null>(null);
@@ -35,36 +37,36 @@ export function ExamBankActions({ source, rules }: { source: ArtifactSource; rul
   }
 
   return (
-    <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
+    <div className="duo-card-sm bg-[#F8FAFC] p-4 space-y-3">
       <div className="flex flex-wrap items-center gap-2" aria-live="polite">
         {rules && (
           <span
             className={`${badgeStyle} ${
               rules === "PASS"
-                ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                : "border-amber-200 bg-amber-50 text-amber-700"
+                ? "border-[#58CC02] bg-[#F0FDF4] text-[#15803D]"
+                : "border-[#FCD34D] bg-[#FFFBEB] text-[#B45309]"
             }`}
           >
             Rules {rules}
           </span>
         )}
         {exam?.status === "DRAFT" && (
-          <span className={`${badgeStyle} border-blue-200 bg-blue-50 text-[#1D4ED8]`}>
+          <span className={`${badgeStyle} border-[#93C5FD] bg-[#EFF6FF] text-[#1D4ED8]`}>
             Imported Draft
           </span>
         )}
         {exam?.status === "ARCHIVED" && (
-          <span className={`${badgeStyle} border-slate-300 bg-slate-100 text-slate-600`}>
+          <span className={`${badgeStyle} border-[#CBD5E1] bg-[#F1F5F9] text-[#475569]`}>
             Archived
           </span>
         )}
         {review?.isApproved && (
-          <span className={`${badgeStyle} border-sky-200 bg-sky-50 text-sky-700`}>
+          <span className={`${badgeStyle} border-[#7DD3FC] bg-[#F0F9FF] text-[#0369A1]`}>
             Approved Revision
           </span>
         )}
         {exam?.status === "PUBLISHED" && (
-          <span className={`${badgeStyle} border-emerald-200 bg-emerald-50 text-emerald-700`}>
+          <span className={`${badgeStyle} border-[#58CC02] bg-[#F0FDF4] text-[#15803D]`}>
             Published
           </span>
         )}
@@ -90,7 +92,7 @@ export function ExamBankActions({ source, rules }: { source: ArtifactSource; rul
           <>
             <Link
               href={`/admin/exams/${exam.id}`}
-              className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-blue-300 text-xs font-bold text-[#1D4ED8] transition"
+              className={neutralButton}
             >
               Open in Exam Bank
             </Link>
@@ -129,7 +131,7 @@ export function ExamBankActions({ source, rules }: { source: ArtifactSource; rul
             )}
             <button
               type="button"
-              className="px-2.5 py-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 underline disabled:opacity-50 cursor-pointer"
+              className={neutralButton}
               disabled={busy}
               onClick={() => void run(async () => setReview(await getExamReview(exam.id)))}
             >

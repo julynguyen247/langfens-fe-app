@@ -1,7 +1,7 @@
 'use client';
 
-import { motion, useReducedMotion, useInView } from 'framer-motion';
-import { useEffect, useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
+import { useEffect, useState } from 'react';
 import { ProgressRing } from '@/components/ui/ProgressRing';
 import PenguinLottie from '@/components/PenguinLottie';
 
@@ -22,73 +22,38 @@ function getGreeting(): string {
 
 function getMotivationalText(progress: number): string {
   if (progress >= 100) return "Amazing! You've reached your goal!";
-  if (progress >= 75) return "Almost there! Keep it up!";
+  if (progress >= 75) return 'Almost there! Keep it up!';
   if (progress >= 50) return "You're on fire! Great progress!";
-  if (progress >= 25) return "Great start! Keep going!";
+  if (progress >= 25) return 'Great start! Keep going!';
   return "Let's get started!";
 }
 
 function getPenguinMessage(progress: number): string {
   if (progress >= 100) return "Goal reached! You're amazing!";
-  if (progress >= 75) return "So close! You can do it!";
-  if (progress >= 50) return "Looking good! Keep it up!";
+  if (progress >= 75) return 'So close! You can do it!';
+  if (progress >= 50) return 'Looking good! Keep it up!';
   if (progress >= 25) return "Good progress! Let's go!";
   return "Ready to learn? Let's begin!";
 }
 
-// Animated streak flame using CSS
-function StreakFlame({ streak, prefersReducedMotion }: { streak: number; prefersReducedMotion: boolean | null }) {
+function FlameIcon() {
   return (
-    <motion.div
-      whileHover={{ y: -2 }}
-      className="inline-flex items-center gap-2 bg-white border-[2px] border-blue-200 rounded-full px-4 py-2"
+    <svg
+      className="h-4 w-4 text-[#FF9600]"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
     >
-      {/* CSS Flame */}
-      <div className="relative w-5 h-5">
-        <motion.div
-          animate={prefersReducedMotion ? {} : {
-            scaleY: [1, 1.1, 0.95, 1.05, 1],
-            scaleX: [1, 0.95, 1.05, 0.98, 1],
-          }}
-          transition={{
-            duration: 1.5,
-            repeat: Infinity,
-            ease: 'easeInOut',
-          }}
-          className="absolute inset-0"
-          style={{
-            background: 'linear-gradient(to top, var(--primary) 0%, #60A5FA 50%, #DBEAFE 100%)',
-            borderRadius: '50% 50% 50% 50% / 60% 60% 40% 40%',
-            transformOrigin: 'bottom center',
-          }}
-        />
-        {/* Inner glow */}
-        <motion.div
-          animate={prefersReducedMotion ? {} : {
-            opacity: [0.8, 1, 0.7, 1],
-          }}
-          transition={{
-            duration: 0.8,
-            repeat: Infinity,
-            ease: 'easeInOut',
-          }}
-          className="absolute bottom-0 left-1/2 -translate-x-1/2 w-2 h-2 rounded-full"
-          style={{ background: '#EFF6FF' }}
-        />
-      </div>
-      <span
-        className="text-base font-bold"
-        style={{ fontFamily: 'var(--font-mono)', color: 'var(--primary)' }}
-      >
-        {streak}
-      </span>
-      <span className="text-xs font-semibold text-[var(--text-muted)]">day streak</span>
-    </motion.div>
+      <path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4" />
+    </svg>
   );
 }
 
-// Bouncing penguin wrapper
-function BouncingPenguin({ message }: { message: string }) {
+function BouncingPenguin() {
   const [isBouncing, setIsBouncing] = useState(false);
   const prefersReducedMotion = useReducedMotion();
 
@@ -105,7 +70,7 @@ function BouncingPenguin({ message }: { message: string }) {
 
   return (
     <motion.div
-      animate={isBouncing ? { y: [0, -12, 0] } : { y: 0 }}
+      animate={isBouncing ? { y: [0, -10, 0] } : { y: 0 }}
       transition={{ duration: 0.6, ease: 'easeOut' }}
       className="relative"
     >
@@ -114,160 +79,137 @@ function BouncingPenguin({ message }: { message: string }) {
   );
 }
 
-export function HeroDashboard({ userName, streak, level, currentXP, dailyTarget }: HeroDashboardProps) {
+export function HeroDashboard({
+  userName,
+  streak,
+  level,
+  currentXP,
+  dailyTarget,
+}: HeroDashboardProps) {
   const prefersReducedMotion = useReducedMotion();
-  const xpProgress = dailyTarget > 0 ? Math.min((currentXP / dailyTarget) * 100, 100) : 0;
+  const xpProgress =
+    dailyTarget > 0 ? Math.min((currentXP / dailyTarget) * 100, 100) : 0;
   const xpRemaining = Math.max(dailyTarget - currentXP, 0);
+
+  const isGoalMet = xpProgress >= 100;
 
   return (
     <motion.div
-      initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 20 }}
+      initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.6, ease: 'easeOut' }}
-      className="relative rounded-[2rem] bg-gradient-to-b from-[var(--primary-light)] to-white border-[3px] border-[var(--border)] overflow-hidden"
+      transition={{ duration: 0.45, ease: 'easeOut' }}
+      className="duo-card relative overflow-hidden rounded-[22px] border-2 border-[#BFDBFE] bg-gradient-to-br from-white via-[#F8FBFF] to-[#EFF6FF] p-6 shadow-[0_5px_0_#DBEAFE]"
     >
-      {/* Decorative blobs */}
-      <div
-        className="absolute top-0 right-0 w-48 h-48 rounded-full opacity-30"
-        style={{ background: 'var(--primary)', filter: 'blur(60px)', transform: 'translate(30%, -30%)' }}
-      />
-      <div
-        className="absolute bottom-0 left-0 w-32 h-32 rounded-full opacity-15"
-        style={{ background: 'var(--skill-speaking)', filter: 'blur(50px)', transform: 'translate(-20%, 20%)' }}
-      />
+      <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
+        {/* Left: Greeting + Info */}
+        <div className="flex-1 min-w-0">
+          <p className="text-xs font-extrabold uppercase tracking-wide text-[#2563EB] mb-1">
+            {getGreeting()}
+          </p>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A] leading-tight">
+            {userName}
+            <span className="text-[#2563EB]">!</span>
+          </h1>
+          <p className="mt-1.5 text-sm font-medium text-[#475569] max-w-md">
+            {getMotivationalText(xpProgress)}
+          </p>
 
-      <div className="relative z-10 p-6 sm:p-8 lg:p-10">
-        <div className="flex flex-col lg:flex-row lg:items-center gap-6 lg:gap-8">
-          {/* Left: Greeting + Info */}
-          <div className="flex-1 min-w-0">
-            {/* Greeting */}
-            <p className="text-sm font-semibold text-[var(--primary)] mb-1">
-              {getGreeting()}
-            </p>
-            <h1 className="text-3xl sm:text-4xl font-extrabold text-[var(--foreground)] leading-tight">
-              {userName}
-              <span className="text-[var(--primary)]">!</span>
-            </h1>
-            <p className="mt-2 text-[var(--text-body)] text-sm max-w-md">
-              {getMotivationalText(xpProgress)}
-            </p>
-
-            {/* Badges row */}
-            <div className="flex flex-wrap items-center gap-3 mt-4">
-              {/* Streak flame badge */}
-              {streak > 0 && (
-                <StreakFlame streak={streak} prefersReducedMotion={prefersReducedMotion} />
-              )}
-
-              {/* Level badge */}
-              {level > 0 && (
-                <motion.div
-                  whileHover={{ y: -2 }}
-                  className="inline-flex items-center gap-2 bg-[var(--primary)] text-white rounded-full px-4 py-2 border-[2px] border-[var(--primary-dark)]"
-                >
-                  <span className="text-xs font-bold">Lv.</span>
-                  <span
-                    className="text-base font-bold"
-                    style={{ fontFamily: 'var(--font-mono)' }}
-                  >
-                    {level}
-                  </span>
-                </motion.div>
-              )}
-
-              {/* XP today pill */}
-              <div className="inline-flex items-center gap-2 bg-white/80 border-[2px] border-[var(--border)] rounded-full px-4 py-2">
-                <span className="text-xs font-semibold text-[var(--text-muted)]">Today</span>
-                <span
-                  className="text-sm font-bold text-[var(--primary)]"
-                  style={{ fontFamily: 'var(--font-mono)' }}
-                >
-                  {currentXP}/{dailyTarget} XP
+          {/* Badges row */}
+          <div className="mt-4 flex flex-wrap items-center gap-2.5">
+            {streak > 0 && (
+              <div className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#FCD34D] bg-[#FFFBEB] px-3 py-1 shadow-[0_2px_0_#FDE68A]">
+                <FlameIcon />
+                <span className="text-sm font-extrabold text-[#B45309] tabular-nums">
+                  {streak}
                 </span>
-                {xpProgress >= 100 && (
-                  <span className="text-xs font-bold text-[var(--skill-speaking)]">Done!</span>
-                )}
+                <span className="text-xs font-bold text-[#92400E]">
+                  day streak
+                </span>
               </div>
-            </div>
+            )}
 
-            {/* Daily progress text */}
-            <div className="mt-4">
-              <p className="text-sm text-[var(--text-muted)]">
-                {xpProgress >= 100 ? (
-                  <span className="text-[var(--skill-speaking)] font-semibold">Target reached! Great work!</span>
-                ) : (
-                  <>
-                    <span className="text-[var(--foreground)] font-semibold">Target </span>
-                    <span style={{ fontFamily: 'var(--font-mono)' }}>{xpRemaining}</span>
-                    <span className="text-[var(--foreground)] font-semibold"> XP to reach your daily goal!</span>
-                  </>
-                )}
-              </p>
-            </div>
+            {level > 0 && (
+              <div className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#1D4ED8] bg-[#2563EB] px-3 py-1 text-white shadow-[0_2px_0_#1E40AF]">
+                <span className="text-xs font-bold">Lv.</span>
+                <span className="text-sm font-extrabold tabular-nums">{level}</span>
+              </div>
+            )}
           </div>
 
-          {/* Right: XP Ring + Penguin */}
-          <div className="flex items-center justify-center gap-6 lg:gap-8">
-            {/* XP Progress Ring */}
-            <motion.div
-              initial={prefersReducedMotion ? { scale: 1 } : { scale: 0.8, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ duration: 0.5, delay: 0.2, ease: 'easeOut' }}
-              className="relative"
-            >
-              <ProgressRing
-                progress={xpProgress}
-                size={180}
-                strokeWidth={12}
-                color="var(--primary)"
-              >
-                <div className="flex flex-col items-center">
-                  <span
-                    className="text-3xl font-bold text-[var(--primary)]"
-                    style={{ fontFamily: 'var(--font-mono)' }}
-                  >
-                    {currentXP}
-                  </span>
-                  <span className="text-xs text-[var(--text-muted)]">
-                    / {dailyTarget} XP
-                  </span>
-                </div>
-              </ProgressRing>
-              {/* XP ring label */}
-              <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 bg-blue-50 border-[2px] border-blue-200 rounded-full px-3 py-0.5">
-                <span className="text-[10px] font-bold text-blue-600">Daily Goal</span>
-              </div>
-            </motion.div>
-
-            {/* Penguin mascot */}
-            <motion.div
-              initial={prefersReducedMotion ? {} : { scale: 0.8, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ duration: 0.5, delay: 0.3, ease: 'easeOut' }}
-              className="flex flex-col items-center gap-2"
-            >
-              <BouncingPenguin message={getPenguinMessage(xpProgress)} />
-              {/* Penguin message bubble */}
-              <div className="bg-white border-[2px] border-[var(--border)] rounded-2xl px-3 py-1.5 max-w-[120px]">
-                <p className="text-[10px] text-center text-[var(--text-muted)] leading-tight">
-                  {getPenguinMessage(xpProgress)}
-                </p>
-              </div>
-            </motion.div>
-          </div>
+          {/* Daily progress text */}
+          <p className="mt-4 text-sm text-[#475569]">
+            {isGoalMet ? (
+              <span className="font-bold text-[#15803D]">
+                Target reached! Great work!
+              </span>
+            ) : (
+              <>
+                <span className="font-bold text-[#0F172A] tabular-nums">
+                  {xpRemaining} XP
+                </span>{' '}
+                left to reach your daily goal.
+              </>
+            )}
+          </p>
         </div>
 
-        {/* XP Progress bar (thin, at bottom of hero) */}
-        <div className="mt-6">
-          <div className="h-2.5 rounded-full bg-white/60 overflow-hidden border border-[var(--border)]">
-            <motion.div
-              className="h-full rounded-full"
-              style={{ background: 'linear-gradient(90deg, var(--primary) 0%, var(--primary-light) 100%)' }}
-              initial={prefersReducedMotion ? { width: `${xpProgress}%` } : { width: 0 }}
-              animate={{ width: `${xpProgress}%` }}
-              transition={{ duration: 1.5, ease: 'easeOut', delay: 0.5 }}
-            />
-          </div>
+        {/* Right: XP Ring + Penguin */}
+        <div className="flex flex-wrap sm:flex-nowrap items-center justify-center gap-5 sm:gap-6 shrink-0">
+          <motion.div
+            initial={
+              prefersReducedMotion ? { scale: 1 } : { scale: 0.9, opacity: 0 }
+            }
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ duration: 0.4, delay: 0.15, ease: 'easeOut' }}
+            className="flex flex-col items-center"
+          >
+            <ProgressRing
+              progress={xpProgress}
+              size={148}
+              strokeWidth={11}
+              color={isGoalMet ? '#58CC02' : '#FF9600'}
+            >
+              <div className="flex flex-col items-center">
+                <span
+                  className={`text-2xl font-extrabold tabular-nums ${
+                    isGoalMet ? 'text-[#15803D]' : 'text-[#B45309]'
+                  }`}
+                >
+                  {currentXP}
+                </span>
+                <span className="text-xs font-semibold text-[#64748B] tabular-nums">
+                  / {dailyTarget} XP
+                </span>
+              </div>
+            </ProgressRing>
+            <div
+              className={`mt-2 whitespace-nowrap rounded-full border-2 px-3 py-0.5 ${
+                isGoalMet
+                  ? 'border-[#58CC02] bg-[#F0FDF4] text-[#15803D] shadow-[0_2px_0_#86EFAC]'
+                  : 'border-[#FCD34D] bg-[#FFFBEB] text-[#B45309] shadow-[0_2px_0_#FDE68A]'
+              }`}
+            >
+              <span className="text-[11px] font-extrabold">
+                Daily Goal
+              </span>
+            </div>
+          </motion.div>
+
+          <motion.div
+            initial={
+              prefersReducedMotion ? {} : { scale: 0.9, opacity: 0 }
+            }
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ duration: 0.4, delay: 0.25, ease: 'easeOut' }}
+            className="flex flex-col items-center gap-2"
+          >
+            <BouncingPenguin />
+            <div className="max-w-[136px] rounded-[14px] border-2 border-[#E2E8F0] bg-white px-3 py-1.5 shadow-[0_3px_0_#E2E8F0]">
+              <p className="text-[11px] font-bold text-center text-[#334155] leading-snug">
+                {getPenguinMessage(xpProgress)}
+              </p>
+            </div>
+          </motion.div>
         </div>
       </div>
     </motion.div>

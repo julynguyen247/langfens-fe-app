@@ -65,6 +65,7 @@ export function BlankAcceptsEditor({
   const [newKeyInput, setNewKeyInput] = useState("");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [editorError, setEditorError] = useState<string | null>(null);
 
   const heading =
     variant === "diagram"
@@ -115,10 +116,11 @@ export function BlankAcceptsEditor({
     }
 
     if (keys.includes(nextKey)) {
-      alert(`Blank "${nextKey}" already exists`);
+      setEditorError(`Blank "${nextKey}" already exists.`);
       return;
     }
 
+    setEditorError(null);
     const nextTexts = { ...texts, [nextKey]: [""] };
     const nextRegex = { ...regex, [nextKey]: null };
     setNewKeyInput("");
@@ -148,9 +150,11 @@ export function BlankAcceptsEditor({
     if (keys.includes(nextKey)) {
       // E4: defensive — pickNextKey already guarantees uniqueness, but guard
       // against future regressions / external state mutation.
-      alert(`Blank [${nextKey}] already exists`);
+      setEditorError(`Blank [${nextKey}] already exists.`);
       return;
     }
+
+    setEditorError(null);
 
     const insertion = `[${nextKey}]`;
     const newPrompt = currentPrompt.slice(0, start) + insertion + currentPrompt.slice(end);
@@ -187,15 +191,16 @@ export function BlankAcceptsEditor({
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-      alert("Please choose an image file.");
+      setEditorError("Please choose an image file.");
       e.target.value = "";
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      alert("File too large (max 5MB). Use a smaller image or paste a hosted URL.");
+      setEditorError("File too large (max 5MB). Use a smaller image or paste a hosted URL.");
       e.target.value = "";
       return;
     }
+    setEditorError(null);
     setUploading(true);
     try {
       const formData = new FormData();
@@ -214,12 +219,12 @@ export function BlankAcceptsEditor({
       );
       const payload = res.data;
       if (!payload?.isSuccess || !payload.data?.url) {
-        alert(payload?.message ?? "Upload failed");
+        setEditorError(payload?.message ?? "Upload failed.");
       } else {
         onImageUrlChange?.(payload.data.url);
       }
     } catch (err) {
-      alert(getErrorMessage(err));
+      setEditorError(getErrorMessage(err));
     } finally {
       setUploading(false);
       e.target.value = "";
@@ -228,6 +233,21 @@ export function BlankAcceptsEditor({
 
   return (
     <div className="space-y-4">
+      {editorError && (
+        <div
+          role="alert"
+          className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center justify-between gap-2"
+        >
+          <span>{editorError}</span>
+          <button
+            type="button"
+            onClick={() => setEditorError(null)}
+            className="text-rose-700 hover:text-rose-900 font-semibold shrink-0 cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
       {(variant === "diagram" || variant === "map") && onImageUrlChange && (
         <div className="p-3 rounded-lg bg-white border border-slate-200 space-y-2">
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
@@ -359,7 +379,7 @@ export function BlankAcceptsEditor({
               >
                 <div className="flex items-center justify-between border-b border-slate-200 pb-2">
                   <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center justify-center px-2 py-0.5 rounded bg-indigo-500/20 text-[#1D4ED8] border border-blue-300 font-mono text-xs font-bold">
+                    <span className="inline-flex items-center justify-center px-2 py-0.5 rounded bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] tabular-nums text-xs font-bold">
                       Blank [{key}]
                     </span>
                     <span className="text-[11px] text-slate-500">

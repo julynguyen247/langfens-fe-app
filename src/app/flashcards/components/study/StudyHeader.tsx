@@ -10,24 +10,19 @@ export default function StudyHeader({
   onExit: () => void;
 }) {
   return (
-    <header className="flex items-center justify-between rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-4">
-      <div>
-        <h2
-          className="text-lg font-bold text-[var(--foreground)]"
-          style={{ fontFamily: "var(--font-heading)" }}
-        >
-          {deckTitle}
-        </h2>
-        <p
-          className="text-sm font-bold text-[var(--primary)]"
-          style={{ fontFamily: "var(--font-mono)" }}
-        >
+    <header className="duo-card-sm flex items-center justify-between gap-4 px-5 py-3.5">
+      <div className="min-w-0">
+        <h1 className="text-base font-extrabold text-[#0F172A] truncate">
+          {deckTitle || "Flashcard Study"}
+        </h1>
+        <p className="text-xs font-bold tabular-nums text-[#2563EB] mt-0.5">
           Card {current}/{total}
         </p>
       </div>
       <button
+        type="button"
         onClick={onExit}
-        className="inline-flex items-center gap-2 rounded-full border-[2px] border-[var(--border)] bg-white px-4 py-1.5 text-sm font-bold text-[var(--foreground)] hover:border-[var(--primary)] hover:text-[var(--primary)] active:scale-[0.98] transition-all"
+        className="duo-btn-secondary inline-flex items-center h-9 px-4 text-[13.5px] shrink-0"
       >
         Exit
       </button>

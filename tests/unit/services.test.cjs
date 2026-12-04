@@ -110,13 +110,3 @@ test('service failures propagate without changing the error object', async () =>
   const { load } = setup(failure);
   await assert.rejects(load('src/services/auth.ts').login('email', 'password'), error => error === failure);
 });
-
-test('legacy API imports resolve to the same service functions', () => {
-  const { load } = setup();
-  const legacy = load('src/utils/api.ts');
-  for (const file of require('node:fs').readdirSync(path.join(root, 'src/services'))) {
-    for (const [name, value] of Object.entries(load('src/services/' + file))) {
-      assert.equal(legacy[name], value, name);
-    }
-  }
-});

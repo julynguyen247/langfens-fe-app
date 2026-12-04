@@ -15,17 +15,3 @@ export function parseBracketedBlanks(promptMd: string | null | undefined): strin
   for (const m of matches) seen.add(m[1]);
   return Array.from(seen).sort((a, b) => Number(a) - Number(b));
 }
-
-/**
- * Returns true when every BlankAcceptTexts key is present as a `[N]`
- * placeholder in PromptMd. Use this as the source-of-truth validator
- * for completion-family question types.
- */
-export function validatePromptBlankParity(
-  promptMd: string | null | undefined,
-  blankAcceptKeys: string[],
-): { valid: boolean; missingInPrompt: string[] } {
-  const inPrompt = new Set(parseBracketedBlanks(promptMd));
-  const missing = blankAcceptKeys.filter((k) => !inPrompt.has(k));
-  return { valid: missing.length === 0, missingInPrompt: missing };
-}

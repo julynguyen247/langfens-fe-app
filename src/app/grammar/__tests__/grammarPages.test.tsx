@@ -113,6 +113,7 @@ vi.mock("framer-motion", () => ({
   AnimatePresence: ({ children }: { children: React.ReactNode }) => (
     <>{children}</>
   ),
+  useReducedMotion: () => false,
 }));
 
 import GrammarStudioPage from "../page";
@@ -480,7 +481,7 @@ describe("Grammar ecosystem pages", () => {
     await React.act(async () => {
       findButtonByText("Check grammar")!.click();
     });
-    expect(container.textContent).toContain("Không phát hiện lỗi ngữ pháp");
+    expect(container.textContent).toContain("No grammar issues detected");
   });
 
   it("keeps out-of-order successes and the failed middle edit on their own cards", async () => {
@@ -494,18 +495,18 @@ describe("Grammar ecosystem pages", () => {
     expect(cards).toHaveLength(3);
     expect(cards[0].textContent).toContain("chooses");
     expect(cards[0].textContent).toContain("Use 'choose' with the plural subject 'students'.");
-    expect(cards[0].textContent).toContain("Có căn cứ KB");
-    expect(cards[0].textContent).toContain("grammar_rules");
+    expect(cards[0].textContent).toContain("Rule reference");
+    expect(cards[0].textContent).toContain("Grammar Reference");
     expect(cards[0].textContent).toContain("With a plural subject, use the base form of the verb.");
-    expect(cards[1].textContent).toMatch(/^\s*go\s*Không thể giải thích lỗi này\s*$/);
+    expect(cards[1].textContent).toMatch(/^\s*go\s*Could not explain this issue\s*$/);
 
     await React.act(async () => cards[2].querySelector("button")!.click());
     const lastCard = grammarCards()[2];
     expect(lastCard.textContent).toContain("improves");
     expect(lastCard.textContent).toContain("Their improvement started last year and continues now.");
-    expect(lastCard.textContent).toContain("Chưa đủ nguồn KB");
-    expect(lastCard.textContent).toContain("Không thể truy cập kho kiến thức");
-    expect(lastCard.textContent).not.toContain("Có căn cứ KB");
+    expect(lastCard.textContent).toContain("AI explanation");
+    expect(lastCard.textContent).toContain("Reference notes unavailable.");
+    expect(lastCard.textContent).not.toContain("Rule reference");
   });
 
   it("keeps edits aligned in writing results and distinguishes insufficient evidence from an outage", async () => {
@@ -524,13 +525,13 @@ describe("Grammar ecosystem pages", () => {
     expect(cards).toHaveLength(3);
     expect(cards[0].textContent).toContain("chooses");
     expect(cards[0].textContent).toContain("Use 'choose' with the plural subject 'students'.");
-    expect(cards[1].textContent).toMatch(/^\s*go\s*Không thể giải thích lỗi này\s*$/);
+    expect(cards[1].textContent).toMatch(/^\s*go\s*Could not explain this issue\s*$/);
     await React.act(async () => cards[2].querySelector("button")!.click());
     const lastCard = grammarCards()[2];
     expect(lastCard.textContent).toContain("improves");
     expect(lastCard.textContent).toContain("Their improvement started last year and continues now.");
-    expect(lastCard.textContent).toContain("Chưa đủ nguồn KB");
-    expect(lastCard.textContent).not.toContain("Không thể truy cập kho kiến thức");
+    expect(lastCard.textContent).toContain("AI explanation");
+    expect(lastCard.textContent).not.toContain("Reference notes unavailable");
   });
 
   it("does not show a late analysis from a previous writing essay", async () => {
@@ -544,7 +545,7 @@ describe("Grammar ecosystem pages", () => {
     await React.act(async () => root.render(<WritingGrammarAnalysis text="This essay has changed." />));
     await React.act(async () => finishPrevious({ data: partialBatch }));
 
-    expect(container.textContent).toContain("Không phát hiện lỗi ngữ pháp");
+    expect(container.textContent).toContain("No grammar issues detected");
     expect(container.textContent).not.toContain("chooses");
   });
 
@@ -557,9 +558,9 @@ describe("Grammar ecosystem pages", () => {
 
     await checkEssayInStudio();
 
-    expect(grammarCards()[0]?.textContent).toMatch(/^\s*chooses\s*Không thể giải thích lỗi này\s*$/);
-    expect(container.textContent).not.toContain("Có căn cứ KB");
-    expect(container.textContent).not.toContain("Không phát hiện lỗi ngữ pháp");
+    expect(grammarCards()[0]?.textContent).toMatch(/^\s*chooses\s*Could not explain this issue\s*$/);
+    expect(container.textContent).not.toContain("Rule reference");
+    expect(container.textContent).not.toContain("No grammar issues detected");
   });
 
   it("does not match an item by text or correction when its edit ID is unknown", async () => {
@@ -576,7 +577,7 @@ describe("Grammar ecosystem pages", () => {
 
     await checkEssayInStudio();
 
-    expect(grammarCards()[0]?.textContent).toMatch(/^\s*chooses\s*Không thể giải thích lỗi này\s*$/);
+    expect(grammarCards()[0]?.textContent).toMatch(/^\s*chooses\s*Could not explain this issue\s*$/);
   });
 
   it("only uses unique corrections to recover explanations from a partial legacy batch", async () => {
@@ -598,12 +599,12 @@ describe("Grammar ecosystem pages", () => {
     await checkEssayInStudio();
 
     const [first, second, last] = grammarCards();
-    expect(first.textContent).toMatch(/^\s*chooses\s*Không thể giải thích lỗi này\s*$/);
-    expect(second.textContent).toMatch(/^\s*choosed\s*Không thể giải thích lỗi này\s*$/);
+    expect(first.textContent).toMatch(/^\s*chooses\s*Could not explain this issue\s*$/);
+    expect(second.textContent).toMatch(/^\s*choosed\s*Could not explain this issue\s*$/);
     expect(last.textContent).toContain("improves");
     expect(last.textContent).toContain("Their improvement started last year and continues now.");
-    expect(last.textContent).toContain("Chưa đủ nguồn KB");
-    expect(last.textContent).not.toContain("Có căn cứ KB");
+    expect(last.textContent).toContain("AI explanation");
+    expect(last.textContent).not.toContain("Rule reference");
   });
 
   it("shows a failed analysis after a detect parse error and allows a clean retry", async () => {
@@ -613,13 +614,13 @@ describe("Grammar ecosystem pages", () => {
 
     await checkEssayInStudio();
 
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain("Phân tích thất bại");
-    expect(container.textContent).not.toContain("Không phát hiện lỗi ngữ pháp");
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("Analysis failed");
+    expect(container.textContent).not.toContain("No grammar issues detected");
 
     apisAiPostMock.mockResolvedValueOnce({ data: { errors: [] } });
-    await clickButton("Thử lại");
+    await clickButton("Retry");
 
-    expect(container.textContent).toContain("Không phát hiện lỗi ngữ pháp");
+    expect(container.textContent).toContain("No grammar issues detected");
     expect(container.querySelector('[role="alert"]')).toBeNull();
   });
 
@@ -628,7 +629,83 @@ describe("Grammar ecosystem pages", () => {
 
     await checkEssayInStudio();
 
-    expect(container.querySelector('[role="alert"]')?.textContent ?? "").toContain("Phân tích thất bại");
-    expect(container.textContent).not.toContain("Không phát hiện lỗi ngữ pháp");
+    expect(container.querySelector('[role="alert"]')?.textContent ?? "").toContain("Analysis failed");
+    expect(container.textContent).not.toContain("No grammar issues detected");
+  });
+
+  it("supports interactive Quick Check in Core rules and Copy sentence to edit in Error Correction", async () => {
+    await mount(<GrammarStudioPage />);
+    await clickButton("Core rules");
+    expect(container.textContent).toContain("Quick Check");
+
+    await clickButton("have dropped");
+    expect(container.textContent).toContain("Correct!");
+
+    await React.act(async () => {
+      root.unmount();
+    });
+
+    const changeAnswersMock = vi.fn();
+    useExamSessionMock.mockReturnValue({
+      ready: true,
+      error: null,
+      answers: {},
+      changeAnswers: changeAnswersMock,
+      submit: vi.fn(),
+    });
+    getAttemptDetailMock.mockResolvedValue({
+      data: {
+        data: {
+          id: "att-1",
+          examId: "exam-g1",
+          status: "STARTED",
+          paper: {
+            id: "exam-g1",
+            title: "Modal Hedging",
+            category: "GRAMMAR",
+            level: "B2",
+            sections: [
+              {
+                id: "sec-1",
+                idx: 1,
+                title: "Part 1",
+                questions: [
+                  {
+                    id: "q-err",
+                    sectionId: "sec-1",
+                    idx: 1,
+                    displayIdx: 1,
+                    type: "SHORT_ANSWER",
+                    skill: "READING",
+                    promptMd: "Correct the modal construction: These findings may to indicate a broader trend.",
+                    options: [],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      },
+    });
+
+    await mount(<GrammarPracticePage />);
+    expect(container.textContent).toContain("Error Correction");
+    await clickButton("Copy sentence to edit");
+    expect(changeAnswersMock).toHaveBeenCalledWith({
+      "q-err": "These findings may to indicate a broader trend.",
+    });
+  });
+
+  it("shows annotated highlights and corrected text toggle in AI Grammar Explainer", async () => {
+    apisAiPostMock
+      .mockResolvedValueOnce({ data: { errors: detectedEdits } })
+      .mockResolvedValueOnce({ data: partialBatch });
+
+    await checkEssayInStudio();
+
+    expect(container.textContent).toContain("Highlighted errors");
+    expect(container.textContent).toContain("Corrected version");
+    await clickButton("Corrected version");
+    expect(container.textContent).toContain("Students choose courses.");
   });
 });

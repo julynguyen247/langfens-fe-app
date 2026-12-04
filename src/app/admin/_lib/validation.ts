@@ -1,5 +1,5 @@
-import { QuestionSkill, QuestionType } from "./types";
-import { QUESTION_TYPE_REGISTRY, QuestionTypeMeta, getMeta } from "./questionTypeRegistry";
+import { QuestionType } from "./types";
+import { QUESTION_TYPE_REGISTRY, getMeta } from "./questionTypeRegistry";
 
 export interface ValidationIssue {
   level: "error" | "warning" | "info";
@@ -255,11 +255,11 @@ export function validateOptionsLength(
         field: "options",
         message: `Multiple choice needs at least 2 options.`,
       });
-    } else if (len > 6) {
+    } else if (len > 8) {
       issues.push({
         level: "warning",
         field: "options",
-        message: `Multi-choice question has ${len} options; recommended maximum is 6.`,
+        message: `Multi-choice question has ${len} options; recommended maximum is 8.`,
       });
     }
   } else if (type === QuestionType.TrueFalseNotGiven || type === QuestionType.YesNoNotGiven) {
@@ -293,26 +293,6 @@ export function validateMatchingHeadingPrompt(promptMd?: string | null): Validat
       level: "error",
       field: "promptMd",
       message: `Matching heading prompt should start with roman numerals (i, ii, A, B...) for at least one line.`,
-    });
-  }
-  return issues;
-}
-
-export function validateShortAnswerSubQuestionCount(
-  promptMd?: string | null,
-  shortAnswerAcceptTexts?: string[] | null
-): ValidationIssue[] {
-  const issues: ValidationIssue[] = [];
-  const texts = shortAnswerAcceptTexts ?? [];
-  const prompt = promptMd ?? "";
-  const matches = prompt.match(/\b\d+\b/g);
-  const detected = matches ? new Set(matches).size : 0;
-  if (detected === 0) return issues;
-  if (texts.length !== detected) {
-    issues.push({
-      level: "warning",
-      field: "shortAnswerAcceptTexts",
-      message: `Prompt suggests ${detected} sub-question(s) but ${texts.length} accepted text(s) provided.`,
     });
   }
   return issues;
@@ -376,16 +356,7 @@ export function validateDifficultyBounds(difficulty?: number | null): Validation
   return issues;
 }
 
-export function validateBlankKeyFormat(type: string, keys: string[]): ValidationIssue[] {
-  const completionFamily: Record<string, true> = {
-    [QuestionType.SummaryCompletion]: true,
-    [QuestionType.TableCompletion]: true,
-    [QuestionType.NoteCompletion]: true,
-    [QuestionType.FormCompletion]: true,
-    [QuestionType.SentenceCompletion]: true,
-    [QuestionType.DiagramLabel]: true,
-    [QuestionType.MapLabel]: true,
-  };
+export function validateBlankKeyFormat(_type: string, keys: string[]): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
   for (const key of keys) {
     if (!/^\d+$/.test(key)) {
@@ -548,9 +519,6 @@ export function validateMatchingPromptParity(
   }
 
   return issues;
-}
-export function aggregateIssues(...lists: ValidationIssue[][]): ValidationIssue[] {
-  return lists.flat();
 }
 
 export interface QuestionValidationPayload {
@@ -740,7 +708,6 @@ export function validateQuestionPayload(q: QuestionValidationPayload): Validatio
     // ── Short Answer ──────────────────────────────────────────────────────
     case QuestionType.ShortAnswer: {
       issues.push(...validateShortAnswer({ shortAnswerAcceptTexts: q.shortAnswerAcceptTexts, shortAnswerAcceptRegex: q.shortAnswerAcceptRegex, type: t }));
-      issues.push(...validateShortAnswerSubQuestionCount(q.promptMd, shortAnswers));
       if (blankKeys.length > 0) issues.push({ level: "error", field: "blankAcceptTexts", message: `${t}: BlankAcceptTexts must be empty.` });
       if (matchKeys.length > 0) issues.push({ level: "error", field: "matchPairs", message: `${t}: MatchPairs must be empty.` });
       if (orders.length > 0) issues.push({ level: "error", field: "orderCorrects", message: `${t}: OrderCorrects must be empty.` });
@@ -748,28 +715,6 @@ export function validateQuestionPayload(q: QuestionValidationPayload): Validatio
     }
   }
 
-  return issues;
-}
-
-export function validateSectionIdxUniqueness(
-  questions: { id?: string; idx: number }[],
-  currentQuestionId?: string
-): ValidationIssue[] {
-  const idxMap = new Map<number, number>();
-  for (const q of questions) {
-    if (q.id === currentQuestionId) continue;
-    idxMap.set(q.idx, (idxMap.get(q.idx) || 0) + 1);
-  }
-  const issues: ValidationIssue[] = [];
-  for (const [idx, count] of idxMap) {
-    if (count > 1) {
-      issues.push({
-        level: "error",
-        field: "idx",
-        message: `Duplicate question order index #${idx} (${count} questions share it). Renumber to fix.`,
-      });
-    }
-  }
   return issues;
 }
 
@@ -797,30 +742,6 @@ export function validateSection(
   }
   return issues;
 }
-
-export function issuesToText(issues: ValidationIssue[]): string {
-  if (issues.length === 0) return "";
-  return issues
-    .map((i) => `${i.level === "error" ? "❌" : "⚠"} ${i.message}`)
-    .join("\n");
-}
-
-export function metaByType(type: string): QuestionTypeMeta | undefined {
-  return QUESTION_TYPE_REGISTRY[type];
-}
-
-export function defaultSkillForType(type: string): string {
-  const meta = getMeta(type);
-  return meta.skillHints?.[0] || QuestionSkill.Reading;
-}
-
-
-const GENERATED_MATCHING_TYPES: Record<string, true> = {
-  [QuestionType.MatchingHeading]: true,
-  [QuestionType.MatchingInformation]: true,
-  [QuestionType.MatchingFeatures]: true,
-  [QuestionType.MatchingEndings]: true,
-};
 
 function collapseWs(s: string): string {
   return s.trim().replace(/\s+/g, " ");

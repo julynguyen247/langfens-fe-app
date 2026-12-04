@@ -78,6 +78,8 @@ type State = {
     id: string,
     handler: (() => Promise<void>) | undefined
   ) => void;
+  answeredIdsByAttempt: Record<string, string[]>;
+  setAnsweredIds: (id: string, ids: string[]) => void;
 };
 
 function loadAllFromSession(): Record<string, AttemptStartData> {
@@ -119,8 +121,25 @@ export const useAttemptStore = create<State>((set, get) => ({
   byId: loadAllFromSession(),
   isSubmitting: false,
   submitHandlers: {},
+  answeredIdsByAttempt: {},
 
   setIsSubmitting: (submitting) => set({ isSubmitting: submitting }),
+
+  setAnsweredIds: (id, ids) =>
+    set((s) => {
+      if (!id) return s;
+      const prev = s.answeredIdsByAttempt[id];
+      if (
+        prev &&
+        prev.length === ids.length &&
+        prev.every((v, i) => v === ids[i])
+      ) {
+        return s;
+      }
+      return {
+        answeredIdsByAttempt: { ...s.answeredIdsByAttempt, [id]: ids },
+      };
+    }),
 
   setSubmitHandler: (id, handler) =>
     set((s) => {
@@ -171,7 +190,7 @@ export const useAttemptStore = create<State>((set, get) => ({
             for (const k of keys) sessionStorage.removeItem(k);
           } catch {}
         }
-        return { byId: {}, submitHandlers: {} };
+        return { byId: {}, submitHandlers: {}, answeredIdsByAttempt: {} };
       }
 
       const next = { ...s.byId };
@@ -180,12 +199,15 @@ export const useAttemptStore = create<State>((set, get) => ({
       const nextHandlers = { ...s.submitHandlers };
       delete nextHandlers[id];
 
+      const nextAnswered = { ...s.answeredIdsByAttempt };
+      delete nextAnswered[id];
+
       if (typeof window !== "undefined") {
         try {
           sessionStorage.removeItem(`attempt:${id}`);
         } catch {}
       }
 
-      return { byId: next, submitHandlers: nextHandlers };
+      return { byId: next, submitHandlers: nextHandlers, answeredIdsByAttempt: nextAnswered };
     }),
 }));

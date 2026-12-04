@@ -142,7 +142,8 @@ describe(`QuestionRenderer -> wire -> actual .NET graders (${studentPaperMode ? 
       expect(q.options.some(o => o.isCorrect)).toBe(false);
     }
     await mount();
-    expect(container.querySelectorAll("fieldset")).toHaveLength(13);
+    // 5 TFNG + 1 shared grouped SUMMARY_COMPLETION prose fieldset + 4 MCQ = 10 fieldsets
+    expect(container.querySelectorAll("fieldset")).toHaveLength(10);
     expect(container.querySelectorAll("input")).toHaveLength(4);
     expect(container.querySelectorAll("button[aria-pressed]")).toHaveLength(31);
     expect(container.textContent).not.toContain("Correct answer:");

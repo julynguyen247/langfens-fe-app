@@ -8,7 +8,6 @@ import { useLoadingStore } from "@/stores/loading";
 import { AuthBrandPanel } from "../components/AuthBrandPanel";
 import { motion } from "framer-motion";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 
 export default function Register() {
   const router = useRouter();
@@ -28,20 +27,20 @@ export default function Register() {
     return Math.min(score, 4);
   }, [password]);
 
-  const strengthLabel = ["Weak", "Fair", "Good", "Sthe", "Very Sthe"][passwordScore];
+  const strengthLabel = ["Weak", "Fair", "Good", "Strong", "Very Strong"][passwordScore];
   const strengthColor = [
-    "text-[var(--destructive)]",
-    "text-[var(--destructive)]",
-    "text-[var(--text-muted)]",
-    "text-[var(--primary)]",
-    "text-[var(--primary-dark)]",
+    "text-[#B91C1C]",
+    "text-[#B45309]",
+    "text-[#B45309]",
+    "text-[#15803D]",
+    "text-[#15803D]",
   ][passwordScore];
   const barColor = [
-    "bg-[var(--destructive)]",
-    "bg-[var(--destructive)]",
-    "bg-[var(--text-muted)]",
-    "bg-[var(--primary)]",
-    "bg-[var(--primary-dark)]",
+    "bg-[#FF4B4B]",
+    "bg-[#FF9600]",
+    "bg-[#FFC800]",
+    "bg-[#58CC02]",
+    "bg-[#58CC02]",
   ][passwordScore];
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -96,20 +95,17 @@ export default function Register() {
       <AuthBrandPanel description={"Start your IELTS journey with Langfens"} />
 
       {/* Right Panel - Form */}
-      <div className="lg:w-[60%] bg-[var(--background)] flex items-center justify-center px-4 py-10 lg:py-0 lg:min-h-screen">
+      <div className="flex-1 lg:w-[60%] bg-[#F8FAFC] flex items-center justify-center px-4 py-10 lg:py-12">
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.1 }}
-          className="w-full max-w-md rounded-[2rem] bg-white border-[3px] border-[var(--border)] p-8"
+          className="duo-card w-full max-w-md p-6 sm:p-8"
         >
-          <h1
-            className="text-2xl xl:text-3xl font-bold text-[var(--primary)] text-center"
-            style={{ fontFamily: "var(--font-heading)" }}
-          >
+          <h1 className="text-[28px] sm:text-3xl font-bold tracking-tight text-[#0F172A] text-center">
             Create your account
           </h1>
-          <p className="text-sm text-[var(--text-muted)] mt-2 text-center">
+          <p className="text-sm font-normal text-[#64748B] mt-2 text-center">
             Start your IELTS journey with Langfens.
           </p>
 
@@ -118,12 +114,12 @@ export default function Register() {
               e.preventDefault();
               await registerHandler();
             }}
-            className="mt-8"
+            className="mt-7 space-y-5"
           >
-            <div className="flex flex-col gap-1">
+            <div className="space-y-1.5">
               <label
                 htmlFor="email"
-                className="text-sm font-medium text-[var(--text-body)] mb-1 block"
+                className="block text-sm font-bold text-[#334155]"
               >
                 Email
               </label>
@@ -133,16 +129,17 @@ export default function Register() {
                 onChange={emailChangeHandler}
                 placeholder="name@email.com"
                 type="email"
+                className="duo-input h-12 px-3.5 text-sm font-medium text-[#0F172A] placeholder:text-[#64748B]"
               />
+              <p className="text-xs text-[#64748B]">
+                Use an email you check regularly to receive your verification code.
+              </p>
             </div>
-            <p className="mt-1.5 text-xs text-[var(--text-muted)]">
-              Use an email you check regularly to receive your verification code.
-            </p>
 
-            <div className="flex flex-col gap-1 mt-5">
+            <div className="space-y-1.5">
               <label
                 htmlFor="password"
-                className="text-sm font-medium text-[var(--text-body)] mb-1 block"
+                className="block text-sm font-bold text-[#334155]"
               >
                 Password
               </label>
@@ -153,12 +150,12 @@ export default function Register() {
                   onChange={passwordChangeHandler}
                   placeholder="Password"
                   type={showPassword ? "text" : "password"}
-                  className="pr-12"
+                  className="duo-input h-12 pl-3.5 pr-16 text-sm font-medium text-[#0F172A] placeholder:text-[#64748B]"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[var(--text-muted)] hover:text-[var(--foreground)] transition-colors"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 h-8 px-2.5 rounded-[8px] text-xs font-bold text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9] transition-colors cursor-pointer"
                 >
                   {showPassword ? "Hide" : "Show"}
                 </button>
@@ -166,27 +163,27 @@ export default function Register() {
             </div>
 
             {password.length > 0 && (
-              <div className="mt-3">
-                <div className={`text-sm font-semibold ${strengthColor}`}>
+              <div>
+                <div className={`text-sm font-bold ${strengthColor}`}>
                   Strength: {strengthLabel}
                 </div>
                 <div className="mt-2 grid grid-cols-4 gap-1.5">
                   {[0, 1, 2, 3].map((i) => (
                     <div
                       key={i}
-                      className={`h-2 rounded-full transition-colors ${
-                        i < passwordScore ? barColor : "bg-[var(--border)]"
+                      className={`h-2.5 rounded-full transition-colors ${
+                        i < passwordScore ? `${barColor} duo-progress-shine` : "bg-[#E2E8F0]"
                       }`}
                     />
                   ))}
                 </div>
-                <ul className="mt-2.5 text-xs text-[var(--text-muted)] space-y-1">
+                <ul className="mt-2.5 text-xs font-medium text-[#64748B] space-y-1">
                   <li className="flex items-center gap-2">
-                    <span className={`inline-block w-1.5 h-1.5 rounded-full ${password.length >= 8 ? "bg-[var(--primary)]" : "bg-[var(--border)]"}`} />
+                    <span className={`inline-block w-2 h-2 rounded-full ${password.length >= 8 ? "bg-[#58CC02]" : "bg-[#CBD5E1]"}`} />
                     At least 8 characters
                   </li>
                   <li className="flex items-center gap-2">
-                    <span className={`inline-block w-1.5 h-1.5 rounded-full ${/[A-Z]/.test(password) && /\d/.test(password) && /[^A-Za-z0-9]/.test(password) ? "bg-[var(--primary)]" : "bg-[var(--border)]"}`} />
+                    <span className={`inline-block w-2 h-2 rounded-full ${/[A-Z]/.test(password) && /\d/.test(password) && /[^A-Za-z0-9]/.test(password) ? "bg-[#58CC02]" : "bg-[#CBD5E1]"}`} />
                     Contains uppercase, numbers, and special characters
                   </li>
                 </ul>
@@ -194,7 +191,10 @@ export default function Register() {
             )}
 
             {error && (
-              <div className="text-[var(--destructive)] text-sm font-medium mt-3 bg-[var(--destructive)]/10 border-[2px] border-[var(--destructive)]/20 rounded-xl px-4 py-2.5">
+              <div
+                role="alert"
+                className="rounded-[14px] border-2 border-[#FDA4AF] bg-[#FFF1F2] px-4 py-2.5 text-sm font-bold text-[#B91C1C]"
+              >
                 {error}
               </div>
             )}
@@ -202,16 +202,16 @@ export default function Register() {
             <button
               disabled={!isFormValid}
               type="submit"
-              className="w-full mt-6 py-3 rounded-full font-bold text-base text-white bg-[var(--primary)] border-[2px] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)] active:scale-[0.98] transition-all disabled:opacity-50 disabled:pointer-events-none"
+              className="duo-btn-primary h-12 w-full px-5 text-sm cursor-pointer disabled:cursor-not-allowed"
             >
               Continue
             </button>
 
-            <p className="flex items-center justify-center mt-6 text-sm text-[var(--text-body)]">
+            <p className="flex items-center justify-center pt-1 text-sm text-[#334155]">
               Already have an account?&nbsp;
               <Link
                 href="/auth/login"
-                className="text-[var(--primary)] font-bold hover:underline transition-colors"
+                className="text-[#2563EB] hover:text-[#1D4ED8] font-semibold hover:underline transition-colors"
               >
                 Login
               </Link>

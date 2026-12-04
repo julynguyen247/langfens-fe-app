@@ -7,10 +7,11 @@ import type {
   GrammarExplainResponse,
 } from '@/types/writing';
 
-interface GrammarAnalysisRow {
+export interface GrammarAnalysisRow {
   key: string;
   errorText: string;
   explanation: GrammarExplainResponse | null;
+  edit?: GrammarDetectedEdit;
 }
 
 type CategoryCounts = Partial<Record<GrammarExplainResponse['category'], number>>;
@@ -111,6 +112,7 @@ function alignBatch(
       key: id ? `edit:${id}` : `position:${index}`,
       errorText: edit.error_text,
       explanation: isExplanation(result) ? result : null,
+      edit,
     };
   });
 }

@@ -20,11 +20,6 @@ function detectSkillFromSlug(
   return "unknown";
 }
 
-function detectPartFromQuery(itemParam: string): "1" | "2" | "3" | null {
-  const m = itemParam.toLowerCase().match(/(?:part|task)[\s_]?([123])/);
-  return m ? (m[1] as "1" | "2" | "3") : null;
-}
-
 // Skill metadata
 const SKILL_META: Record<string, { title: string; description: string }> = {
   reading: {
@@ -55,7 +50,6 @@ export default function GroupPage() {
   const [questionTypesFilter, setQuestionTypesFilter] = useState<string[]>([]);
 
   const groupId = String(group || "").toLowerCase();
-  const partFilter = detectPartFromQuery(itemParam);
   const skillMeta = SKILL_META[groupId] || SKILL_META.reading;
 
   const fetchExams = useCallback(async (types: string[]) => {
@@ -70,11 +64,19 @@ export default function GroupPage() {
             summary: item.taskText ?? "",
             imageUrl: item.imageUrl,
             thumb: undefined,
-            attemps: 0,
+            attempts:
+              typeof item.attempts === "number"
+                ? item.attempts
+                : typeof item.attemptCount === "number"
+                  ? item.attemptCount
+                  : undefined,
             done: false,
             skill: "writing",
             slug: item.slug ?? "",
-            tags: (item.tag ?? "").split(",").map((t: string) => t.trim()),
+            tags: (item.tag ?? "")
+              .split(",")
+              .map((t: string) => t.trim())
+              .filter(Boolean),
             examType: item.examType,
           }))
         );
@@ -90,11 +92,19 @@ export default function GroupPage() {
             summary: item.taskText ?? "",
             thumb: undefined,
             imageUrl: item.imageUrl,
-            attemps: 0,
+            attempts:
+              typeof item.attempts === "number"
+                ? item.attempts
+                : typeof item.attemptCount === "number"
+                  ? item.attemptCount
+                  : undefined,
             done: false,
             skill: "speaking",
             slug: item.slug ?? "",
-            tags: (item.tag ?? "").split(",").map((t: string) => t.trim()),
+            tags: (item.tag ?? "")
+              .split(",")
+              .map((t: string) => t.trim())
+              .filter(Boolean),
             examType: item.examType,
           }))
         );
@@ -157,25 +167,27 @@ export default function GroupPage() {
   if (!user?.id && !loading) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center">
-        <div className="bg-white border-[3px] border-[var(--border)] rounded-[2rem] p-8 text-center max-w-sm">
-          <div
-            className="w-14 h-14 rounded-full bg-[var(--primary-light)] flex items-center justify-center mx-auto mb-4"
-          >
-            <span
-              className="text-lg font-bold text-[var(--primary)]"
-              style={{ fontFamily: "var(--font-heading)" }}
+        <div className="duo-card p-8 text-center max-w-sm">
+          <div className="w-12 h-12 rounded-[14px] border-2 border-[#93C5FD] bg-[#EFF6FF] text-[#2563EB] shadow-[0_3px_0_#BFDBFE] flex items-center justify-center mx-auto mb-4">
+            <svg
+              className="h-5 w-5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
             >
-              ?
-            </span>
+              <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
           </div>
-          <p
-            className="text-[var(--text-body)] font-semibold mb-1"
-            style={{ fontFamily: "var(--font-heading)" }}
-          >
+          <p className="text-base font-extrabold text-[#0F172A] mb-1">
             Login required
           </p>
-          <p className="text-sm text-[var(--text-muted)]">
-            Please log in to access the quest board
+          <p className="text-sm font-medium text-[#64748B]">
+            Please log in to access the practice board.
           </p>
         </div>
       </div>
@@ -194,7 +206,6 @@ export default function GroupPage() {
       <PracticeBank
         items={filtered}
         pageSize={9}
-        userId={user?.id ?? ""}
         skill={groupId}
         onQuestionTypesChange={handleQuestionTypesChange}
         loading={loading}

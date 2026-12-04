@@ -50,29 +50,26 @@ export default function ResetPassword() {
       <AuthBrandPanel description={"Don't worry, we'll help you recover your password"} />
 
       {/* Right Panel - Form */}
-      <div className="lg:w-[60%] bg-[var(--background)] flex items-center justify-center px-4 py-10 lg:py-0 lg:min-h-screen">
+      <div className="flex-1 lg:w-[60%] bg-[#F8FAFC] flex items-center justify-center px-4 py-10 lg:py-12">
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.1 }}
-          className="w-full max-w-md rounded-[2rem] bg-white border-[3px] border-[var(--border)] p-8 flex flex-col gap-6"
+          className="duo-card w-full max-w-md p-6 sm:p-8 space-y-6"
         >
-          <div className="flex flex-col items-center gap-2">
-            <h1
-              className="text-2xl font-bold text-[var(--primary)]"
-              style={{ fontFamily: "var(--font-heading)" }}
-            >
+          <div className="text-center space-y-2">
+            <h1 className="text-[28px] sm:text-3xl font-bold tracking-tight text-[#0F172A]">
               Reset Password
             </h1>
-            <p className="text-sm text-[var(--text-muted)] text-center">
-              Enter your email and we'll send you an OTP code to reset your password.
+            <p className="text-sm font-normal text-[#64748B]">
+              Enter your email and we&apos;ll send you an OTP code to reset your password.
             </p>
           </div>
 
-          <div className="flex flex-col gap-1">
+          <div className="space-y-1.5">
             <label
               htmlFor="email"
-              className="text-sm font-medium text-[var(--text-body)] mb-1 block"
+              className="block text-sm font-bold text-[#334155]"
             >
               Email
             </label>
@@ -88,36 +85,40 @@ export default function ResetPassword() {
               onKeyDown={(e) => {
                 if (e.key === "Enter") submit();
               }}
-              className="w-full px-4 py-3 rounded-xl border-[3px] border-[var(--border)] focus:border-[var(--primary)] focus:outline-none transition-colors bg-[var(--surface)] text-[var(--text-heading)]"
+              className="duo-input h-12 w-full px-3.5 text-sm font-medium text-[#0F172A] placeholder:text-[#64748B]"
             />
             {error && (
-              <div className="text-[var(--destructive)] text-sm font-medium mt-2 bg-[var(--destructive)]/10 border-[2px] border-[var(--destructive)]/20 rounded-xl px-4 py-2.5">
+              <div
+                role="alert"
+                className="mt-2 rounded-[14px] border-2 border-[#FDA4AF] bg-[#FFF1F2] px-4 py-2.5 text-sm font-bold text-[#B91C1C]"
+              >
                 {error}
               </div>
             )}
           </div>
 
           <button
+            type="button"
             onClick={submit}
             disabled={!canSubmit}
-            className="w-full py-3 rounded-full font-semibold text-white bg-[var(--primary)] border-[2px] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)] active:scale-[0.98] transition-all focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none"
+            className="duo-btn-primary h-12 w-full px-5 text-sm cursor-pointer disabled:cursor-not-allowed"
           >
             {loading ? "Sending..." : "Send OTP Code"}
           </button>
 
           <div className="relative flex items-center justify-center">
-            <div className="w-full border-t-[2px] border-[var(--border)]"></div>
-            <span className="absolute bg-white px-3 text-xs text-[var(--text-muted)] font-medium">
+            <div className="w-full border-t border-[#E2E8F0]" />
+            <span className="absolute bg-white px-3 text-xs text-[#64748B] font-medium">
               or
             </span>
           </div>
 
           <div className="text-center">
-            <p className="text-sm text-[var(--text-body)]">
+            <p className="text-sm text-[#334155]">
               Remember your password?{" "}
               <Link
                 href="/auth/login"
-                className="text-[var(--primary)] font-bold hover:underline transition-colors"
+                className="text-[#2563EB] hover:text-[#1D4ED8] font-semibold hover:underline transition-colors"
               >
                 Back to login
               </Link>

@@ -1,5 +1,5 @@
 /**
- * LLM Prompt templates for the 8 question types that support AI authoring.
+ * LLM Prompt templates for the 19 question types that support AI authoring.
  *
  * All system/user prompts are now driven by `buildSystemPrompt` and `buildUserPrompt`
  * from `./llmPromptBuilder`, which source their prose from `questionSchemas[type].systemProse`.
@@ -15,9 +15,6 @@ export interface LlmPromptTemplate {
   userTemplate: (passage: string, n: number, extra?: Record<string, string>) => string;
   fewShotExamples?: string[];
 }
-
-/** Re-exported so consumers that need the verbatim constant can import it. */
-export { STRICT_JSON_INSTRUCTION } from "./jsonShape";
 
 export const LLM_PROMPTS: Record<string, LlmPromptTemplate> = {
   CLASSIFICATION: {

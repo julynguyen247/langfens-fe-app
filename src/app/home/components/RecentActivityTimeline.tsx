@@ -1,7 +1,8 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { SkillBadge } from '@/components/ui/SkillBadge';
+import { formatBand } from '@/lib/attemptDisplay';
 
 interface RecentAttempt {
   id: string;
@@ -9,6 +10,8 @@ interface RecentAttempt {
   skill: string;
   dateISO: string;
   score?: number;
+  band?: number;
+  scoreUnit?: 'band' | 'percent';
   href: string;
 }
 
@@ -31,76 +34,76 @@ function timeAgo(dateISO: string): string {
   return `${diffWeeks}w ago`;
 }
 
-export function RecentActivityTimeline({ attempts }: RecentActivityTimelineProps) {
-  const router = useRouter();
-  const displayAttempts = attempts;
-
-  if (displayAttempts.length === 0) {
+export function RecentActivityTimeline({
+  attempts,
+}: RecentActivityTimelineProps) {
+  if (attempts.length === 0) {
     return (
-      <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6">
-        <h3 className="text-sm font-bold text-[var(--foreground)] mb-4">Recent Activity</h3>
-        <p className="text-sm text-[var(--text-muted)] text-center py-8">
-          No activity yet. Start your first test to see your progress here!
-        </p>
-      </div>
+      <section className="duo-card p-6">
+        <h2 className="mb-4 text-base font-extrabold text-[#0F172A]">
+          Recent Activity
+        </h2>
+        <div className="rounded-[14px] border-2 border-[#E2E8F0] bg-[#F8FAFC] p-6 text-center">
+          <p className="text-sm font-medium text-[#64748B]">
+            No activity yet. Start your first test to see your progress here.
+          </p>
+        </div>
+      </section>
     );
   }
 
   return (
-    <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6">
-      <div className="flex items-center justify-between mb-6">
-        <h3 className="text-sm font-bold text-[var(--foreground)]">Recent Activity</h3>
-        <button
-          onClick={() => router.push('/history')}
-          className="text-xs font-bold text-[var(--primary)] hover:text-[var(--primary-hover)] transition-colors"
+    <section className="duo-card p-6">
+      <div className="mb-5 flex items-center justify-between">
+        <h2 className="text-base font-extrabold text-[#0F172A]">Recent Activity</h2>
+        <Link
+          href="/history"
+          className="text-sm font-bold text-[#2563EB] transition-colors hover:text-[#1D4ED8]"
         >
           View All
-        </button>
+        </Link>
       </div>
 
       {/* Timeline */}
       <div className="relative">
-        {/* Vertical connector line */}
-        <div className="absolute left-[19px] top-2 bottom-2 w-[2px] bg-[var(--border)]" />
+        {/* Vertical connector line centered on 24px node */}
+        <div className="absolute left-[11px] top-3 bottom-3 w-[2px] bg-[#E2E8F0]" />
 
-        <div className="space-y-4">
-          {displayAttempts.map((attempt) => {
-            return (
-              <div
-                key={attempt.id}
-                className="relative flex items-start gap-4 flex-row"
-              >
-                {/* Timeline dot */}
-                <div className="relative z-10 shrink-0 w-10 h-10 rounded-full bg-white border-[3px] border-[var(--primary)] flex items-center justify-center">
-                  <div className="w-3 h-3 rounded-full bg-[var(--primary)]" />
-                </div>
-
-                {/* Content card */}
-                <button
-                  onClick={() => router.push(attempt.href)}
-                  className="flex-1 flex items-center gap-3 p-4 rounded-[2rem] border-[3px] border-[var(--border)] bg-white text-left transition-all duration-150 hover:-translate-y-[2px] hover:border-blue-300"
-                >
-                  <SkillBadge skill={attempt.skill} size="sm" />
-                  <span className="flex-1 text-sm font-semibold text-[var(--foreground)] truncate">
-                    {attempt.title}
-                  </span>
-                  {attempt.score !== undefined && (
-                    <span
-                      className="text-sm font-bold text-[var(--primary)] shrink-0"
-                      style={{ fontFamily: 'var(--font-mono)' }}
-                    >
-                      {attempt.score}%
-                    </span>
-                  )}
-                  <span className="text-xs text-[var(--text-muted)] shrink-0">
-                    {timeAgo(attempt.dateISO)}
-                  </span>
-                </button>
+        <div className="space-y-3">
+          {attempts.map((attempt) => (
+            <div
+              key={attempt.id}
+              className="relative flex items-center gap-3.5"
+            >
+              {/* Timeline dot */}
+              <div className="relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-[#38BDF8] bg-[#EFF6FF]">
+                <div className="h-2.5 w-2.5 rounded-full bg-[#2563EB]" />
               </div>
-            );
-          })}
+
+              {/* Content row */}
+              <Link
+                href={attempt.href}
+                className="duo-card-sm flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left transition-all hover:-translate-y-[1px] hover:border-[#38BDF8] hover:bg-[#F0F9FF]/50 hover:shadow-[0_4px_0_#BAE6FD] active:translate-y-[1px] active:shadow-[0_2px_0_#BAE6FD]"
+              >
+                <SkillBadge skill={attempt.skill} size="sm" />
+                <span className="min-w-0 flex-1 truncate text-sm font-bold text-[#0F172A]">
+                  {attempt.title}
+                </span>
+                {(attempt.band !== undefined || attempt.score !== undefined) && (
+                  <span className="shrink-0 rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] px-2.5 py-0.5 text-xs font-extrabold text-[#1D4ED8] tabular-nums">
+                    {attempt.scoreUnit === 'band' || attempt.band !== undefined
+                      ? `Band ${formatBand(attempt.band ?? attempt.score)}`
+                      : `${Math.round(attempt.score ?? 0)}%`}
+                  </span>
+                )}
+                <span className="shrink-0 text-xs font-semibold text-[#64748B] tabular-nums">
+                  {timeAgo(attempt.dateISO)}
+                </span>
+              </Link>
+            </div>
+          ))}
         </div>
       </div>
-    </div>
+    </section>
   );
 }

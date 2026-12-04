@@ -23,7 +23,6 @@ export function useWritingCompare(attemptId: string): UseWritingCompareResult {
   const [isTimeout, setIsTimeout] = useState(false);
   const retriesRef = useRef(0);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const startedRef = useRef(false);
   const dataRef = useRef<AiCompareResponse | null>(null);
 
   const stopPolling = useCallback(() => {
@@ -94,10 +93,9 @@ export function useWritingCompare(attemptId: string): UseWritingCompareResult {
   }, [attemptId, fetchOnce, stopPolling]);
 
   useEffect(() => {
-    // Reset only when the attemptId actually changes (not on remount with same id).
+    // Reset comparison state and start fetching whenever attemptId changes.
     dataRef.current = null;
     setData(null);
-    startedRef.current = false;
     start();
     return stopPolling;
     // eslint-disable-next-line react-hooks/exhaustive-deps

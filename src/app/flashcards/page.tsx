@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useUserStore } from "@/stores/userStore";
 import { getOwnDecks, getUserSubscriptions, unsubscribeDeck } from "@/services/vocabulary";
 
@@ -13,7 +12,6 @@ import { DeckCard } from "./components/DeckCard";
 import { EmptyState } from "./components/EmptyState";
 
 export default function FlashcardsPage() {
-  const router = useRouter();
   const { user } = useUserStore();
   const [activeTab, setActiveTab] = useState<TabKey>("own");
   const [ownDecks, setOwnDecks] = useState<ApiDeck[]>([]);
@@ -30,8 +28,8 @@ export default function FlashcardsPage() {
       const res = await getOwnDecks(user.id);
       const data = pickArray<ApiDeck>(res);
       setOwnDecks(data);
-    } catch (e: any) {
-      setError(e?.message || "Failed to load your decks.");
+    } catch {
+      setError("Could not load your decks. Please try again.");
     } finally {
       setLoadingTab(null);
     }
@@ -43,9 +41,9 @@ export default function FlashcardsPage() {
     setError(null);
     try {
       const res = await getUserSubscriptions(user.id);
-      setSubs((res as any)?.data?.data ?? []);
-    } catch (e: any) {
-      setError(e?.message || "Failed to load subscribed decks.");
+      setSubs((res as { data?: { data?: Subscription[] } })?.data?.data ?? []);
+    } catch {
+      setError("Could not load subscribed decks. Please try again.");
     } finally {
       setLoadingTab(null);
     }
@@ -65,11 +63,12 @@ export default function FlashcardsPage() {
   const handleUnsubscribe = async (deckId: string) => {
     if (!user?.id || removingId) return;
     setRemovingId(deckId);
+    setError(null);
     try {
       await unsubscribeDeck(user.id, deckId);
       setSubs((prev) => prev.filter((s) => s.deckId !== deckId));
-    } catch (e: any) {
-      console.error("Failed to unsubscribe:", e);
+    } catch {
+      setError("Could not unsubscribe from this deck. Please try again.");
     } finally {
       setRemovingId(null);
     }
@@ -78,138 +77,161 @@ export default function FlashcardsPage() {
   const isLoading = loadingTab === activeTab;
 
   return (
-    <main className="min-h-screen w-full bg-[var(--background)]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* PAGE HEADER */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
-          <div>
-            <h1
-              className="text-3xl sm:text-4xl font-extrabold text-[var(--foreground)]"
-              style={{ fontFamily: "var(--font-heading)" }}
-            >
-              Vocabulary Decks
-            </h1>
-            <p className="text-[var(--text-muted)] mt-1">
-              Manage your collections or discover new topics.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-            <Link
-              href="/flashcards/create"
-              className="inline-flex items-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 rounded-full bg-[var(--primary)] text-white text-sm sm:text-base font-bold border-[2px] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)] active:scale-[0.98] transition-all"
-            >
-              Create Deck
-            </Link>
-            <Link
-              href="/flashcards/explore"
-              className="inline-flex items-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 rounded-full bg-white text-[var(--foreground)] text-sm sm:text-base font-bold border-[2px] border-[var(--border)] hover:border-[var(--primary)] active:scale-[0.98] transition-all"
-            >
-              Explore Store
-            </Link>
-          </div>
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      {/* PAGE HEADER */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A]">
+            Vocabulary Decks
+          </h1>
+          <p className="mt-1 text-sm font-medium text-[#64748B]">
+            Manage your collections or discover new topics.
+          </p>
         </div>
-
-        {/* TABS (Pill Style) */}
-        <div className="flex items-center gap-2 mb-8">
-          <button
-            onClick={() => setActiveTab("own")}
-            className={`px-5 py-2.5 rounded-full font-bold text-sm transition-all active:scale-[0.98] ${
-              activeTab === "own"
-                ? "bg-[var(--primary)] text-white border-[2px] border-[var(--primary-dark)]"
-                : "bg-white text-[var(--text-muted)] border-[2px] border-[var(--border)] hover:border-[var(--primary)] hover:text-[var(--primary)]"
-            }`}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/flashcards/create"
+            className="duo-btn-primary inline-flex items-center justify-center h-10 px-5 text-sm"
           >
-            My Decks
-          </button>
-          <button
-            onClick={() => setActiveTab("subs")}
-            className={`px-5 py-2.5 rounded-full font-bold text-sm transition-all active:scale-[0.98] ${
-              activeTab === "subs"
-                ? "bg-[var(--primary)] text-white border-[2px] border-[var(--primary-dark)]"
-                : "bg-white text-[var(--text-muted)] border-[2px] border-[var(--border)] hover:border-[var(--primary)] hover:text-[var(--primary)]"
-            }`}
+            Create Deck
+          </Link>
+          <Link
+            href="/flashcards/explore"
+            className="duo-btn-secondary inline-flex items-center justify-center h-10 px-5 text-sm"
           >
-            Subscribed
-          </button>
+            Explore Store
+          </Link>
         </div>
-
-        {/* DECK CARDS GRID */}
-        {isLoading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <SkeletonCard key={i} />
-            ))}
-          </div>
-        ) : (
-          <>
-            {/* Own Decks */}
-            {activeTab === "own" && ownDecks.length > 0 && (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {/* Create Deck Card */}
-                <Link
-                  href="/flashcards/create"
-                  className="group flex flex-col items-center justify-center gap-3 rounded-[2rem] border-[3px] border-dashed border-[var(--border)] bg-white hover:bg-[var(--primary-light)] hover:border-[var(--primary)] transition-all duration-200 min-h-[220px]"
-                >
-                  <span
-                    className="text-4xl font-bold text-[var(--text-muted)] group-hover:text-[var(--primary)] transition-colors"
-                    style={{ fontFamily: "var(--font-heading)" }}
-                  >
-                    +
-                  </span>
-                  <span className="text-sm font-bold text-[var(--text-muted)] group-hover:text-[var(--primary)] transition-colors">
-                    Create Deck
-                  </span>
-                </Link>
-                {ownDecks.map((deck) => (
-                  <DeckCard key={deck.id} deck={deck} type="own" />
-                ))}
-              </div>
-            )}
-
-            {/* Subscribed Decks */}
-            {activeTab === "subs" && subs.length > 0 && (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {subs.map((s) => (
-                  <DeckCard
-                    key={s.deckId}
-                    deck={{
-                      id: s.deckId,
-                      title: s.title,
-                      category: s.category,
-                      cardCount: s.cardCount,
-                      mastery: s.mastery,
-                      lastStudied: s.lastStudied,
-                    }}
-                    type="subscribed"
-                    onRemove={handleUnsubscribe}
-                    removingId={removingId}
-                  />
-                ))}
-              </div>
-            )}
-
-            {/* Empty State - Own */}
-            {activeTab === "own" && ownDecks.length === 0 && (
-              <EmptyState
-                title="You haven't created any decks yet."
-                subtitle="Start building your vocabulary today."
-                actionLabel="Create First Deck"
-                actionHref="/flashcards/create"
-              />
-            )}
-
-            {/* Empty State - Subscribed */}
-            {activeTab === "subs" && subs.length === 0 && (
-              <EmptyState
-                title="No subscribed decks yet."
-                subtitle="Explore the store to find topics you love."
-                actionLabel="Explore Store"
-                actionHref="/flashcards/explore"
-              />
-            )}
-          </>
-        )}
       </div>
-    </main>
+
+      {/* TABS */}
+      <div className="flex items-center gap-2.5 mb-6">
+        <button
+          type="button"
+          onClick={() => setActiveTab("own")}
+          aria-pressed={activeTab === "own"}
+          className={`h-10 px-5 rounded-full font-bold text-sm border-2 transition-all active:translate-y-[1px] ${
+            activeTab === "own"
+              ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_3px_0_#38BDF8]"
+              : "border-[#E2E8F0] bg-white text-[#334155] shadow-[0_3px_0_#E2E8F0] hover:border-[#7DD3FC] hover:bg-[#F0F9FF] hover:text-[#1D4ED8]"
+          }`}
+        >
+          My Decks
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("subs")}
+          aria-pressed={activeTab === "subs"}
+          className={`h-10 px-5 rounded-full font-bold text-sm border-2 transition-all active:translate-y-[1px] ${
+            activeTab === "subs"
+              ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_3px_0_#38BDF8]"
+              : "border-[#E2E8F0] bg-white text-[#334155] shadow-[0_3px_0_#E2E8F0] hover:border-[#7DD3FC] hover:bg-[#F0F9FF] hover:text-[#1D4ED8]"
+          }`}
+        >
+          Subscribed
+        </button>
+      </div>
+
+      {/* INLINE ERROR BANNER */}
+      {error && (
+        <div
+          role="alert"
+          className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-[16px] border-2 border-[#FDA4AF] bg-[#FFF1F2] px-4 py-3 text-sm text-[#B91C1C] shadow-[0_3px_0_#FECDD3]"
+        >
+          <span className="font-bold">{error}</span>
+          <button
+            type="button"
+            onClick={() => (activeTab === "own" ? loadOwn() : loadSubs())}
+            className="duo-btn-secondary h-8 px-3 text-xs text-[#B91C1C]"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {/* DECK CARDS GRID */}
+      {isLoading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <SkeletonCard key={i} />
+          ))}
+        </div>
+      ) : (
+        <>
+          {/* Own Decks */}
+          {activeTab === "own" && ownDecks.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              <Link
+                href="/flashcards/create"
+                className="group flex flex-col items-center justify-center gap-3 rounded-[20px] border-2 border-dashed border-[#93C5FD] bg-white shadow-[0_4px_0_#E2E8F0] hover:-translate-y-[1px] hover:bg-[#F0F9FF] hover:border-[#1CB0F6] hover:shadow-[0_5px_0_#BAE6FD] active:translate-y-[2px] active:shadow-[0_2px_0_#BAE6FD] transition-all min-h-[210px]"
+              >
+                <span className="flex h-11 w-11 items-center justify-center rounded-[14px] border-2 border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B] shadow-[0_3px_0_#E2E8F0] group-hover:border-[#93C5FD] group-hover:bg-white group-hover:text-[#1D4ED8] group-hover:shadow-[0_3px_0_#BAE6FD] transition-all">
+                  <svg
+                    width={18}
+                    height={18}
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2.2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M12 5v14" />
+                    <path d="M5 12h14" />
+                  </svg>
+                </span>
+                <span className="text-sm font-bold text-[#475569] group-hover:text-[#1D4ED8] transition-colors">
+                  Create Deck
+                </span>
+              </Link>
+              {ownDecks.map((deck) => (
+                <DeckCard key={deck.id} deck={deck} type="own" />
+              ))}
+            </div>
+          )}
+
+          {/* Subscribed Decks */}
+          {activeTab === "subs" && subs.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {subs.map((s) => (
+                <DeckCard
+                  key={s.deckId}
+                  deck={{
+                    id: s.deckId,
+                    title: s.title,
+                    category: s.category,
+                    cardCount: s.cardCount,
+                    mastery: s.mastery,
+                    lastStudied: s.lastStudied,
+                  }}
+                  type="subscribed"
+                  onRemove={handleUnsubscribe}
+                  removingId={removingId}
+                />
+              ))}
+            </div>
+          )}
+
+          {/* Empty State - Own (header already displays Create Deck CTA) */}
+          {activeTab === "own" && ownDecks.length === 0 && !error && (
+            <EmptyState
+              title="You haven't created any decks yet"
+              subtitle="Use Create Deck above to build your first vocabulary collection."
+            />
+          )}
+
+          {/* Empty State - Subscribed */}
+          {activeTab === "subs" && subs.length === 0 && !error && (
+            <EmptyState
+              title="No subscribed decks yet"
+              subtitle="Browse the community store to add curated IELTS vocabulary decks."
+              actionLabel="Explore Store"
+              actionHref="/flashcards/explore"
+            />
+          )}
+        </>
+      )}
+    </div>
   );
 }

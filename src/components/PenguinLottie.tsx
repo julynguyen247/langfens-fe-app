@@ -31,7 +31,7 @@ function loadPenguinAnimation(): Promise<Record<string, unknown> | null> {
   return penguinFetchPromise;
 }
 
-export default function PenguinLottie() {
+export default function PenguinLottie({ className }: { className?: string }) {
   const [animationData, setAnimationData] = useState<Record<string, unknown> | null>(
     cachedPenguinData
   );
@@ -48,8 +48,17 @@ export default function PenguinLottie() {
   }, [animationData]);
 
   return (
-    <div className="w-24 h-24 sm:w-28 sm:h-28" aria-hidden="true">
-      {animationData ? <Lottie animationData={animationData} loop autoplay /> : null}
+    <div
+      className={
+        className
+          ? `flex items-center justify-center ${className}`
+          : "w-24 h-24 sm:w-28 sm:h-28 flex items-center justify-center mx-auto"
+      }
+      aria-hidden="true"
+    >
+      {animationData ? (
+        <Lottie animationData={animationData} loop autoplay className="w-full h-full" />
+      ) : null}
     </div>
   );
 }

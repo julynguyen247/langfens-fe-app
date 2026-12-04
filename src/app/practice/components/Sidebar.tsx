@@ -1,43 +1,57 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useSearchParams, useRouter } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { GROUPS, GroupId } from "@/lib/practice.meta";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 
-// Skill node colors using CSS variables
-const SKILL_NODE_COLORS: Record<
-  string,
-  { bg: string; border: string; text: string; glow: string; light: string }
+const SKILL_NODE_STYLES: Record<
+  GroupId,
+  {
+    activeDot: string;
+    activeRing: string;
+    activeText: string;
+    activeLine: string;
+    activeItemBg: string;
+    activeSubDot: string;
+  }
 > = {
   reading: {
-    bg: "var(--skill-reading)",
-    border: "var(--skill-reading-border)",
-    text: "var(--skill-reading)",
-    glow: "var(--skill-reading)",
-    light: "var(--skill-reading-light)",
+    activeDot: "bg-[#2563EB] border-[#1D4ED8]",
+    activeRing: "ring-4 ring-[#EFF6FF]",
+    activeText: "text-[#2563EB]",
+    activeLine: "bg-[#93C5FD]",
+    activeItemBg:
+      "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] font-bold shadow-[0_3px_0_#38BDF8]",
+    activeSubDot: "bg-[#2563EB]",
   },
   listening: {
-    bg: "var(--skill-listening)",
-    border: "var(--skill-listening-border)",
-    text: "var(--skill-listening)",
-    glow: "var(--skill-listening)",
-    light: "var(--skill-listening-light)",
+    activeDot: "bg-[#0F766E] border-[#115E59]",
+    activeRing: "ring-4 ring-[#F0FDFA]",
+    activeText: "text-[#0F766E]",
+    activeLine: "bg-[#5EEAD4]",
+    activeItemBg:
+      "border-[#14B8A6] bg-[#F0FDFA] text-[#0F766E] font-bold shadow-[0_3px_0_#5EEAD4]",
+    activeSubDot: "bg-[#0F766E]",
   },
   writing: {
-    bg: "var(--skill-writing)",
-    border: "var(--skill-writing-border)",
-    text: "var(--skill-writing)",
-    glow: "var(--skill-writing)",
-    light: "var(--skill-writing-light)",
+    activeDot: "bg-[#D97706] border-[#B45309]",
+    activeRing: "ring-4 ring-[#FFFBEB]",
+    activeText: "text-[#B45309]",
+    activeLine: "bg-[#FCD34D]",
+    activeItemBg:
+      "border-[#F59E0B] bg-[#FFFBEB] text-[#B45309] font-bold shadow-[0_3px_0_#FDE68A]",
+    activeSubDot: "bg-[#D97706]",
   },
   speaking: {
-    bg: "var(--skill-speaking)",
-    border: "var(--skill-speaking-border)",
-    text: "var(--skill-speaking)",
-    glow: "var(--skill-speaking)",
-    light: "var(--skill-speaking-light)",
+    activeDot: "bg-[#7C3AED] border-[#6D28D9]",
+    activeRing: "ring-4 ring-[#F5F3FF]",
+    activeText: "text-[#7C3AED]",
+    activeLine: "bg-[#C4B5FD]",
+    activeItemBg:
+      "border-[#A855F7] bg-[#F5F3FF] text-[#7C3AED] font-bold shadow-[0_3px_0_#DDD6FE]",
+    activeSubDot: "bg-[#7C3AED]",
   },
 };
 
@@ -48,7 +62,6 @@ export default function PracticeSidebar({
 }) {
   const params = useParams<{ group?: string }>();
   const searchParams = useSearchParams();
-  const router = useRouter();
 
   const currentGroup = params.group as GroupId | undefined;
   const currentItem = searchParams.get("item") ?? undefined;
@@ -57,6 +70,10 @@ export default function PracticeSidebar({
     currentGroup || null
   );
   const [mobileTreeOpen, setMobileTreeOpen] = useState(false);
+
+  useEffect(() => {
+    if (currentGroup) setOpenGroup(currentGroup);
+  }, [currentGroup]);
 
   const selectedId = useMemo(
     () =>
@@ -73,7 +90,7 @@ export default function PracticeSidebar({
   return (
     <aside
       className={[
-        "w-full lg:w-64 lg:shrink-0 lg:sticky lg:top-20 h-auto lg:h-[calc(100vh-6rem)] bg-white border-[3px] border-[var(--border)] rounded-[2rem] overflow-hidden flex flex-col",
+        "duo-card w-full lg:w-64 lg:shrink-0 lg:sticky lg:top-24 h-auto lg:max-h-[calc(100vh-7rem)] overflow-hidden flex flex-col",
         className,
       ].join(" ")}
     >
@@ -82,174 +99,159 @@ export default function PracticeSidebar({
         type="button"
         onClick={() => setMobileTreeOpen((v) => !v)}
         aria-expanded={mobileTreeOpen}
-        className="w-full text-left p-5 lg:p-6 flex items-center justify-between gap-3 lg:cursor-default"
+        className="w-full text-left p-5 flex items-center justify-between gap-3 lg:cursor-default"
       >
         <div>
-          <h2
-            className="text-lg font-bold text-[var(--foreground)]"
-            style={{ fontFamily: "var(--font-heading)" }}
-          >
-            Skill Tree
-          </h2>
-          <p className="text-xs text-[var(--text-muted)] mt-1">
+          <h2 className="text-base font-extrabold text-[#0F172A]">Skill Tree</h2>
+          <p className="text-xs font-medium text-[#64748B] mt-0.5">
             Choose your quest path
           </p>
         </div>
-        <span className="lg:hidden rounded-full border-[2px] border-[var(--border)] bg-[var(--background)] px-3 py-1 text-xs font-bold text-[var(--primary-dark)]">
+        <span className="lg:hidden rounded-full border-2 border-[#CBD5E1] bg-white px-3 py-1 text-xs font-bold text-[#334155] shadow-[0_2px_0_#CBD5E1]">
           {mobileTreeOpen ? "Hide" : "Browse"}
         </span>
       </button>
 
       {/* Skill Tree - Vertical Node Tree */}
-      <div className={`${mobileTreeOpen ? "block" : "hidden"} lg:block flex-1 overflow-y-auto py-4 lg:py-6 px-5 border-t-[2px] border-[var(--border)]`}>
+      <div
+        className={`${
+          mobileTreeOpen ? "block" : "hidden"
+        } lg:block flex-1 overflow-y-auto py-4 px-5 border-t-2 border-[#E2E8F0]`}
+      >
         <div className="relative flex flex-col items-start">
           {groupKeys.map((g, groupIndex) => {
             const isCurrentGroup = currentGroup === g;
             const isOpen = openGroup === g;
-            const colors = SKILL_NODE_COLORS[g];
-            // Determine node state
+            const styles = SKILL_NODE_STYLES[g];
             const isActive = isCurrentGroup;
-            const isCompleted = false; // Could be derived from user progress
-            const isLocked = false;
+            const isLastGroup = groupIndex === groupKeys.length - 1;
+            const groupItems = GROUPS[g].items;
 
             return (
-              <div key={g} className="relative w-full">
-                {/* Connecting line from previous node */}
+              <div
+                key={g}
+                className={`relative w-full ${!isLastGroup ? "pb-2" : ""}`}
+              >
+                {/* Upper stem from previous node into circle center */}
                 {groupIndex > 0 && (
                   <div
-                    className="absolute left-3 -top-4 w-[2px] h-4"
-                    style={{
-                      backgroundColor: isActive
-                        ? colors.bg
-                        : "var(--border)",
-                    }}
+                    className="pointer-events-none absolute left-[11px] top-0 h-5 w-[2px] bg-[#E2E8F0]"
+                    aria-hidden="true"
                   />
                 )}
 
-                {/* Main skill node */}
-                <motion.button
-                  onClick={() => handleGroupClick(g)}
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  className="relative flex items-center gap-3 w-full py-2 text-left"
-                  style={{ opacity: isLocked ? 0.5 : 1 }}
-                >
-                  {/* Node circle (24px) */}
+                {/* Lower stem: continuous to next group, or to sub-items for last group */}
+                {!isLastGroup ? (
                   <div
-                    className="w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center transition-all duration-200"
-                    style={{
-                      backgroundColor: isCompleted
-                        ? "#059669"
-                        : isActive
-                        ? colors.bg
-                        : "var(--background)",
-                      border: `3px solid ${
-                        isCompleted
-                          ? "#059669"
-                          : isActive
-                          ? colors.bg
-                          : "var(--border)"
-                      }`,
-                      boxShadow: isActive
-                        ? `0 0 0 3px ${colors.light}`
-                        : "none",
-                    }}
+                    className={`pointer-events-none absolute left-[11px] top-5 bottom-0 w-[2px] ${
+                      isActive && isOpen ? styles.activeLine : "bg-[#E2E8F0]"
+                    }`}
+                    aria-hidden="true"
+                  />
+                ) : (
+                  isOpen && (
+                    <div
+                      className={`pointer-events-none absolute left-[11px] top-5 h-5 w-[2px] ${
+                        isActive ? styles.activeLine : "bg-[#E2E8F0]"
+                      }`}
+                      aria-hidden="true"
+                    />
+                  )
+                )}
+
+                {/* Main skill node */}
+                <button
+                  type="button"
+                  onClick={() => handleGroupClick(g)}
+                  aria-expanded={isOpen}
+                  className="relative z-10 flex w-full items-center gap-3 py-2 text-left transition-colors"
+                >
+                  {/* Node circle (24px, centered on left-[11px] 2px stem) */}
+                  <div
+                    className={`relative z-10 h-6 w-6 shrink-0 rounded-full border-2 flex items-center justify-center transition-colors ${
+                      isActive
+                        ? `${styles.activeDot} ${styles.activeRing}`
+                        : "bg-white border-[#CBD5E1]"
+                    }`}
                   >
-                    {isCompleted && (
-                      <span
-                        className="text-white text-[10px] font-bold"
-                        style={{ lineHeight: 1 }}
-                      >
-                        ✓
-                      </span>
+                    {isActive && (
+                      <span className="h-2 w-2 rounded-full bg-white" />
                     )}
                   </div>
 
                   {/* Label */}
                   <span
-                    className="font-semibold text-sm transition-colors duration-200"
-                    style={{
-                      fontFamily: "var(--font-heading)",
-                      color: isActive
-                        ? colors.text
-                        : isLocked
-                        ? "var(--text-muted)"
-                        : "var(--text-body)",
-                    }}
+                    className={`text-sm font-semibold transition-colors ${
+                      isActive ? styles.activeText : "text-[#334155] hover:text-[#0F172A]"
+                    }`}
                   >
                     {GROUPS[g].title}
                   </span>
 
-                  {/* Expand indicator */}
-                  <span
-                    className="ml-auto text-xs font-bold transition-transform duration-200"
-                    style={{
-                      color: "var(--text-muted)",
-                      transform: isOpen ? "rotate(180deg)" : "rotate(0deg)",
-                    }}
+                  {/* Expand chevron */}
+                  <svg
+                    className={`ml-auto h-3.5 w-3.5 shrink-0 text-[#64748B] transition-transform duration-200 ${
+                      isOpen ? "rotate-180" : ""
+                    }`}
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={1.9}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
                   >
-                    v
-                  </span>
-                </motion.button>
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
+                </button>
 
                 {/* Sub-items (tree branches) */}
                 {isOpen && (
                   <motion.div
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: "auto" }}
-                    exit={{ opacity: 0, height: 0 }}
-                    transition={{ duration: 0.2 }}
-                    className="ml-3 pl-5 relative"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.15 }}
+                    className="ml-[11px] pl-5 relative"
                   >
-                    {/* Vertical branch line */}
-                    <div
-                      className="absolute left-0 top-0 bottom-0 w-[2px]"
-                      style={{
-                        backgroundColor: isActive
-                          ? colors.border
-                          : "var(--border)",
-                      }}
-                    />
-
-                    {GROUPS[g].items.map((it, itemIndex) => {
+                    {groupItems.map((it, itemIndex) => {
                       const href = `/practice/${g}?item=${encodeURIComponent(
                         it.id
                       )}`;
                       const active = selectedId === `${g}:${it.id}`;
+                      const isLastChild = itemIndex === groupItems.length - 1;
 
                       return (
                         <div key={it.id} className="relative">
-                          {/* Horizontal branch connector */}
+                          {/* Last-group vertical stem segment aligned cleanly with left-[11px] */}
+                          {isLastGroup && (
+                            <div
+                              className={`pointer-events-none absolute -left-5 top-0 w-[2px] ${
+                                isLastChild ? "h-1/2" : "bottom-0"
+                              } ${isActive ? styles.activeLine : "bg-[#E2E8F0]"}`}
+                              aria-hidden="true"
+                            />
+                          )}
+
+                          {/* Horizontal branch connector cleanly touching vertical stem */}
                           <div
-                            className="absolute left-0 top-1/2 w-3 h-[2px] -translate-y-1/2"
-                            style={{
-                              backgroundColor: active
-                                ? colors.bg
-                                : "var(--border)",
-                            }}
+                            className={`pointer-events-none absolute -left-5 top-1/2 w-5 h-[2px] -translate-y-1/2 ${
+                              active ? styles.activeSubDot : "bg-[#E2E8F0]"
+                            }`}
+                            aria-hidden="true"
                           />
+
                           <Link
                             href={href}
-                            className="flex items-center gap-2 py-2 pl-5 pr-3 rounded-lg text-sm transition-all duration-150"
-                            style={{
-                              backgroundColor: active
-                                ? colors.light
-                                : "transparent",
-                              color: active
-                                ? colors.text
-                                : "var(--text-muted)",
-                              fontWeight: active ? 600 : 400,
-                              fontFamily: "var(--font-heading)",
-                            }}
+                            className={`my-1 flex items-center gap-2 rounded-[12px] border-2 py-2 px-3 text-sm transition-all ${
+                              active
+                                ? styles.activeItemBg
+                                : "border-transparent text-[#64748B] font-semibold hover:border-[#E2E8F0] hover:bg-[#F8FAFC] hover:text-[#0F172A]"
+                            }`}
                           >
-                            {/* Small sub-node dot */}
                             <span
-                              className="w-2 h-2 rounded-full flex-shrink-0"
-                              style={{
-                                backgroundColor: active
-                                  ? colors.bg
-                                  : "var(--border)",
-                              }}
+                              className={`h-2 w-2 shrink-0 rounded-full ${
+                                active ? styles.activeSubDot : "bg-[#CBD5E1]"
+                              }`}
                             />
                             <span>{it.label}</span>
                           </Link>
@@ -258,35 +260,26 @@ export default function PracticeSidebar({
                     })}
                   </motion.div>
                 )}
-
-                {/* Connecting line to next node */}
-                {groupIndex < groupKeys.length - 1 && (
-                  <div
-                    className="ml-3 w-[2px] h-4"
-                    style={{
-                      backgroundColor: "var(--border)",
-                    }}
-                  />
-                )}
               </div>
             );
           })}
         </div>
       </div>
 
-      <div className={`${mobileTreeOpen ? "block" : "hidden"} lg:block border-t-[2px] border-[var(--border)] p-4`}>
+      <div
+        className={`${
+          mobileTreeOpen ? "block" : "hidden"
+        } lg:block border-t-2 border-[#E2E8F0] p-4`}
+      >
         <Link
           href="/grammar"
-          className="block rounded-2xl border-[2px] border-blue-200 bg-[var(--primary-light)]/70 px-4 py-3 transition-colors hover:border-[var(--primary)]"
+          className="block rounded-[14px] border-2 border-[#93C5FD] bg-[#EFF6FF] px-4 py-3 shadow-[0_3px_0_#BFDBFE] transition-all hover:-translate-y-[1px] hover:border-[#38BDF8] hover:shadow-[0_4px_0_#BAE6FD] active:translate-y-[1px] active:shadow-[0_2px_0_#BAE6FD]"
         >
-          <span
-            className="block text-sm font-bold text-[var(--primary-dark)]"
-            style={{ fontFamily: "var(--font-heading)" }}
-          >
+          <span className="block text-sm font-extrabold text-[#1D4ED8]">
             Grammar Studio
           </span>
-          <span className="block text-xs text-[var(--text-body)]">
-            Drills, rules & AI checker
+          <span className="block text-xs font-medium text-[#334155] mt-0.5">
+            Drills, rules &amp; AI checker
           </span>
         </Link>
       </div>

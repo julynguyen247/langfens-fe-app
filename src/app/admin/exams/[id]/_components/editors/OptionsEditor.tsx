@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { InternalDeliveryOption } from "@/app/admin/_lib/types";
 
 interface OptionsEditorProps {
@@ -18,8 +17,6 @@ export function OptionsEditor({
   onChange,
   enableImage = false,
 }: OptionsEditorProps) {
-  const [editingText, setEditingText] = useState<Record<number, string>>({});
-
   const handleToggleCorrect = (idx: number) => {
     const updated = options.map((opt) => {
       if (opt.idx === idx) {

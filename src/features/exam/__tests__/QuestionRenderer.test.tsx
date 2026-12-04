@@ -33,13 +33,64 @@ describe("shared question renderer", () => {
     expect(container.querySelector("fieldset")?.disabled).toBe(true);
     expect(container.textContent).not.toContain("Wrong");
   });
-  it("shows the paper-wide number for a local blank without changing the answer key", async () => {
+  it("shows the paper-wide number for a local blank inline without changing the answer key", async () => {
     const question = q("SUMMARY_COMPLETION", { idx: 6, displayIdx: 6, promptMd: "The ruler was [1]." });
     await render(<QuestionPanel attemptId="attempt" questions={[question]} initialAnswers={{ q: '{"1":"Ptolemy"}' }} />);
     const field = container.querySelector<HTMLInputElement>('input[aria-label="Blank [6]"]');
     expect(field?.value).toBe("Ptolemy");
-    expect(container.textContent).toContain("The ruler was ______.");
+    expect(container.textContent).toContain("The ruler was");
     expect(container.textContent).not.toContain("[1]");
+    expect(field?.closest("p")?.textContent).toContain("The ruler was");
+  });
+
+  it("renders TABLE_COMPLETION blanks inline inside table cells without duplicating raw pipe labels", async () => {
+    const tableQuestion = q("TABLE_COMPLETION", {
+      idx: 7,
+      displayIdx: 7,
+      promptMd:
+        "| Component | Functional Purpose |\n|---|---|\n| Sarooj mortar | Formed a waterproof [1] against seepage |",
+      blankAcceptTexts: { "1": ["barrier"] },
+    });
+    const onChange = vi.fn();
+    await render(<QuestionPanel attemptId="attempt" questions={[tableQuestion]} initialAnswers={{ q: '{"1":"barrier"}' }} onAnswersChange={onChange} />);
+
+    const table = container.querySelector("table");
+    expect(table).not.toBeNull();
+    const field = table?.querySelector<HTMLInputElement>('input[aria-label="Blank [7]"]');
+    expect(field).not.toBeNull();
+    expect(field?.value).toBe("barrier");
+    expect(field?.closest("td")?.textContent).toContain("Formed a waterproof");
+    expect(container.querySelectorAll("input")).toHaveLength(1);
+  });
+
+  it("extracts word-limit badge for SENTENCE_COMPLETION and strips duplicated list boilerplate in MATCHING_HEADING", async () => {
+    const sentQ = q("SENTENCE_COMPLETION", {
+      id: "q-sent",
+      idx: 19,
+      displayIdx: 19,
+      promptMd: "Write NO MORE THAN TWO WORDS. Aquatic animals rely on sound because [1] fades quickly.",
+      blankAcceptTexts: { "1": ["sunlight"] },
+    });
+    const matchQ = q("MATCHING_HEADING", {
+      id: "q-match",
+      idx: 20,
+      displayIdx: 20,
+      promptMd:
+        "Choose the correct heading for each paragraph.\n\nList of Headings:\ni. Ancient origins\nii. Modern engineering\n\n1. Paragraph A\n2. Paragraph B",
+      matchPairs: { "1": [], "2": [] },
+      options: [
+        { id: "h1", idx: 1, contentMd: "i. Ancient origins" },
+        { id: "h2", idx: 2, contentMd: "ii. Modern engineering" },
+      ],
+    });
+    await render(<QuestionPanel attemptId="attempt" questions={[sentQ, matchQ]} />);
+
+    expect(container.textContent).toContain("NO MORE THAN TWO WORDS");
+    expect(container.querySelector('input[aria-label="Blank [19]"]')).not.toBeNull();
+    // Heading text appears in the choice pool card (not duplicated in the intro prose above it)
+    const introProse = Array.from(container.querySelectorAll(".prose")).map((el) => el.textContent ?? "").join(" ");
+    expect(introProse).toContain("Choose the correct heading");
+    expect(introProse).not.toContain("Ancient origins");
   });
   it.each(["TRUE_FALSE_NOT_GIVEN", "YES_NO_NOT_GIVEN"])("emits option IDs for %s and hydrates selected IDs", async type => {
     const change = vi.fn();
@@ -137,5 +188,125 @@ describe("shared question renderer", () => {
     expect(stemEl?.textContent?.trim()).toBe("In Paragraph A, Ellen Bialystok argued that managing two languages:");
     expect(stemEl?.querySelector("ol")).toBeNull();
     expect(stemEl?.textContent).not.toContain("completely shields");
+  });
+
+  it("renders grouped Paragraph A–F MCQs as a radio matrix binding each row to its own option UUID", async () => {
+    const q14 = q("MULTIPLE_CHOICE_SINGLE", {
+      id: "q-14",
+      idx: 14,
+      displayIdx: 14,
+      promptMd: "14. Temporary halt in shipping",
+      options: [
+        { id: "14-a", idx: 1, contentMd: "A. Paragraph A" },
+        { id: "14-b", idx: 2, contentMd: "B. Paragraph B" },
+        { id: "14-c", idx: 3, contentMd: "C. Paragraph C" },
+      ],
+    });
+    const q15 = q("MULTIPLE_CHOICE_SINGLE", {
+      id: "q-15",
+      idx: 15,
+      displayIdx: 15,
+      promptMd: "15. Decompression sickness symptoms",
+      options: [
+        { id: "15-a", idx: 1, contentMd: "A. Paragraph A" },
+        { id: "15-b", idx: 2, contentMd: "B. Paragraph B" },
+        { id: "15-c", idx: 3, contentMd: "C. Paragraph C" },
+      ],
+    });
+    const onChange = vi.fn();
+    await render(
+      <QuestionPanel
+        attemptId="attempt"
+        skill="reading"
+        questions={[q14, q15]}
+        questionGroups={[{ id: "g1", idx: 1, startIdx: 14, endIdx: 15, instructionMd: "Match paragraphs A-C", questions: [q14, q15] }]}
+        onAnswersChange={onChange}
+      />
+    );
+
+    const row15Buttons = container.querySelectorAll<HTMLButtonElement>('#q-15 button[aria-pressed]');
+    expect(row15Buttons).toHaveLength(3);
+    await React.act(async () => row15Buttons[1].click());
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ "q-15": "15-b" }));
+  });
+
+  it("renders grouped named-pool MCQs with drop slots + shared chip bank and binds per-question UUIDs", async () => {
+    const q37 = q("MULTIPLE_CHOICE_SINGLE", {
+      id: "q-37",
+      idx: 37,
+      displayIdx: 37,
+      promptMd: "37. Uncovered publication bias in journals.",
+      options: [
+        { id: "37-a", idx: 1, contentMd: "A. Ellen Bialystok" },
+        { id: "37-b", idx: 2, contentMd: "B. Angela de Bruin" },
+      ],
+    });
+    const q38 = q("MULTIPLE_CHOICE_SINGLE", {
+      id: "q-38",
+      idx: 38,
+      displayIdx: 38,
+      promptMd: "38. Documented delayed dementia onset.",
+      options: [
+        { id: "38-a", idx: 1, contentMd: "A. Ellen Bialystok" },
+        { id: "38-b", idx: 2, contentMd: "B. Angela de Bruin" },
+      ],
+    });
+    const onChange = vi.fn();
+    await render(
+      <QuestionPanel
+        attemptId="attempt"
+        skill="reading"
+        questions={[q37, q38]}
+        questionGroups={[{ id: "g2", idx: 1, startIdx: 37, endIdx: 38, instructionMd: "Match researchers", questions: [q37, q38] }]}
+        onAnswersChange={onChange}
+      />
+    );
+
+    const chip = Array.from(container.querySelectorAll("button")).find((b) => b.textContent === "Angela de Bruin");
+    expect(chip).toBeDefined();
+    await React.act(async () => chip!.click());
+
+    const slot38 = container.querySelector<HTMLElement>('#q-38 [role="button"]');
+    expect(slot38).not.toBeNull();
+    await React.act(async () => slot38!.click());
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ "q-38": "38-b" }));
+  });
+
+  it("merges consecutive single-row TABLE_COMPLETION questions with identical headers into one unified table", async () => {
+    const q7 = q("TABLE_COMPLETION", {
+      id: "q-7",
+      idx: 7,
+      displayIdx: 7,
+      promptMd: "| Component | Purpose |\n|---|---|\n| Mortar | Formed a waterproof [1] |",
+      blankAcceptTexts: { "1": ["barrier"] },
+    });
+    const q8 = q("TABLE_COMPLETION", {
+      id: "q-8",
+      idx: 8,
+      displayIdx: 8,
+      promptMd: "| Component | Purpose |\n|---|---|\n| Wall | Blocked solar [1] |",
+      blankAcceptTexts: { "1": ["radiation"] },
+    });
+    const onChange = vi.fn();
+    await render(
+      <QuestionPanel
+        attemptId="attempt"
+        skill="reading"
+        questions={[q7, q8]}
+        questionGroups={[{ id: "g3", idx: 1, startIdx: 7, endIdx: 8, instructionMd: "ONE WORD ONLY", questions: [q7, q8] }]}
+        onAnswersChange={onChange}
+      />
+    );
+
+    expect(container.querySelectorAll("table")).toHaveLength(1);
+    expect(container.querySelectorAll("tbody tr")).toHaveLength(2);
+    expect(container.querySelectorAll("fieldset")).toHaveLength(2);
+    const input8 = container.querySelector<HTMLInputElement>('input[aria-label="Blank [8]"]');
+    expect(input8).not.toBeNull();
+    await React.act(async () => {
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!.call(input8, "radiation");
+      input8!.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ "q-8": '{"1":"radiation"}' }));
   });
 });
