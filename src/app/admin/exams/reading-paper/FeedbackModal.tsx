@@ -111,16 +111,16 @@ export function FeedbackModal({
       aria-describedby={targetDescription ? descId : undefined}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-xs p-4 overflow-y-auto"
     >
-      <div className="relative w-full max-w-2xl rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl space-y-5 text-slate-100 my-8 max-h-[90vh] overflow-y-auto">
+      <div className="relative w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl space-y-5 text-slate-900 my-8 max-h-[90vh] overflow-y-auto">
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 border-b border-slate-800 pb-4">
+        <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
           <div>
-            <h2 id={titleId} className="text-lg font-bold text-white tracking-tight">
+            <h2 id={titleId} className="text-lg font-bold text-slate-900 tracking-tight">
               {title}
             </h2>
             {targetDescription && (
-              <p id={descId} className="text-xs text-slate-400 mt-0.5">
-                Target: <span className="text-indigo-300 font-medium">{targetDescription}</span>
+              <p id={descId} className="text-xs text-slate-500 mt-0.5">
+                Target: <span className="text-[#1D4ED8] font-medium">{targetDescription}</span>
               </p>
             )}
           </div>
@@ -128,7 +128,7 @@ export function FeedbackModal({
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white transition"
+            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition"
           >
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -141,8 +141,8 @@ export function FeedbackModal({
           <div
             className={`rounded-xl border p-3.5 text-xs space-y-1.5 ${
               policy.isSmallEdit
-                ? "border-emerald-800/60 bg-emerald-950/30 text-emerald-300"
-                : "border-amber-800/60 bg-amber-950/30 text-amber-300"
+                ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                : "border-amber-200 bg-amber-50 text-amber-700"
             }`}
           >
             <div className="flex items-center gap-2 font-semibold">
@@ -163,16 +163,16 @@ export function FeedbackModal({
         {/* Diff Preview if present */}
         {hasDiff && (beforeText !== afterText) && (
           <div className="space-y-2 text-xs">
-            <span className="font-semibold text-slate-400 uppercase tracking-wider text-[10px]">
+            <span className="font-semibold text-slate-500 uppercase tracking-wider text-[10px]">
               Content Diff Preview
             </span>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
-              <div className="rounded-lg border border-rose-900/50 bg-rose-950/20 p-2.5 font-mono overflow-x-auto max-h-32 text-rose-200">
-                <div className="text-[10px] text-rose-400 font-semibold mb-1 uppercase">Before</div>
+              <div className="rounded-lg border border-rose-200 bg-rose-50 p-2.5 font-mono overflow-x-auto max-h-32 text-rose-800">
+                <div className="text-[10px] text-rose-600 font-semibold mb-1 uppercase">Before</div>
                 <div className="whitespace-pre-wrap">{beforeText || "(empty)"}</div>
               </div>
-              <div className="rounded-lg border border-emerald-900/50 bg-emerald-950/20 p-2.5 font-mono overflow-x-auto max-h-32 text-emerald-200">
-                <div className="text-[10px] text-emerald-400 font-semibold mb-1 uppercase">After</div>
+              <div className="rounded-lg border border-emerald-900/50 bg-emerald-50 p-2.5 font-mono overflow-x-auto max-h-32 text-emerald-800">
+                <div className="text-[10px] text-emerald-600 font-semibold mb-1 uppercase">After</div>
                 <div className="whitespace-pre-wrap">{afterText || "(empty)"}</div>
               </div>
             </div>
@@ -180,7 +180,7 @@ export function FeedbackModal({
         )}
 
         {validationError && (
-          <div role="alert" className="rounded-lg border border-rose-700 bg-rose-950/40 p-3 text-xs text-rose-200">
+          <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
             {validationError}
           </div>
         )}
@@ -189,7 +189,7 @@ export function FeedbackModal({
           {/* Reason Taxonomy Multi-Select */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700">
                 Reason Taxonomy Tags
               </label>
               <span className="text-[11px] text-slate-500">
@@ -207,12 +207,12 @@ export function FeedbackModal({
                     aria-pressed={isSelected}
                     className={`text-left p-2.5 rounded-xl border text-xs transition-all flex flex-col justify-between gap-1 ${
                       isSelected
-                        ? "border-indigo-500 bg-indigo-950/60 text-white shadow-sm shadow-indigo-500/20 ring-1 ring-indigo-500"
-                        : "border-slate-800 bg-slate-950/60 text-slate-300 hover:border-slate-700 hover:bg-slate-800/40"
+                        ? "border-blue-300 bg-blue-50 text-slate-900 shadow-sm shadow-indigo-500/20 ring-1 ring-indigo-500"
+                        : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-slate-100 flex items-center gap-1.5">
+                      <span className="font-semibold text-slate-900 flex items-center gap-1.5">
                         <span
                           className={`w-1.5 h-1.5 rounded-full ${
                             isSelected ? "bg-indigo-400" : "bg-slate-600"
@@ -220,11 +220,11 @@ export function FeedbackModal({
                         />
                         {reason.label}
                       </span>
-                      <span className="text-[9px] uppercase px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-mono">
+                      <span className="text-[9px] uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 font-mono">
                         {reason.category}
                       </span>
                     </div>
-                    <p className="text-[10px] text-slate-400 line-clamp-2 leading-relaxed">
+                    <p className="text-[10px] text-slate-500 line-clamp-2 leading-relaxed">
                       {reason.description}
                     </p>
                   </button>
@@ -235,7 +235,7 @@ export function FeedbackModal({
 
           {/* Comment / Notes */}
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700">
               Curator Notes / Justification
             </label>
             <textarea
@@ -244,17 +244,17 @@ export function FeedbackModal({
               value={comment}
               onChange={(e) => setComment(e.target.value)}
               placeholder="Add detailed editorial rationale, evidence references, or curator notes..."
-              className="w-full rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 font-sans"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-300 font-sans"
             />
           </div>
 
           {/* Actions */}
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+          <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
             <button
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="rounded-lg border border-slate-800 px-4 py-2 text-xs font-medium text-slate-300 hover:bg-slate-800 transition disabled:opacity-50"
+              className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 transition disabled:opacity-50"
             >
               Cancel
             </button>
@@ -266,7 +266,7 @@ export function FeedbackModal({
                   ? "bg-rose-600 hover:bg-rose-500 shadow-rose-600/30"
                   : mode === "accept"
                   ? "bg-emerald-600 hover:bg-emerald-500 shadow-emerald-600/30"
-                  : "bg-indigo-600 hover:bg-indigo-500 shadow-indigo-600/30"
+                  : "bg-[#2563EB] hover:bg-[#1D4ED8] shadow-blue-600/20"
               }`}
             >
               {isSubmitting

@@ -180,7 +180,7 @@ export function MatchingEditor({
       {/* Choice pool editor */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+          <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
             Choice Pool ({choiceLetters.length})
           </span>
           <span className="text-[11px] text-slate-500">
@@ -190,23 +190,23 @@ export function MatchingEditor({
           </span>
         </div>
 
-        <div className="flex flex-wrap gap-1.5 p-3 rounded-lg bg-slate-900/70 border border-slate-800">
+        <div className="flex flex-wrap gap-1.5 p-3 rounded-lg bg-white border border-slate-200">
           {choiceLetters.map((c, i) => (
             <div
               key={`${c}-${i}`}
-              className="inline-flex items-center gap-1 pl-2 pr-1 py-1 rounded-md bg-slate-950 border border-slate-700"
+              className="inline-flex items-center gap-1 pl-2 pr-1 py-1 rounded-md bg-slate-50 border border-slate-300"
             >
               <input
                 type="text"
                 value={c}
                 onChange={(e) => handleUpdateChoice(i, e.target.value)}
                 maxLength={5}
-                className="w-10 bg-transparent text-xs text-center font-mono font-bold text-indigo-300 focus:outline-none"
+                className="w-10 bg-transparent text-xs text-center font-mono font-bold text-[#1D4ED8] focus:outline-none"
               />
               <button
                 type="button"
                 onClick={() => handleRemoveChoice(i)}
-                className="p-0.5 text-slate-500 hover:text-rose-400 transition"
+                className="p-0.5 text-slate-500 hover:text-rose-600 transition"
                 title="Remove choice"
               >
                 <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -223,12 +223,12 @@ export function MatchingEditor({
               placeholder={variant === "heading" ? "xi" : "I"}
               maxLength={5}
               onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), handleAddChoice())}
-              className="w-12 bg-slate-950 border border-slate-700 rounded-md px-1.5 py-1 text-xs text-center font-mono placeholder-slate-600 focus:outline-none focus:border-indigo-500"
+              className="w-12 bg-slate-50 border border-slate-300 rounded-md px-1.5 py-1 text-xs text-center font-mono placeholder-slate-400 focus:outline-none focus:border-blue-300"
             />
             <button
               type="button"
               onClick={handleAddChoice}
-              className="inline-flex items-center px-1.5 py-1 text-xs font-medium rounded-md bg-indigo-600 hover:bg-indigo-500 text-white transition"
+              className="inline-flex items-center px-1.5 py-1 text-xs font-medium rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-slate-900 transition"
               title="Add choice"
             >
               <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -241,12 +241,12 @@ export function MatchingEditor({
 
       {/* Items with answer key */}
       <div className="space-y-2">
-        <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+        <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
           {promptLabel}
         </span>
 
         {itemKeys.length === 0 ? (
-          <div className="p-4 text-center rounded-lg border border-dashed border-slate-800 text-xs text-slate-500">
+          <div className="p-4 text-center rounded-lg border border-dashed border-slate-200 text-xs text-slate-500">
             No items found. Add items to the prompt (e.g. <span className="font-mono">14. ...</span>)
             or pair keys will be derived from existing answers.
           </div>
@@ -258,13 +258,13 @@ export function MatchingEditor({
               return (
                 <div
                   key={key}
-                  className="p-3 rounded-lg bg-slate-900/70 border border-slate-800"
+                  className="p-3 rounded-lg bg-white border border-slate-200"
                 >
                   <div className="flex items-start gap-3 mb-2">
-                    <span className="shrink-0 inline-flex items-center justify-center w-7 h-7 rounded-md bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-mono text-xs font-bold">
+                    <span className="shrink-0 inline-flex items-center justify-center w-7 h-7 rounded-md bg-indigo-500/20 text-[#1D4ED8] border border-blue-300 font-mono text-xs font-bold">
                       {key}
                     </span>
-                    <div className="flex-1 text-xs text-slate-200 leading-relaxed">
+                    <div className="flex-1 text-xs text-slate-800 leading-relaxed">
                       {itemText || (
                         <span className="italic text-slate-500">
                           (text not in prompt — add it or rely on pair key only)
@@ -274,7 +274,7 @@ export function MatchingEditor({
                   </div>
 
                   {choiceLetters.length === 0 ? (
-                    <p className="text-[11px] text-amber-400/80 italic pl-9">
+                    <p className="text-[11px] text-amber-600/80 italic pl-9">
                       Add at least one choice above.
                     </p>
                   ) : (
@@ -292,8 +292,8 @@ export function MatchingEditor({
                               onClick={() => setAnswer(key, c)}
                               className={`inline-flex items-center justify-center min-w-[2rem] px-2 py-1 rounded-md text-xs font-bold transition border ${
                                 isSel
-                                  ? "bg-emerald-500/20 text-emerald-200 border-emerald-500/50"
-                                  : "bg-slate-950 text-slate-400 border-slate-700 hover:border-slate-500"
+                                  ? "bg-emerald-500/20 text-emerald-800 border-emerald-500/50"
+                                  : "bg-slate-50 text-slate-500 border-slate-300 hover:border-slate-500"
                               }`}
                             >
                               {c}
@@ -312,10 +312,10 @@ export function MatchingEditor({
 
       {/* Raw payload */}
       <details className="text-[11px] text-slate-500">
-        <summary className="cursor-pointer hover:text-slate-300">
+        <summary className="cursor-pointer hover:text-slate-700">
           Show stored MatchPairs payload
         </summary>
-        <pre className="mt-2 p-2 rounded bg-slate-950 border border-slate-800 text-slate-300 overflow-x-auto">
+        <pre className="mt-2 p-2 rounded bg-slate-50 border border-slate-200 text-slate-700 overflow-x-auto">
           {JSON.stringify(pairs, null, 2)}
         </pre>
       </details>

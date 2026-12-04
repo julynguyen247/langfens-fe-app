@@ -166,20 +166,20 @@ export function MatchingFeaturesEditor({
 
   return (
     <div className="space-y-4">
-      <div className="p-3 rounded-xl bg-indigo-950/30 border border-indigo-900/40 text-[11px] text-indigo-200">
+      <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-[11px] text-[#1E40AF]">
         Each numbered item (1, 2, 3, …) maps to a feature (A, B, C, …). Features
         can be reused across multiple items.
       </div>
 
-      <div className="p-4 rounded-xl bg-slate-900/50 border border-slate-800 space-y-3">
+      <div className="p-4 rounded-xl bg-white border border-slate-200 space-y-3">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+          <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
             Features ({features.length})
           </span>
           <button
             type="button"
             onClick={handleAddFeature}
-            className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition"
+            className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 transition"
           >
             <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
@@ -191,9 +191,9 @@ export function MatchingFeaturesEditor({
           {features.map((f, i) => (
             <div
               key={`${f.letter}-${i}`}
-              className="flex items-center gap-2 p-2 rounded-lg bg-slate-950 border border-slate-800"
+              className="flex items-center gap-2 p-2 rounded-lg bg-slate-50 border border-slate-200"
             >
-              <span className="shrink-0 w-7 text-center font-mono text-xs font-bold text-indigo-300">
+              <span className="shrink-0 w-7 text-center font-mono text-xs font-bold text-[#1D4ED8]">
                 {f.letter}
               </span>
               <input
@@ -201,12 +201,12 @@ export function MatchingFeaturesEditor({
                 value={f.label}
                 onChange={(e) => handleUpdateFeature(i, e.target.value)}
                 placeholder="A. Feature description"
-                className="flex-1 bg-transparent text-xs text-slate-200 focus:outline-none"
+                className="flex-1 bg-transparent text-xs text-slate-800 focus:outline-none"
               />
               <button
                 type="button"
                 onClick={() => handleRemoveFeature(i)}
-                className="p-1 text-slate-500 hover:text-rose-400 transition"
+                className="p-1 text-slate-500 hover:text-rose-600 transition"
               >
                 <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -219,13 +219,13 @@ export function MatchingFeaturesEditor({
 
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+          <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
             Items ({items.length})
           </span>
           <button
             type="button"
             onClick={handleAddItem}
-            className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition"
+            className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 transition"
           >
             <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
@@ -234,7 +234,7 @@ export function MatchingFeaturesEditor({
           </button>
         </div>
         {items.length === 0 ? (
-          <div className="p-4 text-center rounded-lg border border-dashed border-slate-800 text-xs text-slate-500">
+          <div className="p-4 text-center rounded-lg border border-dashed border-slate-200 text-xs text-slate-500">
             No items yet. Add 1. 2. 3. to the prompt or click &ldquo;Add Item&rdquo;.
           </div>
         ) : (
@@ -243,9 +243,9 @@ export function MatchingFeaturesEditor({
             return (
               <div
                 key={k}
-                className="p-3 rounded-xl bg-slate-900/60 border border-slate-800 flex flex-col sm:flex-row sm:items-center gap-3"
+                className="p-3 rounded-xl bg-white border border-slate-200 flex flex-col sm:flex-row sm:items-center gap-3"
               >
-                <span className="shrink-0 inline-flex items-center justify-center w-7 h-7 rounded-md bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-mono text-xs font-bold">
+                <span className="shrink-0 inline-flex items-center justify-center w-7 h-7 rounded-md bg-indigo-500/20 text-[#1D4ED8] border border-blue-300 font-mono text-xs font-bold">
                   {k}
                 </span>
                 <input
@@ -253,14 +253,14 @@ export function MatchingFeaturesEditor({
                   value={itemTexts[k] || ""}
                   onChange={(e) => handleUpdateItem(k, e.target.value)}
                   placeholder="Item text or speaker name…"
-                  className="flex-1 bg-transparent text-xs text-slate-200 placeholder-slate-600 focus:outline-none border-b border-transparent hover:border-slate-700 focus:border-indigo-500"
+                  className="flex-1 bg-transparent text-xs text-slate-800 placeholder-slate-400 focus:outline-none border-b border-transparent hover:border-slate-300 focus:border-blue-300"
                 />
                 <div className="flex items-center gap-2">
                   <span className="text-[10px] font-bold text-slate-500">FEATURE</span>
                   <select
                     value={ans}
                     onChange={(e) => handleAssign(k, e.target.value)}
-                    className="bg-slate-950 border border-slate-700 rounded-md px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+                    className="bg-slate-50 border border-slate-300 rounded-md px-2 py-1 text-xs text-slate-800 focus:outline-none focus:border-blue-300"
                   >
                     <option value="">—</option>
                     {features.map((f) => (
@@ -272,7 +272,7 @@ export function MatchingFeaturesEditor({
                   <button
                     type="button"
                     onClick={() => handleRemoveItem(k)}
-                    className="p-1 text-slate-500 hover:text-rose-400 transition"
+                    className="p-1 text-slate-500 hover:text-rose-600 transition"
                   >
                     <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />

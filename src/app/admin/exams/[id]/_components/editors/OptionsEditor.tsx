@@ -106,7 +106,7 @@ export function OptionsEditor({
       {/* Header and Quick Presets */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+          <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
             Options & Answer Key
           </span>
           <span className="text-[11px] text-slate-500">
@@ -119,7 +119,7 @@ export function OptionsEditor({
             <button
               type="button"
               onClick={() => handleApplyPreset("TFNG")}
-              className="px-2 py-1 text-[11px] font-medium rounded bg-slate-800 text-indigo-300 hover:bg-slate-700 border border-indigo-500/20 transition"
+              className="px-2 py-1 text-[11px] font-medium rounded bg-slate-100 text-[#1D4ED8] hover:bg-slate-200 border border-blue-300 transition"
             >
               Reset T/F/NG
             </button>
@@ -128,7 +128,7 @@ export function OptionsEditor({
             <button
               type="button"
               onClick={() => handleApplyPreset("YNNG")}
-              className="px-2 py-1 text-[11px] font-medium rounded bg-slate-800 text-indigo-300 hover:bg-slate-700 border border-indigo-500/20 transition"
+              className="px-2 py-1 text-[11px] font-medium rounded bg-slate-100 text-[#1D4ED8] hover:bg-slate-200 border border-blue-300 transition"
             >
               Reset Yes/No/NG
             </button>
@@ -137,7 +137,7 @@ export function OptionsEditor({
             <button
               type="button"
               onClick={() => handleApplyPreset("ABCD")}
-              className="px-2 py-1 text-[11px] font-medium rounded bg-slate-800 text-indigo-300 hover:bg-slate-700 border border-indigo-500/20 transition"
+              className="px-2 py-1 text-[11px] font-medium rounded bg-slate-100 text-[#1D4ED8] hover:bg-slate-200 border border-blue-300 transition"
             >
               Add A/B/C/D
             </button>
@@ -148,7 +148,7 @@ export function OptionsEditor({
       {/* Options List */}
       <div className="space-y-2">
         {options.length === 0 ? (
-          <div className="p-4 text-center rounded-lg border border-dashed border-slate-800 text-xs text-slate-500">
+          <div className="p-4 text-center rounded-lg border border-dashed border-slate-200 text-xs text-slate-500">
             No options defined yet. Click &ldquo;Add Option&rdquo; or use a preset.
           </div>
         ) : (
@@ -157,8 +157,8 @@ export function OptionsEditor({
               key={opt.idx}
               className={`flex items-start gap-3 p-3 rounded-lg border transition ${
                 opt.isCorrect
-                  ? "bg-emerald-950/20 border-emerald-500/30"
-                  : "bg-slate-900/60 border-slate-800"
+                  ? "bg-emerald-50 border-emerald-200"
+                  : "bg-white border-slate-200"
               }`}
             >
               {/* Correct toggle (Radio or Checkbox style) */}
@@ -170,7 +170,7 @@ export function OptionsEditor({
                 } ${
                   opt.isCorrect
                     ? "bg-emerald-500 text-slate-950 font-bold shadow-md shadow-emerald-500/30"
-                    : "border-2 border-slate-600 hover:border-slate-400 bg-slate-950"
+                    : "border-2 border-slate-600 hover:border-slate-400 bg-slate-50"
                 }`}
                 title={opt.isCorrect ? "Marked as correct answer" : "Click to mark as correct"}
               >
@@ -182,7 +182,7 @@ export function OptionsEditor({
               </button>
 
               {/* Option Index badge */}
-              <span className="mt-1 font-mono text-xs font-bold text-slate-400 shrink-0 w-6">
+              <span className="mt-1 font-mono text-xs font-bold text-slate-500 shrink-0 w-6">
                 #{opt.idx}
               </span>
 
@@ -193,7 +193,7 @@ export function OptionsEditor({
                   placeholder="Option text (Markdown supported)..."
                   value={opt.contentMd}
                   onChange={(e) => handleContentChange(opt.idx, e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-md px-3 py-1.5 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:border-indigo-500"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-md px-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-300"
                 />
                 {enableImage && (
                   <div className="flex items-center gap-2 pl-1">
@@ -201,10 +201,10 @@ export function OptionsEditor({
                       <img
                         src={opt.imageUrl}
                         alt={opt.altText || ""}
-                        className="w-8 h-8 rounded border border-slate-700 object-cover shrink-0"
+                        className="w-8 h-8 rounded border border-slate-300 object-cover shrink-0"
                       />
                     ) : (
-                      <div className="w-8 h-8 rounded border border-dashed border-slate-700 flex items-center justify-center text-[10px] text-slate-600 shrink-0">
+                      <div className="w-8 h-8 rounded border border-dashed border-slate-300 flex items-center justify-center text-[10px] text-slate-600 shrink-0">
                         IMG
                       </div>
                     )}
@@ -213,7 +213,7 @@ export function OptionsEditor({
                       placeholder="Image URL (optional)"
                       value={opt.imageUrl || ""}
                       onChange={(e) => handleImageChange(opt.idx, e.target.value, opt.altText || "")}
-                      className="flex-1 bg-slate-950 border border-slate-800 rounded-md px-2 py-0.5 text-[11px] text-slate-300 placeholder-slate-600 focus:outline-none focus:border-indigo-500"
+                      className="flex-1 bg-slate-50 border border-slate-200 rounded-md px-2 py-0.5 text-[11px] text-slate-700 placeholder-slate-400 focus:outline-none focus:border-blue-300"
                     />
                     {opt.imageUrl && (
                       <input
@@ -221,7 +221,7 @@ export function OptionsEditor({
                         placeholder="Alt text"
                         value={opt.altText || ""}
                         onChange={(e) => handleImageChange(opt.idx, opt.imageUrl || "", e.target.value)}
-                        className="w-24 bg-slate-950 border border-slate-800 rounded-md px-2 py-0.5 text-[11px] text-slate-300 placeholder-slate-600 focus:outline-none focus:border-indigo-500"
+                        className="w-24 bg-slate-50 border border-slate-200 rounded-md px-2 py-0.5 text-[11px] text-slate-700 placeholder-slate-400 focus:outline-none focus:border-blue-300"
                       />
                     )}
                   </div>
@@ -232,7 +232,7 @@ export function OptionsEditor({
               <button
                 type="button"
                 onClick={() => handleRemoveOption(opt.idx)}
-                className="mt-1 p-1 text-slate-500 hover:text-rose-400 transition"
+                className="mt-1 p-1 text-slate-500 hover:text-rose-600 transition"
                 title="Remove option"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -248,7 +248,7 @@ export function OptionsEditor({
       <button
         type="button"
         onClick={handleAddOption}
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 transition"
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition"
       >
         <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />

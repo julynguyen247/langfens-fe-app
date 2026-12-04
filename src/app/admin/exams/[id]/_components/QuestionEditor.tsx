@@ -598,20 +598,20 @@ export function QuestionEditor({
     }
 
     return (
-      <div className="p-3 text-xs text-amber-400 bg-amber-950/20 border border-amber-900 rounded-lg">
+      <div className="p-3 text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded-lg">
         Custom type: {t}. Configure options and markdown prompts above.
       </div>
     );
   };
 
   return (
-    <div className="rounded-xl bg-slate-900/90 border border-slate-800 shadow-sm overflow-hidden transition">
-      <div className="flex items-center justify-between px-5 py-3.5 bg-slate-850 border-b border-slate-800/80">
+    <div className="rounded-xl bg-white border border-slate-200 shadow-sm overflow-hidden transition">
+      <div className="flex items-center justify-between px-5 py-3.5 bg-slate-850 border-b border-slate-200">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={() => setIsOpen(!isOpen)}
-            className="p-1 text-slate-400 hover:text-slate-200 transition shrink-0"
+            className="p-1 text-slate-500 hover:text-slate-800 transition shrink-0"
             aria-label={isOpen ? "Collapse" : "Expand"}
           >
             <svg
@@ -625,26 +625,26 @@ export function QuestionEditor({
             </svg>
           </button>
 
-          <span className="font-mono text-sm font-bold text-indigo-400 shrink-0">
+          <span className="font-mono text-sm font-bold text-[#2563EB] shrink-0">
             Q{draft.idx}
           </span>
 
           <span
-            className="inline-block px-2 py-0.5 text-xs font-semibold rounded bg-slate-800 text-slate-300 border border-slate-700/50 truncate"
+            className="inline-block px-2 py-0.5 text-xs font-semibold rounded bg-slate-100 text-slate-700 border border-slate-300 truncate"
             title={meta.label}
           >
             {meta.label}
           </span>
 
-          <span className="text-xs text-slate-400 shrink-0">
-            Skill: <strong className="text-slate-200">{draft.skill}</strong>
+          <span className="text-xs text-slate-500 shrink-0">
+            Skill: <strong className="text-slate-800">{draft.skill}</strong>
           </span>
 
           <span className="text-xs text-slate-500 shrink-0">Diff: {draft.difficulty}/5</span>
 
           {isDirty && (
             <span
-              className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40"
+              className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500/20 text-amber-700 border border-amber-300"
               title="Unsaved changes"
             >
               <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
@@ -653,7 +653,7 @@ export function QuestionEditor({
           )}
 
           {hasErrors && (
-            <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40">
+            <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-rose-500/20 text-rose-700 border border-rose-500/40">
               {issues.filter((i) => i.level === "error").length} issue(s)
             </span>
           )}
@@ -664,8 +664,8 @@ export function QuestionEditor({
             <span
               className={`text-xs font-medium px-2 py-0.5 rounded ${
                 saveMessage.isError
-                  ? "bg-rose-950/60 text-rose-300 border border-rose-800"
-                  : "bg-emerald-950/60 text-emerald-300 border border-emerald-800"
+                  ? "bg-rose-50 text-rose-700 border border-rose-200"
+                  : "bg-emerald-50 text-emerald-700 border border-emerald-200"
               }`}
             >
               {saveMessage.text}
@@ -677,8 +677,8 @@ export function QuestionEditor({
             onClick={() => setShowPreview((s) => !s)}
             className={`px-2.5 py-1.5 text-xs font-medium rounded-lg border transition ${
               showPreview
-                ? "bg-indigo-600/20 text-indigo-300 border-indigo-500/40"
-                : "bg-slate-800 text-slate-400 hover:text-slate-200 border-slate-700"
+                ? "bg-blue-50 text-[#1D4ED8] border-blue-300"
+                : "bg-slate-100 text-slate-500 hover:text-slate-800 border-slate-300"
             }`}
             title="Toggle preview"
           >
@@ -694,7 +694,7 @@ export function QuestionEditor({
               type="button"
               disabled={isAiGenerating || isSaving}
               onClick={handleAiPopulate}
-              className="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-gradient-to-r from-violet-600/30 to-fuchsia-600/30 hover:from-violet-600/40 hover:to-fuchsia-600/40 text-violet-200 border border-violet-500/40 transition flex items-center gap-1.5 disabled:opacity-50"
+              className="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-gradient-to-r bg-blue-50 hover:bg-blue-100 text-[#1D4ED8] border border-blue-200 transition flex items-center gap-1.5 disabled:opacity-50"
               title="Auto-fill question content from section passage with AI"
             >
               {isAiGenerating ? (
@@ -719,7 +719,7 @@ export function QuestionEditor({
                   onDuplicate(draft);
                 }
               }}
-              className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-slate-500 hover:text-indigo-300 hover:bg-indigo-500/10 rounded-lg transition"
+              className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-slate-500 hover:text-[#1D4ED8] hover:bg-[#1D4ED8]/10 rounded-lg transition"
               title="Duplicate question"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -735,7 +735,7 @@ export function QuestionEditor({
             type="button"
             onClick={handleSave}
             disabled={isSaving || hasErrors}
-            className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm transition disabled:opacity-50 disabled:cursor-not-allowed"
+            className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-slate-900 shadow-sm transition disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isSaving ? "Saving..." : "Save Question"}
           </button>
@@ -743,7 +743,7 @@ export function QuestionEditor({
           <button
             type="button"
             onClick={() => onDelete(draft.id, draft.idx)}
-            className="p-1.5 text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition"
+            className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-500/10 rounded-lg transition"
             title="Delete question"
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -756,8 +756,8 @@ export function QuestionEditor({
       {isOpen && (
         <div className="p-5 space-y-5">
           {hasMissingAudio && (
-            <div className="p-3 rounded-lg bg-rose-950/40 border border-rose-900 text-xs text-rose-300 flex items-start gap-2">
-              <svg className="w-4 h-4 shrink-0 text-rose-400 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-start gap-2">
+              <svg className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
               </svg>
               <div>
@@ -767,7 +767,7 @@ export function QuestionEditor({
           )}
 
           {warnings.length > 0 && (
-            <div className="p-3 rounded-lg bg-amber-950/30 border border-amber-900/50 text-xs text-amber-200 space-y-1">
+            <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800 space-y-1">
               {warnings.map((w, i) => (
                 <div key={i} className="flex items-start gap-2">
                   <span>⚠</span>
@@ -781,13 +781,13 @@ export function QuestionEditor({
             <div className="space-y-5">
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
                     Question Type
                   </label>
                   <select
                     value={draft.type}
                     onChange={(e) => handleTypeChange(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-blue-300"
                   >
                     {Object.values(QUESTION_TYPE_REGISTRY).map((m) => (
                       <option key={m.type} value={m.type}>
@@ -798,13 +798,13 @@ export function QuestionEditor({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
                     Skill
                   </label>
                   <select
                     value={draft.skill}
                     onChange={(e) => setDraft({ ...draft, skill: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-blue-300"
                   >
                     {Object.values(QuestionSkill).map((s) => (
                       <option key={s} value={s}>
@@ -815,7 +815,7 @@ export function QuestionEditor({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
                     Difficulty (1 - 5)
                   </label>
                   <input
@@ -828,12 +828,12 @@ export function QuestionEditor({
                       const clamped = isNaN(raw) ? 1 : Math.max(1, Math.min(5, Math.floor(raw)));
                       setDraft({ ...draft, difficulty: clamped });
                     }}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-blue-300"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
                     Order (Idx)
                   </label>
                   <input
@@ -841,14 +841,14 @@ export function QuestionEditor({
                     min={1}
                     value={draft.idx}
                     onChange={(e) => setDraft({ ...draft, idx: Number(e.target.value) || 1 })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 font-mono"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-blue-300 font-mono"
                   />
                 </div>
               </div>
 
               {draft.type !== "CLASSIFICATION" && (
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
                     Prompt & Question Stem (Markdown) *
                   </label>
                   <textarea
@@ -857,13 +857,13 @@ export function QuestionEditor({
                     placeholder="Question prompt, text with blanks [1], or instructions..."
                     value={draft.promptMd || ""}
                     onChange={(e) => setDraft({ ...draft, promptMd: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:border-indigo-500 font-mono"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-300 font-mono"
                   />
                 </div>
               )}
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
                   Explanation & Review Rationale (Markdown)
                 </label>
                 <textarea
@@ -871,13 +871,13 @@ export function QuestionEditor({
                   placeholder="Why this answer is correct, citing the passage..."
                   value={draft.explanationMd || ""}
                   onChange={(e) => setDraft({ ...draft, explanationMd: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-indigo-500 font-mono"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-blue-300 font-mono"
                 />
               </div>
 
               {/* Reason Taxonomy, Diff Preview & Small Edit Indicator for Human Edits */}
               {isDirty && (
-                <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3.5 space-y-3 text-xs">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-3 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <span
@@ -885,16 +885,16 @@ export function QuestionEditor({
                           editPolicy.isSmallEdit ? "bg-emerald-400" : "bg-amber-400"
                         }`}
                       />
-                      <span className="font-semibold text-slate-200">
+                      <span className="font-semibold text-slate-800">
                         {editPolicy.isSmallEdit
                           ? "Small Edit Policy Met (Reasons Optional)"
                           : "Substantive Edit (Reason Taxonomy Recommended)"}
                       </span>
-                      <span className="text-[10px] font-mono text-slate-400">
+                      <span className="text-[10px] font-mono text-slate-500">
                         Δ {editPolicy.characterDiff} chars {editPolicy.formattingOnly && "(formatting only)"}
                       </span>
                     </div>
-                    <span className="text-[11px] text-slate-400">
+                    <span className="text-[11px] text-slate-500">
                       {selectedReasons.length} reason tag(s) attached
                     </span>
                   </div>
@@ -902,12 +902,12 @@ export function QuestionEditor({
                   {/* Before / After Full Diff Preview */}
                   {beforeQuestionText !== currentQuestionText && (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
-                      <div className="p-2 rounded-lg bg-rose-950/20 border border-rose-900/40 text-rose-200 font-mono overflow-x-auto max-h-32">
-                        <div className="text-[9px] uppercase font-semibold text-rose-400 mb-0.5">Original Version</div>
+                      <div className="p-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 font-mono overflow-x-auto max-h-32">
+                        <div className="text-[9px] uppercase font-semibold text-rose-600 mb-0.5">Original Version</div>
                         <div className="whitespace-pre-wrap">{beforeQuestionText || "(empty)"}</div>
                       </div>
-                      <div className="p-2 rounded-lg bg-emerald-950/20 border border-emerald-900/40 text-emerald-200 font-mono overflow-x-auto max-h-32">
-                        <div className="text-[9px] uppercase font-semibold text-emerald-400 mb-0.5">Edited Version</div>
+                      <div className="p-2 rounded-lg bg-emerald-50 border border-emerald-900/40 text-emerald-800 font-mono overflow-x-auto max-h-32">
+                        <div className="text-[9px] uppercase font-semibold text-emerald-600 mb-0.5">Edited Version</div>
                         <div className="whitespace-pre-wrap">{currentQuestionText || "(empty)"}</div>
                       </div>
                     </div>
@@ -915,7 +915,7 @@ export function QuestionEditor({
 
                   {/* Reason Taxonomy Multi-Select Chips */}
                   <div className="space-y-1">
-                    <span className="text-[10px] font-semibold uppercase text-slate-400 block">
+                    <span className="text-[10px] font-semibold uppercase text-slate-500 block">
                       Attach Reason Taxonomy Tags:
                     </span>
                     <div className="flex flex-wrap gap-1.5">
@@ -932,8 +932,8 @@ export function QuestionEditor({
                             }
                             className={`px-2 py-1 rounded-md text-[11px] font-medium transition-all ${
                               isSelected
-                                ? "bg-indigo-600 text-white shadow-sm ring-1 ring-indigo-400"
-                                : "bg-slate-900 text-slate-400 hover:bg-slate-800 hover:text-slate-200 border border-slate-800"
+                                ? "bg-[#2563EB] text-slate-900 shadow-sm ring-1 ring-indigo-400"
+                                : "bg-white text-slate-500 hover:bg-slate-100 hover:text-slate-800 border border-slate-200"
                             }`}
                             title={r.description}
                           >
@@ -952,13 +952,13 @@ export function QuestionEditor({
                       value={curatorComment}
                       onChange={(e) => setCuratorComment(e.target.value)}
                       placeholder="Optional curator justification / editorial comment..."
-                      className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-indigo-500"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-blue-300"
                     />
                   </div>
                 </div>
               )}
 
-              <div className="pt-4 border-t border-slate-800/80">
+              <div className="pt-4 border-t border-slate-200">
                 {renderTypeEditor()}
               </div>
             </div>
@@ -979,27 +979,27 @@ export function QuestionEditor({
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-xs p-4 overflow-y-auto"
         >
-          <div className="relative w-full max-w-2xl rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl space-y-5 text-slate-100 my-8 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-start justify-between gap-4 border-b border-slate-800 pb-3">
+          <div className="relative w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl space-y-5 text-slate-900 my-8 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-3">
               <div>
-                <h3 className="text-base font-bold text-white tracking-tight">
+                <h3 className="text-base font-bold text-slate-900 tracking-tight">
                   Review Substantive Question Edit
                 </h3>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  Target: <span className="text-indigo-300 font-medium">Q#{draft.idx} ({draft.type})</span>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Target: <span className="text-[#1D4ED8] font-medium">Q#{draft.idx} ({draft.type})</span>
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setIsReviewModalOpen(false)}
-                className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition"
+                className="p-1.5 text-slate-500 hover:text-slate-900 rounded-lg hover:bg-slate-100 transition"
               >
                 ✕
               </button>
             </div>
 
             {saveMessage?.isError && (
-              <div role="alert" className="p-3 rounded-lg border border-rose-700 bg-rose-950/40 text-xs text-rose-200">
+              <div role="alert" className="p-3 rounded-lg border border-rose-200 bg-rose-50 text-xs text-rose-800">
                 {saveMessage.text}
               </div>
             )}
@@ -1007,8 +1007,8 @@ export function QuestionEditor({
             <div
               className={`rounded-xl border p-3 text-xs flex items-center justify-between gap-2 ${
                 editPolicy.isSmallEdit
-                  ? "border-emerald-800/60 bg-emerald-950/30 text-emerald-300"
-                  : "border-amber-800/60 bg-amber-950/30 text-amber-300"
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                  : "border-amber-200 bg-amber-50 text-amber-700"
               }`}
             >
               <div className="flex items-center gap-2 font-medium">
@@ -1025,12 +1025,12 @@ export function QuestionEditor({
             {/* Full Before / After Diff */}
             <div className="space-y-2 text-xs">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
-                <div className="p-3 rounded-xl bg-rose-950/20 border border-rose-900/40 text-rose-200 font-mono overflow-x-auto max-h-40">
-                  <div className="text-[9px] uppercase font-semibold text-rose-400 mb-1">Original Question</div>
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 font-mono overflow-x-auto max-h-40">
+                  <div className="text-[9px] uppercase font-semibold text-rose-600 mb-1">Original Question</div>
                   <div className="whitespace-pre-wrap">{beforeQuestionText || "(empty)"}</div>
                 </div>
-                <div className="p-3 rounded-xl bg-emerald-950/20 border border-emerald-900/40 text-emerald-200 font-mono overflow-x-auto max-h-40">
-                  <div className="text-[9px] uppercase font-semibold text-emerald-400 mb-1">Edited Question</div>
+                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-900/40 text-emerald-800 font-mono overflow-x-auto max-h-40">
+                  <div className="text-[9px] uppercase font-semibold text-emerald-600 mb-1">Edited Question</div>
                   <div className="whitespace-pre-wrap">{currentQuestionText || "(empty)"}</div>
                 </div>
               </div>
@@ -1039,7 +1039,7 @@ export function QuestionEditor({
             {/* Reason Taxonomy Chips */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700">
                   Reason Taxonomy Tags
                 </label>
                 <span className="text-[11px] text-slate-500">{selectedReasons.length} selected</span>
@@ -1058,8 +1058,8 @@ export function QuestionEditor({
                       }
                       className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
                         isSelected
-                          ? "bg-indigo-600 text-white shadow-sm ring-1 ring-indigo-400"
-                          : "bg-slate-950 text-slate-300 hover:bg-slate-800 border border-slate-800"
+                          ? "bg-[#2563EB] text-slate-900 shadow-sm ring-1 ring-indigo-400"
+                          : "bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200"
                       }`}
                       title={r.description}
                     >
@@ -1072,7 +1072,7 @@ export function QuestionEditor({
 
             {/* Curator Comment */}
             <div className="space-y-1.5">
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700">
                 Curator Justification / Comments
               </label>
               <textarea
@@ -1081,16 +1081,16 @@ export function QuestionEditor({
                 value={curatorComment}
                 onChange={(e) => setCuratorComment(e.target.value)}
                 placeholder="Editorial justification or reasons for changing question content..."
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-300"
               />
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
               <button
                 type="button"
                 onClick={() => setIsReviewModalOpen(false)}
                 disabled={isSaving}
-                className="px-4 py-2 text-xs font-medium text-slate-400 hover:text-slate-200 hover:bg-slate-800 rounded-lg transition"
+                className="px-4 py-2 text-xs font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition"
               >
                 Cancel
               </button>
@@ -1098,7 +1098,7 @@ export function QuestionEditor({
                 type="button"
                 onClick={() => executeSave(selectedReasons, curatorComment, actionKey)}
                 disabled={isSaving}
-                className="px-4 py-2 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/30 transition disabled:opacity-50"
+                className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-slate-900 shadow-lg shadow-blue-600/20 transition disabled:opacity-50"
               >
                 {isSaving ? "Saving..." : "Confirm & Save Edit"}
               </button>

@@ -52,7 +52,7 @@ export function ShortAnswerEditor({
       {/* Accepted Texts Section */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+          <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">
             Accepted Answer Texts *
           </label>
           <span className="text-[11px] text-slate-500">
@@ -67,12 +67,12 @@ export function ShortAnswerEditor({
             value={newTextInput}
             onChange={(e) => setNewTextInput(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), handleAddText())}
-            className="flex-1 bg-slate-950 border border-slate-800 rounded-md px-3 py-1.5 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:border-indigo-500"
+            className="flex-1 bg-slate-50 border border-slate-200 rounded-md px-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-300"
           />
           <button
             type="button"
             onClick={handleAddText}
-            className="px-3 py-1.5 text-xs font-medium rounded-md bg-indigo-600 hover:bg-indigo-500 text-white transition"
+            className="px-3 py-1.5 text-xs font-medium rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-slate-900 transition"
           >
             Add
           </button>
@@ -82,20 +82,20 @@ export function ShortAnswerEditor({
           {texts.map((t, idx) => (
             <span
               key={idx}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-900 border border-slate-800 text-xs text-slate-200"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white border border-slate-200 text-xs text-slate-800"
             >
               <span>{t}</span>
               <button
                 type="button"
                 onClick={() => handleRemoveText(idx)}
-                className="text-slate-500 hover:text-rose-400 leading-none"
+                className="text-slate-500 hover:text-rose-600 leading-none"
               >
                 ✕
               </button>
             </span>
           ))}
           {texts.length === 0 && (
-            <p className="text-xs text-amber-400/80 italic">
+            <p className="text-xs text-amber-600/80 italic">
               No accepted texts added yet. Add at least one valid answer text.
             </p>
           )}
@@ -103,9 +103,9 @@ export function ShortAnswerEditor({
       </div>
 
       {/* Accepted Regex Patterns */}
-      <div className="space-y-2 pt-3 border-t border-slate-800">
+      <div className="space-y-2 pt-3 border-t border-slate-200">
         <div className="flex items-center justify-between">
-          <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+          <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">
             Optional Regex Matchers
           </label>
           <span className="text-[11px] text-slate-500">
@@ -120,12 +120,12 @@ export function ShortAnswerEditor({
             value={newRegexInput}
             onChange={(e) => setNewRegexInput(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), handleAddRegex())}
-            className="flex-1 bg-slate-950 border border-slate-800 rounded-md px-3 py-1.5 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:border-indigo-500 font-mono"
+            className="flex-1 bg-slate-50 border border-slate-200 rounded-md px-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-300 font-mono"
           />
           <button
             type="button"
             onClick={handleAddRegex}
-            className="px-3 py-1.5 text-xs font-medium rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
+            className="px-3 py-1.5 text-xs font-medium rounded-md bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 transition"
           >
             Add Regex
           </button>
@@ -135,13 +135,13 @@ export function ShortAnswerEditor({
           {regex.map((r, idx) => (
             <span
               key={idx}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-950 border border-slate-800 text-xs font-mono text-indigo-300"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-50 border border-slate-200 text-xs font-mono text-[#1D4ED8]"
             >
               <span>{r}</span>
               <button
                 type="button"
                 onClick={() => handleRemoveRegex(idx)}
-                className="text-slate-500 hover:text-rose-400 leading-none"
+                className="text-slate-500 hover:text-rose-600 leading-none"
               >
                 ✕
               </button>

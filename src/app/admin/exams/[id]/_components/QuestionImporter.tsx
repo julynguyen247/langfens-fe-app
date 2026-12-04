@@ -206,16 +206,16 @@ export function QuestionImporter({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-      <div className="w-full max-w-3xl rounded-2xl bg-slate-900 border border-slate-800 shadow-2xl max-h-[90vh] flex flex-col">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 shrink-0">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-white backdrop-blur-sm p-4">
+      <div className="w-full max-w-3xl rounded-2xl bg-white border border-slate-200 shadow-2xl max-h-[90vh] flex flex-col">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 shrink-0">
           <div>
-            <h2 className="text-base font-bold text-white">Bulk Import Questions</h2>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <h2 className="text-base font-bold text-slate-900">Bulk Import Questions</h2>
+            <p className="text-xs text-slate-500 mt-0.5">
               Paste a JSON array of question payloads. Each must follow the Langfens schema.
             </p>
           </div>
-          <button onClick={onCancel} className="text-slate-500 hover:text-slate-300 text-xl">
+          <button onClick={onCancel} className="text-slate-500 hover:text-slate-700 text-xl">
             ✕
           </button>
         </div>
@@ -233,11 +233,11 @@ export function QuestionImporter({
   { "type": "CLASSIFICATION", "skill": "READING", "difficulty": 3, "promptMd": "...", "matchPairs": { "0": ["A"] } },
   { "type": "MULTIPLE_CHOICE_SINGLE", "skill": "READING", "difficulty": 2, "promptMd": "...", "options": [...] }
 ]`}
-            className="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs text-slate-100 font-mono placeholder-slate-600 focus:outline-none focus:border-indigo-500"
+            className="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs text-slate-900 font-mono placeholder-slate-400 focus:outline-none focus:border-blue-300"
           />
 
           {parseError && (
-            <div className="p-2 rounded-md bg-rose-950/30 border border-rose-900/40 text-xs text-rose-300">
+            <div className="p-2 rounded-md bg-rose-50 border border-rose-200 text-xs text-rose-700">
               JSON parse error: {parseError}
             </div>
           )}
@@ -245,16 +245,16 @@ export function QuestionImporter({
           {parsed.length > 0 && (
             <div className="space-y-1.5">
               <div className="flex items-center gap-3 text-xs">
-                <span className="text-slate-400">
-                  Parsed <strong className="text-slate-200">{parsed.length}</strong> question(s)
+                <span className="text-slate-500">
+                  Parsed <strong className="text-slate-800">{parsed.length}</strong> question(s)
                 </span>
                 {validCount > 0 && (
-                  <span className="text-emerald-400">
+                  <span className="text-emerald-600">
                     ✓ {validCount} valid
                   </span>
                 )}
                 {invalidCount > 0 && (
-                  <span className="text-rose-400">
+                  <span className="text-rose-600">
                     ✗ {invalidCount} invalid
                   </span>
                 )}
@@ -266,21 +266,21 @@ export function QuestionImporter({
                     key={p.index}
                     className={`p-2 rounded-md text-[11px] border ${
                       p.isValid
-                        ? "bg-emerald-950/20 border-emerald-900/40 text-emerald-200"
-                        : "bg-rose-950/20 border-rose-900/40 text-rose-200"
+                        ? "bg-emerald-50 border-emerald-900/40 text-emerald-800"
+                        : "bg-rose-50 border-rose-200 text-rose-800"
                     }`}
                   >
                     <div className="flex items-center gap-2">
                       <span className="font-mono">#{p.index + 1}</span>
                       <span className="font-bold">{p.type}</span>
                       {p.upsert && (
-                        <span className="text-slate-400">
+                        <span className="text-slate-500">
                           {p.upsert.Skill} · Diff {p.upsert.Difficulty}
                         </span>
                       )}
                     </div>
                     {p.errors.length > 0 && (
-                      <ul className="mt-1 ml-2 space-y-0.5 text-rose-300/80">
+                      <ul className="mt-1 ml-2 space-y-0.5 text-rose-700/80">
                         {p.errors.map((e, i) => (
                           <li key={i}>· {e}</li>
                         ))}
@@ -293,13 +293,13 @@ export function QuestionImporter({
           )}
 
           {importResults.length > 0 && (
-            <div className="p-3 rounded-md bg-slate-950 border border-slate-800">
-              <div className="text-xs font-bold text-slate-300 mb-1">Import Results</div>
+            <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
+              <div className="text-xs font-bold text-slate-700 mb-1">Import Results</div>
               <ul className="text-[11px] space-y-0.5">
                 {importResults.map((r, i) => (
                   <li
                     key={i}
-                    className={r.ok ? "text-emerald-300" : "text-rose-300"}
+                    className={r.ok ? "text-emerald-700" : "text-rose-700"}
                   >
                     #{r.index + 1}: {r.ok ? "✓" : "✗"} {r.message}
                   </li>
@@ -309,12 +309,12 @@ export function QuestionImporter({
           )}
         </div>
 
-        <div className="px-6 py-4 border-t border-slate-800 flex items-center justify-between shrink-0">
+        <div className="px-6 py-4 border-t border-slate-200 flex items-center justify-between shrink-0">
           <a
             href="https://github.com/your-org/langfens/blob/main/docs/question-schemas.md"
             target="_blank"
             rel="noreferrer"
-            className="text-[11px] text-indigo-400 hover:text-indigo-300"
+            className="text-[11px] text-[#2563EB] hover:text-[#1D4ED8]"
           >
             View schema reference →
           </a>
@@ -322,7 +322,7 @@ export function QuestionImporter({
             <button
               type="button"
               onClick={onCancel}
-              className="px-4 py-2 text-xs font-medium text-slate-400 hover:text-slate-200 rounded-lg transition"
+              className="px-4 py-2 text-xs font-medium text-slate-500 hover:text-slate-800 rounded-lg transition"
             >
               Cancel
             </button>
@@ -330,7 +330,7 @@ export function QuestionImporter({
               type="button"
               onClick={handleImport}
               disabled={importing || validCount === 0}
-              className="px-4 py-2 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/30 transition active:scale-95 disabled:opacity-50"
+              className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-slate-900 shadow-lg shadow-blue-600/20 transition active:scale-95 disabled:opacity-50"
             >
               {importing
                 ? "Importing…"

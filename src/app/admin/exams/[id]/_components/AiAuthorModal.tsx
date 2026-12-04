@@ -137,34 +137,34 @@ export function AiAuthorModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-      <div className="w-full max-w-3xl rounded-2xl bg-slate-900 border border-slate-800 shadow-2xl max-h-[90vh] flex flex-col">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 shrink-0">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-white backdrop-blur-sm p-4">
+      <div className="w-full max-w-3xl rounded-2xl bg-white border border-slate-200 shadow-2xl max-h-[90vh] flex flex-col">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 shrink-0">
           <div>
-            <h2 className="text-base font-bold text-white flex items-center gap-2">
+            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
               <span>✨</span> AI Author Question
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-slate-500 mt-0.5">
               Generate grounded question content using a large language model.
             </p>
           </div>
-          <button onClick={onCancel} className="text-slate-500 hover:text-slate-300 text-xl">
+          <button onClick={onCancel} className="text-slate-500 hover:text-slate-700 text-xl">
             ✕
           </button>
         </div>
 
         {!configured && (
-          <div className="mx-6 mt-4 p-3 rounded-md bg-amber-950/30 border border-amber-900/40 text-xs text-amber-200">
+          <div className="mx-6 mt-4 p-3 rounded-md bg-amber-50 border border-amber-200 text-xs text-amber-800">
             ⚠ AI is not configured.{" "}
             {config.provider === "server-proxy" ? (
               <>
-                Set <code className="px-1 bg-slate-800 rounded">NEXT_PUBLIC_GATEWAY_URL</code> or{" "}
-                <code className="px-1 bg-slate-800 rounded">NEXT_PUBLIC_AI_SERVICE_URL</code> to enable generation.
+                Set <code className="px-1 bg-slate-100 rounded">NEXT_PUBLIC_GATEWAY_URL</code> or{" "}
+                <code className="px-1 bg-slate-100 rounded">NEXT_PUBLIC_AI_SERVICE_URL</code> to enable generation.
               </>
             ) : (
               <>
-                Set <code className="px-1 bg-slate-800 rounded">NEXT_PUBLIC_AI_API_KEY</code> in{" "}
-                <code className="px-1 bg-slate-800 rounded">.env.local</code> to enable generation.
+                Set <code className="px-1 bg-slate-100 rounded">NEXT_PUBLIC_AI_API_KEY</code> in{" "}
+                <code className="px-1 bg-slate-100 rounded">.env.local</code> to enable generation.
               </>
             )}
             {" "}The schema reference below is still available for manual authoring.
@@ -174,13 +174,13 @@ export function AiAuthorModal({
         <div className="px-6 py-4 flex-1 overflow-y-auto space-y-4">
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">
                 Question Type
               </label>
               <select
                 value={type}
                 onChange={(e) => setType(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-md px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
+                className="w-full bg-slate-50 border border-slate-200 rounded-md px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-blue-300"
               >
                 {listByCategory("mcq")
                   .concat(listByCategory("completion"))
@@ -195,13 +195,13 @@ export function AiAuthorModal({
               </select>
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">
                 Skill
               </label>
               <select
                 value={skill}
                 onChange={(e) => setSkill(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-md px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
+                className="w-full bg-slate-50 border border-slate-200 rounded-md px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-blue-300"
               >
                 {Object.values(QuestionSkill).map((s) => (
                   <option key={s} value={s}>
@@ -211,7 +211,7 @@ export function AiAuthorModal({
               </select>
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">
                 Number of questions
               </label>
               <input
@@ -220,21 +220,21 @@ export function AiAuthorModal({
                 max={5}
                 value={count}
                 onChange={(e) => setCount(Math.max(1, Math.min(5, Number(e.target.value))))}
-                className="w-full bg-slate-950 border border-slate-800 rounded-md px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
+                className="w-full bg-slate-50 border border-slate-200 rounded-md px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-blue-300"
               />
             </div>
           </div>
 
           {/* Section Passage Auto-Binding Card */}
           {initialPassage && !useCustomPassage ? (
-            <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2.5">
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="text-base shrink-0">📄</span>
                   <div className="truncate">
-                    <span className="text-xs font-semibold text-slate-200">
+                    <span className="text-xs font-semibold text-slate-800">
                       Using Section Passage:{" "}
-                      <span className="text-indigo-300">
+                      <span className="text-[#1D4ED8]">
                         &ldquo;{sectionTitle || "Current Section"}&rdquo;
                       </span>
                     </span>
@@ -247,7 +247,7 @@ export function AiAuthorModal({
                   <button
                     type="button"
                     onClick={() => setIsPassageExpanded((prev) => !prev)}
-                    className="text-xs text-indigo-400 hover:text-indigo-300 font-medium transition"
+                    className="text-xs text-[#2563EB] hover:text-[#1D4ED8] font-medium transition"
                   >
                     {isPassageExpanded ? "Collapse preview" : "Expand preview"}
                   </button>
@@ -255,14 +255,14 @@ export function AiAuthorModal({
                   <button
                     type="button"
                     onClick={() => setUseCustomPassage(true)}
-                    className="text-xs text-slate-400 hover:text-slate-200 transition"
+                    className="text-xs text-slate-500 hover:text-slate-800 transition"
                   >
                     Edit / Use custom passage
                   </button>
                 </div>
               </div>
               {isPassageExpanded && (
-                <div className="p-3 rounded-lg bg-slate-900/80 border border-slate-800/80 text-xs text-slate-300 font-mono whitespace-pre-wrap max-h-48 overflow-y-auto leading-relaxed">
+                <div className="p-3 rounded-lg bg-white border border-slate-200 text-xs text-slate-700 font-mono whitespace-pre-wrap max-h-48 overflow-y-auto leading-relaxed">
                   {initialPassage}
                 </div>
               )}
@@ -270,7 +270,7 @@ export function AiAuthorModal({
           ) : (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <label className="block text-[11px] font-semibold text-slate-400">
+                <label className="block text-[11px] font-semibold text-slate-500">
                   Source passage / content *
                 </label>
                 {initialPassage && useCustomPassage && (
@@ -280,14 +280,14 @@ export function AiAuthorModal({
                       setPassage(initialPassage);
                       setUseCustomPassage(false);
                     }}
-                    className="text-xs text-indigo-400 hover:text-indigo-300 font-medium transition"
+                    className="text-xs text-[#2563EB] hover:text-[#1D4ED8] font-medium transition"
                   >
                     Revert to section passage
                   </button>
                 )}
               </div>
               {!initialPassage && (
-                <div className="p-2.5 rounded-lg bg-amber-950/20 border border-amber-900/30 text-xs text-amber-300 flex items-center gap-2">
+                <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-700 flex items-center gap-2">
                   <span>ℹ</span>
                   <span>Section has no passage yet. Paste your reading passage or transcript below:</span>
                 </div>
@@ -297,13 +297,13 @@ export function AiAuthorModal({
                 onChange={(e) => setPassage(e.target.value)}
                 rows={5}
                 placeholder="Paste the reading passage, listening transcript, or speaking topic…"
-                className="w-full bg-slate-950 border border-slate-800 rounded-md p-3 text-xs text-slate-100 font-mono placeholder-slate-600 focus:outline-none focus:border-indigo-500"
+                className="w-full bg-slate-50 border border-slate-200 rounded-md p-3 text-xs text-slate-900 font-mono placeholder-slate-400 focus:outline-none focus:border-blue-300"
               />
             </div>
           )}
 
           <div>
-            <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+            <label className="block text-[11px] font-semibold text-slate-500 mb-1">
               Extra instructions (optional)
             </label>
             <textarea
@@ -311,19 +311,19 @@ export function AiAuthorModal({
               onChange={(e) => setExtraContext(e.target.value)}
               rows={2}
               placeholder="e.g. 'focus on paragraph 2' or 'use 3 categories only'"
-              className="w-full bg-slate-950 border border-slate-800 rounded-md p-2 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:border-indigo-500"
+              className="w-full bg-slate-50 border border-slate-200 rounded-md p-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-300"
             />
           </div>
 
-          <details className="text-[11px] text-slate-400">
-            <summary className="cursor-pointer hover:text-slate-200">
+          <details className="text-[11px] text-slate-500">
+            <summary className="cursor-pointer hover:text-slate-800">
               View {schema.label} schema
             </summary>
-            <pre className="mt-2 p-3 rounded-md bg-slate-950 border border-slate-800 text-slate-300 overflow-x-auto font-mono">
+            <pre className="mt-2 p-3 rounded-md bg-slate-50 border border-slate-200 text-slate-700 overflow-x-auto font-mono">
               {schema.jsonShape}
             </pre>
             {schema.constraints.length > 0 && (
-              <ul className="mt-2 ml-3 space-y-0.5 text-amber-300/80">
+              <ul className="mt-2 ml-3 space-y-0.5 text-amber-700/80">
                 {schema.constraints.map((c, i) => (
                   <li key={i}>· {c}</li>
                 ))}
@@ -332,35 +332,35 @@ export function AiAuthorModal({
           </details>
 
           {error && (
-            <div className="p-3 rounded-md bg-rose-950/30 border border-rose-900/40 text-xs text-rose-300 whitespace-pre-wrap">
+            <div className="p-3 rounded-md bg-rose-50 border border-rose-200 text-xs text-rose-700 whitespace-pre-wrap">
               {error}
             </div>
           )}
 
           {resultText && (
             <details className="text-[11px]">
-              <summary className="cursor-pointer text-slate-300">
+              <summary className="cursor-pointer text-slate-700">
                 Raw LLM response
               </summary>
-              <pre className="mt-2 p-2 rounded bg-slate-950 border border-slate-800 text-slate-300 overflow-x-auto max-h-48 overflow-y-auto font-mono">
+              <pre className="mt-2 p-2 rounded bg-slate-50 border border-slate-200 text-slate-700 overflow-x-auto max-h-48 overflow-y-auto font-mono">
                 {resultText}
               </pre>
             </details>
           )}
 
           {parsedQuestions && parsedQuestions.length > 0 && (
-            <div className="p-3 rounded-md bg-emerald-950/20 border border-emerald-900/40">
-              <div className="text-xs font-bold text-emerald-200 mb-2">
+            <div className="p-3 rounded-md bg-emerald-50 border border-emerald-900/40">
+              <div className="text-xs font-bold text-emerald-800 mb-2">
                 ✓ Parsed {parsedQuestions.length} question(s) — review then save
               </div>
               <div className="space-y-1.5 max-h-40 overflow-y-auto">
                 {parsedQuestions.map((item, i) => (
-                  <div key={i} className="text-[11px] text-emerald-200/80 flex items-center gap-2">
+                  <div key={i} className="text-[11px] text-emerald-800/80 flex items-center gap-2">
                     <span className="font-mono">#{i + 1}</span>
                     <span className="font-bold">{item.upsert.Type}</span>
                     <span className="truncate flex-1">{(item.upsert.PromptMd || "").slice(0, 80)}…</span>
                     {item.options && (
-                      <span className="text-slate-400 text-[10px]">({item.options.length} options)</span>
+                      <span className="text-slate-500 text-[10px]">({item.options.length} options)</span>
                     )}
                   </div>
                 ))}
@@ -369,17 +369,17 @@ export function AiAuthorModal({
           )}
 
           {savedCount > 0 && (
-            <div className="p-3 rounded-md bg-emerald-950/30 border border-emerald-900/50 text-xs text-emerald-200">
+            <div className="p-3 rounded-md bg-emerald-50 border border-emerald-900/50 text-xs text-emerald-800">
               ✓ Saved {savedCount} question(s) to the section.
             </div>
           )}
         </div>
 
-        <div className="px-6 py-4 border-t border-slate-800 flex items-center justify-end gap-2 shrink-0">
+        <div className="px-6 py-4 border-t border-slate-200 flex items-center justify-end gap-2 shrink-0">
           <button
             type="button"
             onClick={onCancel}
-            className="px-4 py-2 text-xs font-medium text-slate-400 hover:text-slate-200 rounded-lg transition"
+            className="px-4 py-2 text-xs font-medium text-slate-500 hover:text-slate-800 rounded-lg transition"
           >
             Cancel
           </button>
@@ -401,7 +401,7 @@ export function AiAuthorModal({
               type="button"
               onClick={handleGenerate}
               disabled={!configured || generating}
-              className="px-4 py-2 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/30 transition active:scale-95 disabled:opacity-50 flex items-center gap-2"
+              className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-slate-900 shadow-lg shadow-blue-600/20 transition active:scale-95 disabled:opacity-50 flex items-center gap-2"
             >
               {generating ? (
                 <>

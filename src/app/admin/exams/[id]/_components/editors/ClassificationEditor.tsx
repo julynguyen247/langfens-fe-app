@@ -279,7 +279,7 @@ export function ClassificationEditor({
                 <button
                   type="button"
                   onClick={() => handleRemoveCategory(i)}
-                  className="text-slate-400 hover:text-rose-500 transition shrink-0"
+                  className="text-slate-500 hover:text-rose-500 transition shrink-0"
                   title="Remove"
                 >
                   <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -311,7 +311,7 @@ export function ClassificationEditor({
           <button
             type="button"
             onClick={handleAddCategory}
-            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded bg-[#2563EB] hover:bg-[#1D4ED8] text-white transition"
+            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded bg-[#2563EB] hover:bg-[#1D4ED8] text-slate-900 transition"
           >
             <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
@@ -331,7 +331,7 @@ export function ClassificationEditor({
           <button
             type="button"
             onClick={handleAddStatement}
-            className="ml-auto inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded bg-slate-800 hover:bg-slate-700 text-slate-200 transition"
+            className="ml-auto inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded bg-slate-100 hover:bg-slate-200 text-slate-800 transition"
           >
             <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
@@ -384,7 +384,7 @@ export function ClassificationEditor({
                         type="button"
                         disabled={idx === 0}
                         onClick={() => handleMoveStatement(idx, "up")}
-                        className="p-0.5 text-slate-400 hover:text-slate-700 disabled:opacity-30"
+                        className="p-0.5 text-slate-500 hover:text-slate-700 disabled:opacity-30"
                         title="Move up"
                       >
                         <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -395,7 +395,7 @@ export function ClassificationEditor({
                         type="button"
                         disabled={idx === stats.length - 1}
                         onClick={() => handleMoveStatement(idx, "down")}
-                        className="p-0.5 text-slate-400 hover:text-slate-700 disabled:opacity-30"
+                        className="p-0.5 text-slate-500 hover:text-slate-700 disabled:opacity-30"
                         title="Move down"
                       >
                         <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -405,7 +405,7 @@ export function ClassificationEditor({
                       <button
                         type="button"
                         onClick={() => handleRemoveStatement(idx)}
-                        className="p-0.5 text-slate-400 hover:text-rose-500"
+                        className="p-0.5 text-slate-500 hover:text-rose-500"
                         title="Remove"
                       >
                         <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -423,10 +423,10 @@ export function ClassificationEditor({
 
       {/* JSON payload debug */}
       <details className="text-[11px] text-slate-500">
-        <summary className="cursor-pointer hover:text-slate-300">
+        <summary className="cursor-pointer hover:text-slate-700">
           Show stored MatchPairs payload
         </summary>
-        <pre className="mt-2 p-2 rounded bg-slate-950 border border-slate-800 text-slate-300 overflow-x-auto">
+        <pre className="mt-2 p-2 rounded bg-slate-50 border border-slate-200 text-slate-700 overflow-x-auto">
           {JSON.stringify(pairs, null, 2)}
         </pre>
       </details>

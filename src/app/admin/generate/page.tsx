@@ -45,28 +45,32 @@ function AdminGenerateContent() {
   const [isCancelling, setIsCancelling] = useState(false);
   const [pageError, setPageError] = useState<string | null>(null);
 
-  // Load config & recent runs on mount
   useEffect(() => {
     let mounted = true;
-    void getGenerationConfig().then((cfg) => {
-      if (mounted) setConfig(cfg);
-    }).catch(() => {
-      if (mounted) setPageError("Cannot reach the Generation backend through the Gateway.");
-    });
-    void getGenerationEvidence().then(value => {
-      if (mounted) setEvidence(value);
-    }).catch(() => {
-      if (mounted) setEvidenceUnavailable(true);
-    });
-    void listGenerationRuns().then((runs) => {
-      if (mounted) setRecentRuns(runs);
-    }).catch(() => {});
+    void getGenerationConfig()
+      .then((cfg) => {
+        if (mounted) setConfig(cfg);
+      })
+      .catch(() => {
+        if (mounted) setPageError("Cannot reach the Generation backend through the Gateway.");
+      });
+    void getGenerationEvidence()
+      .then((value) => {
+        if (mounted) setEvidence(value);
+      })
+      .catch(() => {
+        if (mounted) setEvidenceUnavailable(true);
+      });
+    void listGenerationRuns()
+      .then((runs) => {
+        if (mounted) setRecentRuns(runs);
+      })
+      .catch(() => {});
     return () => {
       mounted = false;
     };
   }, []);
 
-  // Load specific run (e.g. from URL query ?runId=...)
   const loadRun = useCallback(async (id: string) => {
     setPageError(null);
     try {
@@ -90,14 +94,12 @@ function AdminGenerateContent() {
     }
   }, []);
 
-  // Handle URL param changes (reconnection & reload support)
   useEffect(() => {
     if (runIdParam && runIdParam !== currentRun?.id) {
       void loadRun(runIdParam);
     }
   }, [runIdParam, currentRun?.id, loadRun]);
 
-  // Handle SSE streaming when current run is active
   useEffect(() => {
     if (!currentRun || (currentRun.status !== "running" && currentRun.status !== "queued")) {
       return;
@@ -127,17 +129,20 @@ function AdminGenerateContent() {
       (prog) => {
         setProgress(prog);
 
-        // Update run status if progressed to terminal
         if (prog.status !== currentRun.status) {
           setCurrentRun((prev) => (prev ? { ...prev, status: prog.status } : null));
 
           if (prog.status === "completed") {
-            void getGenerationResult(runId).then(setResult).catch(() => setPageError("The job finished but its artifact is unavailable."));
+            void getGenerationResult(runId)
+              .then(setResult)
+              .catch(() => setPageError("The job finished but its artifact is unavailable."));
             void listGenerationRuns().then(setRecentRuns).catch(() => {});
           }
         }
       },
-      () => { if (!stopped) void poll(); }
+      () => {
+        if (!stopped) void poll();
+      }
     );
 
     return () => {
@@ -147,7 +152,6 @@ function AdminGenerateContent() {
     };
   }, [currentRun?.id, currentRun?.status]);
 
-  // Start new generation run
   const handleStartRun = async (req: GenerationRequest) => {
     setIsStarting(true);
     setPageError(null);
@@ -158,8 +162,6 @@ function AdminGenerateContent() {
       const newRun = await startGenerationRun(req);
       setCurrentRun(newRun);
       setRecentRuns((prev) => [newRun, ...prev.filter((r) => r.id !== newRun.id)]);
-
-      // Update URL without full page reload
       router.push(`/admin/generate?runId=${encodeURIComponent(newRun.id)}`);
     } catch (err: unknown) {
       if (err instanceof Error) {
@@ -173,7 +175,6 @@ function AdminGenerateContent() {
     }
   };
 
-  // Cancel running job
   const handleCancelRun = async () => {
     if (!currentRun) return;
     setIsCancelling(true);
@@ -196,33 +197,37 @@ function AdminGenerateContent() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 p-6 lg:p-10 space-y-8 max-w-7xl mx-auto">
-      {/* Page Title & Breadcrumb */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-800">
+    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 p-6 lg:p-10 space-y-6 max-w-7xl mx-auto">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-slate-200">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-indigo-400 mb-1">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[#2563EB] mb-1">
             <span>Admin</span>
             <span>•</span>
             <span>Content Authoring</span>
           </div>
-          <h1 className="text-2xl lg:text-3xl font-extrabold text-white tracking-tight">
+          <h1 className="text-2xl lg:text-3xl font-extrabold text-slate-900 tracking-tight">
             AI Exam Generation
           </h1>
-          <p className="text-sm text-slate-400 mt-1">
-            Generate IELTS Reading and Grammar exercises and review drafts for the exam bank.
+          <p className="text-sm text-slate-500 mt-1">
+            Generate IELTS Reading and Grammar exercises, inspect verification gates, and approve drafts for the exam bank.
           </p>
         </div>
 
-        {/* Recent runs dropdown switcher */}
         {recentRuns.length > 0 && (
           <div className="flex items-center gap-2">
-            <label className="text-xs text-slate-400 shrink-0">Previous Runs:</label>
+            <label htmlFor="previous-runs-select" className="text-xs font-semibold text-slate-500 shrink-0">
+              Previous Runs:
+            </label>
             <select
+              id="previous-runs-select"
               value={currentRun?.id || ""}
               onChange={(e) => handleSelectRun(e.target.value)}
-              className="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 max-w-xs truncate"
+              className="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:border-[#2563EB] max-w-xs truncate shadow-2xs"
             >
-              <option value="" disabled>Select a run to inspect...</option>
+              <option value="" disabled>
+                Select a run to inspect...
+              </option>
               {recentRuns.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.configuration?.topic || r.id} ({r.status})
@@ -234,31 +239,46 @@ function AdminGenerateContent() {
       </div>
 
       {pageError && (
-        <div className="p-4 bg-red-950/60 border border-red-500/50 rounded-xl text-sm text-red-200 flex items-center justify-between">
-          <span>{pageError}</span>
+        <div role="alert" className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-sm text-rose-800 flex items-center justify-between gap-3">
+          <span className="font-medium">{pageError}</span>
           <button
+            type="button"
             onClick={() => setPageError(null)}
-            className="text-red-400 hover:text-red-200 text-xs font-bold px-2 py-1"
+            className="text-rose-600 hover:text-rose-800 text-xs font-bold px-2.5 py-1 rounded-lg hover:bg-rose-100 transition cursor-pointer"
           >
             Dismiss
           </button>
         </div>
       )}
 
-      {/* Main Grid: Form and Live Monitor */}
-      <div className="space-y-8">
+      <div className="space-y-6">
         {config?.mode === "evidence" && (
-          <p className="rounded-lg border border-indigo-900 bg-indigo-950/60 p-3 text-sm">Evidence-only mode. The operator has not enabled new provider calls.</p>
+          <p className="rounded-2xl border border-blue-200 bg-blue-50/80 px-4 py-3 text-sm font-medium text-[#1E40AF]">
+            Evidence-only mode. The operator has not enabled new provider calls.
+          </p>
         )}
         {config?.mode === "mock" && (
-          <p className="rounded-lg border border-amber-900 bg-amber-950/60 p-3 text-sm">Offline test fixtures: starting a job here does not generate new content.</p>
+          <p className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
+            Offline test fixtures: starting a job here does not generate new content.
+          </p>
         )}
-        {config && canStart && <GenerationForm config={config} onSubmit={handleStartRun}
-          isLoading={isStarting} disabled={currentRun?.status === "running"} />}
-        {evidence && <GenerationEvidencePanel evidence={evidence} />}
-        {evidenceUnavailable && <p className="text-sm text-slate-400">Historical artifacts are unavailable or did not pass receipt verification.</p>}
 
-        {/* Area B: Live Monitor (Visible once a run exists) */}
+        {config && canStart && (
+          <GenerationForm
+            config={config}
+            onSubmit={handleStartRun}
+            isLoading={isStarting}
+            disabled={currentRun?.status === "running"}
+          />
+        )}
+
+        {evidence && <GenerationEvidencePanel evidence={evidence} />}
+        {evidenceUnavailable && (
+          <p className="text-sm text-slate-500">
+            Historical artifacts are unavailable or did not pass receipt verification.
+          </p>
+        )}
+
         {currentRun && (
           <GenerationMonitor
             run={currentRun}
@@ -272,24 +292,24 @@ function AdminGenerateContent() {
           />
         )}
 
-        {/* Dedicated Live Harness Terminal (ALWAYS VISIBLE) */}
-        {(canStart || currentRun) && <div id="harness-terminal-section" className="space-y-2">
-          <div className="flex items-center justify-between px-1">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Live Agent Execution Console
-            </span>
-            <span className="text-[11px] text-slate-500 font-mono">
-              Streams native agent transitions, tool invocations & verification checks
-            </span>
+        {(canStart || currentRun) && (
+          <div id="harness-terminal-section" className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                Live Agent Execution Console
+              </span>
+              <span className="text-[11px] text-slate-400 font-mono">
+                Streams native agent transitions, tool invocations &amp; verification checks
+              </span>
+            </div>
+            <GenerationTerminal
+              logs={progress?.logs || currentRun?.logs || []}
+              status={currentRun?.status || "idle"}
+              runId={currentRun?.id}
+            />
           </div>
-          <GenerationTerminal
-            logs={progress?.logs || currentRun?.logs || []}
-            status={currentRun?.status || "idle"}
-            runId={currentRun?.id}
-          />
-        </div>}
+        )}
 
-        {/* Area C: Result Preview (Rendered when completed and result is loaded) */}
         {result && currentRun?.id === result.runId && (
           <div id="result-preview-section">
             <GenerationResultPreview key={result.runId} result={result} domain={currentRun.domain} />
@@ -304,9 +324,9 @@ export default function AdminGeneratePage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-400">
-          <div className="w-8 h-8 border-2 border-indigo-500/20 border-t-indigo-500 rounded-full animate-spin mr-3" />
-          <span>Loading AI Exam Generation...</span>
+        <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center text-slate-500">
+          <div className="w-8 h-8 border-3 border-blue-200 border-t-[#2563EB] rounded-full animate-spin mr-3" />
+          <span className="text-sm font-medium">Loading AI Exam Generation...</span>
         </div>
       }
     >

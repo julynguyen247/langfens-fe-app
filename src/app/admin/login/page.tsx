@@ -10,6 +10,7 @@ import {
   loginAdmin,
 } from "../_lib/adminAuth";
 import { getToken } from "@/utils/cookie";
+
 export default function AdminLoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -17,7 +18,6 @@ export default function AdminLoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // If already logged in with valid admin, redirect to exams
   useEffect(() => {
     const existing = getStoredAdminUser();
     const token = getToken();
@@ -27,6 +27,7 @@ export default function AdminLoginPage() {
       clearStoredAdminUser();
     }
   }, [router]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
@@ -42,82 +43,81 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950 text-slate-100 p-4 font-sans">
-      <div className="w-full max-w-md rounded-2xl bg-slate-900 border border-slate-800 p-8 shadow-2xl space-y-6">
-        {/* Brand header */}
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#F8FAFC] text-slate-900 p-4 font-sans">
+      <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_top,_rgba(37,99,235,0.10),_transparent_55%)]" />
+      <div className="relative w-full max-w-md rounded-3xl bg-white border-2 border-slate-200 p-8 shadow-xl shadow-slate-200/70 space-y-6">
         <div className="text-center space-y-2">
-          <div className="w-12 h-12 rounded-xl bg-indigo-600 flex items-center justify-center font-bold text-white shadow-xl shadow-indigo-600/30 mx-auto text-lg">
+          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] flex items-center justify-center font-extrabold text-white shadow-lg shadow-blue-600/25 mx-auto text-xl tracking-tight">
             LF
           </div>
-          <h1 className="text-xl font-bold tracking-tight text-white">
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
             Langfens Admin Portal
           </h1>
-          <p className="text-xs text-slate-400">
-            Sign in to manage IELTS exams, sections, and question banks.
+          <p className="text-sm text-slate-500">
+            Sign in to author IELTS exams, review drafts, and manage question banks.
           </p>
         </div>
 
-        {/* Security Notice */}
-        <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 text-xs text-slate-300 space-y-1">
-          <div className="flex items-center gap-1.5 font-semibold text-indigo-300">
-            <span className="w-2 h-2 rounded-full bg-emerald-400" />
-            Secure Backend Authentication
+        <div className="p-3.5 rounded-2xl bg-blue-50/70 border border-blue-200/80 text-xs text-slate-700 space-y-1">
+          <div className="flex items-center gap-2 font-semibold text-[#1D4ED8]">
+            <span className="w-2 h-2 rounded-full bg-emerald-500" />
+            Protected Administrator Access
           </div>
-          <p className="text-[11px] text-slate-400">
-            Use your administrator account credentials to authenticate against the auth-service.
+          <p className="text-slate-600">
+            Authenticates against <span className="font-mono text-[11px]">auth-service</span> and enforces Admin JWT role claims on Gateway routes.
           </p>
         </div>
-        {/* Error message */}
+
         {error && (
-          <div className="p-3 rounded-lg bg-rose-950/40 border border-rose-900 text-xs text-rose-300 text-center">
+          <div role="alert" className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700 text-center">
             {error}
           </div>
         )}
 
-        {/* Login form */}
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+            <label htmlFor="admin-email" className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
               Email Address
             </label>
             <input
+              id="admin-email"
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="admin@langfens.com"
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-indigo-500 font-mono transition"
+              className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-[#2563EB] focus:ring-2 focus:ring-blue-500/20 font-mono transition"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+            <label htmlFor="admin-password" className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
               Password
             </label>
             <input
+              id="admin-password"
               type="password"
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-indigo-500 font-mono transition"
+              className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-[#2563EB] focus:ring-2 focus:ring-blue-500/20 font-mono transition"
             />
           </div>
 
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold shadow-lg shadow-indigo-600/30 transition active:scale-[0.99] disabled:opacity-50 mt-2"
+            className="w-full py-3 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-bold shadow-md shadow-blue-600/25 transition active:scale-[0.99] disabled:opacity-50 cursor-pointer mt-2"
           >
             {isSubmitting ? "Signing In..." : "Sign In as Admin"}
           </button>
         </form>
 
-        {/* Exit back link */}
-        <div className="pt-2 text-center border-t border-slate-800/80">
+        <div className="pt-4 text-center border-t border-slate-200">
           <Link
             href="/home"
-            className="text-xs text-slate-500 hover:text-slate-300 transition"
+            className="text-xs font-semibold text-slate-500 hover:text-[#2563EB] transition"
           >
             ← Back to Learner Application
           </Link>

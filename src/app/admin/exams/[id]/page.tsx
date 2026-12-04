@@ -616,8 +616,8 @@ export default function AdminExamEditorPage({
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-3">
-        <div className="w-10 h-10 border-3 border-indigo-500/20 border-t-indigo-500 rounded-full animate-spin" />
-        <span className="text-sm font-medium text-slate-400">Loading full exam paper...</span>
+        <div className="w-10 h-10 border-3 border-blue-300 border-t-indigo-500 rounded-full animate-spin" />
+        <span className="text-sm font-medium text-slate-500">Loading full exam paper...</span>
       </div>
     );
   }
@@ -625,19 +625,19 @@ export default function AdminExamEditorPage({
   if (error || !exam) {
     return (
       <div className="p-8 max-w-4xl mx-auto text-center">
-        <div className="p-6 rounded-2xl bg-rose-950/20 border border-rose-900/50">
-          <h2 className="text-lg font-bold text-rose-400">Unable to load exam</h2>
-          <p className="mt-2 text-sm text-slate-400">{error || "Exam not found"}</p>
+        <div className="p-6 rounded-2xl bg-rose-50 border border-rose-200">
+          <h2 className="text-lg font-bold text-rose-600">Unable to load exam</h2>
+          <p className="mt-2 text-sm text-slate-500">{error || "Exam not found"}</p>
           <div className="mt-4 flex justify-center gap-3">
             <button
               onClick={loadExam}
-              className="px-4 py-2 text-xs font-semibold bg-rose-900/40 hover:bg-rose-900/60 text-rose-200 rounded-lg transition"
+              className="px-4 py-2 text-xs font-semibold bg-rose-100 hover:bg-rose-100 text-rose-800 rounded-lg transition"
             >
               Retry
             </button>
             <Link
               href="/admin/exams"
-              className="px-4 py-2 text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg transition"
+              className="px-4 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition"
             >
               Back to Exams
             </Link>
@@ -650,11 +650,11 @@ export default function AdminExamEditorPage({
   return (
     <div className="p-8 max-w-7xl mx-auto space-y-8 pb-24">
       {/* Top Breadcrumb & Actions Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-800">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
         <div className="flex items-center gap-3">
           <Link
             href="/admin/exams"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-900 transition"
+            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-white transition"
           >
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
@@ -662,12 +662,12 @@ export default function AdminExamEditorPage({
           </Link>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-xl font-bold text-white tracking-tight">{exam.title}</h1>
-              <span className="px-2 py-0.5 text-[10px] font-mono rounded bg-slate-800 text-slate-400 border border-slate-700">
+              <h1 className="text-xl font-bold text-slate-900 tracking-tight">{exam.title}</h1>
+              <span className="px-2 py-0.5 text-[10px] font-mono rounded bg-slate-100 text-slate-500 border border-slate-300">
                 {exam.slug}
               </span>
             </div>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-slate-500 mt-0.5">
               {exam.category} • Level {exam.level} • {exam.durationMin} mins • {exam.sections.length} sections
             </p>
           </div>
@@ -715,14 +715,14 @@ export default function AdminExamEditorPage({
                 showToast(extractErrorMessage(err), "error");
               }
             }}
-            className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/30 transition"
+            className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-slate-900 shadow-lg shadow-blue-600/20 transition"
           >
             🚀 Publish
           </button>
 
           <button
             onClick={() => setIsAddSectionOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition active:scale-95"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 transition active:scale-95"
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
@@ -732,22 +732,22 @@ export default function AdminExamEditorPage({
         </div>
       </div>
       {/* Exam Metadata Card */}
-      <div className="p-6 rounded-2xl bg-slate-900/60 border border-slate-800">
+      <div className="p-6 rounded-2xl bg-white border border-slate-200">
         <form onSubmit={handleSaveMeta} className="space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-800/80">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-300">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-700">
               Exam Configuration
             </h2>
             <div className="flex items-center gap-3">
               {metaSuccess && (
-                <span className="text-xs font-semibold text-emerald-400 bg-emerald-950/40 px-2 py-1 rounded border border-emerald-800">
+                <span className="text-xs font-semibold text-emerald-600 bg-emerald-50 px-2 py-1 rounded border border-emerald-200">
                   Settings saved
                 </span>
               )}
               <button
                 type="submit"
                 disabled={savingMeta}
-                className="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition disabled:opacity-50"
+                className="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 transition disabled:opacity-50"
               >
                 {savingMeta ? "Saving..." : "Save Exam Info"}
               </button>
@@ -756,7 +756,7 @@ export default function AdminExamEditorPage({
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="md:col-span-2">
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
                 Exam Title *
               </label>
               <input
@@ -764,18 +764,18 @@ export default function AdminExamEditorPage({
                 required
                 value={metaDraft.Title}
                 onChange={(e) => setMetaDraft({ ...metaDraft, Title: e.target.value })}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500 font-medium"
+                className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-blue-300 font-medium"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
                 Status
               </label>
               <select
                 value={metaDraft.Status}
                 onChange={(e) => setMetaDraft({ ...metaDraft, Status: e.target.value })}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
+                className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-blue-300"
               >
                 {Object.values(ExamStatus).map((st) => (
                   <option key={st} value={st}>
@@ -786,13 +786,13 @@ export default function AdminExamEditorPage({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
                 Category
               </label>
               <select
                 value={metaDraft.Category}
                 onChange={(e) => setMetaDraft({ ...metaDraft, Category: e.target.value })}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
+                className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-blue-300"
               >
                 {Object.values(ExamCategory).map((cat) => (
                   <option key={cat} value={cat}>
@@ -803,13 +803,13 @@ export default function AdminExamEditorPage({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
                 Level
               </label>
               <select
                 value={metaDraft.Level}
                 onChange={(e) => setMetaDraft({ ...metaDraft, Level: e.target.value })}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
+                className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-blue-300"
               >
                 {Object.values(ExamLevel).map((lvl) => (
                   <option key={lvl} value={lvl}>
@@ -820,7 +820,7 @@ export default function AdminExamEditorPage({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
                 Duration (Min)
               </label>
               <input
@@ -831,7 +831,7 @@ export default function AdminExamEditorPage({
                 onChange={(e) =>
                   setMetaDraft({ ...metaDraft, DurationMin: Number(e.target.value) || 60 })
                 }
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
+                className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-blue-300"
               />
             </div>
           </div>
@@ -841,7 +841,7 @@ export default function AdminExamEditorPage({
       {/* Sections and Questions Area */}
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-base font-bold text-white tracking-tight">
+          <h2 className="text-base font-bold text-slate-900 tracking-tight">
             Sections & Question Items ({exam.sections.length})
           </h2>
           <div className="relative">
@@ -850,7 +850,7 @@ export default function AdminExamEditorPage({
               value={questionSearch}
               onChange={(e) => setQuestionSearch(e.target.value)}
               placeholder="Search questions by prompt or explanation..."
-              className="w-72 bg-slate-950 border border-slate-800 rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+              className="w-72 bg-slate-50 border border-slate-200 rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-300"
             />
             <svg
               className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500"
@@ -865,11 +865,11 @@ export default function AdminExamEditorPage({
         </div>
 
         {exam.sections.length === 0 ? (
-          <div className="p-12 text-center rounded-2xl bg-slate-900/30 border border-dashed border-slate-800">
-            <p className="text-sm text-slate-400">This exam currently has no sections.</p>
+          <div className="p-12 text-center rounded-2xl bg-white border border-dashed border-slate-200">
+            <p className="text-sm text-slate-500">This exam currently has no sections.</p>
             <button
               onClick={() => setIsAddSectionOpen(true)}
-              className="mt-3 inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition"
+              className="mt-3 inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-slate-900 transition"
             >
               Add First Section
             </button>
@@ -878,22 +878,22 @@ export default function AdminExamEditorPage({
           exam.sections.map((section) => (
             <div
               key={section.id || section.idx}
-              className="rounded-2xl bg-slate-900/40 border border-slate-800 overflow-hidden space-y-4 p-6"
+              className="rounded-2xl bg-white border border-slate-200 overflow-hidden space-y-4 p-6"
             >
               {/* Section Header */}
-              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-800">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200">
                 <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <span className="shrink-0 w-7 h-7 rounded-lg bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 flex items-center justify-center text-xs font-bold font-mono">
+                  <span className="shrink-0 w-7 h-7 rounded-lg bg-blue-50 text-[#2563EB] border border-blue-300 flex items-center justify-center text-xs font-bold font-mono">
                     S{section.idx}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <h3 className="font-bold text-sm text-slate-100">{section.title}</h3>
+                    <h3 className="font-bold text-sm text-slate-900">{section.title}</h3>
                     <div className="flex items-center gap-3 text-[11px] text-slate-500 mt-0.5 flex-wrap">
-                      <span className="text-slate-400">
+                      <span className="text-slate-500">
                         {section.questions.length} question(s)
                       </span>
                       {section.audioUrl ? (
-                        <span className="text-emerald-400 font-mono flex items-center gap-1">
+                        <span className="text-emerald-600 font-mono flex items-center gap-1">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                           Audio attached
                         </span>
@@ -913,8 +913,8 @@ export default function AdminExamEditorPage({
                           <span
                             className={`font-semibold ${
                               issues.some((i) => i.level === "error")
-                                ? "text-rose-400"
-                                : "text-amber-400"
+                                ? "text-rose-600"
+                                : "text-amber-600"
                             }`}
                             title={issues.map((i) => i.message).join("\n")}
                           >
@@ -930,7 +930,7 @@ export default function AdminExamEditorPage({
                   <button
                     type="button"
                     onClick={() => section.id && setImportSectionId(section.id)}
-                    className="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700/60 transition"
+                    className="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 transition"
                     title="Bulk import questions via JSON"
                   >
                     Import JSON
@@ -948,7 +948,7 @@ export default function AdminExamEditorPage({
                         autoGenerate: false,
                       });
                     }}
-                    className="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-gradient-to-r from-violet-600/30 to-fuchsia-600/30 hover:from-violet-600/40 hover:to-fuchsia-600/40 text-violet-200 border border-violet-500/40 transition"
+                    className="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-gradient-to-r bg-blue-50 hover:bg-blue-100 text-[#1D4ED8] border border-blue-200 transition"
                     title="Generate questions with AI"
                   >
                     ✨ AI Author
@@ -956,7 +956,7 @@ export default function AdminExamEditorPage({
                   <button
                     type="button"
                     onClick={() => setEditingSection(section)}
-                    className="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700/60 transition"
+                    className="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 transition"
                   >
                     Edit Section Text
                   </button>
@@ -970,7 +970,7 @@ export default function AdminExamEditorPage({
                       }
                       setTargetSectionForNewQuestion(section.id);
                     }}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600/20 text-indigo-300 hover:bg-indigo-600/30 border border-indigo-500/30 transition"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-50 text-[#1D4ED8] hover:bg-blue-100 border border-blue-300 transition"
                   >
                     <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
@@ -981,7 +981,7 @@ export default function AdminExamEditorPage({
                   <button
                     type="button"
                     onClick={() => handleDeleteSection(section.id, section.title)}
-                    className="p-1.5 text-slate-500 hover:text-rose-400 transition"
+                    className="p-1.5 text-slate-500 hover:text-rose-600 transition"
                     title="Delete section"
                   >
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -993,19 +993,19 @@ export default function AdminExamEditorPage({
 
               {/* Passage preview if available */}
               {section.passageMd && (
-                <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800/80 text-xs text-slate-300">
-                  <span className="font-semibold text-slate-400 block mb-1 uppercase tracking-wider text-[10px]">
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">
+                  <span className="font-semibold text-slate-500 block mb-1 uppercase tracking-wider text-[10px]">
                     Passage Excerpt:
                   </span>
-                  <p className="line-clamp-3 leading-relaxed font-serif text-slate-400">
+                  <p className="line-clamp-3 leading-relaxed font-serif text-slate-500">
                     {section.passageMd}
                   </p>
                 </div>
               )}
 
               {section.sourceUrl && (
-                <p className="text-xs text-slate-400">
-                  Source: <a href={section.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-indigo-300 underline">{section.sourceTitle || section.sourcePmcid}</a>
+                <p className="text-xs text-slate-500">
+                  Source: <a href={section.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-[#1D4ED8] underline">{section.sourceTitle || section.sourcePmcid}</a>
                   {section.sourceAuthors ? ` · ${section.sourceAuthors}` : ""}
                   {section.sourceDoi ? ` · DOI ${section.sourceDoi}` : ""}
                   {section.sourceLicense && <> · <a href={section.sourceLicense} target="_blank" rel="noopener noreferrer" className="underline">License</a></>}
@@ -1017,7 +1017,7 @@ export default function AdminExamEditorPage({
                 section.questionGroups.map((grp) => (
                   <div
                     key={grp.id}
-                    className="p-3 rounded-lg bg-indigo-950/20 border border-indigo-900/40 text-xs text-indigo-300"
+                    className="p-3 rounded-lg bg-blue-50 border border-blue-200 text-xs text-[#1D4ED8]"
                   >
                     <span className="font-bold">
                       Group {grp.idx} (Q{grp.startIdx} - Q{grp.endIdx}):
@@ -1055,14 +1055,14 @@ export default function AdminExamEditorPage({
                     : section.questions;
                   if (section.questions.length === 0) {
                     return (
-                      <div className="p-6 text-center rounded-xl border border-dashed border-slate-800 text-xs text-slate-500">
+                      <div className="p-6 text-center rounded-xl border border-dashed border-slate-200 text-xs text-slate-500">
                         No questions in this section yet. Click &ldquo;Add Question&rdquo; above.
                       </div>
                     );
                   }
                   if (filtered.length === 0) {
                     return (
-                      <div className="p-6 text-center rounded-xl border border-dashed border-slate-800 text-xs text-slate-500">
+                      <div className="p-6 text-center rounded-xl border border-dashed border-slate-200 text-xs text-slate-500">
                         No questions in this section match &ldquo;{questionSearch}&rdquo;.
                       </div>
                     );
@@ -1091,13 +1091,13 @@ export default function AdminExamEditorPage({
 
       {/* Modal: Add Section */}
       {isAddSectionOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
-          <div className="w-full max-w-2xl rounded-2xl bg-slate-900 border border-slate-800 p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-800">
-              <h2 className="text-base font-bold text-white">Add Exam Section</h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-white backdrop-blur-xs p-4">
+          <div className="w-full max-w-2xl rounded-2xl bg-white border border-slate-200 p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-200">
+              <h2 className="text-base font-bold text-slate-900">Add Exam Section</h2>
               <button
                 onClick={() => setIsAddSectionOpen(false)}
-                className="text-slate-500 hover:text-slate-300 text-lg leading-none"
+                className="text-slate-500 hover:text-slate-700 text-lg leading-none"
               >
                 ✕
               </button>
@@ -1105,7 +1105,7 @@ export default function AdminExamEditorPage({
 
             <form onSubmit={handleCreateSectionSubmit} className="mt-4 space-y-4">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
                   Section Title *
                 </label>
                 <input
@@ -1114,12 +1114,12 @@ export default function AdminExamEditorPage({
                   placeholder="e.g. Passage 1: The Secret Life of Plants"
                   value={sectionDraft.Title}
                   onChange={(e) => setSectionDraft({ ...sectionDraft, Title: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:border-indigo-500"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-300"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
                   Audio URL (Required for Listening sections)
                 </label>
                 <input
@@ -1127,12 +1127,12 @@ export default function AdminExamEditorPage({
                   placeholder="https://.../listening-part1.mp3"
                   value={sectionDraft.AudioUrl || ""}
                   onChange={(e) => setSectionDraft({ ...sectionDraft, AudioUrl: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:border-indigo-500"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-300"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
                   Reading Passage (Markdown)
                 </label>
                 <textarea
@@ -1140,12 +1140,12 @@ export default function AdminExamEditorPage({
                   placeholder="Full reading passage text..."
                   value={sectionDraft.PassageMd || ""}
                   onChange={(e) => setSectionDraft({ ...sectionDraft, PassageMd: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:border-indigo-500 font-mono"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-300 font-mono"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
                   Instructions (Markdown)
                 </label>
                 <textarea
@@ -1153,22 +1153,22 @@ export default function AdminExamEditorPage({
                   placeholder="Section-level instructions..."
                   value={sectionDraft.InstructionsMd || ""}
                   onChange={(e) => setSectionDraft({ ...sectionDraft, InstructionsMd: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:border-indigo-500 font-mono"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-300 font-mono"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
                 <button
                   type="button"
                   onClick={() => setIsAddSectionOpen(false)}
-                  className="px-4 py-2 text-xs font-medium text-slate-400 hover:text-slate-200 hover:bg-slate-800 rounded-lg transition"
+                  className="px-4 py-2 text-xs font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingSection}
-                  className="px-4 py-2 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/30 transition disabled:opacity-50"
+                  className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-slate-900 shadow-lg shadow-blue-600/20 transition disabled:opacity-50"
                 >
                   {savingSection ? "Creating..." : "Add Section"}
                 </button>
@@ -1311,10 +1311,10 @@ export default function AdminExamEditorPage({
         <div
           className={`fixed bottom-6 right-6 z-[60] px-4 py-2.5 rounded-xl shadow-2xl text-xs font-semibold border backdrop-blur-sm animate-in fade-in slide-in-from-bottom-4 ${
             toast.kind === "success"
-              ? "bg-emerald-950/90 text-emerald-200 border-emerald-700"
+              ? "bg-emerald-50 text-emerald-800 border-emerald-200"
               : toast.kind === "error"
-                ? "bg-rose-950/90 text-rose-200 border-rose-700"
-                : "bg-slate-900/90 text-slate-200 border-slate-700"
+                ? "bg-rose-50 text-rose-800 border-rose-200"
+                : "bg-white text-slate-800 border-slate-300"
           }`}
         >
           <div className="flex items-center gap-2">

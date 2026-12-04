@@ -53,7 +53,7 @@ export function FlowChartEditor({
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <div>
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+          <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
             Flow Chart Ordered Sequence *
           </span>
           <p className="text-[11px] text-slate-500 mt-0.5">
@@ -70,12 +70,12 @@ export function FlowChartEditor({
           value={newKey}
           onChange={(e) => setNewKey(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), handleAdd())}
-          className="flex-1 bg-slate-950 border border-slate-800 rounded-md px-3 py-1.5 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:border-indigo-500"
+          className="flex-1 bg-slate-50 border border-slate-200 rounded-md px-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-300"
         />
         <button
           type="button"
           onClick={handleAdd}
-          className="px-3 py-1.5 text-xs font-medium rounded-md bg-indigo-600 hover:bg-indigo-500 text-white transition"
+          className="px-3 py-1.5 text-xs font-medium rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-slate-900 transition"
         >
           Add Step
         </button>
@@ -84,21 +84,21 @@ export function FlowChartEditor({
       {/* Ordered steps list */}
       <div className="space-y-2">
         {keys.length === 0 ? (
-          <div className="p-4 text-center rounded-lg border border-dashed border-slate-800 text-xs text-slate-500">
+          <div className="p-4 text-center rounded-lg border border-dashed border-slate-200 text-xs text-slate-500">
             No steps added yet. Add at least two sequential steps.
           </div>
         ) : (
           keys.map((k, idx) => (
             <div
               key={`${k}-${idx}`}
-              className="flex items-center gap-3 p-3 rounded-lg bg-slate-900/80 border border-slate-800"
+              className="flex items-center gap-3 p-3 rounded-lg bg-white border border-slate-200"
             >
-              <div className="w-6 h-6 rounded-full bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 flex items-center justify-center text-xs font-bold shrink-0">
+              <div className="w-6 h-6 rounded-full bg-blue-50 text-[#2563EB] border border-blue-300 flex items-center justify-center text-xs font-bold shrink-0">
                 {idx + 1}
               </div>
 
               <div className="flex-1 min-w-0">
-                <div className="font-semibold text-xs text-slate-200 capitalize">
+                <div className="font-semibold text-xs text-slate-800 capitalize">
                   {k.replace(/-/g, " ")}
                 </div>
                 <div className="text-[10px] font-mono text-slate-500 truncate">
@@ -112,7 +112,7 @@ export function FlowChartEditor({
                   type="button"
                   disabled={idx === 0}
                   onClick={() => handleMove(idx, "up")}
-                  className="p-1 text-slate-400 hover:text-slate-100 disabled:opacity-30 transition"
+                  className="p-1 text-slate-500 hover:text-slate-900 disabled:opacity-30 transition"
                   title="Move up"
                 >
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -123,7 +123,7 @@ export function FlowChartEditor({
                   type="button"
                   disabled={idx === keys.length - 1}
                   onClick={() => handleMove(idx, "down")}
-                  className="p-1 text-slate-400 hover:text-slate-100 disabled:opacity-30 transition"
+                  className="p-1 text-slate-500 hover:text-slate-900 disabled:opacity-30 transition"
                   title="Move down"
                 >
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -133,7 +133,7 @@ export function FlowChartEditor({
                 <button
                   type="button"
                   onClick={() => handleRemove(idx)}
-                  className="p-1 text-slate-500 hover:text-rose-400 transition ml-1"
+                  className="p-1 text-slate-500 hover:text-rose-600 transition ml-1"
                   title="Remove step"
                 >
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>

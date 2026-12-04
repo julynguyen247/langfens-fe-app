@@ -70,7 +70,7 @@ export function QuestionExporter({ question, onCopied }: QuestionExporterProps) 
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="p-1.5 text-slate-500 hover:text-indigo-300 hover:bg-indigo-500/10 rounded-lg transition"
+        className="p-1.5 text-slate-500 hover:text-[#1D4ED8] hover:bg-[#1D4ED8]/10 rounded-lg transition"
         title="Copy question as JSON"
       >
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -81,22 +81,22 @@ export function QuestionExporter({ question, onCopied }: QuestionExporterProps) 
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-      <div className="w-full max-w-2xl rounded-2xl bg-slate-900 border border-slate-800 shadow-2xl">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-white backdrop-blur-sm p-4">
+      <div className="w-full max-w-2xl rounded-2xl bg-white border border-slate-200 shadow-2xl">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200">
           <div>
-            <h2 className="text-base font-bold text-white">Copy Question as JSON</h2>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <h2 className="text-base font-bold text-slate-900">Copy Question as JSON</h2>
+            <p className="text-xs text-slate-500 mt-0.5">
               Paste into an LLM conversation as a few-shot example.
             </p>
           </div>
-          <button onClick={() => setOpen(false)} className="text-slate-500 hover:text-slate-300 text-xl">
+          <button onClick={() => setOpen(false)} className="text-slate-500 hover:text-slate-700 text-xl">
             ✕
           </button>
         </div>
 
         <div className="px-6 py-4 space-y-3">
-          <label className="flex items-center gap-2 text-xs text-slate-300">
+          <label className="flex items-center gap-2 text-xs text-slate-700">
             <input
               type="checkbox"
               checked={includeSchema}
@@ -106,23 +106,23 @@ export function QuestionExporter({ question, onCopied }: QuestionExporterProps) 
             Include schema header (constraints + example) for LLM context
           </label>
 
-          <pre className="p-3 rounded-md bg-slate-950 border border-slate-800 text-[11px] text-slate-300 overflow-x-auto max-h-96 overflow-y-auto font-mono">
+          <pre className="p-3 rounded-md bg-slate-50 border border-slate-200 text-[11px] text-slate-700 overflow-x-auto max-h-96 overflow-y-auto font-mono">
             {fullText}
           </pre>
         </div>
 
-        <div className="px-6 py-4 border-t border-slate-800 flex items-center justify-end gap-2">
+        <div className="px-6 py-4 border-t border-slate-200 flex items-center justify-end gap-2">
           <button
             type="button"
             onClick={() => setOpen(false)}
-            className="px-4 py-2 text-xs font-medium text-slate-400 hover:text-slate-200 rounded-lg transition"
+            className="px-4 py-2 text-xs font-medium text-slate-500 hover:text-slate-800 rounded-lg transition"
           >
             Close
           </button>
           <button
             type="button"
             onClick={handleCopy}
-            className="px-4 py-2 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/30 transition active:scale-95"
+            className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-slate-900 shadow-lg shadow-blue-600/20 transition active:scale-95"
           >
             {copied ? "✓ Copied" : "Copy to clipboard"}
           </button>

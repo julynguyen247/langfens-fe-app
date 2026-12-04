@@ -297,15 +297,15 @@ export function MatchingHeadingEditor({
 
   return (
     <div className="space-y-4">
-      <div className="p-4 rounded-xl bg-slate-900/50 border border-slate-800 space-y-3">
+      <div className="p-4 rounded-xl bg-white border border-slate-200 space-y-3">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+          <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
             Paragraphs ({paragraphs.length})
           </span>
           <button
             type="button"
             onClick={handleAddParagraph}
-            className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition"
+            className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 transition"
           >
             <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
@@ -319,9 +319,9 @@ export function MatchingHeadingEditor({
             return (
               <div
                 key={pKey}
-                className="flex items-center gap-2 p-2 rounded-lg bg-slate-950 border border-slate-800"
+                className="flex items-center gap-2 p-2 rounded-lg bg-slate-50 border border-slate-200"
               >
-                <span className="shrink-0 inline-flex items-center justify-center w-7 h-7 rounded-md bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-mono text-xs font-bold">
+                <span className="shrink-0 inline-flex items-center justify-center w-7 h-7 rounded-md bg-indigo-500/20 text-[#1D4ED8] border border-blue-300 font-mono text-xs font-bold">
                   {pKey}
                 </span>
                 <input
@@ -329,12 +329,12 @@ export function MatchingHeadingEditor({
                   value={preview}
                   onChange={(e) => handleUpdateParagraphLabel(pKey, e.target.value)}
                   placeholder="Paragraph excerpt / first sentence (optional)"
-                  className="flex-1 bg-transparent text-xs text-slate-200 placeholder-slate-600 focus:outline-none"
+                  className="flex-1 bg-transparent text-xs text-slate-800 placeholder-slate-400 focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => handleRemoveParagraph(pKey)}
-                  className="p-1 text-slate-500 hover:text-rose-400 transition"
+                  className="p-1 text-slate-500 hover:text-rose-600 transition"
                 >
                   <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -346,9 +346,9 @@ export function MatchingHeadingEditor({
         </div>
       </div>
 
-      <div className="p-4 rounded-xl bg-slate-900/50 border border-slate-800 space-y-3">
+      <div className="p-4 rounded-xl bg-white border border-slate-200 space-y-3">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+          <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
             Headings Pool ({headings.length})
           </span>
         </div>
@@ -356,9 +356,9 @@ export function MatchingHeadingEditor({
           {headings.map((h, i) => (
             <div
               key={`${h.key}-${i}`}
-              className="flex items-center gap-2 p-2 rounded-lg bg-slate-950 border border-slate-800"
+              className="flex items-center gap-2 p-2 rounded-lg bg-slate-50 border border-slate-200"
             >
-              <span className="shrink-0 w-7 text-center font-mono text-xs font-bold text-indigo-300">
+              <span className="shrink-0 w-7 text-center font-mono text-xs font-bold text-[#1D4ED8]">
                 {h.key}
               </span>
               <input
@@ -366,12 +366,12 @@ export function MatchingHeadingEditor({
                 value={h.label}
                 onChange={(e) => handleUpdateHeading(i, e.target.value)}
                 placeholder="i. The Early Years"
-                className="flex-1 bg-transparent text-xs text-slate-200 focus:outline-none"
+                className="flex-1 bg-transparent text-xs text-slate-800 focus:outline-none"
               />
               <button
                 type="button"
                 onClick={() => handleRemoveHeading(i)}
-                className="p-1 text-slate-500 hover:text-rose-400 transition"
+                className="p-1 text-slate-500 hover:text-rose-600 transition"
               >
                 <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -380,7 +380,7 @@ export function MatchingHeadingEditor({
             </div>
           ))}
         </div>
-        <div className="flex items-center gap-2 pt-2 border-t border-slate-800">
+        <div className="flex items-center gap-2 pt-2 border-t border-slate-200">
           <input
             type="text"
             value={newKey}
@@ -389,7 +389,7 @@ export function MatchingHeadingEditor({
               ROMAN.find((r) => !headings.some((h) => h.key === r)) || "xi"
             }
             maxLength={5}
-            className="w-12 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs text-center font-mono placeholder-slate-600 focus:outline-none focus:border-indigo-500"
+            className="w-12 bg-slate-50 border border-slate-300 rounded px-2 py-1 text-xs text-center font-mono placeholder-slate-400 focus:outline-none focus:border-blue-300"
           />
           <input
             type="text"
@@ -397,12 +397,12 @@ export function MatchingHeadingEditor({
             onChange={(e) => setNewLabel(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), handleAddHeading())}
             placeholder="Heading label"
-            className="flex-1 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-indigo-500"
+            className="flex-1 bg-slate-50 border border-slate-300 rounded px-2 py-1 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-blue-300"
           />
           <button
             type="button"
             onClick={handleAddHeading}
-            className="px-2.5 py-1 text-[11px] font-medium rounded bg-indigo-600 hover:bg-indigo-500 text-white transition"
+            className="px-2.5 py-1 text-[11px] font-medium rounded bg-[#2563EB] hover:bg-[#1D4ED8] text-slate-900 transition"
           >
             Add
           </button>
@@ -410,7 +410,7 @@ export function MatchingHeadingEditor({
       </div>
 
       <div className="space-y-2">
-        <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+        <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
           Match Grid
         </span>
         {paragraphs.map((pKey) => {
@@ -419,18 +419,18 @@ export function MatchingHeadingEditor({
           return (
             <div
               key={pKey}
-              className="p-3 rounded-xl bg-slate-900/60 border border-slate-800 flex items-center gap-3"
+              className="p-3 rounded-xl bg-white border border-slate-200 flex items-center gap-3"
             >
-              <span className="shrink-0 inline-flex items-center justify-center w-7 h-7 rounded-md bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-mono text-xs font-bold">
+              <span className="shrink-0 inline-flex items-center justify-center w-7 h-7 rounded-md bg-indigo-500/20 text-[#1D4ED8] border border-blue-300 font-mono text-xs font-bold">
                 {pKey}
               </span>
-              <span className="flex-1 text-xs text-slate-400 italic truncate" title={preview}>
+              <span className="flex-1 text-xs text-slate-500 italic truncate" title={preview}>
                 {preview}
               </span>
               <select
                 value={selected || ""}
                 onChange={(e) => handleAssign(pKey, e.target.value)}
-                className="bg-slate-950 border border-slate-700 rounded-md px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+                className="bg-slate-50 border border-slate-300 rounded-md px-2.5 py-1 text-xs text-slate-800 focus:outline-none focus:border-blue-300"
               >
                 <option value="">— pick heading —</option>
                 {headings.map((h) => (
