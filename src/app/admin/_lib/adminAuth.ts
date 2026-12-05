@@ -174,51 +174,41 @@ export function useRequireAdmin(
 ): UseRequireAdminResult {
   const router = useRouter();
 
-  // Initialize synchronously with cached state if token exists
-  const [user, setUser] = useState<AdminUser | null>(() => {
-    if (typeof window === "undefined" || !enabled) return null;
-    const token = getToken();
-    if (!token) return null;
-    const stored = getStoredAdminUser();
-    return stored && isAdminRole(stored.roles) ? stored : null;
-  });
-
-  const [isAuthorized, setIsAuthorized] = useState<boolean>(() => {
-    if (typeof window === "undefined" || !enabled) return false;
-    const token = getToken();
-    if (!token) return false;
-    const stored = getStoredAdminUser();
-    return !!(stored && isAdminRole(stored.roles));
-  });
-
-  const [isLoading, setIsLoading] = useState<boolean>(() => {
-    if (typeof window === "undefined" || !enabled) return false;
-    const token = getToken();
-    const stored = getStoredAdminUser();
-    return !(token && stored && isAdminRole(stored.roles));
-  });
+  // Keep initial render identical on SSR and client hydration (read cookie/localStorage only after mount).
+  const [user, setUser] = useState<AdminUser | null>(null);
+  const [isAuthorized, setIsAuthorized] = useState<boolean>(false);
+  const [isLoading, setIsLoading] = useState<boolean>(enabled);
 
   useEffect(() => {
     if (!enabled) {
+      setUser(null);
+      setIsAuthorized(false);
       setIsLoading(false);
       return;
     }
 
     let isMounted = true;
 
-    async function checkAuth() {
-      const token = getToken();
-      if (!token) {
-        if (isMounted) {
-          clearStoredAdminUser();
-          setUser(null);
-          setIsAuthorized(false);
-          setIsLoading(false);
-          router.replace(redirectTo);
-        }
-        return;
-      }
+    const token = getToken();
+    if (!token) {
+      clearStoredAdminUser();
+      setUser(null);
+      setIsAuthorized(false);
+      setIsLoading(false);
+      router.replace(redirectTo);
+      return;
+    }
 
+    const stored = getStoredAdminUser();
+    if (stored && isAdminRole(stored.roles)) {
+      setUser(stored);
+      setIsAuthorized(true);
+      setIsLoading(false);
+    } else {
+      setIsLoading(true);
+    }
+
+    async function checkAuth() {
       const admin = await fetchCurrentAdminUser();
       if (isMounted) {
         if (admin && isAdminRole(admin.roles)) {

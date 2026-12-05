@@ -60,6 +60,17 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+
+  async rewrites() {
+    const gateway = process.env.NEXT_PUBLIC_GATEWAY_URL?.replace(/\/$/, "");
+    if (!gateway) return [];
+    return [
+      {
+        source: "/uploads/:path*",
+        destination: `${gateway}/uploads/:path*`,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

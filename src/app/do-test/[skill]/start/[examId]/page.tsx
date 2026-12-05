@@ -79,9 +79,11 @@ export default function StartAttemptPage() {
             ? match.durationMin
             : undefined;
         const baseTotal =
-          typeof match.totalQuestions === "number" && match.totalQuestions > 0
-            ? match.totalQuestions
-            : undefined;
+          typeof match.questionCount === "number" && match.questionCount > 0
+            ? match.questionCount
+            : typeof match.totalQuestions === "number" && match.totalQuestions > 0
+              ? match.totalQuestions
+              : undefined;
 
         setExam({
           title: typeof match.title === "string" ? match.title : undefined,

@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { SkillBadge } from "@/components/ui/SkillBadge";
 import type { PracticeItem } from "@/components/PracticeBank";
-import type { SkillId } from "./colors";
-import { PracticeMeta } from "./PracticeMeta";
+import { formatQuestionTypeLabel, type SkillId } from "./colors";
+import {
+  classifyPracticeItem,
+  resolveMediaUrl,
+} from "@/app/practice/components/practiceFilters";
 
 type PracticeCardProps = {
   item: PracticeItem;
@@ -15,32 +17,156 @@ type PracticeCardProps = {
   loading?: boolean;
 };
 
-function StartSpinner() {
+// Deterministic light/pastel Duolingo-inspired cover artwork (zero dark boxes)
+const COVER_PALETTES = [
+  { bg: "#EFF6FF", accent: "#BFDBFE", shape: "#60A5FA", ink: "#1D4ED8" },
+  { bg: "#F0FDF4", accent: "#BBF7D0", shape: "#4ADE80", ink: "#15803D" },
+  { bg: "#FFFBEB", accent: "#FDE68A", shape: "#FBBF24", ink: "#B45309" },
+  { bg: "#F5F3FF", accent: "#DDD6FE", shape: "#A78BFA", ink: "#6D28D9" },
+  { bg: "#F0FDFA", accent: "#99F6E4", shape: "#2DD4BF", ink: "#0F766E" },
+  { bg: "#FFF1F2", accent: "#FECDD3", shape: "#FB7185", ink: "#BE123C" },
+];
+
+function hashString(input: string): number {
+  let h = 0;
+  for (let i = 0; i < input.length; i++) {
+    h = (h * 31 + input.charCodeAt(i)) | 0;
+  }
+  return Math.abs(h);
+}
+
+function IllustratedCover({
+  seed,
+  index,
+  skill,
+}: {
+  seed: string;
+  index: number;
+  skill: SkillId;
+}) {
+  const palette =
+    COVER_PALETTES[(hashString(seed) + index * 2) % COVER_PALETTES.length];
+
   return (
-    <span
-      className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white"
+    <svg
+      viewBox="0 0 320 200"
+      className="h-full w-full"
+      preserveAspectRatio="xMidYMid slice"
       aria-hidden="true"
-    />
+    >
+      <rect width="320" height="200" fill={palette.bg} />
+      <circle cx="276" cy="36" r="64" fill={palette.accent} opacity="0.65" />
+      <circle cx="46" cy="176" r="56" fill={palette.accent} opacity="0.55" />
+      <path
+        d="M0 154 Q85 128 170 152 T320 144 L320 200 L0 200 Z"
+        fill={palette.accent}
+        opacity="0.45"
+      />
+      {/* Crisp central skill illustration */}
+      <g transform="translate(124, 58)">
+        <rect
+          x="0"
+          y="0"
+          width="72"
+          height="72"
+          rx="20"
+          fill="#FFFFFF"
+          stroke={palette.shape}
+          strokeWidth="3"
+        />
+        {skill === "reading" && (
+          <g stroke={palette.ink} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" fill="none">
+            <path d="M18 22h11a7 7 0 0 1 7 7v23a5 5 0 0 0-5-5H18z" />
+            <path d="M54 22H43a7 7 0 0 0-7 7v23a5 5 0 0 1 5-5h13z" />
+          </g>
+        )}
+        {skill === "listening" && (
+          <g stroke={palette.ink} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" fill="none">
+            <path d="M20 44v-8a16 16 0 0 1 32 0v8" />
+            <rect x="18" y="42" width="8" height="12" rx="3" fill={palette.accent} />
+            <rect x="46" y="42" width="8" height="12" rx="3" fill={palette.accent} />
+          </g>
+        )}
+        {skill === "writing" && (
+          <g stroke={palette.ink} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" fill="none">
+            <path d="M22 52h28" />
+            <path d="M26 44l18-18a4 4 0 1 1 6 6L32 50l-8 2z" fill={palette.accent} />
+          </g>
+        )}
+        {skill === "speaking" && (
+          <g stroke={palette.ink} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" fill="none">
+            <rect x="30" y="18" width="12" height="22" rx="6" fill={palette.accent} />
+            <path d="M22 36a14 14 0 0 0 28 0" />
+            <path d="M36 50v6" />
+          </g>
+        )}
+      </g>
+    </svg>
   );
 }
 
-function ArrowRightIcon() {
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.9}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M5 12h14" />
-      <path d="m12 5 7 7-7 7" />
-    </svg>
-  );
+function buildCardBullets(
+  item: PracticeItem,
+  skill: SkillId,
+  track: "ACADEMIC" | "GENERAL" | null
+): string[] {
+  const bullets: string[] = [];
+
+  if (skill === "reading" || skill === "listening") {
+    if (Array.isArray(item.questionTypeLabels) && item.questionTypeLabels.length > 0) {
+      for (const lbl of item.questionTypeLabels) {
+        const clean = lbl.trim();
+        if (clean && !bullets.includes(clean)) bullets.push(clean);
+      }
+    } else if (Array.isArray(item.questionTypes) && item.questionTypes.length > 0) {
+      for (const qt of item.questionTypes) {
+        const label = formatQuestionTypeLabel(qt);
+        if (label && !bullets.includes(label)) bullets.push(label);
+      }
+    }
+
+    if (bullets.length === 0) {
+      if (typeof item.totalQuestions === "number" && item.totalQuestions > 0) {
+        bullets.push(`${item.totalQuestions} Questions`);
+      }
+      if (item.level) {
+        const lvl = item.level.charAt(0).toUpperCase() + item.level.slice(1).toLowerCase();
+        bullets.push(`${lvl} ${skill === "reading" ? "Reading" : "Listening"}`);
+      } else {
+        bullets.push(skill === "reading" ? "IELTS Reading Practice" : "IELTS Listening Practice");
+      }
+    }
+    return bullets;
+  }
+
+  if (skill === "writing") {
+    const isTask1 = item.partNumber === 1 || Number(item.examType) === 1;
+    const trackLabel = track === "GENERAL" ? "General Training" : "Academic";
+    const genre = item.categoryLabel || (isTask1 ? "Visual Report" : "Academic Essay");
+    bullets.push(`${genre} · ${trackLabel}`);
+    const minWords = item.minWords ?? (isTask1 ? 150 : 250);
+    const mins = item.durationMin ?? (isTask1 ? 20 : 40);
+    bullets.push(`Minimum ${minWords} words · ${mins} min`);
+    if (Array.isArray(item.tags) && item.tags.length > 0) {
+      bullets.push(item.tags.slice(0, 2).join(" · "));
+    }
+    return bullets;
+  }
+
+  // Speaking
+  const category =
+    item.categoryLabel ||
+    (item.partNumber === 2
+      ? "Cue Card (1–2 min)"
+      : item.partNumber === 3
+        ? "Two-Way Discussion"
+        : "Personal Interview");
+  bullets.push(category);
+  if (Array.isArray(item.tags) && item.tags.length > 0) {
+    bullets.push(`Topic: ${item.tags.slice(0, 2).join(", ")}`);
+  }
+  bullets.push("AI Pronunciation & Band Feedback");
+  return bullets;
 }
 
 export function PracticeCard({
@@ -51,124 +177,169 @@ export function PracticeCard({
   loading = false,
 }: PracticeCardProps) {
   const [imgFailed, setImgFailed] = useState(false);
-  const hasImage = Boolean(item.imageUrl) && !imgFailed;
+  const resolvedSrc = resolveMediaUrl(item.imageUrl);
+  const hasImage = Boolean(resolvedSrc) && !imgFailed;
 
-  const subParts: string[] = [];
-  if (item.source) subParts.push(item.source);
-  if (typeof item.lastScore === "number") {
-    subParts.push(`Last attempt: ${String(item.lastScore)}`);
-  }
-  if (typeof item.attempts === "number" && item.attempts > 0) {
-    subParts.push(
-      `Attempted ${item.attempts} ${item.attempts === 1 ? "time" : "times"}`
-    );
+  const { unitBadge, sourceName, track } = classifyPracticeItem(item, skill);
+  const allBullets = buildCardBullets(item, skill, track);
+  const visibleBullets = allBullets.slice(0, 3);
+  const overflowCount = Math.max(0, allBullets.length - visibleBullets.length);
+
+  // Top-left frosted badge: real global attempt count if > 0, else real exam specs
+  const hasAttempts = typeof item.attempts === "number" && item.attempts > 0;
+  let topLeftLabel: string;
+  if (hasAttempts) {
+    topLeftLabel = `${item.attempts!.toLocaleString("en-US")} ${
+      item.attempts === 1 ? "attempt" : "attempts"
+    }`;
+  } else if (skill === "reading" || skill === "listening") {
+    const parts: string[] = [];
+    if (typeof item.totalQuestions === "number" && item.totalQuestions > 0) {
+      parts.push(`${item.totalQuestions} Qs`);
+    }
+    if (typeof item.durationMin === "number" && item.durationMin >= 1) {
+      parts.push(`${item.durationMin} min`);
+    }
+    topLeftLabel = parts.length > 0 ? parts.join(" · ") : "IELTS Practice";
+  } else if (skill === "writing") {
+    const minWords = item.minWords ?? (item.partNumber === 1 ? 150 : 250);
+    const mins = item.durationMin ?? (item.partNumber === 1 ? 20 : 40);
+    topLeftLabel = `${minWords}+ words · ${mins} min`;
+  } else {
+    const mins = item.durationMin ?? (item.partNumber === 2 ? 4 : 5);
+    topLeftLabel = `${mins} min · Audio`;
   }
 
-  const hasMeta = Boolean(
-    (typeof item.durationMin === "number" && item.durationMin >= 1) ||
-      (typeof item.passages === "number" && item.passages >= 1) ||
-      (typeof item.sections === "number" && item.sections >= 1) ||
-      (typeof item.totalQuestions === "number" && item.totalQuestions >= 1)
-  );
+  // Right-side spec chip in the card eyebrow (complementary to top-left badge)
+  const eyebrowSpec =
+    skill === "reading" || skill === "listening"
+      ? [
+          typeof item.totalQuestions === "number" && item.totalQuestions > 0
+            ? `${item.totalQuestions} Qs`
+            : null,
+          typeof item.durationMin === "number" && item.durationMin > 0
+            ? `${item.durationMin}m`
+            : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : skill === "writing"
+        ? `${item.durationMin ?? (item.partNumber === 1 ? 20 : 40)}m`
+        : `${item.durationMin ?? (item.partNumber === 2 ? 4 : 5)}m`;
 
   return (
-    <motion.article
-      initial={{ opacity: 0, y: 12 }}
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: index * 0.03, duration: 0.3, ease: "easeOut" }}
-      className="group relative flex h-full flex-col overflow-hidden rounded-[14px] border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-colors duration-150 hover:border-[#2563EB]"
+      transition={{ delay: Math.min(index * 0.025, 0.2), duration: 0.22 }}
+      className="h-full"
     >
-      {/* Hero header */}
-      {hasImage ? (
-        <div className="relative aspect-[16/10] bg-[#EFF6FF] overflow-hidden">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={item.imageUrl}
-            alt=""
-            onError={() => setImgFailed(true)}
-            className="absolute inset-0 h-full w-full object-cover"
-          />
-          <div className="absolute top-3 left-3 z-10">
-            <SkillBadge skill={skill} size="sm" />
-          </div>
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-3/4 bg-gradient-to-t from-slate-950/75 via-slate-950/30 to-transparent" />
-          <div className="absolute inset-x-0 bottom-0 z-10 p-4">
-            <h3 className="line-clamp-2 text-base font-bold leading-snug text-white">
-              {item.title}
-            </h3>
-          </div>
+      <button
+        type="button"
+        onClick={() => onStart(item.id)}
+        disabled={loading}
+        className="group relative flex h-full w-full flex-col overflow-hidden rounded-[20px] border-2 border-[#E2E8F0] bg-white text-left shadow-[0_4px_0_#E2E8F0] transition-all duration-150 hover:-translate-y-[2px] hover:border-[#38BDF8] hover:shadow-[0_6px_0_#BAE6FD] active:translate-y-[1px] active:shadow-[0_2px_0_#BAE6FD] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-80 cursor-pointer"
+      >
+        {/* Top Cover Thumbnail Zone */}
+        <div className="relative aspect-[16/10] w-full overflow-hidden border-b-2 border-[#F1F5F9] bg-[#EFF6FF]">
+          {hasImage ? (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src={resolvedSrc}
+              alt=""
+              onError={() => setImgFailed(true)}
+              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+            />
+          ) : (
+            <IllustratedCover
+              seed={`${item.id}-${item.title}`}
+              index={index}
+              skill={skill}
+            />
+          )}
+
+          {/* Top-Left Frosted Light Pill (0 dark boxes, high contrast over any cover) */}
+          <span className="absolute top-2.5 left-2.5 z-10 inline-flex items-center gap-1 rounded-full border border-[#CBD5E1] bg-white/95 px-2.5 py-0.5 text-[11px] font-extrabold text-[#334155] shadow-sm backdrop-blur-sm tabular-nums">
+            {hasAttempts ? (
+              <svg className="h-3 w-3 text-[#2563EB]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.3} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+                <circle cx="12" cy="7" r="4" />
+              </svg>
+            ) : (
+              <svg className="h-3 w-3 text-[#2563EB]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.3} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <polyline points="12 7 12 12 15 14" />
+              </svg>
+            )}
+            <span>{topLeftLabel}</span>
+          </span>
+
+          {/* Top-Right Completed / Band Pill */}
+          {item.done && (
+            <span className="absolute top-2.5 right-2.5 z-10 inline-flex items-center gap-1 rounded-full border-2 border-[#15803D] bg-[#F0FDF4] px-2.5 py-0.5 text-[11px] font-extrabold text-[#15803D] shadow-[0_2px_0_#BBF7D0] tabular-nums">
+              <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M20 6 9 17l-5-5" />
+              </svg>
+              <span>
+                {typeof item.lastScore === "number" && item.lastScore > 0
+                  ? `Band ${item.lastScore.toFixed(1)}`
+                  : "Done"}
+              </span>
+            </span>
+          )}
+
+          {/* Bottom-Left Vibrant Color-Coded Unit Ribbon Pill (Passage 1/2/3 / Full Test) */}
+          <span
+            className={`absolute bottom-2.5 left-2.5 z-10 inline-flex items-center rounded-[10px] border-2 px-2.5 py-0.5 text-[11.5px] font-extrabold text-white shadow-[0_2px_0_rgba(15,23,42,0.18)] ${unitBadge.bgClass} ${unitBadge.borderClass}`}
+          >
+            {unitBadge.label}
+          </span>
+
+          {/* Loading overlay when navigating into exam */}
+          {loading && (
+            <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/75 backdrop-blur-[1px]">
+              <span
+                className="h-7 w-7 animate-spin rounded-full border-[3px] border-[#DBEAFE] border-t-[#2563EB]"
+                aria-label="Opening exercise"
+              />
+            </div>
+          )}
         </div>
-      ) : (
-        <div className="flex min-h-[136px] flex-col justify-between border-b border-[#E2E8F0] bg-[#EFF6FF] p-4">
-          <div>
-            <SkillBadge skill={skill} size="sm" />
+
+        {/* Bottom Metadata Body */}
+        <div className="flex flex-1 flex-col p-3.5">
+          {/* Source & Spec Eyebrow */}
+          <div className="mb-1 flex items-center justify-between gap-2 text-[11px] font-bold text-[#64748B]">
+            <span className="truncate">{sourceName}</span>
+            {eyebrowSpec && (
+              <span className="shrink-0 tabular-nums text-[#475569]">
+                {eyebrowSpec}
+              </span>
+            )}
           </div>
-          <h3 className="mt-4 line-clamp-2 text-base font-bold leading-snug text-[#0F172A]">
+
+          <h3 className="line-clamp-2 text-[14.5px] font-extrabold leading-[1.35] text-[#0F172A] transition-colors group-hover:text-[#1D4ED8]">
             {item.title}
           </h3>
-        </div>
-      )}
 
-      {/* Meta strip */}
-      {hasMeta && (
-        <div className="border-b border-[#F1F5F9] px-4 pt-3 pb-2.5">
-          <PracticeMeta
-            skill={skill}
-            durationMin={item.durationMin}
-            passages={item.passages}
-            sections={item.sections}
-            totalQuestions={item.totalQuestions}
-          />
+          <ul className="mt-2.5 space-y-1 text-[12.5px] font-semibold text-[#475569]">
+            {visibleBullets.map((bullet, i) => (
+              <li key={i} className="flex items-start gap-1.5 leading-snug">
+                <span
+                  className="mt-[6px] h-1.5 w-1.5 shrink-0 rounded-full bg-[#94A3B8]"
+                  aria-hidden="true"
+                />
+                <span className="line-clamp-1">{bullet}</span>
+              </li>
+            ))}
+            {overflowCount > 0 && (
+              <li className="pl-3 text-[11.5px] font-bold text-[#64748B]">
+                +{overflowCount} more {overflowCount === 1 ? "type" : "types"}
+              </li>
+            )}
+          </ul>
         </div>
-      )}
-
-      {/* Sub-line */}
-      {subParts.length > 0 && (
-        <div className="px-4 pt-2.5 pb-1 text-xs font-medium text-[#64748B]">
-          {subParts.map((part, i) => (
-            <span key={`p-${i}`}>
-              {i > 0 && <span className="mx-1.5">·</span>}
-              <SubPart part={part} />
-            </span>
-          ))}
-        </div>
-      )}
-
-      {/* CTA footer */}
-      <div
-        className={`mt-auto px-4 ${subParts.length > 0 ? "pt-2.5 pb-4" : "pt-3.5 pb-4"}`}
-      >
-        <button
-          type="button"
-          onClick={() => onStart(item.id)}
-          disabled={loading}
-          className="flex h-11 w-full items-center justify-center gap-2 rounded-[10px] border border-transparent bg-[#2563EB] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#1D4ED8] disabled:cursor-not-allowed disabled:border-[#E2E8F0] disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:opacity-100"
-        >
-          {loading ? (
-            <StartSpinner />
-          ) : (
-            <>
-              <span>Start practice</span>
-              <ArrowRightIcon />
-            </>
-          )}
-        </button>
-      </div>
-    </motion.article>
+      </button>
+    </motion.div>
   );
-}
-
-function SubPart({ part }: { part: string }) {
-  const match = part.match(/^Last attempt: (.+)$/);
-  if (match) {
-    return (
-      <>
-        <span>Last attempt: </span>
-        <span className="font-bold text-[#2563EB] tabular-nums">
-          {match[1]}
-        </span>
-      </>
-    );
-  }
-  return <span className="tabular-nums">{part}</span>;
 }

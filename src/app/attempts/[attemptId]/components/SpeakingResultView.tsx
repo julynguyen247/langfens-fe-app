@@ -27,7 +27,10 @@ export function SpeakingResultView({
   overallBand,
   headerTitle,
 }: Props) {
-  const pronunciationId = useSearchParams().get("pronunciationId");
+  const searchParams = useSearchParams();
+  const pronunciationId =
+    speakingDetail?.pronunciationAnalysisId ??
+    searchParams.get("pronunciationId");
 
   const speakingBandBreakdowns = [
     speakingDetail?.fluencyAndCoherence && {

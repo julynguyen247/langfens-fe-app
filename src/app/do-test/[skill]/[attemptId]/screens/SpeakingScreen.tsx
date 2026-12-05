@@ -1,5 +1,6 @@
 "use client";
 
+import { isAxiosError } from "axios";
 import VoiceWaveAnimation from "@/components/VoiceWaveAnimation";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -10,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import { PronunciationAnalysisPanel } from "@/components/result/PronunciationAnalysisPanel";
 import { useReactMediaRecorder } from "react-media-recorder";
 import { getSpeakingExamsById, gradeSpeaking } from "@/services/speaking";
-import { startPronunciation } from "@/services/pronunciation";
 
 import { formatTime, Icon } from "./shared";
 
@@ -28,6 +28,15 @@ const SAFE_AUDIO_ERRORS = new Set([
   "Recording is unavailable.",
   "Use a non-empty recording up to 25 MiB.",
   "The recording is no longer available. Please record again.",
+]);
+
+const SAFE_GRADE_CODES = new Set([
+  "audio_too_large",
+  "invalid_audio",
+  "pronunciation_unavailable",
+  "insufficient_pronunciation_coverage",
+  "audio_processing_unavailable",
+  "grading_unavailable",
 ]);
 
 export function SpeakingScreen({ attemptId }: { attemptId: string }) {
@@ -51,7 +60,7 @@ export function SpeakingScreen({ attemptId }: { attemptId: string }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const gradingRef = useRef(false);
   const submissionVersion = useRef(0);
-  const pendingRecording = useRef<{ source: File | string; audio: Blob; requestId: string } | null>(null);
+  const pendingRecording = useRef<{ source: File | string; audio: Blob } | null>(null);
   const [audioSource, setAudioSource] = useState<AudioSource>("none");
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [uploadPreview, setUploadPreview] = useState("");
@@ -61,13 +70,12 @@ export function SpeakingScreen({ attemptId }: { attemptId: string }) {
     return id ? { id } : null;
   });
   const [gradeError, setGradeError] = useState("");
-  const [pronunciationError, setPronunciationError] = useState("");
   const [audioError, setAudioError] = useState("");
 
   const isRecording = status === "recording";
   const hasAudio = Boolean(uploadedFile || mediaBlobUrl);
-  const submitted = Boolean(submission && pronunciationId);
-  const hasFeedback = grading || Boolean(submission || pronunciationId || gradeError || pronunciationError);
+  const submitted = Boolean(submission);
+  const hasFeedback = grading || Boolean(submission || pronunciationId || gradeError);
 
   function rememberFeedback(key: "pronunciationId" | "speakingSubmissionId", value: string | null) {
     if (value) feedbackParams.current.set(key, value);
@@ -125,7 +133,7 @@ export function SpeakingScreen({ attemptId }: { attemptId: string }) {
     submissionVersion.current += 1;
     pendingRecording.current = null;
     setSubmission(null); setPronunciationId(null);
-    setGradeError(""); setPronunciationError(""); setAudioError("");
+    setGradeError(""); setAudioError("");
     feedbackParams.current.delete("speakingSubmissionId");
     rememberFeedback("pronunciationId", null);
   }
@@ -166,37 +174,45 @@ export function SpeakingScreen({ attemptId }: { attemptId: string }) {
           return response.blob();
         });
         if (!audio || !audio.size || audio.size > 25 * 1024 * 1024) throw new Error("Use a non-empty recording up to 25 MiB.");
-        pendingRecording.current = { source, audio, requestId: crypto.randomUUID() };
+        pendingRecording.current = { source, audio };
       }
       if (!current()) return;
       const pending = pendingRecording.current;
       if (!pending) throw new Error("The recording is no longer available. Please record again.");
-      const { audio, requestId } = pending;
-      const tasks: Promise<void>[] = [];
-      if (!pronunciationId) {
-        setPronunciationError("");
-        tasks.push(startPronunciation(audio, "free_speech", "", requestId).then(row => {
-          if (!current()) return;
-          setPronunciationId(row.id); rememberFeedback("pronunciationId", row.id);
-        }).catch(() => {
-          if (current()) setPronunciationError("Pronunciation analysis could not start. No sound-level diagnosis was produced. Retry unavailable feedback without resubmitting any successful band result.");
-        }));
+      const { audio } = pending;
+      setGradeError("");
+      try {
+        const response = await gradeSpeaking({ examId: exam?.id ?? examId, timeSpentSeconds: seconds, speech: audio });
+        if (!current()) return;
+        const data = response.data?.data ?? response.data;
+        const id = data?.id ?? data?.res?.submissionId ?? data?.submissionId;
+        if (typeof id !== "string" || !id) throw new Error("No submission ID returned.");
+        const band = data?.res?.overallBand ?? data?.overallBand;
+        setSubmission({ id, overallBand: typeof band === "number" && Number.isFinite(band) ? band : undefined });
+        rememberFeedback("speakingSubmissionId", id);
+        const analysisId = data?.pronunciationAnalysisId ?? data?.res?.pronunciationAnalysisId;
+        if (typeof analysisId === "string" && analysisId) {
+          setPronunciationId(analysisId);
+          rememberFeedback("pronunciationId", analysisId);
+        }
+      } catch (cause) {
+        if (!current()) return;
+        const payload = isAxiosError(cause) ? (cause.response?.data as Record<string, unknown> | undefined) : undefined;
+        const analysisId = typeof payload?.pronunciationAnalysisId === "string" && payload.pronunciationAnalysisId
+          ? payload.pronunciationAnalysisId
+          : null;
+        if (analysisId) {
+          setPronunciationId(analysisId);
+          rememberFeedback("pronunciationId", analysisId);
+        }
+        const detail = typeof payload?.code === "string" && SAFE_GRADE_CODES.has(payload.code) &&
+          typeof payload?.detail === "string" && payload.detail.trim()
+          ? payload.detail.trim()
+          : null;
+        setGradeError(
+          detail ?? "Band grading is unavailable. Any pronunciation feedback remains visible below; no band was invented."
+        );
       }
-      if (!submission) {
-        setGradeError("");
-        tasks.push(gradeSpeaking({ examId: exam?.id ?? examId, timeSpentSeconds: seconds, speech: audio }).then(response => {
-          if (!current()) return;
-          const data = response.data?.data ?? response.data;
-          const id = data?.id ?? data?.res?.submissionId ?? data?.submissionId;
-          if (typeof id !== "string" || !id) throw new Error("No submission ID returned.");
-          const band = data?.res?.overallBand ?? data?.overallBand;
-          setSubmission({ id, overallBand: typeof band === "number" && Number.isFinite(band) ? band : undefined });
-          rememberFeedback("speakingSubmissionId", id);
-        }).catch(() => {
-          if (current()) setGradeError("Band grading is unavailable. Any pronunciation feedback remains visible below; no band was invented.");
-        }));
-      }
-      await Promise.all(tasks);
     } catch (cause) {
       if (current()) {
         const message =
@@ -403,7 +419,7 @@ export function SpeakingScreen({ attemptId }: { attemptId: string }) {
                   {(uploadPreview || mediaBlobUrl) && <audio controls src={uploadPreview || mediaBlobUrl} aria-label="Preview your speaking recording" className="w-full" />}
                   {audioError && <p role="alert" className="text-sm font-semibold text-[#DC2626]">{audioError}</p>}
                   <Button type="button" onClick={handleOpenConfirmGrade} disabled={!hasAudio || grading || isRecording || submitted} className="mt-2 w-full">
-                    {grading ? "Submitting recording…" : submitted ? "Recording submitted" : submission || pronunciationId ? "Retry unavailable feedback" : "Submit recording"}
+                    {grading ? "Submitting recording…" : submitted ? "Recording submitted" : gradeError || pronunciationId ? "Retry unavailable feedback" : "Submit recording"}
                   </Button>
 
                   {(mediaBlobUrl || audioSource === "upload" || hasFeedback) && !grading && (
@@ -421,13 +437,11 @@ export function SpeakingScreen({ attemptId }: { attemptId: string }) {
             {hasFeedback && <section aria-label="Feedback on your speaking submission" className="space-y-5 pb-8">
               <div className="duo-card p-6 space-y-3">
                 <h2 className="text-xl font-bold text-[#0F172A]">Feedback on this recording</h2>
-                <p className="text-sm text-[#64748B]">Audio pronunciation analysis and transcript-based band grading run separately. A delay or failure in one does not hide feedback from the other.</p>
-                {grading && !submission && <p role="status">Transcript-based band grading is in progress. You can inspect pronunciation feedback below as it arrives.</p>}
-                {grading && !pronunciationId && !pronunciationError && <p role="status">Submitting your recording for pronunciation analysis…</p>}
+                <p className="text-sm text-[#64748B]">One submission runs pronunciation analysis and IELTS speaking grading together on your recording.</p>
+                {grading && !submission && <p role="status">Analyzing pronunciation and grading your recording…</p>}
                 {gradeError && <p role="alert" className="text-sm text-[#DC2626]">{gradeError}</p>}
-                {pronunciationError && <p role="alert" className="text-sm text-[#DC2626]">{pronunciationError}</p>}
-                {submission && <p role="status">Transcript-based grading finished.{submission.overallBand !== undefined && ` Estimated band: ${submission.overallBand.toFixed(1)}.`} This is not a sound-by-sound pronunciation grade.</p>}
-                {submission && !grading && <Link className="text-sm font-bold text-[#2563EB] underline" href={`/attempts/${encodeURIComponent(submission.id)}?source=speaking&pronunciationId=${encodeURIComponent(pronunciationId ?? "unavailable")}`}>View detailed band feedback</Link>}
+                {submission && <p role="status">Speaking grading finished.{submission.overallBand !== undefined && ` Estimated band: ${submission.overallBand.toFixed(1)}.`}</p>}
+                {submission && !grading && <Link className="text-sm font-bold text-[#2563EB] underline" href={`/attempts/${encodeURIComponent(submission.id)}?source=speaking${pronunciationId ? `&pronunciationId=${encodeURIComponent(pronunciationId)}` : ""}`}>View detailed band feedback</Link>}
               </div>
               {pronunciationId && <PronunciationAnalysisPanel key={pronunciationId} analysisId={pronunciationId} onDeleted={() => {
                 setPronunciationId(null); rememberFeedback("pronunciationId", null);

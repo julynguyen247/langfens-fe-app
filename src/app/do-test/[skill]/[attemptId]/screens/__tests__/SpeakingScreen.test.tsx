@@ -39,7 +39,7 @@ async function submit(label = "Submit recording") {
   expect(container.querySelector('[role="dialog"]')).toBeTruthy();
   await act(async () => button("Submit").click());
 }
-const bandResponse = () => ({ data: { data: { id: "submission-1", res: { overallBand: 6.5 } } } });
+const bandResponse = () => ({ data: { data: { id: "submission-1", res: { overallBand: 6.5 }, pronunciationAnalysisId: "analysis-1", pronunciationStatus: "partial" } } });
 
 beforeEach(() => {
   vi.useFakeTimers(); vi.clearAllMocks(); mocks.params = new URLSearchParams();
@@ -56,7 +56,7 @@ beforeEach(() => {
 afterEach(async () => { await act(async () => root.unmount()); container.remove(); vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe("Speaking test inline pronunciation flow", () => {
-  it("previews an uploaded file, then one submission shows findings on the test page without navigation", async () => {
+  it("previews an uploaded file, then one unified submission shows band and pronunciation findings without duplicate analysis", async () => {
     await render(); const audio = await select();
     expect(container.textContent).toContain("Selected recording: my-answer.webm");
     expect(container.querySelector('audio[aria-label="Preview your speaking recording"]')).toBeTruthy();
@@ -64,8 +64,7 @@ describe("Speaking test inline pronunciation flow", () => {
     await submit();
     expect(mocks.grade).toHaveBeenCalledOnce();
     expect(mocks.grade).toHaveBeenCalledWith({ examId: "exam-1", timeSpentSeconds: 0, speech: audio });
-    expect(mocks.start).toHaveBeenCalledOnce();
-    expect(mocks.start).toHaveBeenCalledWith(audio, "free_speech", "", expect.any(String));
+    expect(mocks.start).not.toHaveBeenCalled();
     expect(container.textContent).toContain("Possible missing sound /ŋ/ in “sing”");
     expect(container.textContent).toContain("Raise the back of the tongue");
     expect(container.textContent).toContain("Estimated band: 6.5");
@@ -85,48 +84,47 @@ describe("Speaking test inline pronunciation flow", () => {
     await render(); await submit();
     expect(fetch).toHaveBeenCalledOnce();
     expect(mocks.grade.mock.calls[0][0].speech).toBe(recording);
-    expect(mocks.start.mock.calls[0][0]).toBe(recording);
+    expect(mocks.start).not.toHaveBeenCalled();
     expect(container.textContent).toContain("Possible missing sound");
   });
 
-  it("shows pronunciation while band grading is still running and ignores double submission", async () => {
+  it("ignores double submission while unified grading is in progress", async () => {
     let completeBand!: (value: ReturnType<typeof bandResponse>) => void;
     mocks.grade.mockImplementation(() => new Promise(resolve => { completeBand = resolve; }));
     await render(); await select();
     await act(async () => button("Submit recording").click());
     const confirm = button("Submit");
     await act(async () => { confirm.click(); confirm.click(); });
-    expect(mocks.grade).toHaveBeenCalledOnce(); expect(mocks.start).toHaveBeenCalledOnce();
-    expect(container.textContent).toContain("band grading is in progress");
-    expect(container.textContent).toContain("Possible missing sound");
+    expect(mocks.grade).toHaveBeenCalledOnce(); expect(mocks.start).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("Analyzing pronunciation and grading your recording");
     await act(async () => completeBand(bandResponse()));
+    expect(container.textContent).toContain("Possible missing sound");
     expect(container.textContent).toContain("Estimated band: 6.5");
     expect(mocks.push).not.toHaveBeenCalled();
   });
 
-  it("does not hide acoustic findings or invent a band when the transcript grader fails", async () => {
-    mocks.grade.mockRejectedValue(new Error("grader down"));
+  it("keeps saved acoustic findings visible when grading fails after pronunciation analysis and allows retry", async () => {
+    mocks.grade.mockRejectedValueOnce({
+      isAxiosError: true,
+      response: { status: 503, data: { code: "grading_unavailable", detail: "Speaking grading is unavailable. Please retry.", pronunciationAnalysisId: "analysis-1" } },
+    });
     await render(); await select(); await submit();
-    expect(container.textContent).toContain("Band grading is unavailable");
+    expect(container.textContent).toContain("Speaking grading is unavailable. Please retry.");
     expect(container.textContent).toContain("Possible missing sound");
     expect(container.textContent).not.toContain("Estimated band:");
     expect(container.querySelector('a[href^="/attempts/"]')).toBeNull();
     mocks.grade.mockResolvedValue(bandResponse());
     await submit("Retry unavailable feedback");
-    expect(mocks.start).toHaveBeenCalledOnce(); // Never resubmit the successful analysis.
+    expect(mocks.start).not.toHaveBeenCalled();
     expect(mocks.grade).toHaveBeenCalledTimes(2);
+    expect(container.textContent).toContain("Estimated band: 6.5");
   });
 
-  it("retains successful grading when pronunciation submission fails and reuses its request ID on retry", async () => {
-    mocks.start.mockRejectedValueOnce(new Error("worker unavailable")).mockResolvedValue(row("queued"));
+  it("does not re-enable duplicate submission after deleting private pronunciation audio", async () => {
     await render(); await select(); await submit();
-    expect(container.textContent).toContain("No sound-level diagnosis was produced");
-    expect(container.textContent).toContain("Estimated band: 6.5");
-    await submit("Retry unavailable feedback");
+    await act(async () => button("Delete private audio and pronunciation analysis").click());
+    expect(button("Recording submitted").disabled).toBe(true);
     expect(mocks.grade).toHaveBeenCalledOnce();
-    expect(mocks.start).toHaveBeenCalledTimes(2);
-    expect(mocks.start.mock.calls[1][3]).toBe(mocks.start.mock.calls[0][3]);
-    expect(container.textContent).toContain("Possible missing sound");
   });
 
   it("restores saved analysis IDs on reload without re-uploading or grading again", async () => {
@@ -157,7 +155,7 @@ describe("Speaking test inline pronunciation flow", () => {
     expect(mocks.start).not.toHaveBeenCalled(); expect(mocks.grade).not.toHaveBeenCalled();
   });
 
-  it("rejects invalid audio before either backend request", async () => {
+  it("rejects invalid audio before submitting to the backend", async () => {
     await render(); await select(new File([], "empty.wav"));
     expect(container.textContent).toContain("non-empty recording up to 25 MiB");
     expect(mocks.start).not.toHaveBeenCalled(); expect(mocks.grade).not.toHaveBeenCalled();
@@ -165,12 +163,14 @@ describe("Speaking test inline pronunciation flow", () => {
   });
 
   it("does not let late submission responses navigate or overwrite a different page", async () => {
-    let completeAnalysis!: (value: ReturnType<typeof row>) => void;
-    mocks.start.mockImplementation(() => new Promise(resolve => { completeAnalysis = resolve; }));
-    await render(); await select(); await submit();
+    let completeBand!: (value: ReturnType<typeof bandResponse>) => void;
+    mocks.grade.mockImplementation(() => new Promise(resolve => { completeBand = resolve; }));
+    await render(); await select();
+    await act(async () => button("Submit recording").click());
+    await act(async () => button("Submit").click());
     const replaces = mocks.replace.mock.calls.length;
     await act(async () => root.unmount());
-    await act(async () => completeAnalysis(row()));
+    await act(async () => completeBand(bandResponse()));
     expect(mocks.replace).toHaveBeenCalledTimes(replaces);
     expect(mocks.push).not.toHaveBeenCalled();
     root = createRoot(container);

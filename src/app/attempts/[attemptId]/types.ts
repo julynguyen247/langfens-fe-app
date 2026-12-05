@@ -58,6 +58,8 @@ export type SpeakingCriterion = {
 
 export type SpeakingDetail = {
   submissionId?: string;
+  pronunciationAnalysisId?: string;
+  pronunciationStatus?: string;
   overallBand?: number;
   taskText?: string;
   wordCount?: number;

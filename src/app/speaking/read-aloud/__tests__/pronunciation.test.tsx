@@ -89,6 +89,27 @@ describe("whole-recording findings", () => {
     expect(container.textContent).toContain("not proof the whole recording is correct");
     expect(container.textContent).toContain("not confirmed diagnoses");
   });
+  it("shows suspected heard sound, signal score, and word IPA highlight for substitutions", async () => {
+    const data = report();
+    data.words[3].phones = [
+      { index: 1, phone: "S", ipa: "s", call: "C", status: "analyzed", reason: null, signal: 0.05 },
+      { index: 2, phone: "IH", ipa: "ɪ", call: "S", heard_phone: "i", p_s: 0.81, p_o: 0.04, status: "analyzed", reason: null, signal: 0.85 },
+      { index: 3, phone: "NG", ipa: "ŋ", call: "C", status: "analyzed", reason: null, signal: 0.02 },
+    ];
+    data.issues = [{
+      id: "sub-1", kind: "phone_substitution", word_index: 3, phone_index: 2, word: "sing",
+      expected_phone: "ɪ", heard_phone: "i", heard_text: null, evidence: "suspected", source: "ens3",
+      signal: 0.85, p_s: 0.81, p_o: 0.04, start: 5.8, end: 7.2,
+      advice: "Use a relaxed, short front vowel, as in sit.",
+    }];
+    await render(<PronunciationReportView report={data} audioUrl="blob:recording" />);
+    expect(container.textContent).toContain("Substitution (S)");
+    expect(container.textContent).toContain("Signal 85%");
+    expect(container.textContent).toContain("/i/ (top-1 model candidate)");
+    expect(container.textContent).toContain("S 81% / O 4%");
+    expect(container.textContent).toContain("Word IPA:");
+    expect(container.textContent).toContain("How to fix:");
+  });
 });
 
 describe("recording submission page", () => {

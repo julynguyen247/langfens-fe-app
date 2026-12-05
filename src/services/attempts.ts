@@ -84,3 +84,14 @@ export async function getPlacementStatus() {
   const res = await apisAttempt.get("/attempt/placement/status");
   return res;
 }
+
+export type PublicExamAttemptStat = {
+  examId: string;
+  attemptCount: number;
+  completedCount: number;
+};
+
+export async function getPublicExamStats() {
+  const res = await apisAttempt.get("/attempt/public/exam-stats");
+  return res;
+}

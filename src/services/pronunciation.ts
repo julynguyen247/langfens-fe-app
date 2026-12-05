@@ -6,6 +6,7 @@ export type PronunciationIssue = {
   id: string;
   kind: "phone_substitution" | "phone_omission" | "phone_insertion" | "word_substitution" | "word_omission" | "word_insertion";
   word_index: number | null;
+  phone_index?: number | null;
   word: string;
   expected_phone: string | null;
   heard_phone: string | null;
@@ -13,6 +14,9 @@ export type PronunciationIssue = {
   evidence: "suspected";
   source: "ens3" | "asr_text_alignment";
   signal: number | null;
+  p_s?: number | null;
+  p_o?: number | null;
+  between?: [string | null, string | null] | null;
   start: number | null;
   end: number | null;
   advice: string;
@@ -35,9 +39,10 @@ export type PronunciationReport = {
     status: "analyzed" | "uncertain" | "unassessed"; reason: string | null;
     start: number | null; end: number | null;
     phones: { index: number; phone: string; ipa: string; call: "C" | "S" | "O" | null;
+      heard_phone?: string | null; p_s?: number | null; p_o?: number | null;
       status: "analyzed" | "uncertain" | "unassessed"; reason: string | null; signal: number | null }[];
   }[];
-  gaps: { index: number; call: "N" | "I" | null; status: string; reason: string | null }[];
+  gaps: { index: number; call: "N" | "I" | null; signal?: number | null; between?: [string | null, string | null] | null; status: string; reason: string | null }[];
   segments: { index: number; start: number; end: number; status: string; reason: string | null }[];
   untranscribed_regions: { start: number; end: number; reason: string }[];
   issues: PronunciationIssue[];

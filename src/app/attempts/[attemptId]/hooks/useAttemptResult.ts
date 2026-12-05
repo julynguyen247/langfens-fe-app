@@ -206,6 +206,8 @@ export function useAttemptResult(attemptId: string, source: PageSource) {
 
           const detail: SpeakingDetail = {
             submissionId: raw.submissionId ?? raw.id ?? attemptId,
+            pronunciationAnalysisId: nonEmptyString(raw.pronunciationAnalysisId),
+            pronunciationStatus: nonEmptyString(raw.pronunciationStatus),
             overallBand,
             taskText: raw.taskText ?? "",
             wordCount: Number(raw.wordCount ?? 0) || 0,

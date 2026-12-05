@@ -2,7 +2,7 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { row } from "@/components/result/__tests__/pronunciationFixtures";
-import type { AttemptResult } from "../../types";
+import type { AttemptResult, SpeakingDetail } from "../../types";
 
 const mocks = vi.hoisted(() => ({ params: new URLSearchParams(), get: vi.fn(), audio: vi.fn(), remove: vi.fn() }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => mocks.params, useRouter: () => ({ push: vi.fn() }) }));
@@ -24,8 +24,8 @@ beforeEach(() => {
   vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:result-recording"); vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
 });
 afterEach(async () => { await act(async () => root.unmount()); container.remove(); vi.restoreAllMocks(); });
-async function render() {
-  await act(async () => root.render(<SpeakingResultView attemptData={attempt} speakingDetail={null} overallBand={6.5} headerTitle="Speaking Result" />));
+async function render(speakingDetail: SpeakingDetail | null = null) {
+  await act(async () => root.render(<SpeakingResultView attemptData={attempt} speakingDetail={speakingDetail} overallBand={6.5} headerTitle="Speaking Result" />));
 }
 
 it("shows the acoustic report and playback directly on the Speaking result instead of linking to a separate page", async () => {
@@ -34,6 +34,15 @@ it("shows the acoustic report and playback directly on the Speaking result inste
   expect(container.textContent).toContain("not a sound-by-sound audio diagnosis");
   expect(container.querySelector('audio[aria-label="Your analyzed recording"]')).toBeTruthy();
   expect(container.querySelector('a[href*="read-aloud"]')).toBeNull();
+});
+
+it("shows the full pronunciation report from speakingDetail when opened from history without query params", async () => {
+  await render({ submissionId: "submission-1", pronunciationAnalysisId: "analysis-1", pronunciationStatus: "partial" });
+  expect(mocks.get).toHaveBeenCalledWith("analysis-1", expect.any(AbortSignal));
+  expect(mocks.audio).toHaveBeenCalledWith("analysis-1", expect.any(AbortSignal));
+  expect(container.textContent).toContain("Possible missing sound /ŋ/ in “sing”");
+  expect(container.querySelector('audio[aria-label="Your analyzed recording"]')).toBeTruthy();
+  expect(container.textContent).not.toContain("No audio analysis is linked to this older result");
 });
 
 it("does not invent an acoustic report for older unlinked results", async () => {
