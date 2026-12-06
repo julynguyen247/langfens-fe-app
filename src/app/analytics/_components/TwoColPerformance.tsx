@@ -1,8 +1,14 @@
 "use client";
 
+import { useMemo } from "react";
 import { ActivityCalendar } from "@/components/ui/ActivityCalendar";
 import { QuestionTypeBars } from "./QuestionTypeBars";
-import { type ActivityDay, type StrengthsWeaknesses } from "../_lib/utils";
+import {
+  isoToLocalDateKey,
+  type ActivityDay,
+  type QuestionTypeAccuracy,
+  type StrengthsWeaknesses,
+} from "../_lib/utils";
 import { CARD_CLASS } from "../_lib/presentation";
 
 export function TwoColPerformance({
@@ -12,7 +18,31 @@ export function TwoColPerformance({
   strengths: StrengthsWeaknesses;
   activity: ActivityDay[];
 }) {
-  const items = [...strengths.strengths, ...strengths.weaknesses];
+  const items = useMemo(() => {
+    const seen = new Set<string>();
+    const combined: QuestionTypeAccuracy[] = [];
+    for (const item of [...strengths.strengths, ...strengths.weaknesses]) {
+      const key = `${(item.skill ?? "").toUpperCase()}|${item.type.toUpperCase()}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      combined.push(item);
+    }
+    return combined;
+  }, [strengths]);
+
+  // Group any ISO timestamps by local calendar date so Activity Heatmap matches StreakCalendar & History.
+  const localActivity = useMemo(() => {
+    const byLocalDate = new Map<string, number>();
+    for (const day of activity) {
+      const key = isoToLocalDateKey(day.date);
+      if (!key) continue;
+      byLocalDate.set(key, (byLocalDate.get(key) ?? 0) + day.count);
+    }
+    return Array.from(byLocalDate.entries())
+      .map(([date, count]) => ({ date, count }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }, [activity]);
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
       <section className={CARD_CLASS}>
@@ -36,7 +66,7 @@ export function TwoColPerformance({
             Your daily practice activity.
           </p>
         </div>
-        <ActivityCalendar compact={false} days={activity} />
+        <ActivityCalendar compact={false} days={localActivity} />
         <div className="flex items-center gap-2 mt-4 text-xs font-semibold text-[#64748B]">
           <span>Less</span>
           {[

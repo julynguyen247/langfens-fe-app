@@ -4,11 +4,13 @@ import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { listExams, createExam, deleteExam } from "@/app/admin/_lib/adminApi";
+import { getStoredAdminUser, isAdminRole } from "@/app/admin/_lib/adminAuth";
 import {
   AdminExamListItem,
   AdminExamCreate,
   ExamCategory,
   ExamLevel,
+  VisibilityScope,
 } from "@/app/admin/_lib/types";
 import Modal from "@/components/Modal";
 
@@ -52,6 +54,12 @@ export default function AdminExamsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
   const [selectedStatus, setSelectedStatus] = useState<string>("ALL");
+  const [selectedScope, setSelectedScope] = useState<string>("ALL");
+  const [isAdminUser, setIsAdminUser] = useState(false);
+
+  useEffect(() => {
+    setIsAdminUser(isAdminRole(getStoredAdminUser()?.roles));
+  }, []);
 
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [createSubmitting, setCreateSubmitting] = useState(false);
@@ -105,9 +113,11 @@ export default function AdminExamsPage() {
         selectedCategory === "ALL" || exam.category.toUpperCase() === selectedCategory.toUpperCase();
       const status = (exam.status || "DRAFT").toUpperCase();
       const matchesStatus = selectedStatus === "ALL" || status === selectedStatus;
-      return matchesSearch && matchesCat && matchesStatus;
+      const scope = (exam.visibilityScope || "PUBLIC").toUpperCase();
+      const matchesScope = selectedScope === "ALL" || scope === selectedScope;
+      return matchesSearch && matchesCat && matchesStatus && matchesScope;
     });
-  }, [exams, searchQuery, selectedCategory, selectedStatus]);
+  }, [exams, searchQuery, selectedCategory, selectedStatus, selectedScope]);
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -190,6 +200,12 @@ export default function AdminExamsPage() {
 
         <div className="flex flex-wrap items-center gap-2.5">
           <Link
+            href="/admin/ai-workbench"
+            className="duo-btn-secondary h-10 px-4 inline-flex items-center justify-center gap-2 text-sm"
+          >
+            <span>AI Workbench</span>
+          </Link>
+          <Link
             href="/admin/generate"
             className="duo-btn-primary h-10 px-4 inline-flex items-center justify-center gap-2 text-sm"
           >
@@ -198,16 +214,18 @@ export default function AdminExamsPage() {
             </svg>
             <span>Generate with AI</span>
           </Link>
-          <button
-            type="button"
-            onClick={() => setIsCreateModalOpen(true)}
-            className="duo-btn-secondary h-10 px-4 inline-flex items-center justify-center gap-1.5 text-sm cursor-pointer"
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-            </svg>
-            <span>New Blank Exam</span>
-          </button>
+          {isAdminUser && (
+            <button
+              type="button"
+              onClick={() => setIsCreateModalOpen(true)}
+              className="duo-btn-secondary h-10 px-4 inline-flex items-center justify-center gap-1.5 text-sm cursor-pointer"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+              </svg>
+              <span>New Blank Exam</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -293,6 +311,26 @@ export default function AdminExamsPage() {
             </button>
           ))}
         </div>
+
+        <div className="flex items-center gap-2 overflow-x-auto pt-2 pb-0.5">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] mr-1 shrink-0">
+            Visibility:
+          </span>
+          {["ALL", ...Object.values(VisibilityScope)].map((sc) => (
+            <button
+              key={sc}
+              type="button"
+              onClick={() => setSelectedScope(sc)}
+              className={`h-8 px-3 text-xs font-bold rounded-full transition-all shrink-0 cursor-pointer border-2 ${
+                selectedScope === sc
+                  ? "bg-[#EFF6FF] text-[#1D4ED8] border-[#1CB0F6] shadow-[0_2px_0_#38BDF8]"
+                  : "bg-white text-[#334155] hover:border-[#7DD3FC] hover:bg-[#F8FAFC] border-[#E2E8F0] shadow-[0_2px_0_#E2E8F0]"
+              }`}
+            >
+              {sc}
+            </button>
+          ))}
+        </div>
       </div>
 
       {deleteError && (
@@ -349,6 +387,7 @@ export default function AdminExamsPage() {
                   <th className="px-5 py-3.5">Level</th>
                   <th className="px-5 py-3.5">Duration</th>
                   <th className="px-5 py-3.5">Status</th>
+                  <th className="px-5 py-3.5">Scope</th>
                   <th className="px-5 py-3.5">Updated</th>
                   <th className="px-6 py-3.5 text-right">Actions</th>
                 </tr>
@@ -402,6 +441,11 @@ export default function AdminExamsPage() {
                           {st}
                         </span>
                       </td>
+                      <td className="px-5 py-4">
+                        <span className="inline-block px-2 py-0.5 text-[10px] font-bold rounded-full bg-[#F8FAFC] text-[#475569] border border-[#CBD5E1]">
+                          {exam.visibilityScope || "PUBLIC"}
+                        </span>
+                      </td>
                       <td className="px-5 py-4 text-xs text-[#64748B] font-semibold tabular-nums">
                         {formatExamDate(exam.updatedAt, exam.createdAt)}
                       </td>
@@ -413,14 +457,16 @@ export default function AdminExamsPage() {
                           >
                             Edit
                           </Link>
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(exam.id, exam.title)}
-                            disabled={deletingId === exam.id}
-                            className="h-8 px-3 inline-flex items-center justify-center text-xs font-bold rounded-[12px] bg-[#FFF1F2] text-[#B91C1C] hover:bg-[#FFE4E6] border-2 border-[#FDA4AF] shadow-[0_2px_0_#FECDD3] active:translate-y-[1px] active:shadow-none transition-all disabled:translate-y-0 disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:border-[#E2E8F0] disabled:shadow-none disabled:opacity-100 cursor-pointer disabled:cursor-not-allowed"
-                          >
-                            {deletingId === exam.id ? "..." : "Delete"}
-                          </button>
+                          {isAdminUser && (
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(exam.id, exam.title)}
+                              disabled={deletingId === exam.id}
+                              className="h-8 px-3 inline-flex items-center justify-center text-xs font-bold rounded-[12px] bg-[#FFF1F2] text-[#B91C1C] hover:bg-[#FFE4E6] border-2 border-[#FDA4AF] shadow-[0_2px_0_#FECDD3] active:translate-y-[1px] active:shadow-none transition-all disabled:translate-y-0 disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:border-[#E2E8F0] disabled:shadow-none disabled:opacity-100 cursor-pointer disabled:cursor-not-allowed"
+                            >
+                              {deletingId === exam.id ? "..." : "Delete"}
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>

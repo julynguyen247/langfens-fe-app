@@ -39,12 +39,17 @@ export function getAccuracyTier(accuracy: number): "high" | "mid" | "low" {
 const QUESTION_TYPE_LABEL: Record<string, string> = {
   MCQ_SINGLE: "Multiple Choice",
   MCQ_MULTIPLE: "Multiple Selection",
+  MULTIPLE_CHOICE_SINGLE: "Multiple Choice",
+  MULTIPLE_CHOICE_MULTIPLE: "Multiple Selection",
+  MULTIPLE_CHOICE_SINGLE_IMAGE: "Image Multiple Choice",
   TRUE_FALSE_NOT_GIVEN: "True/False/Not Given",
   YES_NO_NOT_GIVEN: "Yes/No/Not Given",
   MATCHING_HEADING: "Matching Headings",
   MATCHING_HEADINGS: "Matching Headings",
   MATCHING_INFORMATION: "Matching Information",
   MATCHING_FEATURES: "Matching Features",
+  MATCHING_ENDINGS: "Matching Endings",
+  CLASSIFICATION: "Classification",
   SUMMARY_COMPLETION: "Summary Completion",
   TABLE_COMPLETION: "Table Completion",
   SHORT_ANSWER: "Short Answer",
@@ -75,6 +80,23 @@ export function formatQuestionType(type: string): string {
   const upperKey = trimmed.toUpperCase().replace(/\s+/g, "_");
   if (QUESTION_TYPE_LABEL[upperKey]) return QUESTION_TYPE_LABEL[upperKey];
 
+  // Format unified 4-skill diagnostic KC labels like "WRITING: gram.tense" or "LISTENING: exam.listening"
+  const kcMatch = trimmed.match(/^([A-Z_]+):\s*([a-z]+\.)?(.+)$/i);
+  if (kcMatch) {
+    const skillPart = kcMatch[1].charAt(0).toUpperCase() + kcMatch[1].slice(1).toLowerCase();
+    const rawTag = kcMatch[3]
+      .replace(/[._-]+/g, " ")
+      .trim()
+      .replace(/\b\w/g, (c) => c.toUpperCase());
+    if (!rawTag || rawTag.toLowerCase() === skillPart.toLowerCase()) {
+      return skillPart;
+    }
+    if (rawTag.toLowerCase().startsWith(`${skillPart.toLowerCase()} `)) {
+      return rawTag;
+    }
+    return `${skillPart}: ${rawTag}`;
+  }
+
   // Preserve already human-formatted mixed-case strings from backend.
   if (/[a-z]/.test(trimmed) && !trimmed.includes("_")) {
     return trimmed;
@@ -85,6 +107,26 @@ export function formatQuestionType(type: string): string {
     .filter(Boolean)
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
     .join(" ");
+}
+
+/** Humanize raw backend scorer provenance strings (e.g. "objective_grader:attempt-service.objective-grader"). */
+export function formatProvenance(raw: string | null | undefined): string {
+  if (!raw || !raw.trim()) return "";
+  const lower = raw.trim().toLowerCase();
+  if (lower.includes("objective_grader") || lower.includes("objective-grader")) return "Auto-graded";
+  if (lower.includes("llm_rubric") || lower.includes("llm rubric")) return "AI Rubric";
+  if (lower.includes("llm_verified_span") || lower.includes("llm verified")) return "AI Verified";
+  if (lower.includes("ens3_acoustic") || lower.includes("acoustic")) return "Acoustic Analysis";
+  if (lower.includes("sm2_recall") || lower.includes("sm2")) return "Spaced Repetition";
+  if (lower.includes("placement")) return "Placement Test";
+  if (lower.includes("roleplay")) return "AI Roleplay";
+  if (lower.includes("asr_text_alignment") || lower.includes("asr")) return "Speech Alignment";
+
+  const primary = raw.split(":")[0] ?? raw;
+  return primary
+    .replace(/[._-]+/g, " ")
+    .trim()
+    .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 /** "14 Mar" style short date. */
@@ -118,11 +160,20 @@ function safeString(x: unknown, fallback = ""): string {
   return fallback;
 }
 
-function toIsoDateKey(raw: string): string {
-  if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw.slice(0, 10);
-  const d = new Date(raw);
+export function toLocalDateKey(d: Date): string {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+export function isoToLocalDateKey(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  const d = new Date(trimmed);
   if (Number.isNaN(d.getTime())) return "";
-  return d.toISOString().split("T")[0];
+  return toLocalDateKey(d);
 }
 
 // ---------------------------------------------------------------------------
@@ -147,6 +198,9 @@ export interface AnalyticsSummary {
   currentStreak: number | null;
   testsBySkill: Record<string, number> | null;
   skillScores?: Record<string, number> | null;
+  bestBand?: number | null;
+  averageBand?: number | null;
+  bestBandSkill?: string | null;
 }
 
 function recordOfNumbers(input: unknown): Record<string, number> | null {
@@ -169,6 +223,9 @@ export function parseSummary(res: unknown): AnalyticsSummary {
       currentStreak: null,
       testsBySkill: null,
       skillScores: null,
+      bestBand: null,
+      averageBand: null,
+      bestBandSkill: null,
     };
   }
   const totalAttempts = safeNumber(d["totalAttempts"], NaN);
@@ -182,6 +239,9 @@ export function parseSummary(res: unknown): AnalyticsSummary {
     currentStreak: Number.isFinite(currentStreak) ? currentStreak : null,
     testsBySkill: recordOfNumbers(d["testsBySkill"]),
     skillScores: recordOfNumbers(d["skillScores"]),
+    bestBand: nullableNumber(d["bestBand"]),
+    averageBand: nullableNumber(d["averageBand"]),
+    bestBandSkill: typeof d["bestBandSkill"] === "string" && d["bestBandSkill"].trim() ? d["bestBandSkill"].trim() : null,
   };
 }
 
@@ -303,6 +363,14 @@ export function parseTrend(res: unknown): TrendSeries[] {
   );
 }
 
+export interface SkillProvenance {
+  skill: string;
+  band: number | null;
+  ewmaMastery: number;
+  weightedSamples: number;
+  scorerProvenance: string | null;
+}
+
 export interface PredictedBandData {
   overallBand: number;
   confidence: string;
@@ -312,6 +380,27 @@ export interface PredictedBandData {
   speakingBand: number | null;
   sampleSize: number | null;
   latestAttemptDate: string | null;
+  scorerProvenance?: string | null;
+  skillProvenance?: SkillProvenance[];
+}
+
+function parseSkillProvenance(raw: unknown): SkillProvenance[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out: SkillProvenance[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const o = item as Record<string, unknown>;
+    const skill = safeString(o["skill"], "").toUpperCase();
+    if (!skill) continue;
+    out.push({
+      skill,
+      band: nullableNumber(o["band"]),
+      ewmaMastery: safeNumber(o["ewmaMastery"], 0),
+      weightedSamples: safeNumber(o["weightedSamples"], 0),
+      scorerProvenance: safeString(o["scorerProvenance"], "") || null,
+    });
+  }
+  return out.length > 0 ? out : undefined;
 }
 
 function buildPredicted(obj: Record<string, unknown>): PredictedBandData | null {
@@ -326,6 +415,8 @@ function buildPredicted(obj: Record<string, unknown>): PredictedBandData | null 
     speakingBand: nullableNumber(obj["speakingBand"]),
     sampleSize: nullableNumber(obj["sampleSize"]),
     latestAttemptDate: safeString(obj["latestAttemptDate"], "") || null,
+    scorerProvenance: safeString(obj["scorerProvenance"], "") || null,
+    skillProvenance: parseSkillProvenance(obj["skillProvenance"]),
   };
 }
 
@@ -348,6 +439,7 @@ export interface QuestionTypeAccuracy {
   accuracy: number;
   totalQuestions: number;
   correctAnswers: number;
+  skill?: string | null;
 }
 
 export interface StrengthsWeaknesses {
@@ -372,11 +464,13 @@ function normaliseQuestionTypes(input: unknown): QuestionTypeAccuracy[] {
     const o = it as Record<string, unknown>;
     const type = safeString(o["type"], "");
     if (!type) continue;
+    const rawSkill = safeString(o["skill"], "").trim().toUpperCase();
     out.push({
       type,
       accuracy: safeNumber(o["accuracy"], 0),
       totalQuestions: safeNumber(o["totalQuestions"], 0),
       correctAnswers: safeNumber(o["correctAnswers"], 0),
+      skill: rawSkill || null,
     });
   }
   return out;
@@ -487,6 +581,7 @@ export function parseRecommendations(res: unknown): Recommendation[] {
 export interface AiInsight {
   type: "success" | "warning" | "danger" | "info";
   message: string;
+  kind?: "summary" | "trend" | "focus" | "recommendation";
 }
 
 function parseInsightArray(list: unknown[]): AiInsight[] {
@@ -532,10 +627,10 @@ export function parseAiInsights(res: unknown): AiInsight[] {
   // Real backend AiInsightsDto: { summary, trendAnalysis, recommendations, focusAreas }
   const out: AiInsight[] = [];
   const summary = safeString(inner["summary"], "").trim();
-  if (summary) out.push({ type: "info", message: summary });
+  if (summary) out.push({ type: "info", kind: "summary", message: summary });
 
   const trendAnalysis = safeString(inner["trendAnalysis"], "").trim();
-  if (trendAnalysis) out.push({ type: "success", message: trendAnalysis });
+  if (trendAnalysis) out.push({ type: "success", kind: "trend", message: trendAnalysis });
 
   if (Array.isArray(inner["focusAreas"])) {
     const areas = [...(inner["focusAreas"] as unknown[])]
@@ -550,14 +645,14 @@ export function parseAiInsights(res: unknown): AiInsight[] {
       const reason = safeString(fa["reason"], "").trim();
       const prefix = [skillName, area].filter(Boolean).join(" — ");
       const message = prefix && reason ? `${prefix}: ${reason}` : prefix || reason;
-      if (message) out.push({ type: "warning", message });
+      if (message) out.push({ type: "warning", kind: "focus", message });
     }
   }
 
   if (Array.isArray(inner["recommendations"])) {
     for (const rec of inner["recommendations"] as unknown[]) {
       if (typeof rec === "string" && rec.trim()) {
-        out.push({ type: "info", message: rec.trim() });
+        out.push({ type: "info", kind: "recommendation", message: rec.trim() });
       }
     }
   }
@@ -609,15 +704,17 @@ export function parseActivity(res: unknown): ActivityDay[] {
     (Array.isArray(obj["activity"]) ? obj["activity"] : null);
 
   if (preAggregated) {
-    const out: ActivityDay[] = [];
+    const counts = new Map<string, number>();
     for (const it of preAggregated as unknown[]) {
       if (!it || typeof it !== "object") continue;
       const o = it as Record<string, unknown>;
-      const date = toIsoDateKey(safeString(o["date"], ""));
+      const date = isoToLocalDateKey(safeString(o["date"], ""));
       if (!date) continue;
-      out.push({ date, count: safeNumber(o["count"], 0) });
+      counts.set(date, (counts.get(date) ?? 0) + safeNumber(o["count"], 0));
     }
-    return out;
+    return Array.from(counts.entries())
+      .map(([date, count]) => ({ date, count }))
+      .sort((a, b) => a.date.localeCompare(b.date));
   }
 
   // Real backend shape: `res.data.data.activities` (RecentActivityDto[]).
@@ -635,15 +732,17 @@ export function parseActivity(res: unknown): ActivityDay[] {
     rawActivities[0] !== null &&
     "count" in (rawActivities[0] as Record<string, unknown>)
   ) {
-    const out: ActivityDay[] = [];
+    const counts = new Map<string, number>();
     for (const it of rawActivities as unknown[]) {
       if (!it || typeof it !== "object") continue;
       const o = it as Record<string, unknown>;
-      const date = toIsoDateKey(safeString(o["date"], ""));
+      const date = isoToLocalDateKey(safeString(o["date"], ""));
       if (!date) continue;
-      out.push({ date, count: safeNumber(o["count"], 0) });
+      counts.set(date, (counts.get(date) ?? 0) + safeNumber(o["count"], 0));
     }
-    return out;
+    return Array.from(counts.entries())
+      .map(([date, count]) => ({ date, count }))
+      .sort((a, b) => a.date.localeCompare(b.date));
   }
 
   const counts = new Map<string, number>();
@@ -651,19 +750,18 @@ export function parseActivity(res: unknown): ActivityDay[] {
     if (!it || typeof it !== "object") continue;
     const rawDate = safeString((it as Record<string, unknown>)["date"], "");
     if (!rawDate) continue;
-    const dayKey = toIsoDateKey(rawDate);
+    const dayKey = isoToLocalDateKey(rawDate);
     if (!dayKey) continue;
     counts.set(dayKey, (counts.get(dayKey) ?? 0) + 1);
   }
 
-  // Build a dense 91-day (13-week) calendar window ending today so
-  // ActivityCalendar renders active dates in their exact calendar positions.
+  // Build a dense 91-day (13-week) local calendar window ending today so
+  // ActivityCalendar renders active dates in their exact local calendar positions.
   const today = new Date();
   const days: ActivityDay[] = [];
   for (let i = 90; i >= 0; i--) {
-    const d = new Date(today);
-    d.setDate(d.getDate() - i);
-    const dateStr = d.toISOString().split("T")[0];
+    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+    const dateStr = toLocalDateKey(d);
     days.push({ date: dateStr, count: counts.get(dateStr) ?? 0 });
   }
   return days;

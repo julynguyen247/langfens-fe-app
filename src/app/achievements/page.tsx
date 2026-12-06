@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { getAchievements } from "@/services/gamification";
+import { getAchievements, getGamificationStats } from "@/services/gamification";
 
 type Achievement = {
   id: string;
@@ -14,9 +14,18 @@ type Achievement = {
   category: string;
   tier: 'COMMON' | 'RARE' | 'EPIC' | 'LEGENDARY';
   requiredValue: number;
+  currentValue: number | null;
+  progress: number; // 0-100
   xpReward: number;
   isUnlocked: boolean;
   unlockedAt?: string;
+};
+
+type GamificationUserStats = {
+  currentStreak: number;
+  totalTestsCompleted: number;
+  totalCardsReviewed: number;
+  totalLessonsCompleted: number;
 };
 
 const TIER_STYLES: Record<
@@ -60,6 +69,36 @@ const CATEGORY_LABELS: Record<string, string> = {
   VOCABULARY: "Vocabulary",
   COURSE: "Courses",
 };
+
+const CATEGORY_MEDALLION_STYLES: Record<string, string> = {
+  STREAK: "bg-[#FFF7ED] text-[#EA580C] border-[#FDBA74] shadow-[0_3px_0_#FED7AA]",
+  TEST: "bg-[#EFF6FF] text-[#2563EB] border-[#93C5FD] shadow-[0_3px_0_#BFDBFE]",
+  COURSE: "bg-[#F0FDF4] text-[#15803D] border-[#86EFAC] shadow-[0_3px_0_#BBF7D0]",
+  VOCABULARY: "bg-[#F5F3FF] text-[#7C3AED] border-[#C4B5FD] shadow-[0_3px_0_#DDD6FE]",
+  GENERAL: "bg-[#FFFBEB] text-[#D97706] border-[#FCD34D] shadow-[0_3px_0_#FDE68A]",
+};
+
+const EMOJI_RE = /(?:\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)/u;
+const EMOJI_GLOBAL_RE = /(?:\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)/gu;
+
+function extractAchievementVisual(achievement: Achievement): {
+  emoji: string | null;
+  cleanTitle: string;
+  medallionStyle: string;
+} {
+  const titleMatch = achievement.title.match(EMOJI_RE);
+  const iconMatch = achievement.iconUrl?.match(EMOJI_RE);
+  const descMatch = achievement.description.match(EMOJI_RE);
+  const emoji = titleMatch?.[0] ?? iconMatch?.[0] ?? descMatch?.[0] ?? null;
+  const cleanTitle =
+    achievement.isUnlocked && titleMatch
+      ? achievement.title.replace(EMOJI_GLOBAL_RE, "").replace(/\s{2,}/g, " ").trim() || achievement.title
+      : achievement.title;
+  const catKey = achievement.category.toUpperCase().trim();
+  const medallionStyle =
+    CATEGORY_MEDALLION_STYLES[catKey] ?? CATEGORY_MEDALLION_STYLES.GENERAL;
+  return { emoji, cleanTitle, medallionStyle };
+}
 
 function formatCategoryLabel(category: string): string {
   if (category === "all") return "All";
@@ -105,6 +144,75 @@ function TrophyIcon({ className }: { className?: string }) {
       <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
     </svg>
   );
+}
+
+function AchievementGlyph({
+  achievement,
+  className,
+}: {
+  achievement: Achievement;
+  className?: string;
+}) {
+  const cat = achievement.category.toUpperCase().trim();
+  const hints = `${achievement.iconUrl ?? ""} ${achievement.slug} ${achievement.title}`.toLowerCase();
+
+  if (cat === "STREAK" || /\b(streak|fire|flame|daily|check-?in)\b/.test(hints)) {
+    return (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+      </svg>
+    );
+  }
+  if (cat === "COURSE" || /\b(course|lesson|module|school|graduat|curriculum)\b/.test(hints)) {
+    return (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+        <path d="M6 12v5c0 1.66 2.69 3 6 3s6-1.34 6-3v-5" />
+      </svg>
+    );
+  }
+  if (cat === "VOCABULARY" || /\b(vocab|word|card|flashcard|deck|lexicon|book)\b/.test(hints)) {
+    return (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+        <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+      </svg>
+    );
+  }
+  if (/\b(master|veteran|champion|legend|elite|ace)\b/.test(hints)) {
+    return (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <circle cx="12" cy="8" r="6" />
+        <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" />
+      </svg>
+    );
+  }
+  if (cat === "TEST" || /\b(test|exam|quiz|band|score|ielts|practice)\b/.test(hints)) {
+    if (achievement.requiredValue <= 1 || /\b(first|start|step|begin)\b/.test(hints)) {
+      return (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <circle cx="12" cy="12" r="5" />
+          <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+        </svg>
+      );
+    }
+    return (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect width="8" height="4" x="8" y="2" rx="1" ry="1" />
+        <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+        <path d="m9 14 2 2 4-4" />
+      </svg>
+    );
+  }
+  if (/\b(xp|speed|quick|bolt|level)\b/.test(hints)) {
+    return (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />
+      </svg>
+    );
+  }
+  return <TrophyIcon className={className} />;
 }
 
 function LockIcon({ className }: { className?: string }) {
@@ -157,23 +265,71 @@ export default function AchievementsPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await getAchievements();
+      const [res, statsRes] = await Promise.all([
+        getAchievements(),
+        getGamificationStats().catch(() => null),
+      ]);
       const data = (res as any)?.data?.data ?? (res as any)?.data ?? [];
+      const rawStats = (statsRes as any)?.data?.data ?? (statsRes as any)?.data;
+      const stats: GamificationUserStats | null =
+        rawStats && typeof rawStats === "object"
+          ? {
+              currentStreak: Number(rawStats.currentStreak ?? 0),
+              totalTestsCompleted: Number(rawStats.totalTestsCompleted ?? 0),
+              totalCardsReviewed: Number(rawStats.totalCardsReviewed ?? 0),
+              totalLessonsCompleted: Number(rawStats.totalLessonsCompleted ?? 0),
+            }
+          : null;
+
       setAchievements(
         Array.isArray(data)
-          ? data.map((a: any, idx: number) => ({
-              id: String(a.id ?? a.achievementId ?? idx),
-              slug: String(a.slug ?? ""),
-              title: String(a.title ?? a.name ?? "Achievement"),
-              description: String(a.description ?? ""),
-              iconUrl: a.iconUrl,
-              category: String(a.category ?? "GENERAL"),
-              tier: normalizeTier(a.tier),
-              requiredValue: Number(a.requiredValue ?? 0),
-              xpReward: Number(a.xpReward ?? 0),
-              isUnlocked: Boolean(a.isUnlocked ?? a.unlocked),
-              unlockedAt: a.unlockedAt,
-            }))
+          ? data.map((a: any, idx: number) => {
+              const isUnlocked = Boolean(a.isUnlocked ?? a.unlocked);
+              const requiredValue = Number(a.requiredValue ?? 0);
+              const category = String(a.category ?? "GENERAL");
+              const apiCurrent =
+                typeof a.currentValue === "number" && Number.isFinite(a.currentValue)
+                  ? a.currentValue
+                  : null;
+              let currentValue = apiCurrent;
+
+              if (currentValue === null && stats) {
+                const cat = category.toUpperCase();
+                if (cat === "STREAK") currentValue = stats.currentStreak;
+                else if (cat === "TEST") currentValue = stats.totalTestsCompleted;
+                else if (cat === "VOCABULARY") currentValue = stats.totalCardsReviewed;
+                else if (cat === "COURSE") currentValue = stats.totalLessonsCompleted;
+              }
+
+              let progress = isUnlocked
+                ? 100
+                : typeof a.progress === "number" && Number.isFinite(a.progress)
+                  ? a.progress
+                  : 0;
+              if (!isUnlocked && requiredValue > 0 && currentValue !== null) {
+                progress = Math.round((currentValue / requiredValue) * 100);
+              }
+              progress = Math.min(100, Math.max(0, Math.round(progress)));
+
+              return {
+                id: String(a.id ?? a.achievementId ?? idx),
+                slug: String(a.slug ?? ""),
+                title: String(a.title ?? a.name ?? "Achievement"),
+                description: String(a.description ?? ""),
+                iconUrl: a.iconUrl,
+                category,
+                tier: normalizeTier(a.tier),
+                requiredValue,
+                currentValue:
+                  currentValue !== null && requiredValue > 0
+                    ? Math.min(requiredValue, Math.max(0, Math.round(currentValue)))
+                    : currentValue,
+                progress,
+                xpReward: Number(a.xpReward ?? 0),
+                isUnlocked,
+                unlockedAt: a.unlockedAt,
+              };
+            })
           : []
       );
     } catch {
@@ -184,10 +340,24 @@ export default function AchievementsPage() {
   }
 
   const categories = ["all", ...new Set(achievements.map((a) => a.category))];
-  const filteredAchievements =
-    filter === "all"
-      ? achievements
-      : achievements.filter((a) => a.category === filter);
+  const filteredAchievements = useMemo(() => {
+    const base =
+      filter === "all"
+        ? achievements
+        : achievements.filter((a) => a.category === filter);
+    return [...base].sort((a, b) => {
+      if (a.isUnlocked !== b.isUnlocked) return a.isUnlocked ? -1 : 1;
+      if (a.isUnlocked && b.isUnlocked) {
+        const tA = a.unlockedAt ? new Date(a.unlockedAt).getTime() : 0;
+        const tB = b.unlockedAt ? new Date(b.unlockedAt).getTime() : 0;
+        if (tA !== tB) return tB - tA;
+        return b.xpReward - a.xpReward || a.title.localeCompare(b.title);
+      }
+      if (b.progress !== a.progress) return b.progress - a.progress;
+      if (a.requiredValue !== b.requiredValue) return a.requiredValue - b.requiredValue;
+      return a.title.localeCompare(b.title);
+    });
+  }, [achievements, filter]);
 
   const unlockedCount = achievements.filter((a) => a.isUnlocked).length;
   const totalCount = achievements.length;
@@ -345,6 +515,7 @@ function AchievementCard({
   const isUnlocked = achievement.isUnlocked;
   const tier = normalizeTier(achievement.tier);
   const style = TIER_STYLES[tier];
+  const { emoji, cleanTitle, medallionStyle } = extractAchievementVisual(achievement);
 
   return (
     <motion.div
@@ -362,12 +533,18 @@ function AchievementCard({
         <div
           className={`w-16 h-16 rounded-full flex items-center justify-center border-2 ${
             isUnlocked
-              ? `${style.iconBg} ${style.iconText} ${style.iconBorder}`
+              ? medallionStyle
               : "bg-white text-[#64748B] border-[#E2E8F0]"
           }`}
         >
           {isUnlocked ? (
-            <TrophyIcon className="w-7 h-7" />
+            emoji ? (
+              <span className="text-[28px] leading-none select-none" aria-hidden="true">
+                {emoji}
+              </span>
+            ) : (
+              <AchievementGlyph achievement={achievement} className="w-7 h-7" />
+            )
           ) : (
             <LockIcon className="w-6 h-6" />
           )}
@@ -401,11 +578,38 @@ function AchievementCard({
           isUnlocked ? "text-[#0F172A]" : "text-[#334155]"
         }`}
       >
-        {achievement.title}
+        {cleanTitle}
       </h3>
       <p className="text-xs text-[#64748B] leading-relaxed line-clamp-2 mb-4">
         {achievement.description}
       </p>
+
+      {/* Locked Badge Individual Progress */}
+      {!isUnlocked && achievement.requiredValue > 0 && (
+        <div className="w-full mb-4">
+          <div className="flex items-center justify-between text-[11px] font-bold tabular-nums text-[#64748B] mb-1">
+            <span>
+              {achievement.currentValue !== null
+                ? `${achievement.currentValue}/${achievement.requiredValue}`
+                : "Progress"}
+            </span>
+            <span className="text-[#7C3AED]">{achievement.progress}%</span>
+          </div>
+          <div
+            className="duo-progress-track h-2 bg-white"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={achievement.progress}
+            aria-label={`${achievement.title} progress`}
+          >
+            <div
+              className="duo-progress-shine h-full rounded-full bg-[#A855F7] transition-all duration-500"
+              style={{ width: `${achievement.progress}%` }}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Reward Pill */}
       <div

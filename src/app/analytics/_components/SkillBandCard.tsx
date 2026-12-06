@@ -1,12 +1,15 @@
 "use client";
 
 import { bandDescriptor, formatBand } from "@/lib/attemptDisplay";
+import { formatProvenance } from "../_lib/utils";
 
 export interface SkillBandCardProps {
   skill: "READING" | "LISTENING" | "WRITING" | "SPEAKING";
   band: number | null;
   accuracy: number | null;
   testCount: number;
+  ewmaMastery?: number | null;
+  provenance?: string | null;
 }
 
 const SKILL_STYLE: Record<
@@ -52,6 +55,8 @@ export function SkillBandCard({
   band,
   accuracy,
   testCount,
+  ewmaMastery,
+  provenance,
 }: SkillBandCardProps) {
   const palette = SKILL_STYLE[skill];
   const hasBand = band != null && Number.isFinite(band);
@@ -59,22 +64,24 @@ export function SkillBandCard({
   const descriptor = hasBand ? bandDescriptor(band as number) : "Pending";
   const pct = hasBand ? Math.max(0, Math.min(100, ((band as number) / 9) * 100)) : 0;
 
+  const provenanceLabel = formatProvenance(provenance);
+
   return (
-    <div className={`rounded-[16px] border-2 p-4 ${palette.surface}`}>
-      <div className="flex items-baseline justify-between mb-2">
+    <div className={`min-w-0 rounded-[16px] border-2 p-4 ${palette.surface}`}>
+      <div className="flex items-baseline justify-between gap-2 mb-2">
         <p className={`text-sm font-bold ${palette.accentText}`}>
           {displaySkillName(skill)}
         </p>
-        <p className="text-xs font-medium tabular-nums text-[#64748B]">
+        <p className="text-xs font-medium tabular-nums text-[#64748B] shrink-0">
           {testCount} {testCount === 1 ? "test" : "tests"}
         </p>
       </div>
 
-      <div className="flex items-baseline gap-2 mb-3">
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 mb-3">
         <span className={`text-3xl font-bold tabular-nums leading-none ${palette.accentText}`}>
           {displayBand}
         </span>
-        <span className="text-xs font-medium text-[#64748B] truncate">
+        <span className="text-xs font-medium text-[#64748B] leading-tight">
           {descriptor}
         </span>
       </div>
@@ -99,6 +106,19 @@ export function SkillBandCard({
             {Math.round(accuracy)}%
           </span>{" "}
           accuracy
+        </p>
+      )}
+      {ewmaMastery != null && Number.isFinite(ewmaMastery) && (
+        <p className="text-xs text-[#64748B]">
+          <span className={`font-bold tabular-nums ${palette.accentText}`}>
+            {Math.round(ewmaMastery * 100)}%
+          </span>{" "}
+          EWMA mastery
+        </p>
+      )}
+      {provenanceLabel && (
+        <p className="mt-1 text-[11px] font-semibold text-[#64748B] leading-snug break-words" title={provenanceLabel}>
+          Source: {provenanceLabel}
         </p>
       )}
     </div>

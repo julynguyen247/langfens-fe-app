@@ -1,11 +1,13 @@
 "use client";
 
 import { useState, useEffect, useRef, useMemo } from "react";
-import { suggestDictionary, lookupDictionary } from "@/services/dictionary";
+import Link from "next/link";
+import { suggestDictionary, lookupDictionary, playDictionaryPronunciation } from "@/services/dictionary";
+import { saveWordToFlashcardDeck } from "@/services/vocabulary";
+import { useUserStore } from "@/stores/userStore";
 
 import { type Suggestion, type DictionaryEntry } from "./types";
 import { readJSON, LS_HISTORY, LS_SAVED, saveJSON } from "./storage";
-import { speakWord } from "../../lib/speech";
 
 function SearchIcon({ className }: { className?: string }) {
   return (
@@ -81,8 +83,14 @@ export default function DictionaryPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const { user } = useUserStore();
   const [history, setHistory] = useState<string[]>([]);
   const [saved, setSaved] = useState<string[]>([]);
+  const [savingFlashcard, setSavingFlashcard] = useState(false);
+  const [savedFlashcardWords, setSavedFlashcardWords] = useState<Record<string, true>>({});
+  const [flashcardNotice, setFlashcardNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
+  const [audioNotice, setAudioNotice] = useState<string | null>(null);
+  const [lastSearchedTerm, setLastSearchedTerm] = useState("");
 
   const inputRef = useRef<HTMLInputElement>(null);
   const debounceRef = useRef<NodeJS.Timeout | null>(null);
@@ -144,6 +152,9 @@ export default function DictionaryPage() {
     if (!t) return;
 
     setError(null);
+    setFlashcardNotice(null);
+    setAudioNotice(null);
+    setLastSearchedTerm(t);
     setLoading(true);
     setIsFocused(false);
     setSuggestions([]);
@@ -217,11 +228,68 @@ export default function DictionaryPage() {
     return result?.word ? saved.includes(result.word) : false;
   }, [result, saved]);
 
+  const isSavedToFlashcard = useMemo(() => {
+    const key = result?.word?.trim().toLowerCase();
+    return key ? Boolean(savedFlashcardWords[key]) : false;
+  }, [result, savedFlashcardWords]);
+
+  const handlePlayAudio = (word: string, mp3Url: string | null | undefined, region: "UK" | "US") => {
+    setAudioNotice(null);
+    const outcome = playDictionaryPronunciation(word, mp3Url, region, (msg) => {
+      setAudioNotice(msg);
+    });
+    if (outcome && !outcome.available && outcome.message) {
+      setAudioNotice(outcome.message);
+    }
+  };
+
+  const handleSaveToFlashcard = async () => {
+    if (!result?.word || savingFlashcard || isSavedToFlashcard) return;
+    if (!user?.id) {
+      setFlashcardNotice({ kind: "error", text: "Please sign in to save flashcards." });
+      return;
+    }
+    setSavingFlashcard(true);
+    setFlashcardNotice(null);
+    try {
+      const firstSense = result.senses?.[0];
+      const viTerms = Array.from(
+        new Set([
+          ...(result.vietnameseTerms ?? []),
+          ...(firstSense?.vietnameseTerms ?? []),
+          ...(firstSense?.definitionVi ? [firstSense.definitionVi] : []),
+        ])
+      );
+      const saveResult = await saveWordToFlashcardDeck(user.id, {
+        word: result.word,
+        pos: result.pos,
+        ipa: ukPronunciation?.ipa || usPronunciation?.ipa,
+        definitionEn: firstSense?.definitionEn,
+        vietnameseTerms: viTerms,
+        example: firstSense?.examples?.[0],
+      });
+      const wordKey = result.word.trim().toLowerCase();
+      setSavedFlashcardWords((prev) => ({ ...prev, [wordKey]: true }));
+      setFlashcardNotice({
+        kind: "success",
+        text: saveResult?.alreadyExists
+          ? `"${result.word}" is already in My Vocabulary.`
+          : `Saved "${result.word}" to My Vocabulary.`,
+      });
+    } catch {
+      setFlashcardNotice({ kind: "error", text: "Could not save flashcard. Please try again." });
+    } finally {
+      setSavingFlashcard(false);
+    }
+  };
+
   const ukPronunciation = result?.pronunciations?.find((p) => p.region === "UK");
   const usPronunciation = result?.pronunciations?.find((p) => p.region === "US");
+  const extraPronunciation =
+    !ukPronunciation && !usPronunciation ? result?.pronunciations?.[0] : undefined;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-8">
       {/* Page Header */}
       <div className="mb-6">
         <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A]">
@@ -233,7 +301,7 @@ export default function DictionaryPage() {
       </div>
 
       {/* Inline Search Bar */}
-      <div className="relative z-20 max-w-3xl mb-6">
+      <div className="relative z-20 mb-6">
         <div className="flex items-center gap-2 rounded-[16px] border-2 border-[#CBD5E1] bg-white p-1.5 shadow-[0_4px_0_#E2E8F0] focus-within:border-[#1CB0F6] focus-within:shadow-[0_4px_0_#BAE6FD] transition-all">
           <SearchIcon className="w-[18px] h-[18px] ml-2.5 shrink-0 text-[#64748B]" />
           <input
@@ -287,7 +355,7 @@ export default function DictionaryPage() {
       </div>
 
       {/* Main Content Area */}
-      <div className="max-w-3xl space-y-6">
+      <div className="space-y-6">
         {/* Loading State */}
         {loading && (
           <div className="duo-card p-10 text-center">
@@ -303,17 +371,28 @@ export default function DictionaryPage() {
               Word Not Found
             </h2>
             <p className="text-sm font-medium text-[#7F1D1D] mb-5">{error}</p>
-            <button
-              type="button"
-              onClick={() => {
-                setQuery("");
-                setError(null);
-                inputRef.current?.focus();
-              }}
-              className="duo-btn-secondary h-10 px-5 text-[13.5px] text-[#1D4ED8]"
-            >
-              Try another word
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              {lastSearchedTerm && (
+                <button
+                  type="button"
+                  onClick={() => void doSearch(lastSearchedTerm)}
+                  className="duo-btn-primary h-10 px-5 text-[13.5px]"
+                >
+                  Retry
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery("");
+                  setError(null);
+                  inputRef.current?.focus();
+                }}
+                className="duo-btn-secondary h-10 px-5 text-[13.5px] text-[#1D4ED8]"
+              >
+                Try another word
+              </button>
+            </div>
           </div>
         )}
 
@@ -355,12 +434,29 @@ export default function DictionaryPage() {
               <div>
                 <div className="flex flex-wrap items-baseline gap-3 mb-3">
                   <h2 className="text-3xl font-extrabold text-[#0F172A]">
-                    {result.word}
+                    {result.id != null ? (
+                      <Link
+                        href={`/dictionary/${result.id}`}
+                        className="hover:text-[#1D4ED8] transition-colors"
+                      >
+                        {result.word}
+                      </Link>
+                    ) : (
+                      result.word
+                    )}
                   </h2>
                   {(result.pos || (result as unknown as { partOfSpeech?: string }).partOfSpeech) && (
                     <span className="rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] text-[#1D4ED8] px-3 py-0.5 text-xs font-bold">
                       {result.pos || (result as unknown as { partOfSpeech?: string }).partOfSpeech}
                     </span>
+                  )}
+                  {result.id != null && (
+                    <Link
+                      href={`/dictionary/${result.id}`}
+                      className="text-xs font-bold text-[#2563EB] hover:text-[#1D4ED8] hover:underline"
+                    >
+                      Full entry &rarr;
+                    </Link>
                   )}
                 </div>
                 {/* Phonetics List with Audio */}
@@ -368,7 +464,18 @@ export default function DictionaryPage() {
                   {ukPronunciation && (
                     <button
                       type="button"
-                      onClick={() => speakWord(result.word, "UK")}
+                      title={
+                        ukPronunciation.mp3Url
+                          ? "Play UK pronunciation"
+                          : "Play UK pronunciation (uses browser speech voice)"
+                      }
+                      onClick={() =>
+                        handlePlayAudio(
+                          result.word,
+                          ukPronunciation.mp3Url,
+                          "UK"
+                        )
+                      }
                       className="inline-flex items-center gap-2 h-9 px-3.5 rounded-full border-2 border-[#E2E8F0] bg-[#F8FAFC] shadow-[0_2px_0_#E2E8F0] hover:border-[#1CB0F6] hover:bg-[#EFF6FF] hover:shadow-[0_2px_0_#BAE6FD] active:translate-y-[1px] active:shadow-[0_1px_0_#BAE6FD] transition-all group"
                     >
                       <span className="text-[11px] font-extrabold text-[#1D4ED8]">UK</span>
@@ -381,7 +488,18 @@ export default function DictionaryPage() {
                   {usPronunciation && (
                     <button
                       type="button"
-                      onClick={() => speakWord(result.word, "US")}
+                      title={
+                        usPronunciation.mp3Url
+                          ? "Play US pronunciation"
+                          : "Play US pronunciation (uses browser speech voice)"
+                      }
+                      onClick={() =>
+                        handlePlayAudio(
+                          result.word,
+                          usPronunciation.mp3Url,
+                          "US"
+                        )
+                      }
                       className="inline-flex items-center gap-2 h-9 px-3.5 rounded-full border-2 border-[#E2E8F0] bg-[#F8FAFC] shadow-[0_2px_0_#E2E8F0] hover:border-[#1CB0F6] hover:bg-[#EFF6FF] hover:shadow-[0_2px_0_#BAE6FD] active:translate-y-[1px] active:shadow-[0_1px_0_#BAE6FD] transition-all group"
                     >
                       <span className="text-[11px] font-extrabold text-[#1D4ED8]">US</span>
@@ -391,21 +509,91 @@ export default function DictionaryPage() {
                       <VolumeIcon className="w-3.5 h-3.5 text-[#64748B] group-hover:text-[#1D4ED8]" />
                     </button>
                   )}
+                  {extraPronunciation && (
+                    <button
+                      type="button"
+                      title={
+                        extraPronunciation.mp3Url
+                          ? "Play pronunciation"
+                          : "Play pronunciation (uses browser speech voice)"
+                      }
+                      onClick={() =>
+                        handlePlayAudio(
+                          result.word,
+                          extraPronunciation.mp3Url,
+                          "US"
+                        )
+                      }
+                      className="inline-flex items-center gap-2 h-9 px-3.5 rounded-full border-2 border-[#E2E8F0] bg-[#F8FAFC] shadow-[0_2px_0_#E2E8F0] hover:border-[#1CB0F6] hover:bg-[#EFF6FF] hover:shadow-[0_2px_0_#BAE6FD] active:translate-y-[1px] active:shadow-[0_1px_0_#BAE6FD] transition-all group"
+                    >
+                      <span className="font-sans tracking-wide text-sm font-semibold text-[#475569] group-hover:text-[#1D4ED8]">
+                        {extraPronunciation.ipa || "Listen"}
+                      </span>
+                      <VolumeIcon className="w-3.5 h-3.5 text-[#64748B] group-hover:text-[#1D4ED8]" />
+                    </button>
+                  )}
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={toggleSave}
-                className={
-                  isSaved
-                    ? "inline-flex items-center gap-2 h-10 px-4 rounded-[14px] text-[13.5px] font-bold border-2 border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_3px_0_#38BDF8] active:translate-y-[2px] active:shadow-[0_1px_0_#38BDF8] transition-all self-start sm:self-end"
-                    : "duo-btn-secondary inline-flex items-center gap-2 h-10 px-4 text-[13.5px] self-start sm:self-end"
-                }
-              >
-                <BookmarkIcon filled={isSaved} className="w-4 h-4" />
-                {isSaved ? "Saved" : "Save Word"}
-              </button>
+              <div className="flex flex-wrap items-center gap-2 self-start sm:self-end">
+                <button
+                  type="button"
+                  onClick={() => void handleSaveToFlashcard()}
+                  disabled={savingFlashcard || isSavedToFlashcard}
+                  className={
+                    isSavedToFlashcard
+                      ? "inline-flex items-center gap-2 h-10 px-4 rounded-[14px] text-[13.5px] font-bold border-2 border-[#58CC02] bg-[#F0FDF4] text-[#15803D] shadow-[0_3px_0_#86EFAC] cursor-default"
+                      : "duo-btn-primary inline-flex items-center gap-2 h-10 px-4 text-[13.5px]"
+                  }
+                >
+                  {savingFlashcard
+                    ? "Saving..."
+                    : isSavedToFlashcard
+                      ? "Saved ✓"
+                      : "Save to Flashcard"}
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleSave}
+                  className={
+                    isSaved
+                      ? "inline-flex items-center gap-2 h-10 px-4 rounded-[14px] text-[13.5px] font-bold border-2 border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_3px_0_#38BDF8] active:translate-y-[2px] active:shadow-[0_1px_0_#38BDF8] transition-all"
+                      : "duo-btn-secondary inline-flex items-center gap-2 h-10 px-4 text-[13.5px]"
+                  }
+                >
+                  <BookmarkIcon filled={isSaved} className="w-4 h-4" />
+                  {isSaved ? "Saved" : "Bookmark"}
+                </button>
+              </div>
             </div>
+
+            {audioNotice && (
+              <div
+                role="status"
+                className="mb-5 flex items-center justify-between gap-3 rounded-[14px] border-2 border-[#FDE68A] bg-[#FFFBEB] px-4 py-2.5 text-xs font-bold text-[#92400E]"
+              >
+                <span>{audioNotice}</span>
+                <button
+                  type="button"
+                  onClick={() => setAudioNotice(null)}
+                  className="underline shrink-0"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+
+            {flashcardNotice && (
+              <div
+                role={flashcardNotice.kind === "error" ? "alert" : "status"}
+                className={`mb-5 rounded-[14px] border-2 px-4 py-2.5 text-xs font-bold ${
+                  flashcardNotice.kind === "error"
+                    ? "border-[#FDA4AF] bg-[#FFF1F2] text-[#B91C1C]"
+                    : "border-[#86EFAC] bg-[#F0FDF4] text-[#15803D]"
+                }`}
+              >
+                {flashcardNotice.text}
+              </div>
+            )}
 
             {/* Definitions (Senses) */}
             <div className="space-y-6">
@@ -421,9 +609,9 @@ export default function DictionaryPage() {
                         {sense.definitionEn || (sense as unknown as { definition?: string }).definition}
                       </p>
 
-                      {sense.vietnameseTerms && sense.vietnameseTerms.length > 0 && (
+                      {(sense.vietnameseTerms ?? (sense as { vietnamese?: string[] }).vietnamese ?? []).length > 0 && (
                         <div className="flex flex-wrap gap-1.5 mt-2">
-                          {sense.vietnameseTerms.map((term, termIdx) => (
+                          {(sense.vietnameseTerms ?? (sense as { vietnamese?: string[] }).vietnamese ?? []).map((term, termIdx) => (
                             <span
                               key={termIdx}
                               className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#EFF6FF] text-[#1D4ED8] border-2 border-[#93C5FD]"

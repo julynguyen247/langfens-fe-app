@@ -58,7 +58,11 @@ export function QuestionEditor({
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
   const [confirmAction, setConfirmAction] = useState<null | "ai-replace" | "duplicate">(null);
   const [draft, setDraft] = useState<InternalDeliveryQuestion>(question);
+  const [baseline, setBaseline] = useState<InternalDeliveryQuestion>(question);
   const initialRef = useRef<InternalDeliveryQuestion>(question);
+  const draftRef = useRef<InternalDeliveryQuestion>(draft);
+  initialRef.current = baseline;
+  draftRef.current = draft;
   const [selectedReasons, setSelectedReasons] = useState<string[]>([]);
   const [curatorComment, setCuratorComment] = useState("");
   const [actionKey, setActionKey] = useState<string>(() =>
@@ -71,6 +75,7 @@ export function QuestionEditor({
   const promptRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     setDraft(question);
+    setBaseline(question);
     initialRef.current = question;
     setSelectedReasons([]);
     setCuratorComment("");
@@ -79,6 +84,27 @@ export function QuestionEditor({
       : `edit-q-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
     setActionKey(newKey);
   }, [question.id, question.idx]);
+
+  // ponytail: sync persisted option UUIDs returned by loadSection() after save so a 2nd save updates instead of duplicating options
+  const serverOptionsKey = useMemo(
+    () => (question.options || []).map((o) => `${o.id}:${o.idx}:${o.contentMd}:${o.isCorrect}:${o.imageUrl ?? ""}`).join("|"),
+    [question.options]
+  );
+  useEffect(() => {
+    const serverOpts = question.options || [];
+    if (serverOpts.length === 0) return;
+    const prev = draftRef.current;
+    const hasTemp = (prev.options || []).some(
+      (o) => !o.id || o.id.startsWith("temp-") || o.id.startsWith("preset-")
+    );
+    if (!hasTemp && JSON.stringify(prev) !== JSON.stringify(initialRef.current)) {
+      return;
+    }
+    const nextBaseline = { ...initialRef.current, options: serverOpts };
+    initialRef.current = nextBaseline;
+    setDraft({ ...prev, options: serverOpts });
+    setBaseline(nextBaseline);
+  }, [serverOptionsKey]);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -94,15 +120,15 @@ export function QuestionEditor({
   });
 
   const isDirty = useMemo(() => {
-    return JSON.stringify(draft) !== JSON.stringify(initialRef.current);
-  }, [draft]);
+    return JSON.stringify(draft) !== JSON.stringify(baseline);
+  }, [draft, baseline]);
 
   const meta = getMeta(draft.type);
   const isListening = draft.skill === QuestionSkill.Listening;
   const hasMissingAudio = isListening && !sectionAudioUrl;
 
   const beforeQuestionText = useMemo(() => {
-    const q = initialRef.current;
+    const q = baseline;
     if (!q) return "";
     const parts: string[] = [];
     parts.push(`Type: ${q.type || ""}`);
@@ -133,7 +159,7 @@ export function QuestionEditor({
     }
     if (q.explanationMd) parts.push(`Explanation: ${q.explanationMd.trim()}`);
     return parts.join("\n");
-  }, [initialRef.current]);
+  }, [baseline]);
 
   const currentQuestionText = useMemo(() => {
     const q = draft;
@@ -206,6 +232,7 @@ export function QuestionEditor({
       });
 
       initialRef.current = draft;
+      setBaseline(draft);
       setSelectedReasons([]);
       setCuratorComment("");
       const nextKey = typeof crypto !== "undefined" && crypto.randomUUID
@@ -353,11 +380,32 @@ export function QuestionEditor({
   const handleTypeChange = (newType: string) => {
     const newMeta = getMeta(newType);
     const newSkill = newMeta.skillHints.length === 1 ? newMeta.skillHints[0] : draft.skill;
+    // ponytail: clear foreign answer-family fields on type switch so hidden stale keys cannot block Save
+    const ed = newMeta.editorKind;
+    const isMatching =
+      ed === "match-pairs" ||
+      ed === "classification" ||
+      ed === "matching-heading" ||
+      ed === "matching-information" ||
+      ed === "matching-features" ||
+      ed === "matching-endings";
+    const keepOptions = ed === "options" || ed === "options-multiple" || isMatching;
+    const keepBlanks = ed === "blanks";
+    const keepPairs = isMatching;
+    const keepOrder = ed === "flow-chart";
+    const keepShort = ed === "short-answer";
     setDraft((prev) => ({
       ...prev,
       type: newType,
       skill: newSkill,
       difficulty: prev.difficulty || newMeta.defaultDifficulty,
+      options: keepOptions ? prev.options : [],
+      blankAcceptTexts: keepBlanks ? prev.blankAcceptTexts : null,
+      blankAcceptRegex: keepBlanks ? prev.blankAcceptRegex : null,
+      matchPairs: keepPairs ? prev.matchPairs : null,
+      orderCorrects: keepOrder ? prev.orderCorrects : null,
+      shortAnswerAcceptTexts: keepShort ? prev.shortAnswerAcceptTexts : null,
+      shortAnswerAcceptRegex: keepShort ? prev.shortAnswerAcceptRegex : null,
     }));
   };
 
@@ -861,6 +909,43 @@ export function QuestionEditor({
                   onChange={(e) => setDraft({ ...draft, explanationMd: e.target.value })}
                   className="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-blue-300 font-mono"
                 />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                    KC Tag (Knowledge Component)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. reading.inference, grammar.conditionals"
+                    value={draft.kcTag || ""}
+                    onChange={(e) => setDraft({ ...draft, kcTag: e.target.value || null })}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-300 font-mono"
+                  />
+                </div>
+                <div className="flex flex-wrap items-end gap-1.5 text-[11px] text-slate-600 pb-1">
+                  {draft.groupId && (
+                    <span className="px-2 py-0.5 rounded bg-blue-50 border border-blue-200 text-[#1D4ED8] font-mono">
+                      Group: {draft.groupId.slice(0, 8)}
+                    </span>
+                  )}
+                  {draft.wordList && draft.wordList.length > 0 && (
+                    <span className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 font-semibold">
+                      WordList: {draft.wordList.length}
+                    </span>
+                  )}
+                  {draft.modelAnswers && draft.modelAnswers.length > 0 && (
+                    <span className="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 font-semibold">
+                      ModelAnswers: {draft.modelAnswers.length}
+                    </span>
+                  )}
+                  {draft.evidenceJson && (
+                    <span className="px-2 py-0.5 rounded bg-violet-50 border border-violet-200 text-violet-700 font-semibold">
+                      Evidence Attached
+                    </span>
+                  )}
+                </div>
               </div>
 
               {/* Reason Taxonomy, Diff Preview & Small Edit Indicator for Human Edits */}

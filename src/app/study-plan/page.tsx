@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { createStudyGoal, getStudyProgress, deleteStudyGoal } from "@/services/studyPlan";
 import { getRecentAnalyticsActivity } from "@/services/analytics";
-import { scaledPercentToIeltsBand } from "@/lib/attemptDisplay";
+import { formatBand, scaledPercentToIeltsBand } from "@/lib/attemptDisplay";
 import Modal from "@/components/Modal";
 
 type StudyGoal = {
@@ -28,6 +28,9 @@ type Progress = {
     scoreProgress: number;
     timeProgress: number;
     status: "ON_TRACK" | "BEHIND" | "AHEAD";
+    adherencePercent?: number;
+    completedTasks?: number;
+    plannedTasks?: number;
   };
 };
 
@@ -155,6 +158,8 @@ function build35DayHeatmap(dailyCounts: Record<string, number>): {
 
 export default function StudyPlanPage() {
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [dailyCounts, setDailyCounts] = useState<Record<string, number>>({});
   const [showCreate, setShowCreate] = useState(false);
@@ -173,9 +178,10 @@ export default function StudyPlanPage() {
 
   async function loadData() {
     setLoading(true);
+    setLoadError(null);
     try {
       const [res, activityRes] = await Promise.all([
-        getStudyProgress().catch(() => null),
+        getStudyProgress(),
         getRecentAnalyticsActivity(50).catch(() => null),
       ]);
       const data = (res as any)?.data?.data ?? (res as any)?.data;
@@ -188,12 +194,14 @@ export default function StudyPlanPage() {
       }
     } catch (e) {
       console.error("Failed to load study plan:", e);
+      setLoadError("Could not load your study plan. Please try again.");
     } finally {
       setLoading(false);
     }
   }
 
   function handleOpenEdit() {
+    setSaveError(null);
     if (progress?.goal) {
       setTargetScore(progress.goal.targetBandScore ?? 7.0);
       setTargetDate(formatDateInput(progress.goal.targetDate));
@@ -212,8 +220,9 @@ export default function StudyPlanPage() {
   }
 
   async function handleCreate() {
-    if (!targetDate) return;
+    if (!targetDate || saving) return;
     setSaving(true);
+    setSaveError(null);
     try {
       await createStudyGoal({
         targetBandScore: targetScore,
@@ -225,14 +234,16 @@ export default function StudyPlanPage() {
       await loadData();
     } catch (e) {
       console.error("Failed to create goal:", e);
+      setSaveError("Could not save study plan. Please try again.");
     } finally {
       setSaving(false);
     }
   }
 
   async function handleConfirmDelete() {
-    if (!progress?.goal?.id) return;
+    if (!progress?.goal?.id || deleting) return;
     setDeleting(true);
+    setSaveError(null);
     try {
       await deleteStudyGoal(progress.goal.id);
       setShowDeleteModal(false);
@@ -240,6 +251,7 @@ export default function StudyPlanPage() {
       setShowCreate(true);
     } catch (e) {
       console.error("Failed to delete goal:", e);
+      setSaveError("Could not delete study plan. Please try again.");
     } finally {
       setDeleting(false);
     }
@@ -299,6 +311,26 @@ export default function StudyPlanPage() {
         <div className="animate-pulse space-y-5">
           <div className="h-8 w-56 bg-[#E2E8F0] rounded-[10px]" />
           <div className="duo-card h-64" />
+        </div>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-12 sm:px-6 lg:px-8">
+        <div
+          role="alert"
+          className="rounded-[20px] border-2 border-[#FDA4AF] bg-[#FFF1F2] p-8 text-center shadow-[0_4px_0_#FECDD3] space-y-4"
+        >
+          <p className="text-sm font-bold text-[#B91C1C]">{loadError}</p>
+          <button
+            type="button"
+            onClick={() => void loadData()}
+            className="duo-btn-primary h-10 px-5 text-sm"
+          >
+            Retry
+          </button>
         </div>
       </div>
     );
@@ -374,7 +406,7 @@ export default function StudyPlanPage() {
               type="date"
               value={targetDate}
               onChange={(e) => setTargetDate(e.target.value)}
-              min={new Date().toISOString().split("T")[0]}
+              min={toLocalDateKey(new Date(Date.now() + 24 * 60 * 60 * 1000))}
               className="duo-input w-full h-11 px-3.5 text-sm font-semibold text-[#0F172A]"
             />
           </div>
@@ -434,6 +466,11 @@ export default function StudyPlanPage() {
           </div>
 
           {/* Submit */}
+          {saveError && (
+            <p role="alert" className="text-xs font-bold text-[#B91C1C]">
+              {saveError}
+            </p>
+          )}
           <button
             type="button"
             onClick={handleCreate}
@@ -455,7 +492,15 @@ export default function StudyPlanPage() {
 
   // STUDY PLAN DASHBOARD
   const daysRemaining = getDaysRemaining(progress.goal.targetDate);
-  const adherence = Math.min(100, Math.max(0, Math.round(progress.progress.timeProgress ?? 0)));
+  const completedTasks = progress.progress.completedTasks ?? progress.current.testsCompleted ?? 0;
+  const plannedTasks = progress.progress.plannedTasks;
+  const rawAdherence =
+    typeof progress.progress.adherencePercent === "number"
+      ? progress.progress.adherencePercent
+      : typeof plannedTasks === "number" && plannedTasks > 0
+        ? Math.round((completedTasks / plannedTasks) * 100)
+        : 0;
+  const adherence = Math.min(100, Math.max(0, Math.round(rawAdherence)));
   const rawAvgScore = progress.current?.avgScore;
   const hasRealScore =
     typeof rawAvgScore === "number" && Number.isFinite(rawAvgScore) && rawAvgScore > 0;
@@ -463,13 +508,19 @@ export default function StudyPlanPage() {
   const currentBand = hasRealScore
     ? isPercentScore
       ? scaledPercentToIeltsBand(rawAvgScore)
-      : rawAvgScore
+      : Math.round(rawAvgScore * 2) / 2
     : null;
-  const currentDisplay = currentBand != null ? currentBand.toFixed(1) : "—";
+  const currentDisplay = currentBand != null ? formatBand(currentBand) : "—";
   const progressPercent =
     currentBand != null && progress.goal.targetBandScore > 0
       ? Math.min(100, Math.max(0, (currentBand / progress.goal.targetBandScore) * 100))
       : 0;
+  const planStartLabel = progress.goal.createdAt
+    ? new Date(progress.goal.createdAt).toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+      })
+    : null;
   const activeFocusSkills = Array.from(
     new Set(
       (progress.goal.focusSkills ?? [])
@@ -572,6 +623,11 @@ export default function StudyPlanPage() {
                   {adherence}%
                 </div>
                 <div className="text-xs font-bold text-[#64748B] mt-0.5">Adherence</div>
+                {typeof plannedTasks === "number" && plannedTasks > 0 && (
+                  <div className="text-[11px] font-semibold tabular-nums text-[#64748B] mt-0.5">
+                    {completedTasks}/{plannedTasks} tasks
+                  </div>
+                )}
               </div>
               <div className="duo-card-sm bg-[#F8FAFC] px-4 py-3 text-center">
                 <div className="text-2xl font-extrabold tabular-nums text-[#2563EB]">
@@ -649,17 +705,27 @@ export default function StudyPlanPage() {
               )}
             </div>
 
-            {/* Quick Stats */}
+            {/* Quick Stats (scoped to current plan window) */}
             <div className="mt-4 space-y-2.5">
-              <div className="duo-card-sm flex justify-between items-center px-4 py-3 bg-[#F8FAFC]">
-                <span className="text-sm font-bold text-[#334155]">Tests Completed</span>
-                <span className="text-sm font-extrabold tabular-nums text-[#2563EB]">
+              <div className="duo-card-sm flex justify-between items-center gap-3 px-4 py-3 bg-[#F8FAFC]">
+                <div>
+                  <span className="block text-sm font-bold text-[#334155]">Tests Since Plan Start</span>
+                  <span className="block text-[11px] font-semibold text-[#64748B]">
+                    {planStartLabel ? `Since ${planStartLabel}` : "Current plan window"}
+                  </span>
+                </div>
+                <span className="text-sm font-extrabold tabular-nums text-[#2563EB] shrink-0">
                   {progress.current.testsCompleted}
                 </span>
               </div>
-              <div className="duo-card-sm flex justify-between items-center px-4 py-3 bg-[#F8FAFC]">
-                <span className="text-sm font-bold text-[#334155]">Study Hours</span>
-                <span className="text-sm font-extrabold tabular-nums text-[#15803D]">
+              <div className="duo-card-sm flex justify-between items-center gap-3 px-4 py-3 bg-[#F8FAFC]">
+                <div>
+                  <span className="block text-sm font-bold text-[#334155]">Study Hours Since Plan Start</span>
+                  <span className="block text-[11px] font-semibold text-[#64748B]">
+                    {planStartLabel ? `Since ${planStartLabel}` : "Current plan window"}
+                  </span>
+                </div>
+                <span className="text-sm font-extrabold tabular-nums text-[#15803D] shrink-0">
                   {progress.current.studyTimeHours.toFixed(1)}h
                 </span>
               </div>

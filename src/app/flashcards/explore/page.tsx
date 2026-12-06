@@ -13,6 +13,7 @@ export default function ExploreDecksPage() {
   const [decks, setDecks] = useState<PublicDeck[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
   const status = "PUBLISHED";
@@ -26,7 +27,7 @@ export default function ExploreDecksPage() {
       ? getUserSubscriptions(user.id).catch(() => ({ data: [] }))
       : Promise.resolve({ data: [] });
 
-    getPublicHandler({ status, category: category || undefined })
+    getPublicHandler({ status, category: category || undefined, pageSize: 50 })
       .then((pubRes) => {
         if (cancelled) return;
         const rawDecks = Array.isArray(pubRes.data)
@@ -61,7 +62,7 @@ export default function ExploreDecksPage() {
     return () => {
       cancelled = true;
     };
-  }, [status, category, user?.id]);
+  }, [status, category, user?.id, reloadNonce]);
 
   const filteredDecks = decks.filter((d) =>
     d.title?.toLowerCase().includes(query.toLowerCase())
@@ -121,11 +122,10 @@ export default function ExploreDecksPage() {
           className="duo-input h-11 px-3.5 text-sm font-bold text-[#334155]"
         >
           <option value="">All categories</option>
-          <option value="ielts">IELTS</option>
-          <option value="vocabulary">Vocabulary</option>
-          <option value="grammar">Grammar</option>
-          <option value="academic">Academic</option>
-          <option value="general">General</option>
+          <option value="IELTS">IELTS</option>
+          <option value="Speaking">Speaking</option>
+          <option value="TOEIC">TOEIC</option>
+          <option value="VSTEP">VSTEP</option>
         </select>
       </div>
 
@@ -149,8 +149,15 @@ export default function ExploreDecksPage() {
           ))}
         </div>
       ) : error ? (
-        <div className="rounded-[20px] border-2 border-[#FDA4AF] bg-[#FFF1F2] p-8 text-center shadow-[0_4px_0_#FECDD3]">
+        <div role="alert" className="rounded-[20px] border-2 border-[#FDA4AF] bg-[#FFF1F2] p-8 text-center shadow-[0_4px_0_#FECDD3] space-y-4">
           <p className="text-sm font-bold text-[#B91C1C]">{error}</p>
+          <button
+            type="button"
+            onClick={() => setReloadNonce((n) => n + 1)}
+            className="duo-btn-secondary h-10 px-5 text-sm text-[#B91C1C]"
+          >
+            Retry
+          </button>
         </div>
       ) : filteredDecks.length === 0 ? (
         <div className="duo-card p-8 text-center">

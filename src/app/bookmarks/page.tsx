@@ -9,13 +9,39 @@ import { EmptyState } from "@/components/ui/EmptyState";
 type Bookmark = {
   id: string;
   questionId: string;
-  attemptId: string;
-  skill: string;
-  questionType: string;
-  questionContent: string;
-  note?: string;
+  attemptId?: string | null;
+  skill?: string | null;
+  questionType?: string | null;
+  questionContent?: string | null;
+  note?: string | null;
   createdAt: string;
+  attemptStatus?: string | null;
+  examTitle?: string | null;
 };
+
+function isInProgressAttempt(status?: string | null): boolean {
+  const upper = (status ?? "").trim().toUpperCase();
+  return Boolean(upper && upper !== "GRADED" && upper !== "SUBMITTED");
+}
+
+function getBookmarkHref(bookmark: Bookmark): string {
+  const skillUpper = (bookmark.skill ?? "").trim().toUpperCase();
+  if (isInProgressAttempt(bookmark.attemptStatus)) {
+    if (skillUpper === "PLACEMENT") return `/placement/${bookmark.attemptId}`;
+    if (skillUpper === "GRAMMAR") return `/grammar/practice/${bookmark.attemptId}`;
+    const slug = ["reading", "listening", "writing", "speaking"].includes(
+      skillUpper.toLowerCase()
+    )
+      ? skillUpper.toLowerCase()
+      : "reading";
+    return `/do-test/${slug}/${bookmark.attemptId}`;
+  }
+  if (skillUpper === "PLACEMENT") return `/placement/${bookmark.attemptId}/result`;
+  if (skillUpper === "WRITING" || skillUpper === "SPEAKING") {
+    return `/attempts/${bookmark.attemptId}?source=${skillUpper.toLowerCase()}`;
+  }
+  return `/attempts/${bookmark.attemptId}`;
+}
 
 const QUESTION_TYPE_LABELS: Record<string, string> = {
   TRUE_FALSE_NOT_GIVEN: "True / False / Not Given",
@@ -46,7 +72,7 @@ function formatQuestionType(raw: string): string {
     .join(" ");
 }
 
-function formatSkillLabel(raw: string): string {
+function formatSkillLabel(raw?: string | null): string {
   if (!raw || !raw.trim()) return "—";
   return raw
     .trim()
@@ -114,14 +140,14 @@ export default function BookmarksPage() {
     }
   }
 
-  function getSkillBadgeStyle(skill: string) {
+  function getSkillBadgeStyle(skill?: string | null) {
     const styles: Record<string, string> = {
       reading: "bg-[var(--skill-reading-light)] text-[var(--skill-reading)] border-[var(--skill-reading-border)]",
       listening: "bg-[var(--skill-listening-light)] text-[var(--skill-listening)] border-[var(--skill-listening-border)]",
       writing: "bg-[var(--skill-writing-light)] text-[var(--skill-writing)] border-[var(--skill-writing-border)]",
       speaking: "bg-[var(--skill-speaking-light)] text-[var(--skill-speaking)] border-[var(--skill-speaking-border)]",
     };
-    return styles[skill?.toLowerCase()] || "bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]";
+    return styles[(skill ?? "").toLowerCase()] || "bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]";
   }
 
   function formatDate(iso: string) {
@@ -218,6 +244,11 @@ export default function BookmarksPage() {
                 <div className="flex flex-col sm:flex-row sm:items-start gap-4">
                   {/* Content */}
                   <div className="flex-1 min-w-0">
+                    {bookmark.examTitle && (
+                      <p className="text-xs font-semibold text-[#64748B] truncate mb-1">
+                        {bookmark.examTitle}
+                      </p>
+                    )}
                     <p className="text-sm font-bold text-[#0F172A] line-clamp-2">
                       {bookmark.questionContent || "Bookmarked Question"}
                     </p>
@@ -230,6 +261,11 @@ export default function BookmarksPage() {
                       {bookmark.questionType && (
                         <span className="inline-flex items-center h-7 px-3 text-xs font-bold rounded-full border-2 border-[#E2E8F0] bg-[#F8FAFC] text-[#475569]">
                           {formatQuestionType(bookmark.questionType)}
+                        </span>
+                      )}
+                      {isInProgressAttempt(bookmark.attemptStatus) && (
+                        <span className="inline-flex items-center h-7 px-3 text-xs font-bold rounded-full border-2 border-[#FCD34D] bg-[#FFFBEB] text-[#B45309]">
+                          In progress
                         </span>
                       )}
                       <span className="text-xs font-semibold tabular-nums text-[#64748B]">
@@ -245,13 +281,19 @@ export default function BookmarksPage() {
 
                   {/* Actions */}
                   <div className="flex items-center gap-2.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => router.push(`/attempts/${bookmark.attemptId}`)}
-                      className="duo-btn-secondary h-10 px-4 text-[13.5px] text-[#1D4ED8]"
-                    >
-                      View
-                    </button>
+                    {bookmark.attemptId && (
+                      <button
+                        type="button"
+                        onClick={() => router.push(getBookmarkHref(bookmark))}
+                        className={
+                          isInProgressAttempt(bookmark.attemptStatus)
+                            ? "duo-btn-primary h-10 px-4 text-[13.5px]"
+                            : "duo-btn-secondary h-10 px-4 text-[13.5px] text-[#1D4ED8]"
+                        }
+                      >
+                        {isInProgressAttempt(bookmark.attemptStatus) ? "Resume Test" : "View"}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => handleDelete(bookmark.questionId)}

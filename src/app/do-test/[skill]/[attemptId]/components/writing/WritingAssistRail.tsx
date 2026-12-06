@@ -2,14 +2,21 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { lookupDictionary, suggestDictionary } from "@/services/dictionary";
+import {
+  lookupDictionary,
+  playDictionaryPronunciation,
+  suggestDictionary,
+} from "@/services/dictionary";
+import { enrichWord } from "@/services/vocabulary";
 
 type Tab = "dictionary" | "translate";
 
 type Sense = {
   id: string;
   definitionEn: string;
+  definitionVi?: string | null;
   labels: string[];
+  vietnameseTerms?: string[];
   vietnamese?: string[];
   examples: string[];
 };
@@ -33,6 +40,7 @@ type DictionaryEntry = {
   pronunciations?: Pronunciation[];
   forms?: WordForm[];
   senses?: Sense[];
+  vietnameseTerms?: string[];
   vietnamese?: string[];
 };
 
@@ -46,15 +54,6 @@ interface WritingAssistRailProps {
   open: boolean;
   onClose: () => void;
   initialWord?: string;
-}
-
-function speakWord(word: string, region: "UK" | "US" = "UK") {
-  if (typeof window === "undefined" || !window.speechSynthesis) return;
-  const u = new SpeechSynthesisUtterance(word);
-  u.lang = region === "UK" ? "en-GB" : "en-US";
-  u.rate = 0.9;
-  window.speechSynthesis.cancel();
-  window.speechSynthesis.speak(u);
 }
 
 export default function WritingAssistRail({
@@ -150,71 +149,73 @@ export default function WritingAssistRail({
   // Build a flat list of Vietnamese translations from the entry
   const vietnameseList = useMemo(() => {
     if (!entry) return [] as string[];
-    const fromEntry = entry.vietnamese ?? [];
-    const fromSenses = (entry.senses ?? []).flatMap(
-      (s) => s.vietnamese ?? []
-    );
+    const fromEntry = entry.vietnameseTerms ?? entry.vietnamese ?? [];
+    const fromSenses = (entry.senses ?? []).flatMap((s) => [
+      ...(s.vietnameseTerms ?? s.vietnamese ?? []),
+      ...(s.definitionVi ? [s.definitionVi] : []),
+    ]);
     return Array.from(new Set([...fromEntry, ...fromSenses].filter(Boolean)));
   }, [entry]);
 
-  // Translate: try MyMemory public API for arbitrary text. For VI -> EN
-  // single words we additionally fall back to a dictionary reverse lookup
-  // (the dictionary is EN-first, so we use the suggest endpoint to find the
-  // English headword by Vietnamese term match).
+  // Translate strictly through internal dictionary & vocabulary AI endpoints (no external third-party APIs).
   const handleTranslate = async () => {
     const text = translateInput.trim();
-    if (!text) return;
+    if (!text || translateLoading) return;
     setTranslateLoading(true);
     setTranslateOut(null);
     setTranslateError(null);
 
-    const pair = translateDir === "en-vi" ? "en|vi" : "vi|en";
-
     try {
-      const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(
-        text
-      )}&langpair=${pair}`;
-      const res = await fetch(url);
-      if (res.ok) {
-        const json = await res.json();
-        const translated: string | undefined = json?.responseData?.translatedText;
-        // MyMemory occasionally returns an upper-case "MYMEMORY WARNING ..." for
-        // quota / unknown language pairs. Treat those as failures.
-        if (translated && !/^MYMEMORY WARNING/i.test(translated)) {
-          setTranslateOut(translated);
+      if (translateDir === "vi-en") {
+        const sug = (await suggestDictionary(text).catch(() => [])) as Suggestion[];
+        if (sug && sug.length > 0) {
+          setTranslateOut(`${sug[0].word}${sug[0].pos ? ` (${sug[0].pos})` : ""}`);
           return;
         }
+        setTranslateError("No matching English term found in dictionary.");
+        return;
       }
-      // Fallback for single-word VI -> EN via dictionary
-      if (translateDir === "vi-en") {
-        try {
-          const sug = (await suggestDictionary(text)) as Suggestion[];
-          if (sug && sug.length > 0) {
-            setTranslateOut(`${sug[0].word} (${sug[0].pos})`);
-            return;
-          }
-        } catch {
-          /* ignore */
+
+      // EN -> VI: try dictionary lookup first
+      const r = (await lookupDictionary(text).catch(() => null)) as
+        | DictionaryEntry
+        | { entry: DictionaryEntry | null }
+        | null;
+      const e: DictionaryEntry | null | undefined =
+        r && typeof r === "object" && "entry" in r
+          ? (r as { entry: DictionaryEntry | null }).entry
+          : (r as DictionaryEntry | null);
+
+      const viFromDict =
+        e?.vietnameseTerms?.[0] ??
+        e?.vietnamese?.[0] ??
+        e?.senses?.[0]?.vietnameseTerms?.[0] ??
+        e?.senses?.[0]?.vietnamese?.[0] ??
+        e?.senses?.[0]?.definitionVi ??
+        "";
+      if (viFromDict) {
+        setTranslateOut(viFromDict);
+        return;
+      }
+
+      // Fallback to internal AI vocabulary enrichment endpoint
+      try {
+        const enriched = await enrichWord(text);
+        if (enriched?.definitionVi?.trim()) {
+          setTranslateOut(enriched.definitionVi.trim());
+          return;
         }
-      }
-      // Fallback for single-word EN -> VI via dictionary
-      if (translateDir === "en-vi") {
-        const r = (await lookupDictionary(text)) as
-          | DictionaryEntry
-          | { entry: DictionaryEntry | null };
-        const e: DictionaryEntry | null | undefined =
-          "entry" in (r as any) ? (r as any).entry : (r as DictionaryEntry);
-        if (e && (e.vietnamese?.length || e.senses?.length)) {
-          const vi = e.vietnamese?.[0] ?? e.senses?.[0]?.vietnamese?.[0] ?? "";
-          if (vi) {
-            setTranslateOut(vi);
-            return;
-          }
+        if (enriched?.definition?.trim()) {
+          setTranslateOut(enriched.definition.trim());
+          return;
         }
+      } catch {
+        // Fall through to honest unavailable/not-found message
       }
-      setTranslateError("No translation found.");
+
+      setTranslateError("No translation found in internal dictionary or AI assist.");
     } catch {
-      setTranslateError("Translation failed. Check your connection.");
+      setTranslateError("Translation service unavailable. Please try again.");
     } finally {
       setTranslateLoading(false);
     }
@@ -348,7 +349,13 @@ export default function WritingAssistRail({
                             </span>
                             <button
                               type="button"
-                              onClick={() => speakWord(entry.word, "US")}
+                              onClick={() =>
+                                playDictionaryPronunciation(
+                                  entry.word,
+                                  entry.pronunciations?.[0]?.mp3Url,
+                                  entry.pronunciations?.[0]?.region === "UK" ? "UK" : "US"
+                                )
+                              }
                               className="text-xs font-bold text-[#2563EB] hover:underline"
                             >
                               Listen

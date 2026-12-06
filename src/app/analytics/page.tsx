@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   getAnalyticsSummary,
   getScoreTrend,
@@ -82,19 +82,44 @@ export default function AnalyticsPage() {
   const [predicted, setPredicted] = useState<PredictedBandData | null>(null);
 
   const [loadingSummary, setLoadingSummary] = useState(true);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
+  const [insightsDegraded, setInsightsDegraded] = useState(false);
+  const [insightsLoading, setInsightsLoading] = useState(false);
   const [loadingTrend, setLoadingTrend] = useState(true);
   const [loadingStrengths, setLoadingStrengths] = useState(true);
   const [loadingActivity, setLoadingActivity] = useState(true);
   const [loadingWrongAnswers, setLoadingWrongAnswers] = useState(true);
 
+  const loadAiInsights = useCallback(() => {
+    setInsightsLoading(true);
+    setInsightsDegraded(false);
+    return getAiInsights()
+      .then((res) => {
+        setInsights(parseAiInsights(res));
+        setInsightsDegraded(false);
+      })
+      .catch(() => {
+        setInsights([]);
+        setInsightsDegraded(true);
+      })
+      .finally(() => {
+        setInsightsLoading(false);
+      });
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
+    setLoadingSummary(true);
+    setSummaryError(null);
 
     getAnalyticsSummary()
       .then((res) => {
         if (!cancelled) setSummary(parseSummary(res));
       })
-      .catch(() => {})
+      .catch(() => {
+        if (!cancelled) setSummaryError("Could not load analytics right now. Please try again.");
+      })
       .finally(() => {
         if (!cancelled) setLoadingSummary(false);
       });
@@ -141,11 +166,7 @@ export default function AnalyticsPage() {
       })
       .catch(() => {});
 
-    getAiInsights()
-      .then((res) => {
-        if (!cancelled) setInsights(parseAiInsights(res));
-      })
-      .catch(() => {});
+    void loadAiInsights();
 
     getRecentAnalyticsActivity(90)
       .then((res) => {
@@ -165,12 +186,32 @@ export default function AnalyticsPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadNonce, loadAiInsights]);
 
   if (loadingSummary) {
     return (
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <SkeletonAnalytics />
+      </div>
+    );
+  }
+
+  if (summaryError) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-12 sm:px-6 lg:px-8">
+        <div
+          role="alert"
+          className="rounded-[20px] border-2 border-[#FDA4AF] bg-[#FFF1F2] p-8 text-center shadow-[0_4px_0_#FECDD3] space-y-4"
+        >
+          <p className="text-sm font-bold text-[#B91C1C]">{summaryError}</p>
+          <button
+            type="button"
+            onClick={() => setReloadNonce((n) => n + 1)}
+            className="duo-btn-primary h-10 px-5 text-sm"
+          >
+            Retry
+          </button>
+        </div>
       </div>
     );
   }
@@ -220,7 +261,13 @@ export default function AnalyticsPage() {
       ) : (
         <TwoColPerformance strengths={strengths} activity={activity} />
       )}
-      <AiCoachBanner recommendations={recommendations} insights={insights} />
+      <AiCoachBanner
+        recommendations={recommendations}
+        insights={insights}
+        insightsDegraded={insightsDegraded}
+        insightsLoading={insightsLoading}
+        onRetryInsights={loadAiInsights}
+      />
       {loadingStrengths && loadingWrongAnswers ? (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className={`${CARD_CLASS} h-48 animate-pulse`} />

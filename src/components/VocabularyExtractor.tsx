@@ -101,7 +101,7 @@ export default function VocabularyExtractor({ passageText, onAddWords }: Vocabul
         slug: DEFAULT_DECK_SLUG,
         title: DEFAULT_DECK_TITLE,
         descriptionMd: "Vocabulary extracted from IELTS reading passages",
-        category: "general",
+        category: "IELTS",
         status: "draft",
         userId: user.id,
       });
@@ -116,7 +116,7 @@ export default function VocabularyExtractor({ passageText, onAddWords }: Vocabul
 
   const wordsToFlashcards = (wordsToSave: ExtractedWord[]) => {
     return wordsToSave.map((word) => ({
-      frontMd: `**${word.word}** ${word.ipa ? `\`/${word.ipa}/\`` : ""}`,
+      frontMd: `**${word.word}** ${word.ipa ? `\`/${word.ipa.replace(/^\/+|\/+$/g, "")}/\`` : ""}`,
       backMd: `${word.definition}\n\n${word.definitionVi ? `*${word.definitionVi}*` : ""}${word.example ? `\n\n> "${word.example}"` : ""}`,
       hintMd: word.level || undefined,
     }));
@@ -297,8 +297,8 @@ export default function VocabularyExtractor({ passageText, onAddWords }: Vocabul
 
               {/* Error State */}
               {error && !saved && !loading && (
-                <div className="flex flex-col items-center justify-center px-5 py-10 text-center">
-                  <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#FDA4AF] bg-[#FFF1F2] text-[#B91C1C] shadow-[0_3px_0_#FECDD3]">
+                <div className="flex flex-col items-center justify-center px-5 py-10 text-center space-y-3">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#FDA4AF] bg-[#FFF1F2] text-[#B91C1C] shadow-[0_3px_0_#FECDD3]">
                     <svg
                       className="h-5 w-5"
                       fill="none"
@@ -312,6 +312,13 @@ export default function VocabularyExtractor({ passageText, onAddWords }: Vocabul
                     </svg>
                   </div>
                   <p className="text-sm font-bold text-[#B91C1C]">{error}</p>
+                  <button
+                    type="button"
+                    onClick={() => void handleExtract()}
+                    className="duo-btn-secondary h-8 px-4 text-xs text-[#B91C1C]"
+                  >
+                    Retry
+                  </button>
                 </div>
               )}
 
@@ -401,7 +408,7 @@ export default function VocabularyExtractor({ passageText, onAddWords }: Vocabul
                               <div className="flex flex-wrap items-baseline gap-2">
                                 <span className="text-sm font-bold text-[#0F172A]">{word.word}</span>
                                 {word.ipa && (
-                                  <span className="font-sans text-xs text-[#64748B]">/{word.ipa}/</span>
+                                  <span className="font-sans text-xs text-[#64748B]">/{word.ipa.replace(/^\/+|\/+$/g, "")}/</span>
                                 )}
                               </div>
                               {word.level && (

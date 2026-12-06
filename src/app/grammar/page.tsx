@@ -53,6 +53,9 @@ export default function GrammarStudioPage() {
 
   const [loadingDrills, setLoadingDrills] = useState(true);
   const [loadingCourses, setLoadingCourses] = useState(true);
+  const [drillsError, setDrillsError] = useState<string | null>(null);
+  const [coursesError, setCoursesError] = useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
   const [startingExamId, setStartingExamId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -61,6 +64,8 @@ export default function GrammarStudioPage() {
 
     setLoadingDrills(true);
     setLoadingCourses(true);
+    setDrillsError(null);
+    setCoursesError(null);
 
     getPublicExams(1, 200, { category: "GRAMMAR" })
       .then((examRes) => {
@@ -70,16 +75,20 @@ export default function GrammarStudioPage() {
           if (list.length === 0) setTab("topics");
         }
       })
-      .catch(() => {})
+      .catch(() => {
+        if (!cancelled) setDrillsError("Could not load grammar drills. Please try again.");
+      })
       .finally(() => {
         if (!cancelled) setLoadingDrills(false);
       });
 
-    getCourses({ category: "GRAMMAR", status: "Published" })
+    getCourses({ category: "GRAMMAR", status: "PUBLISHED" })
       .then((courseRes) => {
         if (!cancelled) setCourses(normalizeGrammarCourses(courseRes));
       })
-      .catch(() => {})
+      .catch(() => {
+        if (!cancelled) setCoursesError("Could not load grammar courses. Please try again.");
+      })
       .finally(() => {
         if (!cancelled) setLoadingCourses(false);
       });
@@ -93,7 +102,7 @@ export default function GrammarStudioPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadNonce]);
 
   const progress = useMemo(
     () => computeGrammarProgress(drills, attemptsByExam),
@@ -421,6 +430,17 @@ export default function GrammarStudioPage() {
                   </div>
                 ))}
               </div>
+            ) : drillsError ? (
+              <div role="alert" className="duo-card border-[#FDA4AF] bg-[#FFF1F2] p-8 text-center space-y-3">
+                <p className="text-sm font-bold text-[#B91C1C]">{drillsError}</p>
+                <button
+                  type="button"
+                  onClick={() => setReloadNonce((n) => n + 1)}
+                  className="duo-btn-primary h-10 px-5 text-sm"
+                >
+                  Retry
+                </button>
+              </div>
             ) : filteredDrills.length > 0 ? (
               <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
                 {filteredDrills.map((drill) => {
@@ -632,6 +652,17 @@ export default function GrammarStudioPage() {
                   </div>
                 ))}
               </div>
+            ) : coursesError ? (
+              <div role="alert" className="duo-card border-[#FDA4AF] bg-[#FFF1F2] p-8 text-center space-y-3">
+                <p className="text-sm font-bold text-[#B91C1C]">{coursesError}</p>
+                <button
+                  type="button"
+                  onClick={() => setReloadNonce((n) => n + 1)}
+                  className="duo-btn-primary h-10 px-5 text-sm"
+                >
+                  Retry
+                </button>
+              </div>
             ) : filteredCourses.length > 0 ? (
               <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
                 {filteredCourses.map((course) => (
@@ -646,9 +677,15 @@ export default function GrammarStudioPage() {
                             {course.level}
                           </span>
                         )}
-                        <span className="rounded-full border-2 border-[#E2E8F0] bg-[#F8FAFC] px-3 py-0.5 text-[11.5px] font-bold tabular-nums text-[#475569]">
-                          {course.lessonCount} lessons
-                        </span>
+                        {course.lessonCount > 0 ? (
+                          <span className="rounded-full border-2 border-[#E2E8F0] bg-[#F8FAFC] px-3 py-0.5 text-[11.5px] font-bold tabular-nums text-[#475569]">
+                            {course.lessonCount} {course.lessonCount === 1 ? "lesson" : "lessons"}
+                          </span>
+                        ) : (
+                          <span className="rounded-full border-2 border-[#E2E8F0] bg-[#F8FAFC] px-3 py-0.5 text-[11.5px] font-bold text-[#475569]">
+                            Grammar course
+                          </span>
+                        )}
                       </div>
 
                       <h2 className="mt-3.5 text-base font-extrabold tracking-[-0.01em] text-[#0F172A]">
@@ -673,11 +710,55 @@ export default function GrammarStudioPage() {
             ) : (
               <div className="duo-card p-8 text-center">
                 <p className="text-base font-extrabold text-[#0F172A]">
-                  No published grammar courses available right now.
+                  {courses.length === 0
+                    ? "No published grammar courses available right now."
+                    : "No grammar courses match your current filters."}
                 </p>
-                <p className="mt-1.5 text-sm text-[#64748B]">
-                  Switch to Practice drills or Core rules to study interactively.
+                <p className="mx-auto mt-1.5 max-w-md text-sm leading-relaxed text-[#64748B]">
+                  {courses.length > 0
+                    ? "Clear your search or level filters to view all published grammar courses."
+                    : drills.length > 0
+                      ? "Switch to Practice drills or Core rules to study interactively."
+                      : "Explore Core rules with interactive quick checks or analyze your sentences with the AI sentence checker."}
                 </p>
+                <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+                  {(query || level !== "ALL") && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuery("");
+                        setLevel("ALL");
+                      }}
+                      className="duo-btn-secondary inline-flex h-10 items-center justify-center px-4 text-[13.5px]"
+                    >
+                      Clear filters
+                    </button>
+                  )}
+                  {drills.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setTab("drills")}
+                      className="duo-btn-primary inline-flex h-10 items-center justify-center px-4 text-[13.5px]"
+                    >
+                      Browse practice drills
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setTab("topics")}
+                    className={`${drills.length > 0 ? "duo-btn-secondary" : "duo-btn-primary"} inline-flex h-10 items-center justify-center px-4 text-[13.5px]`}
+                  >
+                    Browse core rules
+                  </button>
+                  {drills.length === 0 && (
+                    <Link
+                      href="/grammar/explainer"
+                      className="duo-btn-secondary inline-flex h-10 items-center justify-center px-4 text-[13.5px]"
+                    >
+                      Open AI sentence checker
+                    </Link>
+                  )}
+                </div>
               </div>
             )}
           </section>

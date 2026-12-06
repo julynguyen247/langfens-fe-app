@@ -21,6 +21,11 @@ const SKILL_STYLES: Record<string, { bg: string; text: string; border: string }>
     text: 'text-[var(--skill-speaking)]',
     border: 'border-[var(--skill-speaking-border)]',
   },
+  PLACEMENT: {
+    bg: 'bg-[#EEF2FF]',
+    text: 'text-[#4338CA]',
+    border: 'border-[#A5B4FC]',
+  },
 };
 
 const SIZES = {

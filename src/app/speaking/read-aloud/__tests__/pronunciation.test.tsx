@@ -87,7 +87,9 @@ describe("whole-recording findings", () => {
     const data = report(); data.issues = [];
     await render(<PronunciationReportView report={data} audioUrl="" />);
     expect(container.textContent).toContain("not proof the whole recording is correct");
-    expect(container.textContent).toContain("not confirmed diagnoses");
+    expect(container.textContent).toContain(
+      "Practice estimate from your audio recording — not an official human IELTS rating."
+    );
   });
   it("shows suspected heard sound, signal score, and word IPA highlight for substitutions", async () => {
     const data = report();
@@ -105,10 +107,12 @@ describe("whole-recording findings", () => {
     await render(<PronunciationReportView report={data} audioUrl="blob:recording" />);
     expect(container.textContent).toContain("Substitution (S)");
     expect(container.textContent).toContain("Signal 85%");
-    expect(container.textContent).toContain("/i/ (top-1 model candidate)");
+    expect(container.textContent).not.toContain("/i/ (top-1 model candidate)");
+    expect(container.textContent).toContain("Diverged from target sound");
     expect(container.textContent).toContain("S 81% / O 4%");
     expect(container.textContent).toContain("Word IPA:");
-    expect(container.textContent).toContain("How to fix:");
+    expect(container.textContent).toContain("Practice tip");
+    expect(container.textContent).toContain("Use a relaxed, short front vowel, as in sit.");
   });
 });
 
@@ -156,5 +160,26 @@ describe("recording submission page", () => {
     await click(button("Delete recording and analysis"));
     expect(mocks.remove).toHaveBeenCalledWith("/speaking/pronunciation/analysis-1");
     expect(mocks.replace).toHaveBeenCalledWith("/speaking/read-aloud");
+  });
+  it("stacks upload controls on mobile and clears stale uploaded audio on Practice this word", async () => {
+    mocks.params = new URLSearchParams("analysisId=analysis-1");
+    vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    await render(<Page />);
+    const uploadForm = container.querySelector("form")!;
+    expect(uploadForm.className).toContain("flex-col");
+    expect(uploadForm.className).toContain("sm:flex-row");
+
+    const fileInput = container.querySelector<HTMLInputElement>('[type="file"]')!;
+    Object.defineProperty(fileInput, "files", {
+      value: [new File(["audio"], "old-recording.wav", { type: "audio/wav" })],
+    });
+    await act(async () => fileInput.dispatchEvent(new Event("change", { bubbles: true })));
+    expect(container.textContent).toContain("Selected recording: old-recording.wav");
+
+    await click(container.querySelector('[aria-label="sing: possible issue"]'));
+    await click(button("Practice this word"));
+    expect(container.querySelector("textarea")!.value).toBe("sing");
+    expect(container.textContent).not.toContain("Selected recording: old-recording.wav");
+    expect(button("Analyze my recording").disabled).toBe(true);
   });
 });

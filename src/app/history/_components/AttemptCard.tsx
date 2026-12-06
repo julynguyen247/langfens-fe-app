@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
+  ATTEMPT_SKILL_LABEL,
   bandDescriptor,
   cefrForBand,
   effectiveBand,
@@ -11,23 +12,23 @@ import {
   formatBand,
   formatDuration,
   normaliseStatus,
-  relativeTime,
-  SKILL_LABEL,
   type AttemptRecord,
-  type SkillKey,
+  type AttemptSkillKey,
 } from "@/lib/attemptDisplay";
+import { relativeAttemptTime } from "../_lib/filters";
 
 export interface AttemptCardProps {
   attempt: AttemptRecord;
-  source: SkillKey;
+  source: AttemptSkillKey;
   index: number;
 }
 
-const SKILL_PILL: Record<SkillKey, string> = {
+const SKILL_PILL: Record<AttemptSkillKey, string> = {
   reading: "bg-[var(--skill-reading-light)] text-[var(--skill-reading)] border-[var(--skill-reading-border)]",
   listening: "bg-[var(--skill-listening-light)] text-[var(--skill-listening)] border-[var(--skill-listening-border)]",
   writing: "bg-[var(--skill-writing-light)] text-[var(--skill-writing)] border-[var(--skill-writing-border)]",
   speaking: "bg-[var(--skill-speaking-light)] text-[var(--skill-speaking)] border-[var(--skill-speaking-border)]",
+  placement: "bg-[#EEF2FF] text-[#4338CA] border-[#A5B4FC]",
 };
 
 const STATUS_STYLE: Record<string, string> = {
@@ -44,19 +45,28 @@ export function AttemptCard({ attempt, source, index }: AttemptCardProps) {
   const band = effectiveBand(attempt);
   const pillStyle = SKILL_PILL[source] ?? SKILL_PILL.reading;
   const statusStyle = STATUS_STYLE[status.key] ?? STATUS_STYLE.unknown;
-  const cefr = cefrForBand(band);
+  const cefr =
+    source === "placement" && attempt.placementLevel
+      ? attempt.placementLevel
+      : cefrForBand(band);
   const descriptor = bandDescriptor(band);
   const examType = examTypeLabel(attempt.examType, source);
 
   const href =
-    source === "reading"
-      ? `/attempts/${attempt.id}`
-      : source === "listening"
-        ? `/attempts/${attempt.id}?source=attempt`
-        : `/attempts/${attempt.id}?source=${source}`;
+    source === "placement"
+      ? `/placement/${attempt.id}/result`
+      : source === "reading"
+        ? `/attempts/${attempt.id}`
+        : source === "listening"
+          ? `/attempts/${attempt.id}?source=attempt`
+          : `/attempts/${attempt.id}?source=${source}`;
 
   const handleClick = () => {
     if (status.key === "in_progress") {
+      if (source === "placement" || attempt.skill === "placement") {
+        router.push(`/placement/${attempt.id}`);
+        return;
+      }
       router.push(`/do-test/${attempt.skill ?? "reading"}/${attempt.id}`);
       return;
     }
@@ -68,6 +78,10 @@ export function AttemptCard({ attempt, source, index }: AttemptCardProps) {
     typeof attempt.correctCount === "number" &&
     typeof attempt.totalQuestions === "number" &&
     attempt.totalQuestions > 0;
+
+  const displayDate = attempt.finishedAt ?? attempt.startedAt;
+  const relLabel = relativeAttemptTime(displayDate);
+  const datePrefix = !attempt.finishedAt && attempt.startedAt ? "Started " : "";
 
   const stagger = Math.min(index * 0.03, 0.3);
 
@@ -87,7 +101,7 @@ export function AttemptCard({ attempt, source, index }: AttemptCardProps) {
             <span
               className={`inline-flex items-center h-6 px-2.5 rounded-full text-[11px] font-bold border-2 ${pillStyle}`}
             >
-              {SKILL_LABEL[source]}
+              {ATTEMPT_SKILL_LABEL[source]}
             </span>
             <span
               className={`inline-flex items-center h-6 px-2.5 rounded-full text-[11px] font-bold border-2 ${statusStyle}`}
@@ -111,11 +125,14 @@ export function AttemptCard({ attempt, source, index }: AttemptCardProps) {
           </h3>
 
           <div className="mt-1 flex items-center gap-2 text-xs text-[#64748B] tabular-nums">
-            <span>{formatAttemptDate(attempt.finishedAt)}</span>
-            {relativeTime(attempt.finishedAt) && (
+            <span>
+              {datePrefix}
+              {formatAttemptDate(displayDate)}
+            </span>
+            {relLabel && (
               <>
                 <span aria-hidden="true">·</span>
-                <span>{relativeTime(attempt.finishedAt)}</span>
+                <span>{relLabel}</span>
               </>
             )}
           </div>

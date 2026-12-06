@@ -124,25 +124,42 @@ const rawAuthClient = axios.create({
 // Mutex: only one refresh at a time, others wait for the same promise
 let refreshPromise: Promise<string | null> | null = null;
 
-async function refreshToken(): Promise<string | null> {
+function isPublicPathname(pathname: string): boolean {
+  return (
+    pathname === "/" ||
+    pathname.startsWith("/auth") ||
+    pathname.startsWith("/admin") ||
+    pathname.startsWith("/dictionary")
+  );
+}
+
+export async function refreshAccessToken(opts?: {
+  redirectOnFailure?: boolean;
+}): Promise<string | null> {
   if (refreshPromise) return refreshPromise;
+
+  const shouldRedirect = opts?.redirectOnFailure ?? true;
 
   refreshPromise = rawAuthClient
     .post("/auth/refresh")
     .then((r) => {
-      const newToken: string | null = r.data?.data ?? null;
+      const newToken: string | null =
+        typeof r.data?.data === "string" && r.data.data.length > 0
+          ? r.data.data
+          : null;
       setTokenCookie(newToken);
       return newToken;
     })
     .catch(() => {
       setToken(null);
-      if (typeof window !== 'undefined') {
-        localStorage.removeItem('access_token');
-        const isAuthPage =
-          window.location.pathname.startsWith('/auth') ||
-          window.location.pathname.startsWith('/admin');
-        if (!isAuthPage) {
-          window.location.href = '/auth/login';
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.removeItem("access_token");
+        } catch {
+          // ignore storage errors
+        }
+        if (shouldRedirect && !isPublicPathname(window.location.pathname)) {
+          window.location.href = "/auth/login";
         }
       }
       return null;
@@ -169,7 +186,7 @@ const apis = Object.fromEntries(
       const tok = getToken();
       if (tok) {
         config.headers = config.headers ?? {};
-        (config.headers as any).Authorization = `Bearer ${tok}`;
+        (config.headers as Record<string, string>).Authorization = `Bearer ${tok}`;
       }
       if (!config.timeout || config.timeout === defaultTimeout) {
         config.timeout = resolveRequestTimeout(k, config.url);
@@ -177,7 +194,7 @@ const apis = Object.fromEntries(
       return config;
     });
 
-    // Auto refresh token
+    // Auto refresh token on 401
     api.interceptors.response.use(
       (res) => res,
       async (err: AxiosError) => {
@@ -187,11 +204,11 @@ const apis = Object.fromEntries(
 
         if (err.response?.status === 401 && original && !original._retry) {
           original._retry = true;
-          const newToken = await refreshToken();
+          const newToken = await refreshAccessToken({ redirectOnFailure: true });
 
           if (newToken) {
             original.headers = original.headers ?? {};
-            (original.headers as any).Authorization = `Bearer ${newToken}`;
+            (original.headers as Record<string, string>).Authorization = `Bearer ${newToken}`;
             return api.request(original);
           }
         }

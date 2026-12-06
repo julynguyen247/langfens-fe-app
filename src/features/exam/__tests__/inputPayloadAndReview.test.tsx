@@ -392,4 +392,100 @@ describe("result ID collision & review integrity", () => {
     // The fieldset is locked
     expect(container.querySelector("fieldset")?.disabled).toBe(true);
   });
+
+  it("renders mobile Passage/Transcript vs Questions tab toggle and switches panes cleanly", async () => {
+    const readingPaper = {
+      id: "exam-mobile-review",
+      title: "Mobile Reading Review",
+      sections: [
+        {
+          id: "sec-r1",
+          idx: 1,
+          title: "Passage 1",
+          passageMd: "Sample reading passage content for mobile review.",
+          questions: [
+            {
+              id: "q-r1",
+              idx: 1,
+              type: "MULTIPLE_CHOICE_SINGLE",
+              skill: "READING",
+              difficulty: 1,
+              promptMd: "Reading question 1",
+              options: [{ id: opt1, idx: 1, contentMd: "Option A" }],
+            },
+          ],
+        },
+        {
+          id: "sec-l1",
+          idx: 2,
+          title: "Listening Part 1",
+          transcriptMd: "Speaker A: Welcome to the library.",
+          questions: [
+            {
+              id: "q-l1",
+              idx: 2,
+              type: "MULTIPLE_CHOICE_SINGLE",
+              skill: "LISTENING",
+              difficulty: 1,
+              promptMd: "Listening question 1",
+              options: [{ id: opt2, idx: 1, contentMd: "Library" }],
+            },
+          ],
+        },
+      ],
+    };
+
+    fetchAttemptResultMock.mockResolvedValue({
+      attemptId: "att-mobile",
+      status: "GRADED",
+      totalQuestion: 2,
+      correctCount: 1,
+      ieltsBand: 5.5,
+      paper: normalizeExamPaper(readingPaper as unknown as InternalDeliveryExam),
+      answers: [
+        {
+          questionId: "q-r1",
+          sectionId: "sec-r1",
+          idx: 1,
+          isCorrect: true,
+          selectedOptionIds: [opt1],
+          correctAnswerText: "Option A",
+        },
+      ],
+    } satisfies AttemptResultData);
+
+    await React.act(async () => {
+      root!.render(<AttemptReview attemptId="att-mobile" />);
+    });
+
+    const toggleGroup = container.querySelector('[role="group"][aria-label="Review view"]');
+    expect(toggleGroup).not.toBeNull();
+    const [passageTab, questionsTab] = Array.from(toggleGroup!.querySelectorAll("button"));
+    expect(passageTab.textContent?.trim()).toBe("Passage");
+    expect(questionsTab.textContent?.trim()).toBe("Questions (1)");
+    expect(questionsTab.getAttribute("aria-pressed")).toBe("true");
+    expect(container.querySelector('[data-review-pane="passage"]')?.className).toContain("hidden lg:flex");
+
+    await React.act(async () => {
+      passageTab.click();
+    });
+    expect(passageTab.getAttribute("aria-pressed")).toBe("true");
+    expect(container.querySelector('[data-review-pane="passage"]')?.className).toContain("flex");
+    expect(container.querySelector('[data-review-pane="questions"]')?.className).toContain("hidden lg:flex");
+
+    // Switching to Listening section updates left tab label to "Transcript"
+    const secButtons = container.querySelectorAll('nav[aria-label="Exam sections"] button');
+    await React.act(async () => {
+      (secButtons[1] as HTMLButtonElement).click();
+    });
+    expect(toggleGroup!.querySelectorAll("button")[0].textContent?.trim()).toBe("Transcript");
+
+    // Clicking a question in bottom navigator switches back to Questions pane
+    const navBtn = container.querySelector<HTMLButtonElement>('nav[aria-label="Question navigator"] button');
+    await React.act(async () => {
+      navBtn!.click();
+    });
+    expect(toggleGroup!.querySelectorAll("button")[1].getAttribute("aria-pressed")).toBe("true");
+    expect(container.querySelector('[data-review-pane="questions"]')?.className).not.toContain("hidden lg:flex");
+  });
 });

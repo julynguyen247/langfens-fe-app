@@ -1,7 +1,10 @@
 import { apisAi, apisSpeaking } from "../utils/api.customize";
+import { validateAudioBlob } from "../utils/audio";
 
 // YARP adds the downstream /api prefix for apisAi requests.
 const roleplayPath = "/v1/speaking/roleplay";
+
+export type RoleplayMode = "roleplay" | "socratic" | "ielts_mock";
 
 export type RoleplayScenario = {
   id: string;
@@ -30,6 +33,7 @@ export type RoleplayTurnMessage = {
 export type RoleplayStartPayload = {
   user_id?: string;
   scenario_slug: string;
+  mode?: RoleplayMode;
 };
 
 export type RoleplayStartResponse = {
@@ -37,12 +41,24 @@ export type RoleplayStartResponse = {
   user_id: string;
   scenario: RoleplayScenario;
   agent_message: RoleplayTurnMessage;
+  mode?: RoleplayMode;
+  fsm_state?: string | null;
 };
 
 export type RoleplayTurnPayload = {
   session_id: string;
   user_id?: string;
   utterance: string;
+  advance_stage?: boolean;
+  scaffolding_tier?: number;
+};
+
+export type RoleplayFeedback = {
+  content?: string;
+  grammar?: string;
+  lexical?: string;
+  fluency?: string;
+  pronunciation?: string;
 };
 
 export type RoleplayTurnResponse = {
@@ -51,6 +67,12 @@ export type RoleplayTurnResponse = {
   user_message: RoleplayTurnMessage;
   agent_message: RoleplayTurnMessage;
   turn_count: number;
+  feedback?: RoleplayFeedback;
+  coaching_payload?: Record<string, unknown>;
+  mode?: string;
+  fsm_state?: string | null;
+  summary?: string;
+  rag_citations?: Array<{ id?: string; score?: number; excerpt?: string }>;
 };
 
 export async function getRoleplayScenarios() {
@@ -68,14 +90,6 @@ export async function sendRoleplayTurn(payload: RoleplayTurnPayload) {
   return res;
 }
 
-export type RoleplayFeedback = {
-  content?: string;
-  grammar?: string;
-  lexical?: string;
-  fluency?: string;
-  pronunciation?: string;
-};
-
 export type RoleplayTurnWithSpeechPayload = {
   session_id: string;
   user_id?: string;
@@ -87,6 +101,7 @@ export type RoleplayTurnWithSpeechPayload = {
 export type RoleplayTurnWithSpeechResponse = {
   session_id: string;
   scenario_slug: string;
+  transcript?: string;
   user_message: RoleplayTurnMessage;
   agent_message: RoleplayTurnMessage;
   turn_count: number;
@@ -139,6 +154,8 @@ export type RoleplaySessionSync = {
   scenarioTitle: string;
   turns: SavedRoleplayTurn[];
   expectedUserId?: string;
+  mode?: RoleplayMode;
+  summary?: string;
 };
 
 export type RoleplaySessionSummary = RoleplayAverages & Omit<RoleplaySessionSync, "turns" | "expectedUserId"> & {
@@ -189,6 +206,8 @@ export async function sendRoleplayTurnAudio(params: {
   audio: Blob | File;
 }) {
   const { sessionId, userId, audio } = params;
+  validateAudioBlob(audio);
+
   const formData = new FormData();
   formData.append("session_id", sessionId);
   if (userId !== undefined) formData.append("user_id", userId);

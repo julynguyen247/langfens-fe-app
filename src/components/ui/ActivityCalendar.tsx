@@ -8,6 +8,22 @@ interface ActivityCalendarProps {
 
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const;
 
+function toLocalDateKey(d: Date): string {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function isoToLocalDateKey(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) return '';
+  return toLocalDateKey(parsed);
+}
+
 function cellFillClass(count: number, maxCount: number): string {
   if (count <= 0) return 'bg-[#E2E8F0]';
   const ratio = count / maxCount;
@@ -20,8 +36,13 @@ function cellFillClass(count: number, maxCount: number): string {
 
 export function ActivityCalendar({ days, compact = true }: ActivityCalendarProps) {
   const today = new Date();
-  const maxCount = Math.max(...days.map((d) => d.count), 1);
-  const countByDate = new Map(days.map((dd) => [dd.date, dd.count]));
+  const countByDate = new Map<string, number>();
+  for (const dd of days) {
+    const key = isoToLocalDateKey(dd.date);
+    if (!key) continue;
+    countByDate.set(key, (countByDate.get(key) ?? 0) + dd.count);
+  }
+  const maxCount = Math.max(...countByDate.values(), 1);
 
   if (compact) {
     // 5 full Mon–Sun weeks ending on the current week so every column aligns with M T W T F S S
@@ -30,9 +51,8 @@ export function ActivityCalendar({ days, compact = true }: ActivityCalendarProps
     const compactCells: { date: string; count: number; isToday: boolean; isFuture: boolean }[] = [];
 
     for (let i = startOffset; i >= -(6 - todayDow); i--) {
-      const d = new Date(today);
-      d.setDate(d.getDate() - i);
-      const dateStr = d.toISOString().split('T')[0];
+      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+      const dateStr = toLocalDateKey(d);
       compactCells.push({
         date: dateStr,
         count: i >= 0 ? (countByDate.get(dateStr) ?? 0) : 0,
@@ -81,9 +101,8 @@ export function ActivityCalendar({ days, compact = true }: ActivityCalendarProps
   const totalDays = days.length;
   const cells: { date: string; count: number; isToday: boolean }[] = [];
   for (let i = totalDays - 1; i >= 0; i--) {
-    const d = new Date(today);
-    d.setDate(d.getDate() - i);
-    const dateStr = d.toISOString().split('T')[0];
+    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+    const dateStr = toLocalDateKey(d);
     cells.push({
       date: dateStr,
       count: countByDate.get(dateStr) ?? 0,

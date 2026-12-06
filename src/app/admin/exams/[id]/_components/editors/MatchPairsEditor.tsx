@@ -23,7 +23,7 @@ function parseChoicesFromPrompt(prompt: string | null | undefined): InlineChoice
   if (!prompt) return [];
   const text = prompt.replace(/\\n/g, "\n");
   const out: InlineChoice[] = [];
-  const catRegex = /^([A-Z])\.\s+(.+)$/gm;
+  const catRegex = /^([A-Z])(?:[.)]|\s*[—–-])\s+(.+)$/gm;
   let m: RegExpExecArray | null;
   while ((m = catRegex.exec(text)) !== null) {
     out.push({ key: m[1].toLowerCase(), label: `${m[1]}. ${m[2].trim()}` });
@@ -75,7 +75,7 @@ export function MatchPairsEditor({
     for (const c of promptCats) {
       if (!existingLetters.has(c.key.toUpperCase())) {
         next.push({
-          id: `auto-cls-${c.key}-${Date.now()}-${nextIdx}`,
+          id: `temp-cls-${c.key}-${Date.now()}-${nextIdx}`,
           idx: nextIdx++,
           contentMd: c.label,
           isCorrect: false,

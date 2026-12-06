@@ -7,6 +7,9 @@ import type { AiInsight, Recommendation } from "../_lib/utils";
 export interface AiCoachBannerProps {
   recommendations: Recommendation[];
   insights: AiInsight[];
+  insightsDegraded?: boolean;
+  insightsLoading?: boolean;
+  onRetryInsights?: () => void;
 }
 
 function buildRecommendationHref(rec: Recommendation): string {
@@ -28,19 +31,37 @@ function isEnglishCopy(text: string | undefined): text is string {
 export function AiCoachBanner({
   recommendations,
   insights,
+  insightsDegraded = false,
+  insightsLoading = false,
+  onRetryInsights,
 }: AiCoachBannerProps) {
   const englishInsights = insights.filter((ins) => isEnglishCopy(ins.message));
-  if (recommendations.length === 0 && englishInsights.length === 0) return null;
+  if (recommendations.length === 0 && englishInsights.length === 0 && !insightsDegraded) {
+    return null;
+  }
 
-  const top = recommendations.slice(0, 3);
-  const leadInsight = englishInsights[0]?.message;
-  const secondaryInsights = englishInsights.slice(1, 3);
+  const top = recommendations;
+  const summaryInsight =
+    englishInsights.find((ins) => ins.kind === "summary") ?? englishInsights[0];
+  const trendInsight = englishInsights.find((ins) => ins.kind === "trend");
+  const focusInsights = englishInsights.filter((ins) => ins.kind === "focus");
+  const recommendationInsights = englishInsights.filter(
+    (ins) => ins.kind === "recommendation"
+  );
+  const extraInsights = englishInsights.filter(
+    (ins) =>
+      ins !== summaryInsight &&
+      ins !== trendInsight &&
+      ins.kind !== "focus" &&
+      ins.kind !== "recommendation"
+  );
   const rawLeadReason = recommendations[0]?.reasons?.[0];
   const leadReason = isEnglishCopy(rawLeadReason) ? rawLeadReason : undefined;
-  const focusText =
-    leadInsight ??
-    leadReason ??
-    "Based on your recent performance, focus on the question types you find challenging.";
+  const focusText = insightsDegraded && englishInsights.length === 0
+    ? "AI Study Coach is temporarily unavailable (AI service degraded). Your objective analytics and exam recommendations remain available below."
+    : summaryInsight?.message ??
+      leadReason ??
+      "Based on your recent performance, focus on the question types you find challenging.";
 
   return (
     <section className="rounded-[20px] border-2 border-[#93C5FD] bg-[#EFF6FF] p-5 sm:p-6 shadow-[0_4px_0_#BFDBFE]">
@@ -61,16 +82,78 @@ export function AiCoachBanner({
           </svg>
         </div>
         <div className="flex-1 min-w-0">
-          <h2 className="text-base font-bold text-[#0F172A] mb-1.5">
-            AI Study Coach
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+            <h2 className="text-base font-bold text-[#0F172A]">
+              AI Study Coach
+            </h2>
+            {insightsDegraded && (
+              <span className="rounded-full border-2 border-[#FCD34D] bg-[#FFFBEB] px-2.5 py-0.5 text-[11px] font-bold text-[#B45309]">
+                AI Insights Unavailable (503)
+              </span>
+            )}
+          </div>
           <p className="text-sm text-[#334155] leading-relaxed mb-3">
             {focusText}
           </p>
+          {trendInsight && (
+            <p className="text-xs font-semibold text-[#15803D] leading-relaxed mb-3">
+              {trendInsight.message}
+            </p>
+          )}
+          {insightsDegraded && onRetryInsights && (
+            <div className="mb-4">
+              <button
+                type="button"
+                onClick={onRetryInsights}
+                disabled={insightsLoading}
+                className="duo-btn-secondary h-8 px-3.5 text-xs text-[#1D4ED8]"
+              >
+                {insightsLoading ? "Retrying..." : "Retry AI Insights"}
+              </button>
+            </div>
+          )}
 
-          {secondaryInsights.length > 0 && (
+          {focusInsights.length > 0 && (
+            <div className="mb-3">
+              <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#B45309] mb-1.5">
+                Focus Areas
+              </p>
+              <ul className="space-y-1.5">
+                {focusInsights.map((ins, i) => (
+                  <li
+                    key={`focus-${i}`}
+                    className="text-xs font-medium text-[#475569] leading-relaxed flex items-start gap-2"
+                  >
+                    <span className="mt-1.5 h-1.5 w-1.5 rounded-full shrink-0 bg-[#D97706]" />
+                    <span>{ins.message}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {recommendationInsights.length > 0 && (
+            <div className="mb-4">
+              <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#1D4ED8] mb-1.5">
+                Recommendations
+              </p>
+              <ul className="space-y-1.5">
+                {recommendationInsights.map((ins, i) => (
+                  <li
+                    key={`rec-${i}`}
+                    className="text-xs font-medium text-[#475569] leading-relaxed flex items-start gap-2"
+                  >
+                    <span className="mt-1.5 h-1.5 w-1.5 rounded-full shrink-0 bg-[#2563EB]" />
+                    <span>{ins.message}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {extraInsights.length > 0 && (
             <ul className="space-y-1.5 mb-4">
-              {secondaryInsights.map((ins, i) => (
+              {extraInsights.map((ins, i) => (
                 <li
                   key={`${ins.type}-${i}`}
                   className="text-xs font-medium text-[#475569] leading-relaxed flex items-start gap-2"

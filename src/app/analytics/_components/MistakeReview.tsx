@@ -3,6 +3,10 @@
 import Link from "next/link";
 import { normaliseSkill, SKILL_LABEL } from "@/lib/attemptDisplay";
 import {
+  formatPromptPreview,
+  formatUserAnswer,
+} from "@/app/error-review/utils";
+import {
   formatQuestionType,
   formatShortDate,
   type WrongAnswer,
@@ -53,7 +57,8 @@ function formatAnswerText(
   const trimmed = raw.trim();
   if (!trimmed) return emptyFallback;
   if (isUuidAnswer(trimmed)) return uuidFallback;
-  return trimmed;
+  const formatted = formatUserAnswer(trimmed);
+  return formatted === "Not answered" ? emptyFallback : formatted;
 }
 
 export function MistakeReview({
@@ -117,9 +122,9 @@ export function MistakeReview({
                   </div>
                   <p
                     className="text-sm font-semibold text-[#0F172A] line-clamp-1"
-                    title={err.questionContent}
+                    title={formatPromptPreview(err.questionContent)}
                   >
-                    {err.questionContent || "Question unavailable"}
+                    {formatPromptPreview(err.questionContent) || "Question unavailable"}
                   </p>
                   <div className="flex items-center gap-2 mt-1 text-xs">
                     <span className="text-[#B91C1C] line-through font-bold">

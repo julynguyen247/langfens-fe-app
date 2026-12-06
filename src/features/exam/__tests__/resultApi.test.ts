@@ -16,6 +16,42 @@ describe("attempt result source of truth", () => {
     expect(result.totalQuestion).toBe(40);
     expect(result.paper.sections[0].questions[0].options.every(o => o.isCorrect === undefined)).toBe(true);
   });
+  it("reads real BE AttemptResultResponse fields (paperWithAnswers, total, correct, scoreRaw) and preserves explanations", async () => {
+    const snapWithExplanation = {
+      id: "exam",
+      title: "Live BE response",
+      sections: [{
+        id: "s",
+        idx: 1,
+        questions: [{
+          id: "q",
+          idx: 1,
+          type: "SHORT_ANSWER",
+          explanationMd: "The loan period is three weeks.",
+          options: [],
+        }],
+      }],
+    };
+    get.mockResolvedValue({
+      data: {
+        isSuccess: true,
+        data: {
+          paperWithAnswers: snapWithExplanation,
+          total: 18,
+          correct: 15,
+          scoreRaw: 15,
+          scorePct: 83.33,
+          answers: [{ questionId: "q", idx: 1, isCorrect: true, textAnswer: "three", correctAnswerText: "3 / three" }],
+        },
+      },
+    });
+    const result = await fetchAttemptResult("attempt-live");
+    expect(get.mock.calls).toEqual([["/attempt/getresult/attempt-live"]]);
+    expect(result.totalQuestion).toBe(18);
+    expect(result.correctCount).toBe(15);
+    expect(result.rawScore).toBe(15);
+    expect(result.paper.sections[0].questions[0].explanationMd).toBe("The loan period is three weeks.");
+  });
   it("propagates failed results rather than fabricating a zero-score review", async () => {
     get.mockRejectedValue(new Error("offline"));
     await expect(fetchAttemptResult("attempt")).rejects.toThrow("offline");

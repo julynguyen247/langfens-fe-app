@@ -7,6 +7,8 @@ import { ExamBankActions } from "./ExamBankActions";
 import type { GenerationDomain, GenerationResult } from "../types";
 import { getGenerationArtifact } from "../generationApi";
 import { AdminPreviewFrame } from "@/components/admin/preview/AdminPreviewFrame";
+import { PsychometricWorkbenchPanel } from "@/components/admin/workbench/PsychometricWorkbenchPanel";
+import type { EvaluatableQuestion } from "@/app/admin/_lib/psychometricEval";
 import { QuestionRenderer } from "@/features/exam/components/QuestionRenderer";
 import { normalizeExamPaper } from "@/features/exam/contract";
 import { hasInlineCompletionPrompt } from "@/features/exam/questionFormatting";
@@ -17,7 +19,7 @@ interface GenerationResultPreviewProps {
   domain: GenerationDomain;
 }
 
-type PreviewTab = "student_preview" | "admin_answers" | "verification_gate" | "raw_json";
+type PreviewTab = "student_preview" | "admin_answers" | "verification_gate" | "psychometric_qa" | "raw_json";
 
 export function GenerationResultPreview({ result, domain }: GenerationResultPreviewProps) {
   const [activeTab, setActiveTab] = useState<PreviewTab>("student_preview");
@@ -99,6 +101,7 @@ export function GenerationResultPreview({ result, domain }: GenerationResultPrev
                 ["student_preview", "Student Preview"],
                 ["admin_answers", "Admin Answer Key"],
                 ["verification_gate", "Completion Gate"],
+                ["psychometric_qa", "8-Gate & UTF-16 QA"],
                 ["raw_json", "Raw Artifact"],
               ] as const
             ).map(([tab, label]) => (
@@ -416,6 +419,16 @@ export function GenerationResultPreview({ result, domain }: GenerationResultPrev
             </div>
           )}
         </div>
+      )}
+
+      {/* TAB 3.5: 8-Gate Psychometric QA, UTF-16 Spans, 4-Arm & RFC 6902 Patch */}
+      {activeTab === "psychometric_qa" && (
+        <PsychometricWorkbenchPanel
+          title={result.adminInspection.title || result.runId}
+          passageMd={result.adminInspection.passageMd || ""}
+          questions={result.adminInspection.questions as EvaluatableQuestion[]}
+          ruleGates={result.ruleGates}
+        />
       )}
 
       {/* TAB 4: Raw Artifact JSON */}

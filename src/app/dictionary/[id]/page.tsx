@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { getDictionaryDetails } from "@/services/dictionary";
+import { getDictionaryDetails, playDictionaryPronunciation } from "@/services/dictionary";
+import { saveWordToFlashcardDeck } from "@/services/vocabulary";
+import { useUserStore } from "@/stores/userStore";
 import { motion } from "framer-motion";
-import { speakWord } from "@/lib/speech";
 
 type Pronunciation = {
   region: string | null;
@@ -21,8 +22,10 @@ type WordForm = {
 type Sense = {
   id: string;
   definitionEn: string;
+  definitionVi?: string | null;
   labels: string[];
-  vietnamese: string[];
+  vietnameseTerms?: string[];
+  vietnamese?: string[];
   examples: string[];
 };
 
@@ -35,7 +38,8 @@ type DictionaryDetails = {
   pronunciations: Pronunciation[];
   forms: WordForm[];
   senses: Sense[];
-  vietnamese: string[];
+  vietnameseTerms?: string[];
+  vietnamese?: string[];
 };
 
 function VolumeIcon({ className }: { className?: string }) {
@@ -60,12 +64,21 @@ export default function DictionaryDetailPage() {
   const params = useParams<{ id: string }>();
   const id = Number(params?.id);
 
+  const { user } = useUserStore();
   const [data, setData] = useState<DictionaryDetails | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string>("");
+  const [reloadNonce, setReloadNonce] = useState(0);
+  const [savingCard, setSavingCard] = useState(false);
+  const [savedCard, setSavedCard] = useState(false);
+  const [cardNotice, setCardNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
+  const [audioNotice, setAudioNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
+    setSavedCard(false);
+    setCardNotice(null);
+    setAudioNotice(null);
 
     async function run() {
       try {
@@ -97,7 +110,56 @@ export default function DictionaryDetailPage() {
     return () => {
       alive = false;
     };
-  }, [id]);
+  }, [id, reloadNonce]);
+
+  const handlePlayAudio = (word: string, mp3Url: string | null | undefined, region: "UK" | "US") => {
+    setAudioNotice(null);
+    const outcome = playDictionaryPronunciation(word, mp3Url, region, (msg) => {
+      setAudioNotice(msg);
+    });
+    if (outcome && !outcome.available && outcome.message) {
+      setAudioNotice(outcome.message);
+    }
+  };
+
+  const handleSaveToFlashcard = async () => {
+    if (!data?.word || savingCard || savedCard) return;
+    if (!user?.id) {
+      setCardNotice({ kind: "error", text: "Please sign in to save flashcards." });
+      return;
+    }
+    setSavingCard(true);
+    setCardNotice(null);
+    try {
+      const firstSense = data.senses?.[0];
+      const viTerms = Array.from(
+        new Set([
+          ...(data.vietnameseTerms ?? data.vietnamese ?? []),
+          ...(firstSense?.vietnameseTerms ?? firstSense?.vietnamese ?? []),
+          ...(firstSense?.definitionVi ? [firstSense.definitionVi] : []),
+        ])
+      );
+      const saveResult = await saveWordToFlashcardDeck(user.id, {
+        word: data.word,
+        pos: data.pos,
+        ipa: pronunciationsByRegion.uk?.ipa || pronunciationsByRegion.us?.ipa || undefined,
+        definitionEn: firstSense?.definitionEn,
+        vietnameseTerms: viTerms,
+        example: firstSense?.examples?.[0],
+      });
+      setSavedCard(true);
+      setCardNotice({
+        kind: "success",
+        text: saveResult?.alreadyExists
+          ? `"${data.word}" is already in My Vocabulary.`
+          : `Saved "${data.word}" to My Vocabulary.`,
+      });
+    } catch {
+      setCardNotice({ kind: "error", text: "Could not save flashcard. Please try again." });
+    } finally {
+      setSavingCard(false);
+    }
+  };
 
   const pronunciationsByRegion = useMemo(() => {
     if (!data?.pronunciations) return { uk: null, us: null };
@@ -114,8 +176,8 @@ export default function DictionaryDetailPage() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="duo-card max-w-3xl p-6 sm:p-8">
+      <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-8">
+        <div className="duo-card p-6 sm:p-8">
           <div className="h-8 w-48 animate-pulse rounded-[8px] bg-[#E2E8F0]" />
           <div className="mt-4 h-4 w-72 animate-pulse rounded-[8px] bg-[#F1F5F9]" />
           <div className="mt-8 h-24 w-full animate-pulse rounded-[14px] bg-[#F1F5F9]" />
@@ -127,18 +189,27 @@ export default function DictionaryDetailPage() {
 
   if (err) {
     return (
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="max-w-md rounded-[20px] border-2 border-[#FDA4AF] bg-[#FFF1F2] p-6 text-center shadow-[0_4px_0_#FECDD3]">
+      <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-md rounded-[20px] border-2 border-[#FDA4AF] bg-[#FFF1F2] p-6 text-center shadow-[0_4px_0_#FECDD3]">
           <h2 className="text-base font-extrabold text-[#B91C1C] mb-1.5">
             Something went wrong
           </h2>
           <p className="text-sm font-medium text-[#7F1D1D] mb-4">{err}</p>
-          <Link
-            href="/dictionary"
-            className="duo-btn-secondary inline-flex h-10 items-center justify-center px-5 text-[13.5px]"
-          >
-            &larr; Back to Dictionary
-          </Link>
+          <div className="flex flex-wrap justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => setReloadNonce((n) => n + 1)}
+              className="duo-btn-primary h-10 px-5 text-[13.5px]"
+            >
+              Retry
+            </button>
+            <Link
+              href="/dictionary"
+              className="duo-btn-secondary inline-flex h-10 items-center justify-center px-5 text-[13.5px]"
+            >
+              &larr; Back to Dictionary
+            </Link>
+          </div>
         </div>
       </div>
     );
@@ -149,7 +220,7 @@ export default function DictionaryDetailPage() {
   const resolvedPos = data.pos || (data as unknown as { partOfSpeech?: string }).partOfSpeech;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-5">
         <Link
           href="/dictionary"
@@ -163,13 +234,40 @@ export default function DictionaryDetailPage() {
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3, ease: "easeOut" }}
-        className="duo-card max-w-3xl p-6 sm:p-8"
+        className="duo-card p-6 sm:p-8"
       >
         {/* Word Header */}
         <div className="border-b-2 border-[#F1F5F9] pb-6 mb-6">
-          <h1 className="text-3xl font-extrabold tracking-tight text-[#0F172A] mb-3">
-            {data.word}
-          </h1>
+          <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
+            <h1 className="text-3xl font-extrabold tracking-tight text-[#0F172A]">
+              {data.word}
+            </h1>
+            <button
+              type="button"
+              onClick={() => void handleSaveToFlashcard()}
+              disabled={savingCard || savedCard}
+              className={
+                savedCard
+                  ? "h-10 px-4 shrink-0 rounded-[14px] text-[13.5px] font-bold border-2 border-[#58CC02] bg-[#F0FDF4] text-[#15803D] shadow-[0_3px_0_#86EFAC] cursor-default"
+                  : "duo-btn-primary h-10 px-4 text-[13.5px] shrink-0"
+              }
+            >
+              {savingCard ? "Saving..." : savedCard ? "Saved ✓" : "Save to Flashcard"}
+            </button>
+          </div>
+
+          {cardNotice && (
+            <div
+              role={cardNotice.kind === "error" ? "alert" : "status"}
+              className={`mb-4 rounded-[14px] border-2 px-4 py-2.5 text-xs font-bold ${
+                cardNotice.kind === "error"
+                  ? "border-[#FDA4AF] bg-[#FFF1F2] text-[#B91C1C]"
+                  : "border-[#86EFAC] bg-[#F0FDF4] text-[#15803D]"
+              }`}
+            >
+              {cardNotice.text}
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center gap-2 mb-4">
             {resolvedPos && (
@@ -177,9 +275,9 @@ export default function DictionaryDetailPage() {
                 {resolvedPos}
               </span>
             )}
-            {data.vietnamese?.length > 0 && (
+            {(data.vietnameseTerms ?? data.vietnamese ?? []).length > 0 && (
               <span className="rounded-full border-2 border-[#E2E8F0] bg-[#F8FAFC] text-[#334155] px-3 py-0.5 text-xs font-bold">
-                {data.vietnamese.join(", ")}
+                {(data.vietnameseTerms ?? data.vietnamese ?? []).join(", ")}
               </span>
             )}
           </div>
@@ -188,7 +286,18 @@ export default function DictionaryDetailPage() {
             {pronunciationsByRegion.uk && pronunciationsByRegion.uk.ipa && (
               <button
                 type="button"
-                onClick={() => speakWord(data.word, "UK")}
+                title={
+                  pronunciationsByRegion.uk.mp3Url
+                    ? "Play UK pronunciation"
+                    : "Play UK pronunciation (uses browser speech voice)"
+                }
+                onClick={() =>
+                  handlePlayAudio(
+                    data.word,
+                    pronunciationsByRegion.uk?.mp3Url,
+                    "UK"
+                  )
+                }
                 className="inline-flex items-center gap-2 h-9 px-3.5 rounded-full border-2 border-[#E2E8F0] bg-[#F8FAFC] shadow-[0_2px_0_#E2E8F0] hover:border-[#1CB0F6] hover:bg-[#EFF6FF] hover:shadow-[0_2px_0_#BAE6FD] active:translate-y-[1px] active:shadow-[0_1px_0_#BAE6FD] transition-all group"
               >
                 <span className="text-[11px] font-extrabold text-[#1D4ED8]">UK</span>
@@ -201,7 +310,18 @@ export default function DictionaryDetailPage() {
             {pronunciationsByRegion.us && pronunciationsByRegion.us.ipa && (
               <button
                 type="button"
-                onClick={() => speakWord(data.word, "US")}
+                title={
+                  pronunciationsByRegion.us.mp3Url
+                    ? "Play US pronunciation"
+                    : "Play US pronunciation (uses browser speech voice)"
+                }
+                onClick={() =>
+                  handlePlayAudio(
+                    data.word,
+                    pronunciationsByRegion.us?.mp3Url,
+                    "US"
+                  )
+                }
                 className="inline-flex items-center gap-2 h-9 px-3.5 rounded-full border-2 border-[#E2E8F0] bg-[#F8FAFC] shadow-[0_2px_0_#E2E8F0] hover:border-[#1CB0F6] hover:bg-[#EFF6FF] hover:shadow-[0_2px_0_#BAE6FD] active:translate-y-[1px] active:shadow-[0_1px_0_#BAE6FD] transition-all group"
               >
                 <span className="text-[11px] font-extrabold text-[#1D4ED8]">US</span>
@@ -212,6 +332,22 @@ export default function DictionaryDetailPage() {
               </button>
             )}
           </div>
+
+          {audioNotice && (
+            <div
+              role="status"
+              className="mt-3 flex items-center justify-between gap-3 rounded-[14px] border-2 border-[#FDE68A] bg-[#FFFBEB] px-4 py-2.5 text-xs font-bold text-[#92400E]"
+            >
+              <span>{audioNotice}</span>
+              <button
+                type="button"
+                onClick={() => setAudioNotice(null)}
+                className="underline shrink-0"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
 
           {audioList.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-2">
@@ -246,9 +382,9 @@ export default function DictionaryDetailPage() {
                     {s.definitionEn || (s as unknown as { definition?: string }).definition}
                   </p>
 
-                  {s.vietnamese?.length > 0 && (
+                  {(s.vietnameseTerms ?? s.vietnamese ?? []).length > 0 && (
                     <div className="flex flex-wrap gap-1.5 mt-2">
-                      {s.vietnamese.map((v, i) => (
+                      {(s.vietnameseTerms ?? s.vietnamese ?? []).map((v, i) => (
                         <span
                           key={`sense-${s.id}-vi-${i}-${v}`}
                           className="rounded-full bg-[#EFF6FF] text-[#1D4ED8] px-2.5 py-0.5 text-xs font-bold border-2 border-[#93C5FD]"

@@ -7,6 +7,7 @@ import {
   normaliseStatus,
   scaledPercentToIeltsBand,
   type AttemptRecord,
+  type AttemptSkillKey,
   type SkillKey,
 } from "@/lib/attemptDisplay";
 
@@ -68,38 +69,90 @@ function idField(o: unknown): string {
   return "";
 }
 
+function listeningPercentToIeltsBand(pct: number): number {
+  const raw40 = Math.round((Math.max(0, Math.min(100, pct)) / 100) * 40);
+  if (raw40 >= 39) return 9.0;
+  if (raw40 >= 37) return 8.5;
+  if (raw40 >= 35) return 8.0;
+  if (raw40 >= 32) return 7.5;
+  if (raw40 >= 30) return 7.0;
+  if (raw40 >= 26) return 6.5;
+  if (raw40 >= 23) return 6.0;
+  if (raw40 >= 18) return 5.5;
+  if (raw40 >= 16) return 5.0;
+  if (raw40 >= 13) return 4.5;
+  if (raw40 >= 11) return 4.0;
+  if (raw40 >= 8) return 3.5;
+  if (raw40 >= 6) return 3.0;
+  if (raw40 >= 4) return 2.5;
+  if (raw40 >= 1) return 2.0;
+  return 0.0;
+}
+
 export function parseReading(res: unknown): AttemptRecord[] {
   return pickItems(res).map((item) => {
     const rawTitle = strField(item, "title", "examTitle");
-    const inferredSkill =
-      normaliseSkill(strField(item, "skill")) ??
-      normaliseSkill(strField(item, "category")) ??
-      (rawTitle?.toLowerCase().includes("listening") ? "listening" : "reading");
+    const rawSkill = strField(item, "skill")?.trim().toUpperCase() ?? null;
+    const rawCategory = strField(item, "category")?.trim().toUpperCase() ?? null;
+    const placementBand = numField(item, "placementBand");
+    const placementLevel = strField(item, "placementLevel")?.trim() || null;
+    const isPlacement =
+      rawSkill === "PLACEMENT" ||
+      rawCategory === "PLACEMENT" ||
+      placementBand != null ||
+      placementLevel != null ||
+      Boolean(rawTitle && rawTitle.toLowerCase().includes("placement"));
+
+    const inferredSkill: AttemptSkillKey = isPlacement
+      ? "placement"
+      : normaliseSkill(rawSkill) ??
+        normaliseSkill(rawCategory) ??
+        (rawTitle?.toLowerCase().includes("listening") ? "listening" : "reading");
     const status = strField(item, "status") ?? "GRADED";
     const statusKey = normaliseStatus(status).key;
 
     const explicitBand = numField(item, "ieltsBand", "bandScore");
     const scorePct = numField(item, "scorePct", "scaledScore", "score");
+    // For placement attempts, prefer authoritative placementBand (including 0) over Reading curve conversion.
     const bandScore =
-      explicitBand ??
-      (scorePct != null && statusKey !== "in_progress"
-        ? scaledPercentToIeltsBand(scorePct)
-        : null);
+      inferredSkill === "placement"
+        ? statusKey === "in_progress"
+          ? null
+          : (placementBand ??
+            explicitBand ??
+            (scorePct != null ? scaledPercentToIeltsBand(scorePct) : null))
+        : explicitBand ??
+          (scorePct != null && statusKey !== "in_progress"
+            ? inferredSkill === "listening"
+              ? listeningPercentToIeltsBand(scorePct)
+              : scaledPercentToIeltsBand(scorePct)
+            : null);
+
+    const parsedExamType =
+      inferredSkill === "placement"
+        ? null
+        : (examTypeField(item) ?? (rawSkill === "GRAMMAR" ? rawSkill : null));
 
     return {
       id: idField(item),
       skill: inferredSkill,
       examTitle:
         rawTitle ??
-        (inferredSkill === "listening" ? "IELTS Listening" : "IELTS Reading"),
+        (inferredSkill === "placement"
+          ? "IELTS Placement Test"
+          : inferredSkill === "listening"
+            ? "IELTS Listening"
+            : "IELTS Reading"),
       status,
       bandScore,
+      placementBand: inferredSkill === "placement" ? placementBand : null,
+      placementLevel: inferredSkill === "placement" ? placementLevel : null,
       correctCount: numField(item, "correctCount", "correct"),
       totalQuestions: numField(item, "totalQuestions", "totalPoints"),
       finishedAt: strField(item, "submittedAt", "finishedAt", "gradedAt"),
       startedAt: strField(item, "startedAt"),
-      examType: examTypeField(item),
-      level: strField(item, "level"),
+      examType: parsedExamType,
+      level: placementLevel ?? strField(item, "level"),
       timeSpentSeconds: numField(
         item,
         "timeSpentSeconds",

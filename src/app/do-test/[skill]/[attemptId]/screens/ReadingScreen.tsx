@@ -39,11 +39,43 @@ function parseChoiceKeyAndLabel(contentMd: string, idx: number) {
   return { key, cleanLabel };
 }
 
-function extractParagraphLetter(label: string, fallbackIndex: number): string {
-  const m = label.match(/(?:Paragraph|Section)\s+([A-Z])\b/i);
-  if (m) return m[1].toUpperCase();
+function extractParagraphKey(label: string, fallbackIndex: number, passageKeys: Set<string>): string {
+  const m = label.match(/(?:Paragraph|Section)\s+([A-Z]|\d+)\b/i);
+  if (m) {
+    const k = m[1].toUpperCase();
+    if (passageKeys.has(k)) return k;
+    // Map "Paragraph 1" -> "A" if passage uses letter markers
+    if (/^\d+$/.test(k)) {
+      const asLetter = String.fromCharCode(64 + Number(k));
+      if (passageKeys.has(asLetter)) return asLetter;
+    }
+    return k;
+  }
   if (/^[A-Z]$/i.test(label.trim())) return label.trim().toUpperCase();
-  return String.fromCharCode(65 + (fallbackIndex % 26));
+  const letter = String.fromCharCode(65 + (fallbackIndex % 26));
+  if (passageKeys.has(letter)) return letter;
+  const num = String(fallbackIndex + 1);
+  if (passageKeys.has(num)) return num;
+  return letter;
+}
+
+// ponytail: mirror PassageView's paragraph-marker rules so we only hide MatchingCard slots when every target matches a rendered drop zone
+function extractPassageParagraphKeys(passageMd: string | null | undefined): Set<string> {
+  const keys = new Set<string>();
+  if (!passageMd) return keys;
+  const normalized = passageMd.replace(/\\n/g, "\n");
+  for (const m of normalized.matchAll(/(?:^|\n)#{1,4}\s+(?:Paragraph\s+([A-Z]|\d+)|([A-Z]))\.?\s*(?:\n|$)/gi)) {
+    const k = (m[1] ?? m[2] ?? "").toUpperCase();
+    if (k) keys.add(k);
+  }
+  for (const m of normalized.matchAll(/(?:^|\n)\s*\[([A-Z]|\d+)\]\s+/g)) {
+    if (m[1]) keys.add(m[1].toUpperCase());
+  }
+  for (const m of normalized.matchAll(/(?:^|\n)\s*\*\*(?:Paragraph\s+([A-Z]|\d+)|([A-Z]))\.?\*\*/gi)) {
+    const k = (m[1] ?? m[2] ?? "").toUpperCase();
+    if (k) keys.add(k);
+  }
+  return keys;
 }
 
 export function ReadingScreen({ attemptId }: { attemptId: string }) {
@@ -122,14 +154,20 @@ export function ReadingScreen({ attemptId }: { attemptId: string }) {
   }, [ui?.pendingJump, activeSection?.id, session.ready, ui]);
 
   // Build synced PassageView Matching Heading drop-slots (pure UI binding to session.answers)
-  const headingSlots = useMemo<Record<string, PassageHeadingSlot> | undefined>(() => {
+  const { headingSlots, allHeadingSlotsMatched } = useMemo<{
+    headingSlots: Record<string, PassageHeadingSlot> | undefined;
+    allHeadingSlotsMatched: boolean;
+  }>(() => {
     const headingQs = panelQuestions.filter(
       (q): q is InternalDeliveryQuestion & { id: string } =>
         q.type === "MATCHING_HEADING" && Boolean(q.id)
     );
-    if (headingQs.length === 0) return undefined;
+    if (headingQs.length === 0) return { headingSlots: undefined, allHeadingSlotsMatched: false };
 
+    const passageKeys = extractPassageParagraphKeys(activeSection?.passageMd);
     const slots: Record<string, PassageHeadingSlot> = {};
+    let totalTargets = 0;
+    let matchedTargets = 0;
 
     const resolveChoiceText = (q: InternalDeliveryQuestion, key: string) => {
       if (!key) return undefined;
@@ -162,14 +200,16 @@ export function ReadingScreen({ attemptId }: { attemptId: string }) {
           ? pairKeys.map((k, i) => ({
               key: k,
               label:
-                q.matchPairs?.[k]?.[1] ||
                 promptLines.find((m) => m[1] === k)?.[2] ||
+                q.matchPairs?.[k]?.[1] ||
                 `Paragraph ${String.fromCharCode(65 + i)}`,
             }))
           : promptLines.map((m) => ({ key: m[1], label: m[2] }));
 
       targets.forEach((t, idx) => {
-        const letter = extractParagraphLetter(t.label, idx);
+        totalTargets++;
+        const letter = extractParagraphKey(t.label, idx, passageKeys);
+        if (passageKeys.has(letter)) matchedTargets++;
         const currentKey = dict[t.key] ?? "";
         const expandedNum =
           numBySubKey.get(t.key) ?? (expanded.length === 1 ? expanded[0].number : undefined);
@@ -198,13 +238,15 @@ export function ReadingScreen({ attemptId }: { attemptId: string }) {
     } else {
       // Legacy multi-question MATCHING_HEADING (one question per paragraph)
       headingQs.forEach((q, idx) => {
+        totalTargets++;
         const decoded = decodeAnswer({ textAnswer: session.answers[q.id] ?? "" }, q);
         const dict: Record<string, string> =
           decoded && typeof decoded === "object" && !Array.isArray(decoded)
             ? (decoded as Record<string, string>)
             : {};
         const targetKey = Object.keys(q.matchPairs ?? {})[0] ?? "1";
-        const letter = extractParagraphLetter(q.promptMd ?? "", idx);
+        const letter = extractParagraphKey(q.promptMd ?? "", idx, passageKeys);
+        if (passageKeys.has(letter)) matchedTargets++;
         const currentKey = dict[targetKey] ?? (typeof decoded === "string" ? decoded : "");
         const expandedNum = expandQuestionSubItems(q)[0]?.number ?? (q.displayIdx ?? q.idx);
         const assign = (choiceKey: string) => {
@@ -230,8 +272,11 @@ export function ReadingScreen({ attemptId }: { attemptId: string }) {
       });
     }
 
-    return Object.keys(slots).length > 0 ? slots : undefined;
-  }, [panelQuestions, session.answers, session.changeAnswers, selectedHeadingChip]);
+    return {
+      headingSlots: Object.keys(slots).length > 0 ? slots : undefined,
+      allHeadingSlotsMatched: totalTargets > 0 && matchedTargets === totalTargets,
+    };
+  }, [panelQuestions, activeSection?.passageMd, session.answers, session.changeAnswers, selectedHeadingChip]);
 
   const panelSubItems = useMemo(
     () =>
@@ -298,7 +343,7 @@ export function ReadingScreen({ attemptId }: { attemptId: string }) {
             onAnswersChange={session.changeAnswers}
             selectedHeadingChip={selectedHeadingChip}
             onSelectHeadingChip={setSelectedHeadingChip}
-            hasPassageHeadingSlots={Boolean(headingSlots)}
+            hasPassageHeadingSlots={isDesktop && allHeadingSlotsMatched}
           />
         </div>
       </div>
@@ -361,6 +406,7 @@ export function ReadingScreen({ attemptId }: { attemptId: string }) {
                     onModeChange={setActiveMode}
                     hideToolbar
                     hideLocalControls
+                    disableVocabularyExtractor
                     fontSizeClass={fontClass}
                     headingSlots={headingSlots}
                   />
@@ -390,6 +436,7 @@ export function ReadingScreen({ attemptId }: { attemptId: string }) {
                 activeMode={activeMode}
                 onModeChange={setActiveMode}
                 hideLocalControls
+                disableVocabularyExtractor
                 fontSizeClass={fontClass}
                 onNoteSaved={ui?.bumpNotesVersion}
                 headingSlots={headingSlots}

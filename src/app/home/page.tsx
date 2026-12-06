@@ -27,18 +27,18 @@ import {
   mapSpeakingHistoryToAttempt,
   mapWritingHistoryToAttempt,
   normalizeAttemptItem,
+  parseExplicitSkill,
 } from "./components/utils";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { HeroDashboard } from "./components/HeroDashboard";
 import { SkillProgressGrid } from "./components/SkillProgressGrid";
 import { StatsRow } from "./components/StatsRow";
-import { TodayGoal } from "./components/TodayGoal";
 import { ContinueLearning } from "./components/ContinueLearning";
 import { RecentActivityTimeline } from "./components/RecentActivityTimeline";
 // ====================================
 // TYPES
 // ====================================
-import type { Attempt, PlacementStatus } from "./types";
+import type { Attempt, PlacementStatus, Skill } from "./types";
 
 import {
   buildAttemptUrl,
@@ -90,6 +90,22 @@ interface PredictedSkillBands {
   speakingBand: number | null;
 }
 
+function toLocalDateKey(d: Date): string {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function isoToLocalDateKey(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) return "";
+  return toLocalDateKey(parsed);
+}
+
 function aggregateRecentActivityDays(res: unknown): { date: string; count: number }[] {
   const outer = res && typeof res === "object" ? (res as Record<string, unknown>) : null;
   const data = outer?.data && typeof outer.data === "object" ? (outer.data as Record<string, unknown>) : null;
@@ -97,12 +113,16 @@ function aggregateRecentActivityDays(res: unknown): { date: string; count: numbe
 
   const daysList = (inner?.days ?? data?.days) as unknown;
   if (Array.isArray(daysList)) {
-    return daysList
-      .filter((d): d is Record<string, unknown> => Boolean(d && typeof d === "object" && typeof (d as Record<string, unknown>).date === "string"))
-      .map((d) => ({
-        date: String(d.date).slice(0, 10),
-        count: Number(d.count) || 0,
-      }));
+    const counts = new Map<string, number>();
+    for (const d of daysList) {
+      if (!d || typeof d !== "object" || typeof (d as Record<string, unknown>).date !== "string") continue;
+      const dayKey = isoToLocalDateKey(String((d as Record<string, unknown>).date));
+      if (!dayKey) continue;
+      counts.set(dayKey, (counts.get(dayKey) ?? 0) + (Number((d as Record<string, unknown>).count) || 0));
+    }
+    return Array.from(counts.entries())
+      .map(([date, count]) => ({ date, count }))
+      .sort((a, b) => a.date.localeCompare(b.date));
   }
 
   const activities = (inner?.activities ?? data?.activities ?? (Array.isArray(inner) ? inner : null)) as unknown;
@@ -113,15 +133,7 @@ function aggregateRecentActivityDays(res: unknown): { date: string; count: numbe
     if (!item || typeof item !== "object") continue;
     const rawDate = (item as Record<string, unknown>).date;
     if (typeof rawDate !== "string" || !rawDate) continue;
-    let dayKey = "";
-    if (/^\d{4}-\d{2}-\d{2}/.test(rawDate)) {
-      dayKey = rawDate.slice(0, 10);
-    } else {
-      const parsed = new Date(rawDate);
-      if (!Number.isNaN(parsed.getTime())) {
-        dayKey = parsed.toISOString().split("T")[0];
-      }
-    }
+    const dayKey = isoToLocalDateKey(rawDate);
     if (dayKey) {
       counts.set(dayKey, (counts.get(dayKey) ?? 0) + 1);
     }
@@ -149,6 +161,7 @@ export default function Home() {
   const [coreAttempts, setCoreAttempts] = useState<AttemptWithStatus[]>([]);
   const [writingAttempts, setWritingAttempts] = useState<Attempt[]>([]);
   const [speakingAttempts, setSpeakingAttempts] = useState<Attempt[]>([]);
+  const [examSkillById, setExamSkillById] = useState<Record<string, Skill>>({});
   const [loadingCoreAttempts, setLoadingCoreAttempts] = useState(true);
   const [loadingWritingAttempts, setLoadingWritingAttempts] = useState(true);
   const [loadingSpeakingAttempts, setLoadingSpeakingAttempts] = useState(true);
@@ -178,6 +191,8 @@ export default function Home() {
   const [progressRing, setProgressRing] = useState<{
     todayXp: number;
     dailyGoal: number;
+    totalXp: number;
+    nextLevelXp: number;
     level?: number;
     streak?: number;
   } | null>(null);
@@ -200,17 +215,48 @@ export default function Home() {
     }
   }, [user, fetchUser]);
 
+  const userId = user?.id ? String(user.id) : "";
+
   const userName = useMemo(() => {
+    const emailLower = (user?.email ?? "").trim().toLowerCase();
+    const isFriendly = (v: unknown): v is string => {
+      if (typeof v !== "string") return false;
+      const trimmed = v.trim();
+      return Boolean(trimmed) && !trimmed.includes("@") && trimmed.toLowerCase() !== emailLower;
+    };
+
     const userRecord = user as (typeof user & { fullName?: string }) | null;
-    const raw =
-      userRecord?.fullName ||
-      userRecord?.name ||
+    const directCandidate = [
+      userRecord?.fullName,
+      userRecord?.displayName,
+      userRecord?.name,
+      userRecord?.username,
+    ].find(isFriendly);
+    if (directCandidate) {
+      return directCandidate.trim().split(/\s+/)[0] || "there";
+    }
+
+    const leaderboardName = userId
+      ? leaderboardRaw.find((u) => u.userId === userId)?.name
+      : undefined;
+    if (isFriendly(leaderboardName) && leaderboardName !== "IELTS Learner") {
+      return leaderboardName.trim().split(/\s+/)[0] || "there";
+    }
+
+    const rawEmail =
+      user?.email ||
       userRecord?.displayName ||
       userRecord?.username ||
-      "there";
-    return String(raw).trim().split(/\s+/)[0] || "there";
-  }, [user]);
-  const userId = user?.id ? String(user.id) : "";
+      "";
+    if (rawEmail.includes("@")) {
+      const localPart = rawEmail.split("@")[0].trim();
+      const firstToken = localPart.split(/[._+-]+/).find(Boolean) || localPart;
+      if (firstToken) {
+        return firstToken.charAt(0).toUpperCase() + firstToken.slice(1);
+      }
+    }
+    return "there";
+  }, [user, userId, leaderboardRaw]);
 
   // Progressive independent fetches — each section updates immediately as its service responds
   useEffect(() => {
@@ -354,22 +400,25 @@ export default function Home() {
         if (!cancelled) setLoadingGamificationStats(false);
       });
 
-    // 5b. Daily progress ring (real todayXp & dailyGoal)
+    // 5b. Daily progress ring (real todayXp & dailyGoal vs next-level XP)
     getProgressRing()
       .then((ring) => {
         if (cancelled || !ring) return;
         const parsedTodayXp = Number(ring.todayXp ?? 0);
-        const rawGoal = Number(
+        const rawDailyGoal = Number(
           (ring as any).dailyGoal ??
             (ring as any).dailyTarget ??
-            ring.targetXp ??
             50
         );
+        const parsedTotalXp = Number(ring.currentXp ?? 0);
+        const parsedNextLevelXp = Number(ring.targetXp ?? 0);
         const rawLevel = Number((ring as any).level);
         const rawStreak = Number((ring as any).streak ?? (ring as any).currentStreak);
         setProgressRing({
           todayXp: Number.isFinite(parsedTodayXp) ? Math.max(0, parsedTodayXp) : 0,
-          dailyGoal: Number.isFinite(rawGoal) && rawGoal > 0 ? rawGoal : 50,
+          dailyGoal: Number.isFinite(rawDailyGoal) && rawDailyGoal > 0 ? rawDailyGoal : 50,
+          totalXp: Number.isFinite(parsedTotalXp) ? Math.max(0, parsedTotalXp) : 0,
+          nextLevelXp: Number.isFinite(parsedNextLevelXp) && parsedNextLevelXp > 0 ? parsedNextLevelXp : 0,
           level: Number.isFinite(rawLevel) && rawLevel > 0 ? rawLevel : undefined,
           streak: Number.isFinite(rawStreak) && rawStreak >= 0 ? rawStreak : undefined,
         });
@@ -423,18 +472,34 @@ export default function Home() {
         if (!cancelled) setLoadingAchievements(false);
       });
 
-    // 8. Placement exam lookup & status (independent)
+    // 8. Placement exam lookup & exam-id -> skill map for accurate attempt labeling
     getPublicExams(1, 100)
       .then((testsRes) => {
         if (cancelled) return;
         const data =
           (testsRes as any)?.data?.data ?? (testsRes as any)?.data ?? [];
-        const placement = Array.isArray(data)
-          ? data.find((item: any) =>
-              String(item.title || "").includes("English Placement")
-            )
-          : null;
-        if (placement?.id) setPlacementTestId(String(placement.id));
+        if (Array.isArray(data)) {
+          const skillMap: Record<string, Skill> = {};
+          for (const item of data) {
+            if (!item?.id) continue;
+            const parsedSkill =
+              parseExplicitSkill(item.skill) ??
+              parseExplicitSkill(item.category) ??
+              (String(item.title || "").toLowerCase().includes("placement")
+                ? "Placement"
+                : null);
+            if (parsedSkill) {
+              skillMap[String(item.id)] = parsedSkill;
+            }
+          }
+          setExamSkillById(skillMap);
+          const placement = data.find(
+            (item: any) =>
+              String(item.category || "").toUpperCase() === "PLACEMENT" ||
+              String(item.title || "").toLowerCase().includes("placement")
+          );
+          if (placement?.id) setPlacementTestId(String(placement.id));
+        }
       })
       .catch(() => {})
       .finally(() => {
@@ -467,12 +532,18 @@ export default function Home() {
   }, []);
 
   const attempts = useMemo(() => {
-    const merged = [...coreAttempts, ...writingAttempts, ...speakingAttempts];
+    const resolvedCore = coreAttempts.map((a) => {
+      if (!a.hasExplicitSkill && a.examId && examSkillById[a.examId]) {
+        return { ...a, skill: examSkillById[a.examId] };
+      }
+      return a;
+    });
+    const merged = [...resolvedCore, ...writingAttempts, ...speakingAttempts];
     merged.sort(
       (a, b) => new Date(b.dateISO).getTime() - new Date(a.dateISO).getTime()
     );
     return merged;
-  }, [coreAttempts, writingAttempts, speakingAttempts]);
+  }, [coreAttempts, writingAttempts, speakingAttempts, examSkillById]);
 
   const leaderboardUsers = useMemo(
     () => leaderboardRaw.slice(0, 3),
@@ -489,7 +560,8 @@ export default function Home() {
   const level = userStats?.level ?? progressRing?.level ?? 0;
   const todayXp = progressRing?.todayXp ?? 0;
   const dailyTarget = progressRing?.dailyGoal ?? 50;
-  const hasGamificationData = progressRing !== null || userStats !== null;
+  const totalXp = progressRing?.totalXp ?? 0;
+  const nextLevelXp = progressRing?.nextLevelXp ?? 0;
 
   const achievementsList = useMemo(
     () =>
@@ -639,6 +711,8 @@ export default function Home() {
                 level={level}
                 currentXP={todayXp}
                 dailyTarget={dailyTarget}
+                totalXP={totalXp}
+                nextLevelXP={nextLevelXp}
               />
             </motion.div>
 
@@ -731,7 +805,7 @@ export default function Home() {
                     type="button"
                     onClick={() =>
                       router.push(
-                        `/attempts/${placementStatus.attemptId}?source=attempt`
+                        `/placement/${placementStatus.attemptId}/result`
                       )
                     }
                     className="duo-btn-primary h-10 px-4 text-[13.5px]"
@@ -795,16 +869,6 @@ export default function Home() {
                   avgScore={analytics.avgScore}
                   totalStudyTimeMin={analytics.totalStudyTimeMin}
                   streak={streak}
-                />
-              </motion.div>
-            )}
-
-            {/* Today Goal */}
-            {!isNewUser && hasGamificationData && (
-              <motion.div {...motionProps}>
-                <TodayGoal
-                  currentXP={todayXp}
-                  dailyTarget={dailyTarget}
                 />
               </motion.div>
             )}

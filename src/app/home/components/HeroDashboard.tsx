@@ -11,6 +11,8 @@ interface HeroDashboardProps {
   level: number;
   currentXP: number;
   dailyTarget: number;
+  totalXP?: number;
+  nextLevelXP?: number;
 }
 
 function getGreeting(): string {
@@ -85,11 +87,17 @@ export function HeroDashboard({
   level,
   currentXP,
   dailyTarget,
+  totalXP,
+  nextLevelXP,
 }: HeroDashboardProps) {
   const prefersReducedMotion = useReducedMotion();
   const xpProgress =
     dailyTarget > 0 ? Math.min((currentXP / dailyTarget) * 100, 100) : 0;
   const xpRemaining = Math.max(dailyTarget - currentXP, 0);
+  const xpToNextLevel =
+    typeof nextLevelXP === 'number' && nextLevelXP > 0
+      ? Math.max(nextLevelXP - (totalXP ?? 0), 0)
+      : null;
 
   const isGoalMet = xpProgress >= 100;
 
@@ -132,6 +140,17 @@ export function HeroDashboard({
               <div className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#1D4ED8] bg-[#2563EB] px-3 py-1 text-white shadow-[0_2px_0_#1E40AF]">
                 <span className="text-xs font-bold">Lv.</span>
                 <span className="text-sm font-extrabold tabular-nums">{level}</span>
+              </div>
+            )}
+
+            {xpToNextLevel !== null && (
+              <div className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#BFDBFE] bg-white px-3 py-1 text-[#1E40AF] shadow-[0_2px_0_#DBEAFE]">
+                <span className="text-xs font-extrabold tabular-nums">
+                  {xpToNextLevel} XP
+                </span>
+                <span className="text-xs font-semibold text-[#475569]">
+                  to next level
+                </span>
               </div>
             )}
           </div>

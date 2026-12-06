@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   getStoredAdminUser,
-  isAdminRole,
+  hasAdminPortalAccess,
   clearStoredAdminUser,
   loginAdmin,
 } from "../_lib/adminAuth";
@@ -21,8 +21,8 @@ export default function AdminLoginPage() {
   useEffect(() => {
     const existing = getStoredAdminUser();
     const token = getToken();
-    if (existing && isAdminRole(existing.roles) && token) {
-      router.replace("/admin/exams");
+    if (existing && hasAdminPortalAccess(existing.roles) && token) {
+      router.replace("/admin/dashboard");
     } else if (!token) {
       clearStoredAdminUser();
     }
@@ -35,7 +35,7 @@ export default function AdminLoginPage() {
 
     const res = await loginAdmin(email, password);
     if (res.success) {
-      router.replace("/admin/exams");
+      router.replace("/admin/dashboard");
     } else {
       setError(res.message || "Invalid email or password.");
       setIsSubmitting(false);
@@ -54,17 +54,18 @@ export default function AdminLoginPage() {
               Langfens Admin Portal
             </h1>
             <p className="text-sm font-normal text-[#64748B]">
-              Sign in to author IELTS exams, review drafts, and manage question banks.
+              Sign in as Administrator or Content Reviewer to manage exams, AI workbench, and platform content.
             </p>
           </div>
 
           <div className="p-3.5 rounded-[14px] bg-[#EFF6FF] border-2 border-[#93C5FD] text-xs text-[#334155] space-y-1">
             <div className="flex items-center gap-2 font-bold text-[#1D4ED8]">
               <span className="w-2 h-2 rounded-full bg-[#58CC02]" />
-              Protected Administrator Access
+              Role-Based Editorial &amp; Admin Access
             </div>
             <p className="text-[#334155]">
-              Administrator credentials are verified and protected with role-based access control.
+              Verified <code className="font-mono font-semibold">ADMIN</code> and{" "}
+              <code className="font-mono font-semibold">CONTENT_REVIEWER</code> credentials are enforced at the gateway.
             </p>
           </div>
 
@@ -119,7 +120,7 @@ export default function AdminLoginPage() {
               disabled={isSubmitting}
               className="duo-btn-primary h-11 w-full px-4 text-sm cursor-pointer disabled:cursor-not-allowed mt-2"
             >
-              {isSubmitting ? "Signing In..." : "Sign In as Admin"}
+              {isSubmitting ? "Signing In..." : "Sign In"}
             </button>
           </form>
 

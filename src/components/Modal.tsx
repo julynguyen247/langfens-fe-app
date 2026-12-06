@@ -106,7 +106,7 @@ export default function Modal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[80] overflow-y-auto"
+      className="fixed inset-0 z-[120] overflow-y-auto"
       aria-modal="true"
       role="dialog"
       aria-labelledby={title ? "modal-title" : undefined}

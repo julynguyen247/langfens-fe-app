@@ -37,6 +37,13 @@ export type UserProfile = {
   email: string;
   username?: string;
   displayName?: string;
+  targetBand?: number | null;
+  currentLevel?: string | null;
+  studyFocus?: string | null;
+  dailyMinutes?: number | null;
+  onboardingCompleted?: boolean;
+  consentAiMemory?: boolean;
+  roles?: string[];
   createdAt?: string;
 };
 

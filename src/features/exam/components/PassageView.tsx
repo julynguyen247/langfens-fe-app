@@ -116,6 +116,7 @@ interface PassageViewProps {
   onModeChange?: (mode: ToolMode) => void;
   hideToolbar?: boolean;
   hideLocalControls?: boolean;
+  disableVocabularyExtractor?: boolean;
   fontSizeClass?: string;
   onNoteSaved?: () => void;
   /** Optional Matching Headings drop-slots mapped by paragraph letter ("A", "B", ...) */
@@ -137,6 +138,7 @@ const PassageView = memo(function PassageView({
   onModeChange: controlledModeChange,
   hideToolbar = false,
   hideLocalControls = false,
+  disableVocabularyExtractor = false,
   fontSizeClass: externalFontSizeClass,
   onNoteSaved,
   headingSlots,
@@ -158,10 +160,11 @@ const PassageView = memo(function PassageView({
     const passageTitle = title.replace(/^Reading Passage \d+:\s*/i, "").trim();
     const stripped =
       heading?.[1].trim() === passageTitle ? markdown.slice(heading[0].length) : markdown;
-    // Merge standalone "### Paragraph A\nText" / "### A\nText" into inline "[A] Text"
+    // Merge standalone "### Paragraph A\nText" / "### Paragraph 1\nText" / "### A\nText" into inline "[A] Text" / "[1] Text"
     return stripped.replace(
-      /(^|\n)#{1,4}\s+(?:Paragraph\s+)?([A-Z])\.?\s*\n+(?=\S)/g,
-      (_, lead: string, letter: string) => `${lead}[${letter}] `
+      /(^|\n)#{1,4}\s+(?:Paragraph\s+([A-Z]|\d+)|([A-Z]))\.?\s*\n+(?=\S)/gi,
+      (_, lead: string, pKey?: string, bareLetter?: string) =>
+        `${lead}[${(pKey ?? bareLetter ?? "").toUpperCase()}] `
     );
   }, [passage.content, title]);
 
@@ -185,9 +188,9 @@ const PassageView = memo(function PassageView({
         const arr = React.Children.toArray(children);
         const [first, ...remaining] = arr;
 
-        // Match "[A] text..." or "A. text..."
+        // Match "[A] text..." or "[1] text..."
         const bracketMatch =
-          typeof first === "string" ? first.match(/^\s*\[([A-Z])\]\s*/) : null;
+          typeof first === "string" ? first.match(/^\s*\[([A-Z]|\d+)\]\s*/) : null;
         if (bracketMatch) {
           const letter = bracketMatch[1];
           const restContent = (first as string).slice(bracketMatch[0].length);
@@ -213,15 +216,16 @@ const PassageView = memo(function PassageView({
             .map((c) => (typeof c === "string" ? c : ""))
             .join("")
             .trim();
-          const strongLetter = strongText.match(/^(?:Paragraph\s+)?([A-Z])\.?$/i)?.[1];
-          if (strongLetter) {
-            const slotEl = renderSlot(strongLetter);
+          const strongLetter = strongText.match(/^(?:Paragraph\s+([A-Z]|\d+)|([A-Z]))\.?$/i);
+          const strongKey = strongLetter?.[1] ?? strongLetter?.[2];
+          if (strongKey) {
+            const slotEl = renderSlot(strongKey);
             const trimmedRemaining =
               typeof remaining[0] === "string"
                 ? [remaining[0].replace(/^\s+/, ""), ...remaining.slice(1)]
                 : remaining;
             const normalizedPrefix = /^[A-Z]\.?$/i.test(strongText)
-              ? `${strongLetter.toUpperCase()}.`
+              ? `${strongKey.toUpperCase()}.`
               : strongText;
             return (
               <div className={slotEl ? "mb-4 mt-5 first:mt-0" : "my-4 first:mt-0"} {...props}>
@@ -393,8 +397,12 @@ const PassageView = memo(function PassageView({
     const targetMark = (e.target as HTMLElement | null)?.closest("mark");
 
     if (activeMode !== "highlight") {
-      if (targetMark instanceof HTMLElement) {
-        unHighlight(targetMark);
+      // ponytail: never strip highlights during Lookup (vocabulary) or Notes mode, or when selecting/double-clicking text
+      if (activeMode === null && targetMark instanceof HTMLElement && e.detail === 1) {
+        const sel = window.getSelection();
+        if (!sel || sel.isCollapsed) {
+          unHighlight(targetMark);
+        }
       }
       return;
     }
@@ -481,7 +489,7 @@ const PassageView = memo(function PassageView({
                   A+
                 </button>
               </div>
-              <VocabularyExtractor passageText={content} />
+              {!disableVocabularyExtractor && <VocabularyExtractor passageText={content} />}
             </div>
           </div>
         )}

@@ -256,10 +256,15 @@ export function CompletionCard({
     const text = normalizePromptNewlines(promptMd);
     const labelListMatch = text.match(/\[(Diagram|Map):\s*([^\]]+)\]/i);
     if (!labelListMatch) return [];
-    return labelListMatch[2]
+    const bodyText = labelListMatch[2].trim();
+    // ponytail: skip descriptive alt-like captions ("[Diagram: Vertical Farm — showing ...]") so prose isn't split into fake word chips
+    if (/[—–]|\bshowing\b/i.test(bodyText)) return [];
+    const items = bodyText
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean);
+    if (items.length < 2 || items.some((item) => item.split(/\s+/).length > 4)) return [];
+    return items;
   }, [promptMd, wordList]);
 
   const { directive, body } = useMemo(
@@ -353,6 +358,7 @@ export function CompletionCard({
       return (
         <span
           key={occurrenceKey}
+          id={blankKeys.length > 1 ? `q-${displayNum}` : undefined}
           role="button"
           tabIndex={0}
           onClick={() => {
@@ -448,10 +454,34 @@ export function CompletionCard({
           value={val}
           onFocus={() => setActiveBlankKey(blankKey)}
           onBlur={() => setActiveBlankKey((cur) => (cur === blankKey ? null : cur))}
+          onClick={() => {
+            if (selectedChip) {
+              handleInputChange(blankKey, selectedChip);
+              setSelectedChip(null);
+            }
+          }}
+          onDragOver={(e) => {
+            if (wordBank.length > 0) {
+              e.preventDefault();
+              setDragOverKey(blankKey);
+            }
+          }}
+          onDragLeave={() => setDragOverKey((k) => (k === blankKey ? null : k))}
+          onDrop={(e) => {
+            if (wordBank.length === 0) return;
+            e.preventDefault();
+            setDragOverKey(null);
+            const dropped =
+              e.dataTransfer.getData(WORD_BANK_MIME) ||
+              e.dataTransfer.getData("text/plain");
+            if (dropped) handleInputChange(blankKey, dropped);
+          }}
           onChange={(e) => handleInputChange(blankKey, e.target.value)}
           style={{ width: `${widthCh}ch` }}
           className={`min-w-[100px] max-w-full border-0 border-b-2 bg-transparent px-1.5 py-0 pb-0 text-[length:inherit] leading-[1.35] font-normal text-[#1E293B] focus:text-[#0F172A] focus:outline-none transition-colors ${
-            overLimit
+            dragOverKey === blankKey
+              ? "border-[#1CB0F6] bg-[#EFF6FF]"
+              : overLimit
               ? "border-[#FF9600] text-[#B45309]"
               : "border-[#94A3B8] focus:border-[#1CB0F6]"
           }`}
@@ -679,6 +709,7 @@ export function CompletionCard({
             return (
               <div
                 key={line.key}
+                id={blankKeys.length > 1 ? `q-${displayNum}` : undefined}
                 onClick={handleCompactClick}
                 onDragOver={(e) => {
                   e.preventDefault();

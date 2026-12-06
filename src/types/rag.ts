@@ -30,6 +30,9 @@ export interface RagFeedbackEnvelope {
   overall_band?: number | null;
   criteria: CriterionScore[];
   evidence: Evidence[];
+  citations?: Evidence[];
   suggestions: Suggestion[];
+  evidence_status?: "grounded" | "insufficient_evidence" | "kb_unavailable" | string | null;
+  provenance_json?: string | null;
   raw_llm_json?: string;
 }

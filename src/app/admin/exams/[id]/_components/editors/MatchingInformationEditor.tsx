@@ -86,6 +86,68 @@ export function MatchingInformationEditor({
     onChange(nextPairs, options);
   };
 
+  // ponytail: keep Paragraph Choice Pool options (A..H) persisted so MatchingCard always renders selectable paragraph choices
+  const ensureParagraphOptions = (
+    currentOptions: InternalDeliveryOption[],
+    assignedLetters: string[]
+  ): InternalDeliveryOption[] => {
+    const existingLetters = new Set(
+      currentOptions
+        .map((o) => o.contentMd.trim().match(/^([A-H])\b/i)?.[1]?.toUpperCase())
+        .filter((x): x is string => Boolean(x))
+    );
+    const maxNeededIdx = Math.max(
+      3, // default A..D when empty
+      ...assignedLetters.map((l) => PARAGRAPH_LETTERS.indexOf(l.toUpperCase())),
+      ...Array.from(existingLetters).map((l) => PARAGRAPH_LETTERS.indexOf(l))
+    );
+    if (currentOptions.length > 0 && assignedLetters.every((l) => existingLetters.has(l.toUpperCase()))) {
+      return currentOptions;
+    }
+    const next = [...currentOptions];
+    for (let i = 0; i <= maxNeededIdx; i++) {
+      const letter = PARAGRAPH_LETTERS[i];
+      if (!existingLetters.has(letter)) {
+        next.push({
+          id: `temp-para-${letter}-${Date.now()}-${i + 1}`,
+          idx: next.length + 1,
+          contentMd: `${letter}. Paragraph ${letter}`,
+          isCorrect: false,
+        });
+      }
+    }
+    return next.sort((a, b) => a.contentMd.localeCompare(b.contentMd)).map((o, idx) => ({ ...o, idx: idx + 1 }));
+  };
+
+  const activePoolLetters = useMemo(() => {
+    const set = new Set<string>();
+    for (const o of options) {
+      const m = o.contentMd.trim().match(/^([A-H])\b/i);
+      if (m) set.add(m[1].toUpperCase());
+    }
+    return set;
+  }, [options]);
+
+  const handleTogglePoolLetter = (letter: string) => {
+    const exists = activePoolLetters.has(letter);
+    const nextOptions = exists
+      ? options
+          .filter((o) => o.contentMd.trim().match(/^([A-H])\b/i)?.[1]?.toUpperCase() !== letter)
+          .map((o, idx) => ({ ...o, idx: idx + 1 }))
+      : [
+          ...options,
+          {
+            id: `temp-para-${letter}-${Date.now()}`,
+            idx: options.length + 1,
+            contentMd: `${letter}. Paragraph ${letter}`,
+            isCorrect: false,
+          },
+        ]
+          .sort((a, b) => a.contentMd.localeCompare(b.contentMd))
+          .map((o, idx) => ({ ...o, idx: idx + 1 }));
+    onChange(pairs, nextOptions);
+  };
+
   const handleAssign = (qKey: string, paragraphLetter: string) => {
     const nextPairs = { ...pairs };
     if (nextPairs[qKey]?.[0] === paragraphLetter) {
@@ -93,15 +155,42 @@ export function MatchingInformationEditor({
     } else {
       nextPairs[qKey] = [paragraphLetter, questionTexts[qKey] || ""];
     }
-    onChange(nextPairs, options);
+    const assigned = Object.values(nextPairs)
+      .map((v) => v?.[0])
+      .filter((x): x is string => Boolean(x));
+    onChange(nextPairs, ensureParagraphOptions(options, assigned));
   };
 
   return (
     <div className="space-y-4">
       <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-[11px] text-[#1E40AF]">
         Each question maps to the paragraph that contains the matching information.
-        Paragraphs (A, B, C, …) are configured on the section passage editor. The
-        candidate&apos;s answer is the letter.
+        Select the available paragraph letters below so candidates see them as choices.
+      </div>
+
+      <div className="space-y-1.5">
+        <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+          Paragraph Choices ({activePoolLetters.size})
+        </span>
+        <div className="flex flex-wrap gap-1.5">
+          {PARAGRAPH_LETTERS.map((letter) => {
+            const active = activePoolLetters.has(letter);
+            return (
+              <button
+                key={letter}
+                type="button"
+                onClick={() => handleTogglePoolLetter(letter)}
+                className={`h-7 w-7 rounded-md text-xs font-bold border transition ${
+                  active
+                    ? "bg-blue-600 text-white border-blue-600"
+                    : "bg-white text-slate-600 border-slate-300 hover:border-blue-400"
+                }`}
+              >
+                {letter}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <div className="space-y-2">

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 460" width="840" height="460" role="img" aria-labelledby="title desc">
+  <title id="title">Main Sources of Energy Used in Australia (1990 and 2020)</title>
+  <desc id="desc">Two pie charts comparing Australia energy sources in 1990 (Coal 44%, Oil 35%, Natural Gas 16%, Renewables 5%) and 2020 (Coal 29%, Oil 36%, Natural Gas 22%, Renewables 13%).</desc>
+  <rect width="840" height="460" rx="16" fill="#FFFFFF"/>
+  <rect x="1" y="1" width="838" height="458" rx="15" fill="none" stroke="#E2E8F0" stroke-width="2"/>
+  <text x="420.0" y="38" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#0F172A">Main Sources of Energy Used in Australia (1990 vs. 2020)</text>
+  <text x="420.0" y="60" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="500" fill="#64748B">Percentage share of total primary energy consumption</text>
+  <text x="230" y="98" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#0F172A">1990</text>
+  <path d="M 230.00 240.00 L 230.00 118.00 A 122 122 0 0 1 274.91 353.43 Z" fill="#1E3A8A" stroke="#FFFFFF" stroke-width="2.5"/>
+  <text x="304.3" y="230.8" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF">44%</text>
+  <path d="M 230.00 240.00 L 274.91 353.43 A 122 122 0 0 1 111.83 209.66 Z" fill="#0EA5E9" stroke="#FFFFFF" stroke-width="2.5"/>
+  <text x="180.0" y="301.7" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF">35%</text>
+  <path d="M 230.00 240.00 L 111.83 209.66 A 122 122 0 0 1 192.30 123.97 Z" fill="#F59E0B" stroke="#FFFFFF" stroke-width="2.5"/>
+  <text x="174.9" y="193.2" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF">16%</text>
+  <path d="M 230.00 240.00 L 192.30 123.97 A 122 122 0 0 1 230.00 118.00 Z" fill="#16A34A" stroke="#FFFFFF" stroke-width="2.5"/>
+  <line x1="213.8" y1="137.6" x2="207.2" y2="95.8" stroke="#16A34A" stroke-width="1.8"/>
+  <text x="203.2" y="99.8" text-anchor="end" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#15803D">5%</text>
+  <text x="610" y="98" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#0F172A">2020</text>
+  <path d="M 610.00 240.00 L 610.00 118.00 A 122 122 0 0 1 728.17 270.34 Z" fill="#1E3A8A" stroke="#FFFFFF" stroke-width="2.5"/>
+  <text x="669.8" y="198.6" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF">29%</text>
+  <path d="M 610.00 240.00 L 728.17 270.34 A 122 122 0 0 1 511.30 311.71 Z" fill="#0EA5E9" stroke="#FFFFFF" stroke-width="2.5"/>
+  <text x="624.2" y="319.3" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF">36%</text>
+  <path d="M 610.00 240.00 L 511.30 311.71 A 122 122 0 0 1 521.07 156.49 Z" fill="#F59E0B" stroke="#FFFFFF" stroke-width="2.5"/>
+  <text x="534.5" y="240.3" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF">22%</text>
+  <path d="M 610.00 240.00 L 521.07 156.49 A 122 122 0 0 1 610.00 118.00 Z" fill="#16A34A" stroke="#FFFFFF" stroke-width="2.5"/>
+  <text x="580.0" y="175.6" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF">13%</text>
+  <rect x="78" y="395" width="684" height="44" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.5"/>
+  <rect x="104" y="410" width="14" height="14" rx="3" fill="#1E3A8A"/>
+  <text x="124" y="422" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1E293B">Coal</text>
+  <rect x="196" y="410" width="14" height="14" rx="3" fill="#0EA5E9"/>
+  <text x="216" y="422" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1E293B">Oil</text>
+  <rect x="288" y="410" width="14" height="14" rx="3" fill="#F59E0B"/>
+  <text x="308" y="422" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1E293B">Natural Gas</text>
+  <rect x="430" y="410" width="14" height="14" rx="3" fill="#16A34A"/>
+  <text x="450" y="422" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1E293B">Renewables (Solar, Wind &amp; Hydro)</text>
+</svg>

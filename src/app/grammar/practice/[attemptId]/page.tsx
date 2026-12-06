@@ -108,11 +108,15 @@ function resolveUserAnswerText(
         if (!Number.isNaN(na) && !Number.isNaN(nb)) return na - nb;
         return a.localeCompare(b);
       });
+    const blankKeys = getBlankKeys(q);
     if (
       entries.length > 0 ||
       Object.keys(value.labels as Record<string, unknown>).length > 0 ||
-      getBlankKeys(q).length > 0
+      blankKeys.length > 0
     ) {
+      if (entries.length === 1 && blankKeys.length <= 1 && entries[0][0] === "1") {
+        return String(entries[0][1]).trim();
+      }
       return entries.map(([k, v]) => `[${k}]: ${String(v).trim()}`).join(", ");
     }
   }
@@ -125,7 +129,12 @@ function resolveUserAnswerText(
     return (value as { steps: string[] }).steps.map(resolveStepLabel).join(" → ");
   }
   if (value && typeof value === "object") {
-    return Object.entries(value)
+    const entries = Object.entries(value);
+    if (entries.length === 1 && getBlankKeys(q).length <= 1 && entries[0][0] === "1") {
+      const v = entries[0][1];
+      return typeof v === "string" ? v.trim() : JSON.stringify(v);
+    }
+    return entries
       .map(([k, v]) => `[${k}]: ${typeof v === "string" ? v : JSON.stringify(v)}`)
       .join(", ");
   }
@@ -653,7 +662,12 @@ export default function GrammarPracticePage() {
               const rawAns = q.id ? resultAnswerById.get(q.id) : undefined;
               const decodedValue = decodeAnswer(rawAns, q);
               const userText = resolveUserAnswerText(q, encodeAnswer(decodedValue));
-              const correctText = rawAns?.correctAnswerText ?? "";
+              const blankKeys = getBlankKeys(q);
+              const rawCorrectText = rawAns?.correctAnswerText ?? "";
+              const correctText =
+                blankKeys.length === 1 && blankKeys[0] === "1"
+                  ? rawCorrectText.replace(/^\[?1\]?:\s*/, "")
+                  : rawCorrectText;
               const explainState = q.id ? aiExplainByQ[q.id] : undefined;
               const grammarMeta = parseGrammarPrompt(q);
               const inlineCompletion = hasInlineCompletionPrompt(q);

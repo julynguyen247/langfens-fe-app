@@ -39,16 +39,16 @@ export default function LeaderboardPage() {
   if (loading) {
     return (
       <div className="w-full min-h-screen bg-[var(--background)]">
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <SkeletonLeaderboard />
-        </main>
+        </div>
       </div>
     );
   }
 
   return (
     <div className="w-full min-h-screen bg-[var(--background)]">
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
         {/* Header */}
         <motion.div
           initial={{ opacity: 0, y: -10 }}
@@ -80,7 +80,7 @@ export default function LeaderboardPage() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.1 }}
-            className="duo-card flex items-end justify-center gap-4 sm:gap-6 px-4 pt-8 pb-6"
+            className="duo-card flex items-end justify-center gap-2 sm:gap-6 px-3 sm:px-4 pt-8 pb-6"
           >
             {/* 2nd Place */}
             <PodiumItem entry={top3[1]} position={2} currentUserId={user?.id} />
@@ -121,7 +121,7 @@ export default function LeaderboardPage() {
             </div>
           )}
         </motion.div>
-      </main>
+      </div>
     </div>
   );
 }

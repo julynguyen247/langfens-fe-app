@@ -31,9 +31,40 @@ async function render(speakingDetail: SpeakingDetail | null = null) {
 it("shows the acoustic report and playback directly on the Speaking result instead of linking to a separate page", async () => {
   mocks.params.set("pronunciationId", "analysis-1"); await render();
   expect(container.textContent).toContain("Possible missing sound /ŋ/ in “sing”");
-  expect(container.textContent).toContain("not a sound-by-sound audio diagnosis");
+  expect(container.textContent).toContain("Audio Pronunciation Diagnostics");
+  expect(container.textContent).not.toContain("from transcript");
   expect(container.querySelector('audio[aria-label="Your analyzed recording"]')).toBeTruthy();
   expect(container.querySelector('a[href*="read-aloud"]')).toBeNull();
+});
+
+it("uses red/amber styling for low bands (< 4.5) and audio-assisted pronunciation label when linked", async () => {
+  mocks.params.set("pronunciationId", "analysis-1");
+  await act(async () =>
+    root.render(
+      <SpeakingResultView
+        attemptData={attempt}
+        speakingDetail={{
+          submissionId: "submission-1",
+          pronunciationAnalysisId: "analysis-1",
+          fluencyAndCoherence: { band: 0.5, comment: "Very limited output." },
+          pronunciation: { band: 4.0, comment: "Frequent sound omissions." },
+        }}
+        overallBand={2.5}
+        headerTitle="Speaking Result"
+      />
+    )
+  );
+  const pills = Array.from(container.querySelectorAll("span")).filter((el) =>
+    el.textContent?.startsWith("Band ")
+  );
+  const band05 = pills.find((el) => el.textContent?.includes("Band 0.5"))!;
+  const band40 = pills.find((el) => el.textContent?.includes("Band 4.0"))!;
+  expect(band05.className).toContain("bg-[#FFF1F2]");
+  expect(band05.className).not.toContain("bg-[#F0FDF4]");
+  expect(band40.className).toContain("bg-[#FFFBEB]");
+  expect(band40.className).not.toContain("bg-[#F0FDF4]");
+  expect(container.textContent).toContain("Pronunciation (Audio-Assisted)");
+  expect(container.textContent).not.toContain("Pronunciation (from transcript)");
 });
 
 it("shows the full pronunciation report from speakingDetail when opened from history without query params", async () => {

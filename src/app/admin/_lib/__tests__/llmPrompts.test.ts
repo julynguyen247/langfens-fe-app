@@ -39,11 +39,13 @@ describe("server-proxy round-trip (mocked fetch)", () => {
   it("callAi parses response.questions into array", async () => {
     const originalFetch = global.fetch;
     global.fetch = (async (url: string | URL | Request, opts?: RequestInit) => {
-      expect(String(url)).toContain("/api/v1/autogen/questions");
+      expect(String(url)).toContain("/api/v1/assistant/chat");
+      expect(String(url)).not.toContain("/api/v1/autogen/questions");
       const body = JSON.parse(String(opts?.body ?? "{}"));
-      expect(body.type).toBe("MULTIPLE_CHOICE_SINGLE");
-      expect(body.skill).toBe("READING");
-      expect(body.count).toBe(1);
+      expect(body.mode).toBe("tutor");
+      expect(body.page_context?.surface).toBe("admin_author");
+      expect(body.page_context?.entityId).toBe("MULTIPLE_CHOICE_SINGLE");
+      expect(String(body.message)).toContain("Target Type: MULTIPLE_CHOICE_SINGLE | Skill: READING | Count: 1 | Difficulty: 3");
       return new Response(
         JSON.stringify({
           questions: [

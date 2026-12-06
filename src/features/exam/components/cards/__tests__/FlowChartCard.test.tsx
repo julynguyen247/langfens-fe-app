@@ -238,4 +238,38 @@ D. Press the fibres into a [3]`;
     // No fallback inputs rendered outside the ordered list
     expect(container.querySelectorAll("input")).toHaveLength(2);
   });
+
+  it("lets students confirm the initial displayed order without reordering", async () => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+
+    const nodes = [
+      { key: "collect-data", label: "Collect data" },
+      { key: "publish-results", label: "Publish results" },
+    ];
+    const onChange = vi.fn();
+
+    await React.act(async () => {
+      root?.render(
+        <FlowChartCard
+          flowChartNodes={nodes}
+          promptMd="Order the stages."
+          orderCorrects={null}
+          blankAcceptTexts={null}
+          onChange={onChange}
+        />
+      );
+    });
+
+    const confirmBtn = Array.from(container.querySelectorAll("button")).find((b) =>
+      /confirm this order/i.test(b.textContent || "")
+    );
+    expect(confirmBtn).toBeTruthy();
+
+    await React.act(async () => {
+      confirmBtn!.click();
+    });
+    expect(onChange).toHaveBeenCalledWith(["collect-data", "publish-results"]);
+  });
 });

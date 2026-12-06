@@ -1,8 +1,14 @@
 "use client";
 
 import { audioSubmitFromUrl } from "@/services/speaking";
-import { webmToWavFile } from "@/utils/audio";
-import { useEffect, useMemo, useState } from "react";
+import {
+  AudioValidationError,
+  MAX_AUDIO_BYTES,
+  validateAudioBlob,
+  webmToWavFile,
+} from "@/utils/audio";
+import { isAxiosError } from "axios";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useReactMediaRecorder } from "react-media-recorder";
 import VoiceWaveAnimation from "@/components/VoiceWaveAnimation";
 
@@ -10,6 +16,8 @@ type AudioRecorderBarProps = {
   disabled?: boolean;
   onTranscript?: (transcript: string) => void;
   onSendAudio?: (audioFile: File) => Promise<void>;
+  deviceId?: string;
+  maxDurationSeconds?: number;
 };
 
 function formatSeconds(seconds: number): string {
@@ -22,26 +30,60 @@ function formatSeconds(seconds: number): string {
   return `${min}:${sec}`;
 }
 
-function extractTranscript(data: any): string {
-  const payload = data?.data ?? data;
-  return (
+function extractTranscript(data: unknown): string {
+  const obj = data as Record<string, unknown> | undefined;
+  const payload = (obj?.data as Record<string, unknown> | undefined) ?? obj;
+  return String(
     payload?.transcriptRaw ??
-    payload?.transcriptNormalized ??
-    payload?.transcript ??
-    payload?.text ??
-    ""
+      payload?.transcriptNormalized ??
+      payload?.transcript ??
+      payload?.text ??
+      ""
   );
+}
+
+function describeUploadFailure(exc: unknown): string {
+  if (exc instanceof AudioValidationError) {
+    return exc.message;
+  }
+  if (isAxiosError(exc)) {
+    const status = exc.response?.status;
+    if (status === 413) {
+      return "Recording exceeds the 25 MiB upload limit. Your recording is preserved — try recording a shorter clip.";
+    }
+    if (status === 422) {
+      const detail = (exc.response?.data as { detail?: string })?.detail;
+      return detail || "Audio could not be decoded. Your recording is preserved — please retry or re-record.";
+    }
+    if (status === 503 || status === 502 || status === 504 || !exc.response) {
+      return "Speech service is temporarily unavailable (503). Your recording is preserved — click Send to retry.";
+    }
+    const detail = (exc.response?.data as { detail?: string; message?: string })?.detail ??
+      (exc.response?.data as { message?: string })?.message;
+    if (typeof detail === "string" && detail.trim()) {
+      return `${detail} (Your recording is preserved for retry.)`;
+    }
+  }
+  return "Could not process audio. Your recording is preserved — please retry.";
 }
 
 export default function AudioRecorderBar({
   disabled = false,
   onTranscript,
   onSendAudio,
+  deviceId,
+  maxDurationSeconds = 180,
 }: AudioRecorderBarProps) {
   const [seconds, setSeconds] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const submittingRef = useRef(false);
+
+  const audioConstraint = useMemo(
+    () => (deviceId ? { deviceId: { exact: deviceId } } : true),
+    [deviceId]
+  );
 
   const {
     status,
@@ -49,7 +91,7 @@ export default function AudioRecorderBar({
     stopRecording,
     mediaBlobUrl,
     clearBlobUrl,
-  } = useReactMediaRecorder({ audio: true });
+  } = useReactMediaRecorder({ audio: audioConstraint });
 
   const isRecording = status === "recording";
   const canSubmitRecording =
@@ -71,12 +113,19 @@ export default function AudioRecorderBar({
   }, [isRecording]);
 
   useEffect(() => {
+    if (isRecording && maxDurationSeconds > 0 && seconds >= maxDurationSeconds) {
+      stopRecording();
+    }
+  }, [isRecording, seconds, maxDurationSeconds, stopRecording]);
+
+  useEffect(() => {
     if (!isRecording) {
       setSeconds(0);
     }
   }, [isRecording]);
 
   const handleRecordToggle = () => {
+    if (submittingRef.current) return;
     setError("");
     setNotice("");
     if (isRecording) {
@@ -88,13 +137,15 @@ export default function AudioRecorderBar({
   };
 
   const handleSendRecording = async () => {
-    if (!mediaBlobUrl) return;
+    if (!mediaBlobUrl || submittingRef.current) return;
+    submittingRef.current = true;
     setSubmitting(true);
     setError("");
     setNotice("");
     try {
       if (onSendAudio) {
         const file = await webmToWavFile(mediaBlobUrl);
+        validateAudioBlob(file, MAX_AUDIO_BYTES);
         await onSendAudio(file);
         setNotice("Audio submitted successfully!");
         clearBlobUrl();
@@ -102,7 +153,10 @@ export default function AudioRecorderBar({
         const res = await audioSubmitFromUrl(mediaBlobUrl);
         const transcript = extractTranscript(res?.data).trim();
         if (!transcript) {
-          setError("No transcript detected from this recording.");
+          // Preserve mediaBlobUrl so user can listen or retry!
+          setError(
+            "No transcript detected from this recording. Your recording is preserved — listen below or retry."
+          );
           return;
         }
         onTranscript?.(transcript);
@@ -110,9 +164,10 @@ export default function AudioRecorderBar({
         clearBlobUrl();
       }
     } catch (exc) {
-      console.error("Audio processing failed:", exc);
-      setError("Could not process audio. Please try again.");
+      // NEVER delete mediaBlobUrl or clear user's recording on API/validation failure!
+      setError(describeUploadFailure(exc));
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
@@ -156,12 +211,32 @@ export default function AudioRecorderBar({
 
         <button
           type="button"
-          onClick={handleSendRecording}
+          onClick={() => void handleSendRecording()}
           disabled={disabled || !canSubmitRecording}
           className="duo-btn-secondary inline-flex h-9 items-center px-3.5 text-xs disabled:translate-y-0 disabled:cursor-not-allowed disabled:border-[#E2E8F0] disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:shadow-none disabled:opacity-100"
         >
-          {onSendAudio ? "Send Voice" : "Use Recording"}
+          {submitting
+            ? "Sending…"
+            : onSendAudio
+            ? error && mediaBlobUrl
+              ? "Retry Send Voice"
+              : "Send Voice"
+            : "Use Recording"}
         </button>
+
+        {mediaBlobUrl && !isRecording && !submitting && (
+          <button
+            type="button"
+            onClick={() => {
+              setError("");
+              setNotice("");
+              clearBlobUrl();
+            }}
+            className="inline-flex h-9 items-center rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-xs font-semibold text-[#475569] hover:bg-[#F1F5F9]"
+          >
+            Discard
+          </button>
+        )}
 
         <span
           className={`ml-auto inline-flex items-center gap-1.5 rounded-full border-2 px-2.5 py-0.5 text-xs font-bold tabular-nums ${
@@ -186,8 +261,16 @@ export default function AudioRecorderBar({
         <audio controls src={mediaBlobUrl} className="mt-3 h-9 w-full" />
       )}
 
-      {error && <p className="mt-2 text-xs font-semibold text-[#B91C1C]">{error}</p>}
-      {notice && <p className="mt-2 text-xs font-semibold text-[#15803D]">{notice}</p>}
+      {error && (
+        <p role="alert" className="mt-2 text-xs font-semibold text-[#B91C1C]">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="mt-2 text-xs font-semibold text-[#15803D]">
+          {notice}
+        </p>
+      )}
     </div>
   );
 }

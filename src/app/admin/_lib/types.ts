@@ -24,11 +24,18 @@ export const ExamStatus = {
   Archived: "ARCHIVED",
 } as const;
 
+export const VisibilityScope = {
+  Public: "PUBLIC",
+  PrivateLearner: "PRIVATE_LEARNER",
+  PreApprovedMicroBank: "PRE_APPROVED_MICRO_BANK",
+} as const;
+
 export const QuestionSkill = {
   Speaking: "SPEAKING",
   Listening: "LISTENING",
   Writing: "WRITING",
   Reading: "READING",
+  Grammar: "GRAMMAR",
 } as const;
 
 export const QuestionType = {
@@ -82,6 +89,7 @@ export interface AdminExamListItem {
   level: string;
   status: string;
   durationMin: number;
+  visibilityScope?: string | null;
   createdAt: string;
   updatedAt?: string | null;
 }
@@ -138,6 +146,11 @@ export interface AdminQuestionUpsert {
   OrderCorrects?: string[] | null;
   ShortAnswerAcceptTexts?: string[] | null;
   ShortAnswerAcceptRegex?: string[] | null;
+  GroupId?: string | null;
+  WordList?: string[] | null;
+  ModelAnswers?: string[] | null;
+  KcTag?: string | null;
+  EvidenceJson?: string | null;
 }
 
 export interface AdminQuestionUpdate {
@@ -155,6 +168,11 @@ export interface AdminQuestionUpdate {
   OrderCorrects?: string[] | null;
   ShortAnswerAcceptTexts?: string[] | null;
   ShortAnswerAcceptRegex?: string[] | null;
+  GroupId?: string | null;
+  WordList?: string[] | null;
+  ModelAnswers?: string[] | null;
+  KcTag?: string | null;
+  EvidenceJson?: string | null;
   Reasons?: string[];
   Comment?: string;
   IdempotencyKey?: string;
@@ -173,6 +191,8 @@ export interface AdminQuestionItem {
   groupId?: string | null;
   modelAnswers?: string[] | null;
   wordList?: string[] | null;
+  kcTag?: string | null;
+  evidenceJson?: string | null;
   orderCorrects?: string[] | null;
   shortAnswerAcceptTexts?: string[] | null;
   shortAnswerAcceptRegex?: string[] | null;
@@ -239,6 +259,8 @@ export interface InternalDeliveryQuestion {
   groupId?: string | null;
   modelAnswers?: string[] | null;
   wordList?: string[] | null;
+  kcTag?: string | null;
+  evidenceJson?: string | null;
   options: InternalDeliveryOption[];
   flowChartNodes?: InternalFlowChartNode[] | null;
   blankAcceptTexts?: Record<string, string[] | null> | null;
@@ -284,9 +306,32 @@ export interface InternalDeliveryExam {
   category: string;
   level: string;
   status?: string | null;
+  visibilityScope?: string | null;
   durationMin: number;
   imageUrl?: string | null;
   sections: InternalDeliverySection[];
+}
+
+export interface ExamReviewInfo {
+  examId: string;
+  status: string;
+  sourceRunId?: string | null;
+  artifactSha256?: string | null;
+  approvedRevisionSha256?: string | null;
+  currentRevisionSha256?: string | null;
+  isApproved: boolean;
+  exam?: {
+    id: string;
+    slug: string;
+    title: string;
+    descriptionMd?: string | null;
+    category: string;
+    level: string;
+    status: string;
+    durationMin: number;
+    imageUrl?: string | null;
+    visibilityScope?: string | null;
+  };
 }
 
 // Standard API response wrapper

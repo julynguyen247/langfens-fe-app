@@ -708,4 +708,77 @@ describe("Grammar ecosystem pages", () => {
     await clickButton("Corrected version");
     expect(container.textContent).toContain("Students choose courses.");
   });
+
+  it("strips internal [1]: prefix for single-blank completion answers in review", async () => {
+    const completionPaper = {
+      id: "exam-g2",
+      title: "Present Perfect Completion",
+      category: "GRAMMAR",
+      level: "B1",
+      sections: [
+        {
+          id: "sec-1",
+          idx: 1,
+          title: "Part 1",
+          questions: [
+            {
+              id: "q-comp",
+              sectionId: "sec-1",
+              idx: 1,
+              displayIdx: 1,
+              type: "SENTENCE_COMPLETION",
+              skill: "READING",
+              promptMd: "Emissions [1] since 2010.",
+              blankAcceptTexts: { "1": ["have dropped"] },
+              options: [],
+            },
+          ],
+        },
+      ],
+    };
+
+    useExamSessionMock.mockReturnValue({
+      ready: true,
+      error: null,
+      answers: {},
+      changeAnswers: vi.fn(),
+      submit: vi.fn(),
+    });
+    getAttemptDetailMock.mockResolvedValue({
+      data: {
+        data: {
+          id: "att-1",
+          examId: "exam-g2",
+          status: "SUBMITTED",
+          paper: completionPaper,
+        },
+      },
+    });
+    fetchAttemptResultMock.mockResolvedValue({
+      attemptId: "att-1",
+      examId: "exam-g2",
+      status: "SUBMITTED",
+      correctCount: 0,
+      totalQuestion: 1,
+      ieltsBand: 0,
+      paper: completionPaper,
+      answers: [
+        {
+          questionId: "q-comp",
+          sectionId: "sec-1",
+          idx: 1,
+          textAnswer: JSON.stringify({ "1": "dropped" }),
+          isCorrect: false,
+          correctAnswerText: "1: have dropped",
+        },
+      ],
+    });
+
+    await mount(<GrammarPracticePage />);
+
+    expect(container.textContent).toContain("Your answer: dropped");
+    expect(container.textContent).toContain("Correct answer: have dropped");
+    expect(container.textContent).not.toContain("[1]:");
+    expect(container.textContent).not.toContain("1: have dropped");
+  });
 });

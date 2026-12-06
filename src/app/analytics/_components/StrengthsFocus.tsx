@@ -16,6 +16,15 @@ const STRENGTH_PILL =
 const WEAKNESS_PILL =
   "bg-[#FFF1F2] text-[#B91C1C] border-[#FDA4AF] shadow-[0_2px_0_#FECDD3]";
 
+function pillLabel(item: QuestionTypeAccuracy, duplicated: boolean): string {
+  const base = formatQuestionType(item.type);
+  if (!duplicated || !item.skill) return base;
+  const skillTitle =
+    item.skill.charAt(0).toUpperCase() + item.skill.slice(1).toLowerCase();
+  if (base.toLowerCase().startsWith(skillTitle.toLowerCase())) return base;
+  return `${skillTitle} · ${base}`;
+}
+
 export function StrengthsFocus({
   strengths,
   weaknesses,
@@ -23,6 +32,12 @@ export function StrengthsFocus({
   const topStrengths = strengths.slice(0, 5);
   const topWeaknesses = weaknesses.slice(0, 5);
   const hasAny = topStrengths.length > 0 || topWeaknesses.length > 0;
+
+  const labelCounts = new Map<string, number>();
+  for (const it of [...topStrengths, ...topWeaknesses]) {
+    const lbl = formatQuestionType(it.type);
+    labelCounts.set(lbl, (labelCounts.get(lbl) ?? 0) + 1);
+  }
 
   return (
     <div>
@@ -42,14 +57,17 @@ export function StrengthsFocus({
                 Strengths
               </p>
               <div className="flex flex-wrap gap-2">
-                {topStrengths.map((item) => (
-                  <Pill
-                    key={item.type}
-                    item={item}
-                    variant="strength"
-                    label={formatQuestionType(item.type)}
-                  />
-                ))}
+                {topStrengths.map((item, idx) => {
+                  const base = formatQuestionType(item.type);
+                  return (
+                    <Pill
+                      key={`${item.skill ?? "ALL"}-${item.type}-${idx}`}
+                      item={item}
+                      variant="strength"
+                      label={pillLabel(item, (labelCounts.get(base) ?? 0) > 1)}
+                    />
+                  );
+                })}
               </div>
             </div>
           )}
@@ -60,14 +78,17 @@ export function StrengthsFocus({
                 Focus areas
               </p>
               <div className="flex flex-wrap gap-2">
-                {topWeaknesses.map((item) => (
-                  <Pill
-                    key={item.type}
-                    item={item}
-                    variant="weakness"
-                    label={formatQuestionType(item.type)}
-                  />
-                ))}
+                {topWeaknesses.map((item, idx) => {
+                  const base = formatQuestionType(item.type);
+                  return (
+                    <Pill
+                      key={`${item.skill ?? "ALL"}-${item.type}-${idx}`}
+                      item={item}
+                      variant="weakness"
+                      label={pillLabel(item, (labelCounts.get(base) ?? 0) > 1)}
+                    />
+                  );
+                })}
               </div>
             </div>
           )}

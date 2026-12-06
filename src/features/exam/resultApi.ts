@@ -8,7 +8,7 @@ export async function fetchAttemptResult(attemptId: string): Promise<AttemptResu
   const response = await apisAttempt.get<RawApiResult<Record<string, unknown>>>(`/attempt/getresult/${attemptId}`);
   const result = response.data?.data;
   if (!result || response.data.isSuccess === false) throw new Error("Unable to load attempt results.");
-  let paper = result.fullSnapshot as InternalDeliveryExam | undefined;
+  let paper = (result.paperWithAnswers ?? result.fullSnapshot) as InternalDeliveryExam | undefined;
   let attempt: Record<string, unknown> = {};
   if (!paper?.sections) {
     const response = await apisAttempt.get<RawApiResult<Record<string, unknown>>>(`/attempt/${attemptId}`);
@@ -28,15 +28,18 @@ export async function fetchAttemptResult(attemptId: string): Promise<AttemptResu
     isCorrect: typeof raw.isCorrect === "boolean" ? raw.isCorrect : null,
     ragFeedback: raw.ragFeedback,
   }));
-  const totalQuestion = typeof result.totalQuestion === "number" ? result.totalQuestion : normalized.sections.flatMap(sectionQuestions).length;
-  const correctCount = typeof result.correctCount === "number" ? result.correctCount : answers.filter(a => a.isCorrect === true).length;
+  const rawTotal = typeof result.total === "number" ? result.total : result.totalQuestion;
+  const rawCorrect = typeof result.correct === "number" ? result.correct : result.correctCount;
+  const rawScoreVal = typeof result.scoreRaw === "number" ? result.scoreRaw : result.rawScore;
+  const totalQuestion = typeof rawTotal === "number" ? rawTotal : normalized.sections.flatMap(sectionQuestions).length;
+  const correctCount = typeof rawCorrect === "number" ? rawCorrect : answers.filter(a => a.isCorrect === true).length;
   return {
     attemptId,
     examId: typeof attempt.examId === "string" ? attempt.examId : paper.id,
     status: typeof result.status === "string" ? result.status : "SUBMITTED",
     submittedAt: typeof result.submittedAt === "string" ? result.submittedAt : null,
     totalTime: typeof result.totalTime === "number" || typeof result.totalTime === "string" ? result.totalTime : null,
-    rawScore: typeof result.rawScore === "number" ? result.rawScore : correctCount,
+    rawScore: typeof rawScoreVal === "number" ? rawScoreVal : correctCount,
     scorePct: typeof result.scorePct === "number" ? result.scorePct : (totalQuestion ? 100 * correctCount / totalQuestion : 0),
     correctCount, totalQuestion,
     ieltsBand: typeof result.ieltsBand === "number" && Number.isFinite(result.ieltsBand) ? result.ieltsBand : null,

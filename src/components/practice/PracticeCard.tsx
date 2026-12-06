@@ -35,22 +35,120 @@ function hashString(input: string): number {
   return Math.abs(h);
 }
 
+const SPEAKING_PART_PALETTES: Record<
+  1 | 2 | 3,
+  { bgStart: string; bgEnd: string; accent: string; shape: string; ink: string }
+> = {
+  1: { bgStart: "#FFFBEB", bgEnd: "#FEF3C7", accent: "#FDE68A", shape: "#F59E0B", ink: "#B45309" },
+  2: { bgStart: "#EFF6FF", bgEnd: "#DBEAFE", accent: "#BFDBFE", shape: "#3B82F6", ink: "#1D4ED8" },
+  3: { bgStart: "#F5F3FF", bgEnd: "#EDE9FE", accent: "#DDD6FE", shape: "#8B5CF6", ink: "#6D28D9" },
+};
+
 function IllustratedCover({
   seed,
   index,
   skill,
+  partNumber,
 }: {
   seed: string;
   index: number;
   skill: SkillId;
+  partNumber?: 1 | 2 | 3 | 4 | null;
 }) {
+  if (skill === "speaking") {
+    const part: 1 | 2 | 3 =
+      partNumber === 1 || partNumber === 2 || partNumber === 3 ? partNumber : 1;
+    const sp = SPEAKING_PART_PALETTES[part];
+    const gradId = `sp-bg-${hashString(seed)}-${index}-${part}`;
+
+    return (
+      <svg
+        viewBox="0 0 320 200"
+        className="h-full w-full transition-transform duration-300 group-hover:scale-[1.03]"
+        preserveAspectRatio="xMidYMid slice"
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor={sp.bgStart} />
+            <stop offset="100%" stopColor={sp.bgEnd} />
+          </linearGradient>
+        </defs>
+        <rect width="320" height="200" fill={`url(#${gradId})`} />
+        <circle cx="282" cy="34" r="56" fill={sp.accent} opacity="0.55" />
+        <circle cx="44" cy="176" r="50" fill={sp.accent} opacity="0.45" />
+        <circle cx="160" cy="98" r="56" fill="#FFFFFF" opacity="0.72" />
+
+        {part === 1 && (
+          <g>
+            {/* Part 1: Personal Interview — Q&A bubble + studio mic */}
+            <g transform="translate(88, 68)">
+              <rect x="0" y="0" width="60" height="38" rx="12" fill="#FFFFFF" stroke={sp.shape} strokeWidth="3" />
+              <path d="M16 38 L10 48 L26 38 Z" fill="#FFFFFF" stroke={sp.shape} strokeWidth="3" strokeLinejoin="round" />
+              <path d="M14 14 H46 M14 24 H36" stroke={sp.accent} strokeWidth="4" strokeLinecap="round" />
+            </g>
+            <g transform="translate(156, 62)">
+              <rect x="0" y="0" width="68" height="68" rx="19" fill="#FFFFFF" stroke={sp.shape} strokeWidth="3" />
+              <g stroke={sp.ink} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" fill="none">
+                <rect x="27" y="15" width="14" height="24" rx="7" fill={sp.accent} />
+                <path d="M20 34a14 14 0 0 0 28 0" />
+                <path d="M34 48v7M27 55h14" />
+              </g>
+            </g>
+          </g>
+        )}
+
+        {part === 2 && (
+          <g>
+            {/* Part 2: Cue Card (1–2 min) — prompt card + mic badge */}
+            <g transform="translate(102, 54)">
+              <rect x="0" y="0" width="94" height="84" rx="14" fill="#FFFFFF" stroke={sp.shape} strokeWidth="3" />
+              <rect x="14" y="16" width="46" height="9" rx="4.5" fill={sp.shape} opacity="0.85" />
+              <path d="M14 38 H78 M14 52 H68 M14 66 H54" stroke={sp.accent} strokeWidth="4.5" strokeLinecap="round" />
+            </g>
+            <g transform="translate(178, 96)">
+              <circle cx="24" cy="24" r="24" fill={sp.bgStart} stroke={sp.ink} strokeWidth="3" />
+              <g stroke={sp.ink} strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" fill="none">
+                <rect x="19" y="11" width="10" height="16" rx="5" fill={sp.accent} />
+                <path d="M14 24a10 10 0 0 0 20 0" />
+                <path d="M24 34v4" />
+              </g>
+            </g>
+          </g>
+        )}
+
+        {part === 3 && (
+          <g>
+            {/* Part 3: Two-Way Discussion — paired dialogue bubbles + waveform */}
+            <g transform="translate(84, 58)">
+              <rect x="0" y="0" width="74" height="46" rx="15" fill="#FFFFFF" stroke={sp.shape} strokeWidth="3" />
+              <path d="M20 46 L13 58 L32 46 Z" fill="#FFFFFF" stroke={sp.shape} strokeWidth="3" strokeLinejoin="round" />
+              <path d="M16 17 H58 M16 29 H44" stroke={sp.accent} strokeWidth="4.5" strokeLinecap="round" />
+            </g>
+            <g transform="translate(162, 86)">
+              <rect x="0" y="0" width="74" height="46" rx="15" fill={sp.accent} stroke={sp.ink} strokeWidth="3" />
+              <path d="M54 46 L61 58 L42 46 Z" fill={sp.accent} stroke={sp.ink} strokeWidth="3" strokeLinejoin="round" />
+              <path d="M16 17 H58 M16 29 H44" stroke="#FFFFFF" strokeWidth="4.5" strokeLinecap="round" />
+            </g>
+            {/* Connecting discussion waveform */}
+            <g stroke={sp.ink} strokeWidth="3" strokeLinecap="round">
+              <line x1="176" y1="68" x2="176" y2="76" />
+              <line x1="184" y1="62" x2="184" y2="76" />
+              <line x1="192" y1="66" x2="192" y2="76" />
+            </g>
+          </g>
+        )}
+      </svg>
+    );
+  }
+
   const palette =
     COVER_PALETTES[(hashString(seed) + index * 2) % COVER_PALETTES.length];
 
   return (
     <svg
       viewBox="0 0 320 200"
-      className="h-full w-full"
+      className="h-full w-full transition-transform duration-300 group-hover:scale-[1.03]"
       preserveAspectRatio="xMidYMid slice"
       aria-hidden="true"
     >
@@ -91,13 +189,6 @@ function IllustratedCover({
           <g stroke={palette.ink} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" fill="none">
             <path d="M22 52h28" />
             <path d="M26 44l18-18a4 4 0 1 1 6 6L32 50l-8 2z" fill={palette.accent} />
-          </g>
-        )}
-        {skill === "speaking" && (
-          <g stroke={palette.ink} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" fill="none">
-            <rect x="30" y="18" width="12" height="22" rx="6" fill={palette.accent} />
-            <path d="M22 36a14 14 0 0 0 28 0" />
-            <path d="M36 50v6" />
           </g>
         )}
       </g>
@@ -177,10 +268,10 @@ export function PracticeCard({
   loading = false,
 }: PracticeCardProps) {
   const [imgFailed, setImgFailed] = useState(false);
-  const resolvedSrc = resolveMediaUrl(item.imageUrl);
+  const resolvedSrc = skill === "speaking" ? undefined : resolveMediaUrl(item.imageUrl);
   const hasImage = Boolean(resolvedSrc) && !imgFailed;
 
-  const { unitBadge, sourceName, track } = classifyPracticeItem(item, skill);
+  const { unitBadge, sourceName, track, partNumber } = classifyPracticeItem(item, skill);
   const allBullets = buildCardBullets(item, skill, track);
   const visibleBullets = allBullets.slice(0, 3);
   const overflowCount = Math.max(0, allBullets.length - visibleBullets.length);
@@ -255,6 +346,7 @@ export function PracticeCard({
               seed={`${item.id}-${item.title}`}
               index={index}
               skill={skill}
+              partNumber={partNumber}
             />
           )}
 

@@ -356,5 +356,35 @@ Questions 1–4:
       expect(container.textContent).not.toContain("Item 1");
       expect(container.textContent).not.toContain("Item 2");
     });
+
+    it("parses em-dash CLASSIFICATION options ('A — ...') as key 'A' and keeps prompt targets over pair[1] in review", async () => {
+      container = document.createElement("div");
+      document.body.appendChild(container);
+      root = createRoot(container);
+
+      const promptMd = `1. Paragraph 1\n2. Paragraph 2`;
+      const options = [
+        { id: "optA", idx: 1, contentMd: "A — the debate over conservation" },
+        { id: "optB", idx: 2, contentMd: "B — funding models" },
+      ];
+      const onChange = vi.fn();
+
+      await React.act(async () => {
+        root?.render(
+          <MatchingCard
+            questionType="CLASSIFICATION"
+            matchPairs={{ "1": ["A", "Answer text that must not overwrite prompt"], "2": ["B", "Another answer"] }}
+            options={options}
+            promptMd={promptMd}
+            onChange={onChange}
+          />
+        );
+      });
+
+      expect(container.textContent).toContain("Paragraph 1");
+      expect(container.textContent).not.toContain("Answer text that must not overwrite prompt");
+      const firstSelect = container.querySelector("select") as HTMLSelectElement;
+      expect(Array.from(firstSelect.options).map((o) => o.value)).toEqual(["", "A", "B"]);
+    });
   });
 });

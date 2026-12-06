@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { startAttempt } from "@/services/attempts";
 import { getPublicExams } from "@/services/exams";
-import { startWritingExam } from "@/services/writing";
+import { getWritingExamById, startWritingExam } from "@/services/writing";
 import { startSpeakingExam } from "@/services/speaking";
 import { useAttemptStore } from "@/stores/useAttemptStore";
 import { SkillBadge } from "@/components/ui/SkillBadge";
@@ -17,6 +18,8 @@ type ExamOverview = {
   title?: string;
   durationMin?: number;
   totalQuestions?: number;
+  minWords?: number;
+  unitLabel?: string;
 };
 
 const SKILL_META: Record<Skill, { label: string; description: string }> = {
@@ -61,11 +64,49 @@ export default function StartAttemptPage() {
   const meta = SKILL_META[skill] ?? SKILL_META.reading;
 
   useEffect(() => {
-    if (skill !== "listening" && skill !== "reading") return;
+    if (skill !== "listening" && skill !== "reading" && skill !== "writing") return;
     let cancelled = false;
 
     async function loadExamMeta() {
       try {
+        if (skill === "writing") {
+          const res = await getWritingExamById(examId);
+          if (cancelled) return;
+          const detail = (res as any)?.data?.data ?? (res as any)?.data;
+          if (!detail || typeof detail !== "object") return;
+
+          const isTask2 =
+            detail.examType === 2 ||
+            detail.partNumber === 2 ||
+            Number(detail.minWords) >= 250 ||
+            /task[\s_-]*2/i.test(`${detail.examType ?? ""} ${detail.slug ?? ""} ${detail.title ?? ""}`);
+          const minWords =
+            typeof detail.minWords === "number" && detail.minWords > 0
+              ? detail.minWords
+              : isTask2
+                ? 250
+                : 150;
+          const durationMin =
+            typeof detail.durationMin === "number" && detail.durationMin > 0
+              ? detail.durationMin
+              : minWords >= 250
+                ? 40
+                : 20;
+
+          setExam({
+            title: typeof detail.title === "string" && detail.title.trim() ? detail.title : undefined,
+            durationMin,
+            minWords,
+            unitLabel:
+              typeof detail.unitLabel === "string" && detail.unitLabel.trim()
+                ? detail.unitLabel
+                : minWords >= 250
+                  ? "Task 2"
+                  : "Task 1",
+          });
+          return;
+        }
+
         const res = await getPublicExams(1, 500);
         if (cancelled) return;
         const list = (res as any)?.data?.data ?? (res as any)?.data ?? [];
@@ -147,6 +188,16 @@ export default function StartAttemptPage() {
   const questionsLabel = totalQuestions
     ? `${totalQuestions} ${totalQuestions === 1 ? "question" : "questions"}`
     : undefined;
+  const wordTargetLabel =
+    exam?.minWords && exam.minWords > 0
+      ? `${exam.minWords}+ words`
+      : undefined;
+  const secondaryMetaLabel = wordTargetLabel ?? questionsLabel;
+  const secondaryMetaHeading = wordTargetLabel
+    ? exam?.unitLabel
+      ? `${exam.unitLabel} target`
+      : "Word target"
+    : "Format";
 
   const handleBeginTest = useCallback(async () => {
     setLoading(true);
@@ -169,6 +220,30 @@ export default function StartAttemptPage() {
         const res = await startWritingExam(examId);
         const payload = res?.data?.data ?? res?.data;
         const writingExamId: string = payload?.id ?? examId;
+
+        for (const id of new Set([examId, writingExamId])) {
+          try {
+            const draftKey = `writing-draft:${id}`;
+            const raw = localStorage.getItem(draftKey);
+            if (!raw) continue;
+            const parsed = JSON.parse(raw) as {
+              answer?: unknown;
+              deadlineMs?: unknown;
+              jobId?: unknown;
+            };
+            const isEmpty =
+              typeof parsed?.answer !== "string" || parsed.answer.trim().length === 0;
+            const isExpired =
+              typeof parsed?.deadlineMs === "number" &&
+              parsed.deadlineMs > 0 &&
+              parsed.deadlineMs <= Date.now();
+            if (isEmpty && isExpired && !parsed?.jobId) {
+              localStorage.removeItem(draftKey);
+            }
+          } catch {
+            // ignore storage / parse errors
+          }
+        }
 
         setAttempt({
           ...payload,
@@ -209,9 +284,28 @@ export default function StartAttemptPage() {
         <div
           className="rounded-[2rem] border-[3px] border-[var(--border)] p-8 bg-white"
         >
-          {/* Skill badge */}
-          <div className="mb-6">
+          {/* Back link + Skill badge */}
+          <div className="mb-6 flex items-center justify-between gap-3">
             <SkillBadge skill={skill in SKILL_META ? skill : "reading"} size="lg" />
+            <Link
+              href="/practice"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#64748B] hover:text-[#0F172A] transition-colors"
+            >
+              <svg
+                width={15}
+                height={15}
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m15 18-6-6 6-6" />
+              </svg>
+              Back to Practice Hub
+            </Link>
           </div>
 
           {/* Exam title */}
@@ -230,8 +324,8 @@ export default function StartAttemptPage() {
             {meta.description}
           </p>
 
-          {/* Duration + question count (only when loaded from actual exam metadata) */}
-          {(durationLabel || questionsLabel) && (
+          {/* Duration + question count / word target (only when loaded from actual exam metadata) */}
+          {(durationLabel || secondaryMetaLabel) && (
             <div className="flex items-center gap-6 mb-6">
               {durationLabel && (
                 <div>
@@ -246,22 +340,22 @@ export default function StartAttemptPage() {
                   </p>
                 </div>
               )}
-              {durationLabel && questionsLabel && (
+              {durationLabel && secondaryMetaLabel && (
                 <div
                   className="w-px h-8 bg-[var(--border)]"
                   aria-hidden="true"
                 />
               )}
-              {questionsLabel && (
+              {secondaryMetaLabel && (
                 <div>
                   <p className="text-sm text-[var(--text-muted)] mb-0.5">
-                    Format
+                    {secondaryMetaHeading}
                   </p>
                   <p
                     className="text-lg font-semibold tabular-nums text-[var(--foreground)]"
                     style={{ fontFamily: "var(--font-mono)" }}
                   >
-                    {questionsLabel}
+                    {secondaryMetaLabel}
                   </p>
                 </div>
               )}

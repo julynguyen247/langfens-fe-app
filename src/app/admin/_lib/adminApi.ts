@@ -13,7 +13,9 @@ import {
   AdminSectionUpdate,
   AdminSectionUpsert,
   ApiResult,
+  ExamReviewInfo,
   InternalDeliveryExam,
+  InternalDeliveryOption,
   InternalDeliveryQuestion,
   InternalDeliverySection,
 } from "./types";
@@ -48,6 +50,72 @@ export async function updateExam(
 
 export async function deleteExam(id: string): Promise<void> {
   await apisExam.delete(`/admin/exam/delete/${id}`);
+}
+
+export async function getExamReviewStatus(examId: string): Promise<ExamReviewInfo | null> {
+  try {
+    const res = await apisExam.get<ExamReviewInfo>(`/admin/exam/${examId}/review-status`);
+    return res.data ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function approveExamRevision(
+  examId: string,
+  options?: { reasons?: string[]; comment?: string; idempotencyKey?: string }
+): Promise<ExamReviewInfo> {
+  const headers: Record<string, string> = {};
+  if (options?.idempotencyKey) headers["Idempotency-Key"] = options.idempotencyKey;
+  if (options?.reasons && options.reasons.length > 0) headers["X-Feedback-Reasons"] = options.reasons.join(",");
+  if (options?.comment) headers["X-Feedback-Comment"] = options.comment;
+  const res = await apisExam.post<ExamReviewInfo>(
+    `/admin/exam/${examId}/approve`,
+    {},
+    Object.keys(headers).length ? { headers } : undefined
+  );
+  return res.data;
+}
+
+export async function batchApproveMicroBank(payload: {
+  examIds: string[];
+  visibilityScope?: "PUBLIC" | "PRIVATE_LEARNER" | "PRE_APPROVED_MICRO_BANK";
+  remedialBlueprintJson?: string | null;
+}): Promise<ExamReviewInfo[]> {
+  const res = await apisExam.post<ApiResult<ExamReviewInfo[]>>(
+    "/admin/exam/micro-bank/batch-approve",
+    {
+      examIds: payload.examIds,
+      visibilityScope: payload.visibilityScope ?? "PRE_APPROVED_MICRO_BANK",
+      remedialBlueprintJson: payload.remedialBlueprintJson ?? null,
+    }
+  );
+  return res.data?.data ?? [];
+}
+
+export interface EditorialAuditLogItem {
+  id: string;
+  examId?: string | null;
+  actorUserId?: string | null;
+  actorRole: string;
+  action: string;
+  targetType: string;
+  targetId?: string | null;
+  revisionSha256?: string | null;
+  detailsJson?: string | null;
+  createdAtUtc: string;
+}
+
+export async function getEditorialAuditLogs(params?: {
+  examId?: string;
+  action?: string;
+  page?: number;
+  pageSize?: number;
+}): Promise<{ items: EditorialAuditLogItem[]; totalCount: number; page: number; pageSize: number }> {
+  const res = await apisExam.get<
+    ApiResult<{ items: EditorialAuditLogItem[]; totalCount: number; page: number; pageSize: number }>
+  >("/admin/exam/audit-logs", { params });
+  return res.data?.data ?? { items: [], totalCount: 0, page: 1, pageSize: 50 };
 }
 
 // ── Section CRUD ─────────────────────────────────────────────────────────────
@@ -116,6 +184,13 @@ export async function deleteQuestion(id: string): Promise<void> {
 
 // ── Option CRUD ──────────────────────────────────────────────────────────────
 
+export async function getOptionsByQuestion(questionId: string): Promise<AdminOptionItem[]> {
+  const res = await apisExam.get<ApiResult<AdminOptionItem[]>>(
+    `/admin/option/by-question/${questionId}`
+  );
+  return res.data?.data ?? [];
+}
+
 export async function createOption(dto: AdminOptionUpsert): Promise<AdminOptionItem> {
   const res = await apisExam.post<ApiResult<AdminOptionItem>>("/admin/option/add", dto);
   return res.data?.data;
@@ -138,20 +213,70 @@ export async function deleteOption(id: string): Promise<void> {
   await apisExam.delete(`/admin/option/delete/${id}`);
 }
 
-// ── Delivery & Question Bank ─────────────────────────────────────────────────
+// ── Media Uploads ────────────────────────────────────────────────────────────
 
-export async function getExamDelivery(
-  examId: string,
-  showAnswer: boolean = true
-): Promise<InternalDeliveryExam> {
-  const res = await apisExam.get<ApiResult<InternalDeliveryExam>>(
-    `/internal/exams/${examId}/delivery`,
-    {
-      params: { showAnswers: showAnswer },
-    }
-  );
-  return res.data?.data;
+function normalizeExamAudioUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return "";
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  const gatewayBase = (process.env.NEXT_PUBLIC_GATEWAY_URL || "").replace(/\/+$/, "");
+  if (trimmed.startsWith("/api-exams/")) return `${gatewayBase}${trimmed}`;
+  if (trimmed.startsWith("/api/exams/media/audio/")) {
+    return `${gatewayBase}${trimmed.replace(/^\/api\//, "/api-exams/")}`;
+  }
+  if (trimmed.startsWith("/exams/media/audio/")) {
+    return `${gatewayBase}/api-exams${trimmed}`;
+  }
+  if (trimmed.startsWith("/")) {
+    return `${gatewayBase}/api-exams${trimmed}`;
+  }
+  return `${gatewayBase}/api-exams/exams/media/audio/${trimmed}`;
 }
+
+export async function uploadSectionAudio(file: File): Promise<{ audioUrl: string; storageObjectKey: string }> {
+  const form = new FormData();
+  form.append("file", file);
+  const res = await apisExam.post<
+    | ApiResult<{ url?: string; audioUrl?: string; storageObjectKey?: string; fileName?: string }>
+    | { url?: string; audioUrl?: string; storageObjectKey?: string; fileName?: string }
+  >("/admin/upload/audio", form, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  const body = res.data as
+    | {
+        data?: { url?: string; audioUrl?: string; storageObjectKey?: string; fileName?: string };
+        url?: string;
+        audioUrl?: string;
+        storageObjectKey?: string;
+        fileName?: string;
+      }
+    | undefined;
+  const payload = body?.data ?? body;
+  const rawUrl =
+    payload?.audioUrl ||
+    payload?.url ||
+    payload?.storageObjectKey ||
+    (payload?.fileName ? `/api-exams/exams/media/audio/${payload.fileName}` : "");
+  const audioUrl = normalizeExamAudioUrl(rawUrl);
+  if (!audioUrl) throw new Error("Audio upload succeeded but no audioUrl was returned.");
+  return {
+    audioUrl,
+    storageObjectKey: payload?.storageObjectKey || audioUrl,
+  };
+}
+
+export async function uploadExamImage(file: File): Promise<string> {
+  const form = new FormData();
+  form.append("file", file);
+  const res = await apisExam.post<ApiResult<{ url: string }>>("/admin/upload/image", form, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  const url = res.data?.data?.url || "";
+  if (!url) throw new Error("Image upload failed to return URL.");
+  return url;
+}
+
+// ── Question Bank & Full Exam Loader ─────────────────────────────────────────
 
 export async function getQuestionBankTypes(skill?: string) {
   const res = await apisExam.get("/question-bank/types", {
@@ -170,42 +295,34 @@ export async function getQuestionBankQuestions(params: {
   return res.data?.data ?? res.data;
 }
 
-// ── Full Exam Loader for Editor ──────────────────────────────────────────────
-// Merges Delivery Snapshot (all answer keys, markdown, group structures)
-// with Admin Section and Question database UUIDs.
+/**
+ * Assembles the full exam payload directly from gateway-accessible `/admin/*` endpoints
+ * (`review-status`, `exam/all`, `section/by-exam`, `question/by-section`, `option/by-question`)
+ * without touching `/internal/*` (which YARP blocks with 403).
+ */
 export async function getFullExamForEditor(examId: string): Promise<InternalDeliveryExam> {
-  const [delivery, adminSections, reviewStatus] = await Promise.all([
-    getExamDelivery(examId, true),
+  const [adminSections, reviewInfo] = await Promise.all([
     getSectionsByExam(examId).catch(() => [] as AdminSectionItem[]),
-    apisExam
-      .get<{ status?: string | null; exam?: { status?: string | null }; data?: { status?: string | null } }>(
-        `/admin/exam/${examId}/review-status`
-      )
-      .then((res) => res.data?.status ?? res.data?.exam?.status ?? res.data?.data?.status ?? null)
-      .catch(() => null),
+    getExamReviewStatus(examId),
   ]);
 
-  if (!delivery || Array.isArray(delivery) || typeof delivery !== "object" || !delivery.id) {
-    throw new Error("Exam not found or delivery payload empty");
-  }
-
-  let resolvedStatus = delivery.status ?? reviewStatus ?? null;
-  if (!resolvedStatus) {
+  let resolvedStatus = reviewInfo?.status ?? reviewInfo?.exam?.status ?? null;
+  let listMeta: AdminExamListItem | undefined;
+  if (!reviewInfo?.exam || !resolvedStatus) {
     try {
       const allExams = await listExams();
-      resolvedStatus = allExams.find((item) => item.id === examId)?.status ?? null;
+      listMeta = allExams.find((item) => item.id === examId);
+      if (!resolvedStatus) resolvedStatus = listMeta?.status ?? null;
     } catch {
-      // Safe fallback handled by editor (defaults to DRAFT only when unavailable)
+      // Safe fallback handled by editor
     }
   }
 
-  // Map of Section Idx -> AdminSectionItem
-  const sectionByIdx = new Map<number, AdminSectionItem>();
-  for (const s of adminSections) {
-    sectionByIdx.set(s.idx, s);
+  const examMeta = reviewInfo?.exam;
+  if (!examMeta && !listMeta && adminSections.length === 0) {
+    throw new Error("Exam not found or inaccessible");
   }
 
-  // For each section, fetch its questions to obtain database question UUIDs
   const questionsBySectionId = new Map<string, AdminQuestionItem[]>();
   await Promise.all(
     adminSections.map(async (sec) => {
@@ -218,61 +335,94 @@ export async function getFullExamForEditor(examId: string): Promise<InternalDeli
     })
   );
 
-  const enrichedSections: InternalDeliverySection[] = (delivery.sections || []).map(
-    (sec, secIndex) => {
-      const adminSec = adminSections[secIndex] || sectionByIdx.get(sec.idx);
-      const secId = adminSec?.id;
+  const assembledSections: InternalDeliverySection[] = await Promise.all(
+    adminSections
+      .slice()
+      .sort((a, b) => a.idx - b.idx)
+      .map(async (sec) => {
+        const qs = (questionsBySectionId.get(sec.id) || []).slice().sort((a, b) => a.idx - b.idx);
+        const enrichedQs: InternalDeliveryQuestion[] = await Promise.all(
+          qs.map(async (q) => {
+            let opts: InternalDeliveryOption[] = (q.options || []).map((o) => ({
+              id: o.id,
+              idx: o.idx,
+              contentMd: o.contentMd,
+              isCorrect: o.isCorrect,
+              imageUrl: o.imageUrl ?? null,
+              altText: o.altText ?? null,
+            }));
+            if (opts.length === 0) {
+              try {
+                const fetchedOpts = await getOptionsByQuestion(q.id);
+                opts = fetchedOpts.map((o) => ({
+                  id: o.id,
+                  idx: o.idx,
+                  contentMd: o.contentMd,
+                  isCorrect: o.isCorrect,
+                  imageUrl: o.imageUrl ?? null,
+                  altText: o.altText ?? null,
+                }));
+              } catch {
+                // non-option question types can have 0 options
+              }
+            }
+            return {
+              id: q.id,
+              sectionId: sec.id,
+              idx: q.idx,
+              type: q.type,
+              skill: q.skill,
+              difficulty: q.difficulty,
+              promptMd: q.promptMd ?? null,
+              explanationMd: q.explanationMd ?? null,
+              imageUrl: q.imageUrl ?? null,
+              groupId: q.groupId ?? null,
+              modelAnswers: q.modelAnswers ?? null,
+              wordList: q.wordList ?? null,
+              kcTag: q.kcTag ?? null,
+              evidenceJson: q.evidenceJson ?? null,
+              orderCorrects: q.orderCorrects ?? null,
+              shortAnswerAcceptTexts: q.shortAnswerAcceptTexts ?? null,
+              shortAnswerAcceptRegex: q.shortAnswerAcceptRegex ?? null,
+              blankAcceptTexts: q.blankAcceptTexts ?? null,
+              blankAcceptRegex: q.blankAcceptRegex ?? null,
+              matchPairs: q.matchPairs ?? null,
+              options: opts,
+            };
+          })
+        );
 
-      const adminQuestions = secId ? questionsBySectionId.get(secId) || [] : [];
-      adminQuestions.sort((a, b) => a.idx - b.idx);
-      const questionByIdx = new Map<number, AdminQuestionItem>();
-      for (const q of adminQuestions) {
-        questionByIdx.set(q.idx, q);
-      }
-
-      const enrichQuestion = (q: InternalDeliveryQuestion, qIndex: number): InternalDeliveryQuestion => {
-        const matched = adminQuestions[qIndex] || questionByIdx.get(q.idx);
         return {
-          ...q,
-          id: matched?.id || q.id,
-          sectionId: secId,
+          id: sec.id,
+          idx: sec.idx,
+          title: sec.title || `Section ${sec.idx}`,
+          instructionsMd: sec.instructionsMd ?? null,
+          passageMd: sec.passageMd ?? null,
+          sourcePmcid: sec.sourcePmcid ?? null,
+          sourceTitle: sec.sourceTitle ?? null,
+          sourceAuthors: sec.sourceAuthors ?? null,
+          sourceDoi: sec.sourceDoi ?? null,
+          sourceUrl: sec.sourceUrl ?? null,
+          sourceLicense: sec.sourceLicense ?? null,
+          audioUrl: sec.audioUrl ?? null,
+          transcriptMd: sec.transcriptMd ?? null,
+          questions: enrichedQs,
+          questionGroups: [],
         };
-      };
-
-      const rawQuestions =
-        sec.questions && sec.questions.length > 0
-          ? sec.questions
-          : (sec.questionGroups || []).flatMap((grp) => grp.questions || []);
-
-      const enrichedQuestions = rawQuestions.map(enrichQuestion);
-
-      const enrichedGroups = (sec.questionGroups || []).map((grp) => ({
-        ...grp,
-        questions: (grp.questions || []).map(enrichQuestion),
-      }));
-      return {
-        ...sec,
-        id: secId || sec.id,
-        title: sec.title || adminSec?.title || `Section ${sec.idx}`,
-        instructionsMd: sec.instructionsMd ?? adminSec?.instructionsMd ?? null,
-        passageMd: sec.passageMd ?? adminSec?.passageMd ?? null,
-        sourcePmcid: adminSec?.sourcePmcid ?? null,
-        sourceTitle: adminSec?.sourceTitle ?? null,
-        sourceAuthors: adminSec?.sourceAuthors ?? null,
-        sourceDoi: adminSec?.sourceDoi ?? null,
-        sourceUrl: adminSec?.sourceUrl ?? null,
-        sourceLicense: adminSec?.sourceLicense ?? null,
-        audioUrl: sec.audioUrl ?? adminSec?.audioUrl ?? null,
-        transcriptMd: sec.transcriptMd ?? adminSec?.transcriptMd ?? null,
-        questions: enrichedQuestions,
-        questionGroups: enrichedGroups,
-      };
-    }
+      })
   );
 
   return {
-    ...delivery,
+    id: examMeta?.id || listMeta?.id || examId,
+    slug: examMeta?.slug || listMeta?.slug || "",
+    title: examMeta?.title || listMeta?.title || "Untitled Exam",
+    descriptionMd: examMeta?.descriptionMd ?? null,
+    category: examMeta?.category || listMeta?.category || "IELTS",
+    level: examMeta?.level || listMeta?.level || "B2",
     status: resolvedStatus,
-    sections: enrichedSections,
+    visibilityScope: examMeta?.visibilityScope ?? listMeta?.visibilityScope ?? null,
+    durationMin: examMeta?.durationMin || listMeta?.durationMin || 60,
+    imageUrl: examMeta?.imageUrl ?? null,
+    sections: assembledSections,
   };
 }

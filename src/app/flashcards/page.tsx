@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useUserStore } from "@/stores/userStore";
-import { getOwnDecks, getUserSubscriptions, unsubscribeDeck } from "@/services/vocabulary";
+import { deleteDeck, getOwnDecks, getUserSubscriptions, publishDeck, unsubscribeDeck } from "@/services/vocabulary";
 
 import { type TabKey, type ApiDeck, type Subscription } from "./types";
 import { pickArray } from "./utils";
 import { SkeletonCard } from "./components/SkeletonCard";
 import { DeckCard } from "./components/DeckCard";
 import { EmptyState } from "./components/EmptyState";
+import Modal from "@/components/Modal";
 
 export default function FlashcardsPage() {
   const { user } = useUserStore();
@@ -19,6 +20,9 @@ export default function FlashcardsPage() {
   const [loadingTab, setLoadingTab] = useState<TabKey | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
+  const [publishingId, setPublishingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmDeleteDeck, setConfirmDeleteDeck] = useState<ApiDeck | null>(null);
 
   const loadOwn = async () => {
     if (!user?.id) return;
@@ -71,6 +75,44 @@ export default function FlashcardsPage() {
       setError("Could not unsubscribe from this deck. Please try again.");
     } finally {
       setRemovingId(null);
+    }
+  };
+
+  const handlePublishDeck = async (deckId: string) => {
+    if (!user?.id || publishingId) return;
+    setPublishingId(deckId);
+    setError(null);
+    try {
+      await publishDeck(deckId);
+      setOwnDecks((prev) =>
+        prev.map((d) => (d.id === deckId ? { ...d, status: "PUBLISHED" } : d))
+      );
+    } catch {
+      setError("Could not publish this deck. Please try again.");
+    } finally {
+      setPublishingId(null);
+    }
+  };
+
+  const handleRequestDeleteDeck = (deckId: string) => {
+    const target = ownDecks.find((d) => d.id === deckId) ?? null;
+    if (target) setConfirmDeleteDeck(target);
+  };
+
+  const handleConfirmDeleteDeck = async () => {
+    if (!user?.id || !confirmDeleteDeck || deletingId) return;
+    const deckId = confirmDeleteDeck.id;
+    setDeletingId(deckId);
+    setError(null);
+    try {
+      await deleteDeck(deckId);
+      setOwnDecks((prev) => prev.filter((d) => d.id !== deckId));
+      setSubs((prev) => prev.filter((s) => s.deckId !== deckId));
+      setConfirmDeleteDeck(null);
+    } catch {
+      setError("Could not delete this deck. Please try again.");
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -186,7 +228,15 @@ export default function FlashcardsPage() {
                 </span>
               </Link>
               {ownDecks.map((deck) => (
-                <DeckCard key={deck.id} deck={deck} type="own" />
+                <DeckCard
+                  key={deck.id}
+                  deck={deck}
+                  type="own"
+                  onPublish={handlePublishDeck}
+                  publishingId={publishingId}
+                  onDelete={handleRequestDeleteDeck}
+                  deletingId={deletingId}
+                />
               ))}
             </div>
           )}
@@ -200,8 +250,10 @@ export default function FlashcardsPage() {
                   deck={{
                     id: s.deckId,
                     title: s.title,
+                    descriptionMd: s.descriptionMd,
                     category: s.category,
                     cardCount: s.cardCount,
+                    dueCount: s.dueCount,
                     mastery: s.mastery,
                     lastStudied: s.lastStudied,
                   }}
@@ -232,6 +284,41 @@ export default function FlashcardsPage() {
           )}
         </>
       )}
+      <Modal
+        open={Boolean(confirmDeleteDeck)}
+        onClose={() => {
+          if (!deletingId) setConfirmDeleteDeck(null);
+        }}
+        title="Delete Deck?"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setConfirmDeleteDeck(null)}
+              disabled={Boolean(deletingId)}
+              className="duo-btn-secondary h-10 px-4 text-sm"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleConfirmDeleteDeck()}
+              disabled={Boolean(deletingId)}
+              className="h-10 px-4 rounded-[14px] bg-[#DC2626] text-white text-sm font-bold border-2 border-[#B91C1C] shadow-[0_3px_0_#991B1B] hover:bg-[#B91C1C] disabled:opacity-60 transition-all"
+            >
+              {deletingId ? "Deleting..." : "Delete Deck"}
+            </button>
+          </>
+        }
+      >
+        <p className="text-sm font-medium text-[#475569]">
+          Are you sure you want to permanently delete{" "}
+          <span className="font-extrabold text-[#0F172A]">
+            {confirmDeleteDeck?.title}
+          </span>
+          ? All flashcards and review history in this deck will be removed.
+        </p>
+      </Modal>
     </div>
   );
 }

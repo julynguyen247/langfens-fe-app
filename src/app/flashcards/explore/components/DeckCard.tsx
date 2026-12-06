@@ -9,6 +9,7 @@ export interface PublicDeck {
   id: string;
   title: string;
   description?: string;
+  descriptionMd?: string;
   category?: string;
   status?: string;
   creator?: string;
@@ -65,7 +66,7 @@ export default function DeckCard({ deck }: { deck: PublicDeck }) {
       )}
 
       <p className="mt-2 text-sm text-[#475569] line-clamp-2">
-        {deck.description || "No description."}
+        {deck.description || deck.descriptionMd || "No description."}
       </p>
 
       <div className="mt-3.5 flex flex-wrap items-center gap-2 text-xs">
@@ -74,7 +75,7 @@ export default function DeckCard({ deck }: { deck: PublicDeck }) {
         </span>
         {deck.cardCount !== undefined && (
           <span className="inline-flex items-center h-7 px-3 rounded-full bg-[#F8FAFC] text-[#334155] border-2 border-[#E2E8F0] font-bold tabular-nums">
-            {deck.cardCount} words
+            {deck.cardCount} {deck.cardCount === 1 ? "word" : "words"}
           </span>
         )}
       </div>

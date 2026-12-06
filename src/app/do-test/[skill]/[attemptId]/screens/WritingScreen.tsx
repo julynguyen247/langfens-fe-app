@@ -1,15 +1,72 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import React, { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
-import Image from "next/image";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useAttemptStore } from "@/stores/useAttemptStore";
 import { useLoadingStore } from "@/stores/loading";
 import Modal from "@/components/Modal";
-import { getWritingExamById, gradeWriting } from "@/services/writing";
+import {
+  getWritingExamById,
+  getWritingHistoryById,
+  getWritingJob,
+  gradeWritingAsync,
+  type WritingGradingJobStatus,
+} from "@/services/writing";
+import { autoSaveAttempt } from "@/services/attempts";
 import { motion } from "framer-motion";
 import { formatTime } from "./shared";
+
+interface WritingDraft {
+  answer: string;
+  deadlineMs: number;
+  durationSec: number;
+  parentSubmissionId?: string;
+  jobId?: string;
+}
+
+function readWritingDraft(key: string): WritingDraft | null {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<WritingDraft>;
+    if (typeof parsed !== "object" || !parsed) return null;
+    return {
+      answer: typeof parsed.answer === "string" ? parsed.answer : "",
+      deadlineMs:
+        typeof parsed.deadlineMs === "number" && Number.isFinite(parsed.deadlineMs)
+          ? parsed.deadlineMs
+          : 0,
+      durationSec:
+        typeof parsed.durationSec === "number" && Number.isFinite(parsed.durationSec)
+          ? parsed.durationSec
+          : 0,
+      parentSubmissionId:
+        typeof parsed.parentSubmissionId === "string"
+          ? parsed.parentSubmissionId
+          : undefined,
+      jobId: typeof parsed.jobId === "string" ? parsed.jobId : undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeWritingDraft(key: string, draft: WritingDraft) {
+  try {
+    localStorage.setItem(key, JSON.stringify(draft));
+  } catch {
+    // ignore quota / private mode
+  }
+}
+
+function clearWritingDraft(key: string) {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // ignore
+  }
+}
 
 function resolveWordTarget(examObj: Record<string, unknown> | null, title: string): number {
   const minWords = Number(examObj?.minWords);
@@ -26,6 +83,26 @@ function resolveWordTarget(examObj: Record<string, unknown> | null, title: strin
       return 150;
     }
   }
+  const partNumber = Number(examObj?.partNumber);
+  if (partNumber === 2) return 250;
+  if (partNumber === 1) return 150;
+
+  const metaHay = [examObj?.unitLabel, examObj?.slug, examObj?.tag, examObj?.tags, title]
+    .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+    .join(" ");
+  if (/task[\s_-]*2/i.test(metaHay)) return 250;
+  if (/task[\s_-]*1/i.test(metaHay)) return 150;
+
+  if (typeof examObj?.taskText === "string") {
+    const promptMatch = examObj.taskText.match(
+      /(?:at\s+least|minimum(?:\s+of)?)\s+(\d{2,3})\s+words?/i
+    );
+    if (promptMatch) {
+      const parsed = Number(promptMatch[1]);
+      if (Number.isFinite(parsed) && parsed >= 50 && parsed <= 500) return parsed;
+    }
+  }
+
   return /task\s*2|task2/i.test(title) ? 250 : 150;
 }
 
@@ -36,28 +113,149 @@ const WritingAssistRail = dynamic(
 
 export function WritingScreen({ attemptId }: { attemptId: string }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const reviseFrom = searchParams.get("reviseFrom") || undefined;
   const { setLoading } = useLoadingStore();
 
   const attempt = useAttemptStore((s) => s.byId[attemptId]);
   const examId =
     (attempt as any)?.paper?.id ?? (attempt as any)?.examId ?? attemptId;
+  const draftKey = `writing-draft:${examId}${reviseFrom ? `:${reviseFrom}` : ""}`;
 
   const [exam, setExam] = useState<any | null>(null);
   const [loadingExam, setLoadingExam] = useState(true);
   const [errorExam, setErrorExam] = useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
 
   const [answer, setAnswer] = useState("");
   const [wordCount, setWordCount] = useState(0);
-  const [seconds, setSeconds] = useState(0);
+  const [durationSec, setDurationSec] = useState(2400);
+  const [deadlineMs, setDeadlineMs] = useState<number>(0);
+  const [secondsLeft, setSecondsLeft] = useState(2400);
+  const [parentSubmissionId, setParentSubmissionId] = useState<string | undefined>(
+    reviseFrom
+  );
+  const [revisionBaseWordCount, setRevisionBaseWordCount] = useState<number | null>(null);
   const [grading, setGrading] = useState(false);
+  const [gradingStatusText, setGradingStatusText] = useState<string>("");
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [draftSavedNotice, setDraftSavedNotice] = useState<string>("");
   const submittingRef = useRef(false);
+  const mountedRef = useRef(true);
+  const hydratedExpiredRef = useRef(false);
+  const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [assistOpen, setAssistOpen] = useState(false);
   const [assistMounted, setAssistMounted] = useState(false);
   const [assistWord, setAssistWord] = useState("");
   const [mobileTab, setMobileTab] = useState<"prompt" | "editor">("prompt");
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const countWords = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
+
+  const pollGradingJob = useCallback(
+    async (jobId: string, activeDraft: WritingDraft) => {
+      const POLL_MS = 2500;
+      const MAX_WAIT_MS = 180_000;
+      const startedAt = Date.now();
+
+      const step = async () => {
+        if (!mountedRef.current) return;
+        try {
+          const res = await getWritingJob(jobId);
+          if (!mountedRef.current) return;
+          const job = (res.data?.data ?? res.data) as WritingGradingJobStatus | undefined;
+          const status = String(job?.status ?? "").trim().toUpperCase();
+
+          // ponytail: BE WritingGradingJobWorker emits SUCCEEDED; accept COMPLETED too for contract resilience
+          if (status === "SUCCEEDED" || status === "COMPLETED") {
+            const submissionId = job?.submissionId ?? job?.result?.submissionId;
+            clearWritingDraft(draftKey);
+            setGrading(false);
+            setLoading(false);
+            submittingRef.current = false;
+            setGradingStatusText("");
+            if (submissionId) {
+              router.push(`/attempts/${submissionId}?source=writing`);
+            } else {
+              setSubmitError(
+                "Your essay was graded, but we could not open the results page automatically. Please check your History."
+              );
+            }
+            return;
+          }
+
+          if (status === "FAILED" || status === "ERROR" || status === "CANCELLED") {
+            writeWritingDraft(draftKey, { ...activeDraft, jobId: undefined });
+            setGrading(false);
+            setLoading(false);
+            submittingRef.current = false;
+            setGradingStatusText("");
+            setSubmitError(
+              job?.error ||
+                "Grading failed on the AI worker. Your draft is preserved—please retry."
+            );
+            return;
+          }
+
+          setGradingStatusText(
+            status === "PROCESSING"
+              ? "AI examiner is grading your essay..."
+              : "Queued for AI grading..."
+          );
+
+          if (Date.now() - startedAt >= MAX_WAIT_MS) {
+            writeWritingDraft(draftKey, { ...activeDraft, jobId: undefined });
+            setGrading(false);
+            setLoading(false);
+            submittingRef.current = false;
+            setGradingStatusText("");
+            setSubmitError(
+              "Grading is taking longer than expected. Your draft is preserved—check History or try submitting again."
+            );
+            return;
+          }
+
+          pollTimerRef.current = setTimeout(() => {
+            void step();
+          }, POLL_MS);
+        } catch {
+          if (!mountedRef.current) return;
+          if (Date.now() - startedAt >= MAX_WAIT_MS) {
+            writeWritingDraft(draftKey, { ...activeDraft, jobId: undefined });
+            setGrading(false);
+            setLoading(false);
+            submittingRef.current = false;
+            setGradingStatusText("");
+            setSubmitError(
+              "Lost connection while checking grading status. Your draft is saved—please retry."
+            );
+            return;
+          }
+          pollTimerRef.current = setTimeout(() => {
+            void step();
+          }, POLL_MS);
+        }
+      };
+
+      await step();
+    },
+    [draftKey, router, setLoading]
+  );
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
+      if (pollTimerRef.current) clearTimeout(pollTimerRef.current);
+      if (submittingRef.current) {
+        setLoading(false);
+        submittingRef.current = false;
+      }
+    };
+  }, [setLoading]);
 
   useEffect(() => {
     let cancelled = false;
@@ -67,14 +265,105 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
         setLoadingExam(true);
         setErrorExam(null);
 
+        let loadedExam: any = null;
         if (attempt && (attempt as any).taskText) {
-          if (!cancelled) setExam(attempt);
-          return;
+          loadedExam = attempt;
+        } else {
+          const res = await getWritingExamById(examId);
+          if (cancelled) return;
+          loadedExam = res.data?.data ?? null;
+        }
+        if (cancelled) return;
+        setExam(loadedExam);
+
+        if (!loadedExam) return;
+
+        const targetWords = resolveWordTarget(loadedExam, loadedExam?.title ?? "Writing Task");
+        const resolvedDurationSec =
+          typeof loadedExam?.durationMin === "number" && loadedExam.durationMin > 0
+            ? loadedExam.durationMin * 60
+            : typeof (attempt as any)?.durationSec === "number" && (attempt as any).durationSec > 0
+              ? (attempt as any).durationSec
+              : targetWords >= 250
+                ? 40 * 60
+                : 20 * 60;
+        setDurationSec(resolvedDurationSec);
+
+        const rawDraft = readWritingDraft(draftKey);
+        const isStaleExpiredEmptyDraft = Boolean(
+          rawDraft &&
+            !rawDraft.jobId &&
+            rawDraft.deadlineMs > 0 &&
+            rawDraft.deadlineMs <= Date.now() &&
+            rawDraft.answer.trim().length === 0
+        );
+        if (isStaleExpiredEmptyDraft) {
+          clearWritingDraft(draftKey);
+        }
+        const existingDraft = isStaleExpiredEmptyDraft ? null : rawDraft;
+        let initialAnswer = existingDraft?.answer ?? "";
+        const resolvedParentId = reviseFrom ?? existingDraft?.parentSubmissionId;
+        if (resolvedParentId) setParentSubmissionId(resolvedParentId);
+
+        if (!initialAnswer && reviseFrom) {
+          try {
+            const histRes = await getWritingHistoryById(reviseFrom);
+            if (cancelled) return;
+            const histData = histRes.data?.data ?? histRes.data;
+            if (typeof histData?.essayRaw === "string" && histData.essayRaw.trim()) {
+              initialAnswer = histData.essayRaw;
+              setRevisionBaseWordCount(
+                typeof histData.wordCount === "number"
+                  ? histData.wordCount
+                  : countWords(histData.essayRaw)
+              );
+            }
+          } catch {
+            // Allow user to write fresh revision even if v1 fetch fails
+          }
         }
 
-        const res = await getWritingExamById(examId);
-        if (cancelled) return;
-        setExam(res.data?.data ?? null);
+        const hasValidExistingDeadline =
+          Boolean(existingDraft?.deadlineMs && existingDraft.deadlineMs > 0) &&
+          (!existingDraft?.durationSec ||
+            existingDraft.durationSec === resolvedDurationSec ||
+            Boolean(existingDraft.jobId));
+        const resolvedDeadline = hasValidExistingDeadline
+          ? existingDraft!.deadlineMs
+          : Date.now() + resolvedDurationSec * 1000;
+        const isHydratedExpiredDraft = Boolean(
+          hasValidExistingDeadline &&
+            !existingDraft?.jobId &&
+            resolvedDeadline <= Date.now()
+        );
+        hydratedExpiredRef.current = isHydratedExpiredDraft;
+
+        setAnswer(initialAnswer);
+        setWordCount(countWords(initialAnswer));
+        setDeadlineMs(resolvedDeadline);
+        setSecondsLeft(Math.max(0, Math.ceil((resolvedDeadline - Date.now()) / 1000)));
+        if (isHydratedExpiredDraft) {
+          setSubmitError(
+            "Time expired on your saved draft. Reset the timer or click Submit when ready."
+          );
+        }
+
+        const hydratedDraft: WritingDraft = {
+          answer: initialAnswer,
+          deadlineMs: resolvedDeadline,
+          durationSec: resolvedDurationSec,
+          parentSubmissionId: resolvedParentId,
+          jobId: existingDraft?.jobId,
+        };
+        writeWritingDraft(draftKey, hydratedDraft);
+
+        if (existingDraft?.jobId && !submittingRef.current) {
+          submittingRef.current = true;
+          setGrading(true);
+          setLoading(true);
+          setGradingStatusText("Resuming AI grading...");
+          void pollGradingJob(existingDraft.jobId, hydratedDraft);
+        }
       } catch (e) {
         console.error(e);
         if (!cancelled)
@@ -84,22 +373,84 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
       }
     }
 
-    fetchExam();
+    void fetchExam();
     return () => {
       cancelled = true;
     };
-  }, [examId, attempt]);
+  }, [examId, attempt, draftKey, reviseFrom, reloadNonce, pollGradingJob, setLoading]);
+
+  const doSubmitRef = useRef<(auto?: boolean) => Promise<void>>(async () => {});
 
   useEffect(() => {
-    const t = setInterval(() => setSeconds((s) => s + 1), 1000);
+    if (!deadlineMs || loadingExam || !exam) return;
+    if (hydratedExpiredRef.current) {
+      setSecondsLeft(0);
+      return;
+    }
+    let expired = false;
+    const tick = () => {
+      const remaining = Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000));
+      setSecondsLeft(remaining);
+      if (remaining <= 0 && !expired) {
+        expired = true;
+        void doSubmitRef.current(true);
+      }
+    };
+    tick();
+    const t = setInterval(tick, 1000);
     return () => clearInterval(t);
-  }, []);
+  }, [deadlineMs, loadingExam, exam]);
+
+  const handleResetTimer = () => {
+    const nextDeadline = Date.now() + durationSec * 1000;
+    hydratedExpiredRef.current = false;
+    setDeadlineMs(nextDeadline);
+    setSecondsLeft(durationSec);
+    setSubmitError(null);
+    writeWritingDraft(draftKey, {
+      answer,
+      deadlineMs: nextDeadline,
+      durationSec,
+      parentSubmissionId,
+    });
+  };
 
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const v = e.target.value;
     setAnswer(v);
-    setWordCount(v.trim().split(/\s+/).filter(Boolean).length);
+    setWordCount(countWords(v));
     if (submitError) setSubmitError(null);
+
+    const activeDeadline = deadlineMs || Date.now() + durationSec * 1000;
+    writeWritingDraft(draftKey, {
+      answer: v,
+      deadlineMs: activeDeadline,
+      durationSec,
+      parentSubmissionId,
+    });
+    setDraftSavedNotice("Saved locally");
+
+    // If backed by an attempt-service attempt paper, also sync server autosave
+    const firstSection = (attempt as any)?.paper?.sections?.[0];
+    const firstQuestion = firstSection?.questions?.[0] ?? firstSection?.questionGroups?.[0]?.questions?.[0];
+    if (attempt && firstSection?.id && firstQuestion?.id && attemptId !== examId) {
+      if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
+      autosaveTimerRef.current = setTimeout(() => {
+        void autoSaveAttempt(attemptId, {
+          answers: [
+            {
+              questionId: firstQuestion.id,
+              sectionId: firstSection.id,
+              selectedOptionIds: [],
+              textAnswer: v,
+            },
+          ],
+          clientRevision: Date.now(),
+        })
+          .then(() => setDraftSavedNotice("Saved to server"))
+          .catch(() => {});
+      }, 1200);
+    }
   };
 
   // Capture the word at the caret on double-click so the assist panel can
@@ -133,49 +484,87 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
     setConfirmOpen(true);
   };
 
-  const doSubmit = async () => {
+  const doSubmit = useCallback(async (auto = false) => {
     if (!exam?.taskText?.trim()) {
-      setSubmitError("This writing prompt is currently unavailable, so submission is disabled.");
+      if (!auto) {
+        setSubmitError("This writing prompt is currently unavailable, so submission is disabled.");
+      }
       return;
     }
     if (!answer.trim()) {
-      setSubmitError("Please write your response before submitting.");
+      if (auto) {
+        setSubmitError("Time expired. Write your response and click Submit when ready.");
+      } else {
+        setSubmitError("Please write your response before submitting.");
+      }
       return;
     }
 
     if (submittingRef.current) return;
     submittingRef.current = true;
     setSubmitError(null);
+    const timeSpent = Math.max(1, durationSec - secondsLeft);
+    const wordTarget = resolveWordTarget(exam, exam?.title ?? "");
+    const taskType = wordTarget >= 250 ? "WRITING_TASK2" : "WRITING_TASK1";
+    const activeDraft: WritingDraft = {
+      answer,
+      deadlineMs: deadlineMs || Date.now(),
+      durationSec,
+      parentSubmissionId,
+    };
+
     try {
       setGrading(true);
       setLoading(true);
+      setGradingStatusText("Submitting essay for AI grading...");
 
-      const res = await gradeWriting(exam?.id ?? examId, answer, seconds);
-      const payload = res.data?.data;
-      const submissionId = payload?.submissionId ?? payload?.id;
+      const res = await gradeWritingAsync(exam?.id ?? examId, answer, timeSpent, {
+        taskType,
+        parentSubmissionId,
+      });
+      const payload = res.data?.data ?? res.data;
+      const jobId: string | undefined = payload?.jobId;
+      const directSubmissionId: string | undefined = payload?.submissionId ?? payload?.id;
 
-      if (submissionId) {
-        router.push(`/attempts/${submissionId}?source=writing`);
-      } else {
-        setSubmitError(
-          "Your essay was graded, but we could not open the results page automatically. Please check your History."
-        );
+      if (jobId) {
+        const draftWithJob = { ...activeDraft, jobId };
+        writeWritingDraft(draftKey, draftWithJob);
+        await pollGradingJob(jobId, draftWithJob);
+        return;
       }
-    } catch (e) {
-      console.error(e);
-      setSubmitError(
-        "Could not submit your essay for grading. Your draft is still here—please try again."
-      );
-    } finally {
+
+      if (directSubmissionId) {
+        clearWritingDraft(draftKey);
+        setGrading(false);
+        setLoading(false);
+        submittingRef.current = false;
+        router.push(`/attempts/${directSubmissionId}?source=writing`);
+        return;
+      }
+
       setGrading(false);
       setLoading(false);
       submittingRef.current = false;
+      setSubmitError(
+        "Your essay was submitted, but we could not track the grading job. Please check your History."
+      );
+    } catch (e) {
+      console.error(e);
+      setGrading(false);
+      setLoading(false);
+      submittingRef.current = false;
+      setGradingStatusText("");
+      setSubmitError(
+        "Could not submit your essay for grading. Your draft is still here—please try again."
+      );
     }
-  };
+  }, [answer, deadlineMs, draftKey, durationSec, exam, examId, parentSubmissionId, pollGradingJob, router, secondsLeft, setLoading]);
+
+  doSubmitRef.current = doSubmit;
 
   const handleConfirmSubmit = async () => {
     setConfirmOpen(false);
-    await doSubmit();
+    await doSubmit(false);
   };
 
   if (loadingExam) {
@@ -189,8 +578,15 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
 
   if (errorExam) {
     return (
-      <div className="h-full bg-[#F8FAFC] flex items-center justify-center p-6">
-        <p className="text-sm text-[#DC2626] font-semibold">{errorExam}</p>
+      <div className="h-full bg-[#F8FAFC] flex flex-col items-center justify-center p-6 gap-4 text-center">
+        <p role="alert" className="text-sm text-[#DC2626] font-semibold">{errorExam}</p>
+        <button
+          type="button"
+          onClick={() => setReloadNonce((n) => n + 1)}
+          className="duo-btn-primary h-10 px-5 text-sm"
+        >
+          Retry
+        </button>
       </div>
     );
   }
@@ -211,6 +607,9 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
   const hasPrompt = writingPrompt.length > 0;
 
   const wordTarget = resolveWordTarget(exam, examTitle);
+  const isTask1 = wordTarget < 250;
+  const taskImageUrl =
+    typeof (exam as any)?.imageUrl === "string" ? (exam as any).imageUrl.trim() : "";
   const wordProgress = Math.min(100, Math.round((wordCount / wordTarget) * 100));
   const reachedTarget = wordCount >= wordTarget;
 
@@ -287,15 +686,13 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
                 )}
 
               {/* Task image */}
-              {(exam as any)?.imageUrl && (
+              {taskImageUrl && (
                 <div className="mt-5">
-                  <Image
-                    src={(exam as any).imageUrl}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={taskImageUrl}
                     alt={`${examTitle} chart`}
-                    width={800}
-                    height={500}
-                    unoptimized
-                    className="w-full h-auto rounded-[14px] border-2 border-[#E2E8F0]"
+                    className="w-full h-auto rounded-[14px] border-2 border-[#E2E8F0] bg-white"
                   />
                 </div>
               )}
@@ -313,7 +710,11 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
                   </li>
                   <li className="flex gap-2">
                     <span className="text-[#2563EB] font-bold tabular-nums">2.</span>
-                    <span>Plan your structure: intro, body, conclusion.</span>
+                    <span>
+                      {isTask1
+                        ? "Plan your structure: introduction, overview, and key details."
+                        : "Plan your structure: intro, body, conclusion."}
+                    </span>
                   </li>
                   <li className="flex gap-2">
                     <span className="text-[#2563EB] font-bold tabular-nums">3.</span>
@@ -339,7 +740,9 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
                   Your response
                 </p>
                 <p className="text-[11px] text-[#64748B] font-semibold leading-tight">
-                  Type directly in the box below
+                  {parentSubmissionId
+                    ? `Revision draft${revisionBaseWordCount != null ? ` (previous: ${revisionBaseWordCount} words)` : ""}`
+                    : draftSavedNotice || "Type directly in the box below"}
                 </p>
               </div>
             </div>
@@ -427,6 +830,11 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
                 transition={{ duration: 0.3, ease: "easeOut" }}
               />
             </div>
+            {wordTarget === 150 && wordCount > 0 && wordCount < 150 && (
+              <p role="status" className="mt-1.5 text-xs font-bold text-[#B45309]">
+                Task 1 essays under 150 words receive a length penalty. Write {150 - wordCount} more words.
+              </p>
+            )}
           </div>
 
           {/* Typing area */}
@@ -450,16 +858,27 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
               className="shrink-0 mx-5 mb-2 flex items-center justify-between gap-3 rounded-[14px] border-2 border-[#FDA4AF] bg-[#FFF1F2] px-3.5 py-2.5 text-xs font-bold text-[#B91C1C] shadow-[0_2px_0_#FECDD3]"
             >
               <span>{submitError}</span>
-              <button
-                type="button"
-                onClick={() => setSubmitError(null)}
-                aria-label="Dismiss error"
-                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[#B91C1C] hover:bg-[#FFE4E6]"
-              >
-                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.1} aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                {secondsLeft === 0 && !grading && (
+                  <button
+                    type="button"
+                    onClick={handleResetTimer}
+                    className="inline-flex h-7 items-center justify-center rounded-[10px] border-2 border-[#FDA4AF] bg-white px-2.5 text-[11px] font-bold text-[#B91C1C] transition-colors hover:bg-[#FFE4E6] whitespace-nowrap"
+                  >
+                    Reset timer
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setSubmitError(null)}
+                  aria-label="Dismiss error"
+                  className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[#B91C1C] hover:bg-[#FFE4E6]"
+                >
+                  <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.1} aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
             </div>
           )}
 
@@ -481,11 +900,22 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
               <div className="w-[2px] h-9 rounded-full bg-[#E2E8F0]" />
               <div className="flex flex-col">
                 <span className="text-[11px] font-bold text-[#64748B] tracking-wide">
-                  Time
+                  Time Left
                 </span>
-                <span className="text-xl font-bold tabular-nums text-[#0F172A] leading-none mt-1">
-                  {formatTime(seconds)}
-                </span>
+                <div className="flex items-center gap-2 mt-1">
+                  <span className={`text-xl font-bold tabular-nums leading-none ${secondsLeft <= 120 ? "text-[#DC2626]" : "text-[#0F172A]"}`}>
+                    {formatTime(secondsLeft)}
+                  </span>
+                  {secondsLeft === 0 && !grading && !submitError && (
+                    <button
+                      type="button"
+                      onClick={handleResetTimer}
+                      className="inline-flex h-6 items-center justify-center rounded-[8px] border-2 border-[#93C5FD] bg-[#EFF6FF] px-2 text-[11px] font-bold text-[#1D4ED8] hover:bg-[#DBEAFE] transition-colors whitespace-nowrap"
+                    >
+                      Reset timer
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -496,7 +926,7 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
               disabled={grading || !hasPrompt}
               className="duo-btn-primary inline-flex h-10 items-center justify-center px-5 text-sm"
             >
-              {grading ? "Grading..." : "Submit Answer"}
+              {grading ? gradingStatusText || "Grading..." : parentSubmissionId ? "Submit Revision" : "Submit Answer"}
             </button>
           </div>
           </div>
@@ -536,11 +966,19 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
           </div>
         }
       >
-        <p className="text-sm text-[#334155]">
-          Are you sure you want to submit your writing for grading?
-          <br />
-          <span className="text-[#64748B] tabular-nums">Word count: <strong className="text-[#0F172A]">{wordCount}</strong> · Time: <strong className="text-[#0F172A]">{formatTime(seconds)}</strong></span>
-        </p>
+        <div className="space-y-2 text-sm text-[#334155]">
+          <p>
+            Are you sure you want to submit your writing for grading?
+          </p>
+          {wordCount < wordTarget && (
+            <p className="rounded-[12px] border-2 border-[#FCD34D] bg-[#FFFBEB] px-3 py-2 text-xs font-bold text-[#B45309]">
+              Your essay has {wordCount} words (recommended minimum: {wordTarget} words). Submitting below {wordTarget} words may lower your Task score.
+            </p>
+          )}
+          <span className="block text-[#64748B] tabular-nums">
+            Word count: <strong className="text-[#0F172A]">{wordCount}</strong> · Time left: <strong className="text-[#0F172A]">{formatTime(secondsLeft)}</strong>
+          </span>
+        </div>
       </Modal>
     </>
   );

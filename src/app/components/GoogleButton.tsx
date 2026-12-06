@@ -5,9 +5,10 @@ import Script from "next/script";
 import { useRouter, useSearchParams } from "next/navigation";
 import { loginWithGoogle } from "@/services/auth";
 import { useUserStore } from "@/stores/userStore";
+import { useAttemptStore } from "@/stores/useAttemptStore";
 import { setTokenCookie } from "@/utils/cookie";
 
-const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID!;
+const GOOGLE_CLIENT_ID = (process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? "").trim();
 
 declare global {
   interface Window {
@@ -35,6 +36,8 @@ export default function GoogleLoginButton({
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
+  const clientId = GOOGLE_CLIENT_ID;
+
   const callbackUrl = (() => {
     const url = search?.get("callbackUrl");
     if (url && url.startsWith("/") && !url.startsWith("//") && !url.startsWith("/\\")) {
@@ -45,12 +48,14 @@ export default function GoogleLoginButton({
   callbackUrlRef.current = callbackUrl;
 
   useEffect(() => {
+    if (!clientId) return;
     if (typeof window !== "undefined" && window.google?.accounts?.id) {
       setGisReady(true);
     }
-  }, []);
+  }, [clientId]);
 
   useEffect(() => {
+    if (!clientId) return;
     const el = containerRef.current;
     if (!el) return;
 
@@ -66,14 +71,14 @@ export default function GoogleLoginButton({
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [clientId]);
 
   useEffect(() => {
-    if (!gisReady || !window.google?.accounts?.id || !btnRef.current) return;
+    if (!clientId || !gisReady || !window.google?.accounts?.id || !btnRef.current) return;
 
     if (!initializedRef.current) {
       window.google.accounts.id.initialize({
-        client_id: GOOGLE_CLIENT_ID,
+        client_id: clientId,
         ux_mode: "popup",
         auto_select: false,
         itp_support: true,
@@ -93,6 +98,7 @@ export default function GoogleLoginButton({
                 : response.data?.accessToken ?? response.data?.token ?? null;
             if (typeof token === "string" && token.length > 0) {
               setTokenCookie(token);
+              useAttemptStore.getState().clear();
             }
             await useUserStore.getState().fetchUser(true);
             setLoading(false);
@@ -117,7 +123,22 @@ export default function GoogleLoginButton({
       locale: "en",
       width: btnWidth,
     });
-  }, [gisReady, btnWidth, router]);
+  }, [clientId, gisReady, btnWidth, router]);
+
+  if (!clientId) {
+    return (
+      <div className={`w-full ${className}`.trim()}>
+        <button
+          type="button"
+          disabled
+          aria-disabled="true"
+          className="h-11 w-full rounded-[12px] border-2 border-[#E2E8F0] bg-[#F8FAFC] px-4 text-xs font-bold text-[#64748B] cursor-not-allowed"
+        >
+          Google Sign-In unavailable (not configured)
+        </button>
+      </div>
+    );
+  }
 
   return (
     <>

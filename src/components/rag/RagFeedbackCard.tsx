@@ -96,14 +96,27 @@ export function RagFeedbackCard({
     (c) => Boolean(c.comment?.trim()) || (!isObjective && hasPositiveBand(c.band))
   );
 
-  const visibleEvidence = (envelope.evidence ?? []).filter((e) => {
-    const text = e.text?.trim() ?? "";
-    return text.length > 0 && !text.startsWith("---");
+  const rawEvidence = [
+    ...(Array.isArray(envelope.citations) ? envelope.citations : []),
+    ...(Array.isArray(envelope.evidence) ? envelope.evidence : []),
+  ];
+  const seenEvidence = new Set<string>();
+  const visibleEvidence = rawEvidence.filter((e) => {
+    const text = e?.text?.trim() ?? "";
+    if (!text || text.startsWith("---")) return false;
+    const key = `${e.id ?? ""}::${text}`;
+    if (seenEvidence.has(key)) return false;
+    seenEvidence.add(key);
+    return true;
   });
 
   const visibleSuggestions = (envelope.suggestions ?? [])
     .map(getSuggestionText)
     .filter(Boolean);
+
+  const evidenceStatus = String(envelope.evidence_status ?? "").toLowerCase();
+  const isInsufficient = evidenceStatus === "insufficient_evidence";
+  const isKbUnavailable = evidenceStatus === "kb_unavailable";
 
   return (
     <div className="duo-card overflow-hidden">
@@ -148,6 +161,24 @@ export function RagFeedbackCard({
             </div>
           ))}
 
+        {isKbUnavailable && (
+          <div
+            role="status"
+            className="rounded-[14px] border-2 border-[#FCD34D] bg-[#FFFBEB] px-3.5 py-2.5 text-xs font-bold text-[#B45309]"
+          >
+            Knowledge base is temporarily unavailable. Citations could not be verified.
+          </div>
+        )}
+
+        {isInsufficient && visibleEvidence.length === 0 && (
+          <div
+            role="status"
+            className="rounded-[14px] border-2 border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-xs font-bold text-[#475569]"
+          >
+            Insufficient knowledge-base evidence found to ground citations for this item.
+          </div>
+        )}
+
         {visibleEvidence.length > 0 && (
           <div>
             <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-[#64748B]">
@@ -157,8 +188,18 @@ export function RagFeedbackCard({
               {visibleEvidence.map((e, idx) => (
                 <li
                   key={e.id || idx}
-                  className="duo-card-sm bg-[#F8FAFC] p-3.5 text-sm text-[#334155] leading-relaxed"
+                  className="duo-card-sm bg-[#F8FAFC] p-3.5 text-sm text-[#334155] leading-relaxed space-y-1.5"
                 >
+                  {(e.source || (typeof e.relevance === "number" && e.relevance > 0)) && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-[#64748B]">
+                      <span>{e.source ? e.source.replace(/[_-]+/g, " ") : "Reference"}</span>
+                      {typeof e.relevance === "number" && e.relevance > 0 && (
+                        <span className="tabular-nums">
+                          {Math.round(e.relevance <= 1 ? e.relevance * 100 : e.relevance)}% match
+                        </span>
+                      )}
+                    </div>
+                  )}
                   <blockquote className="border-l-[3px] border-[#93C5FD] pl-3 italic text-[#1E293B]">
                     {e.text.trim()}
                   </blockquote>
@@ -167,6 +208,16 @@ export function RagFeedbackCard({
             </ul>
           </div>
         )}
+
+        {!isKbUnavailable &&
+          !isInsufficient &&
+          visibleCriteria.length === 0 &&
+          visibleEvidence.length === 0 &&
+          visibleSuggestions.length === 0 && (
+            <p className="text-xs font-semibold text-[#64748B]">
+              No grounded AI explanation is available for this question yet.
+            </p>
+          )}
 
         {visibleSuggestions.length > 0 && (
           <div>

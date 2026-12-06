@@ -131,7 +131,7 @@ interface ParsedSingleRowTable {
 }
 
 function parseSingleRowTableQuestion(q: InternalDeliveryQuestion): ParsedSingleRowTable | null {
-  if (q.type !== "TABLE_COMPLETION" || q.imageUrl) return null;
+  if (q.type !== "TABLE_COMPLETION" || q.imageUrl || (q.wordList?.length ?? 0) > 0) return null;
   const { body } = splitCompletionDirective(q.promptMd);
   const blocks = parsePromptBlocks(body);
   if (blocks.length !== 1 || blocks[0].kind !== "table") return null;
@@ -1209,9 +1209,23 @@ const QuestionPanel = memo(function QuestionPanel({
                   className="scroll-mt-24 space-y-3"
                 >
                   {promptToRender && (
-                    <div className="prose prose-sm max-w-none text-[14px] leading-[1.6] text-[#1E293B]">
-                      <ReactMarkdown remarkPlugins={[remarkGfm]}>{promptToRender}</ReactMarkdown>
-                    </div>
+                    q.type === "FLOW_CHART" ? (
+                      <div className="flex items-start gap-2.5">
+                        <span
+                          aria-hidden="true"
+                          className="mt-[1px] inline-flex h-[24px] min-w-[24px] shrink-0 items-center justify-center rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] px-1 pt-[1px] text-[11.5px] font-bold leading-none tabular-nums text-[#1D4ED8]"
+                        >
+                          {number}
+                        </span>
+                        <div className="prose prose-sm min-w-0 flex-1 max-w-none text-[14px] leading-[1.6] text-[#1E293B]">
+                          <ReactMarkdown remarkPlugins={[remarkGfm]}>{promptToRender}</ReactMarkdown>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="prose prose-sm max-w-none text-[14px] leading-[1.6] text-[#1E293B]">
+                        <ReactMarkdown remarkPlugins={[remarkGfm]}>{promptToRender}</ReactMarkdown>
+                      </div>
+                    )
                   )}
                   {isSingleSentence ? (
                     <div className="flex items-start gap-2.5">

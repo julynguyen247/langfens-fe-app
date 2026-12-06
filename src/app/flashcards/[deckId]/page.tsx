@@ -61,6 +61,9 @@ export default function StudyPage() {
   const [cards, setCards] = useState<ApiCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [gradingCard, setGradingCard] = useState(false);
+  const [reloadNonce, setReloadNonce] = useState(0);
   const [sessionTotal, setSessionTotal] = useState(0);
   const [hadSession, setHadSession] = useState(false);
   const [lastReview, setLastReview] = useState<ReviewResult | null>(null);
@@ -174,7 +177,7 @@ export default function StudyPage() {
     return () => {
       mounted = false;
     };
-  }, [user?.id, deckId]);
+  }, [user?.id, deckId, reloadNonce]);
 
   useEffect(() => {
     if (cards.length > 0) {
@@ -204,10 +207,12 @@ export default function StudyPage() {
         example = blockquoteMatch[1].replace(/^["']|["']$/g, "").trim();
       }
 
-      const examplePrefixMatch = definition.match(
-        /\bExample\s*[:\-]\s*([\s\S]+)$/i
-      );
-      if (examplePrefixMatch) {
+      const examplePrefixMatch =
+        definition.match(
+          /(?:^|\n)\s*(?:[-*+]\s+)?[*_]{0,2}Examples?\s*[:\-][*_]{0,2}\s*([\s\S]+)$/i
+        ) ??
+        definition.match(/[*_]{0,2}\bExamples?\s*[:\-][*_]{0,2}\s*([\s\S]+)$/i);
+      if (examplePrefixMatch && examplePrefixMatch.index !== undefined) {
         definition = definition.slice(0, examplePrefixMatch.index).trim();
         if (!example) example = examplePrefixMatch[1].trim();
       }
@@ -215,6 +220,17 @@ export default function StudyPage() {
       const usedHintAsExample = !example && !explicitExample && Boolean(hintRaw);
       if (!example) {
         example = explicitExample || hintRaw || undefined;
+      }
+
+      if (example) {
+        example = example
+          .split("\n")
+          .map((line) => line.trim().replace(/^[-*+]\s+/, "").trim())
+          .filter(Boolean)
+          .join("\n")
+          .replace(/^["'“”]+|["'“”]+$/g, "")
+          .trim();
+        if (!example) example = undefined;
       }
 
       const hint =
@@ -238,16 +254,17 @@ export default function StudyPage() {
 
   const handleGrade = useCallback(
     async (g: "again" | "hard" | "good" | "easy") => {
-      if (!study?.card) return;
+      if (!study?.card || gradingCard) return;
 
       const gradedCardId = study.card.id;
       const gradeMap: Record<"again" | "hard" | "good" | "easy", number> = {
-        again: 0,
-        hard: 1,
-        good: 2,
-        easy: 3,
+        again: 1,
+        hard: 3,
+        good: 4,
+        easy: 5,
       };
 
+      setReviewError(null);
       if (typeof (study as any).grade === "function") {
         (study as any).grade(g);
       } else {
@@ -258,6 +275,7 @@ export default function StudyPage() {
       const isLastInQueue =
         (g === "good" || g === "easy") && study.stats.dueToday <= 1;
 
+      setGradingCard(true);
       try {
         if (user?.id) {
           const res = await reviewFlashcard(
@@ -271,7 +289,27 @@ export default function StudyPage() {
             setLastReview({ nextDue: reviewData.nextDue });
           }
         }
-      } catch {}
+      } catch (err: unknown) {
+        const resp = (err as {
+          response?: { status?: number; data?: { message?: string; detail?: string } };
+        })?.response;
+        if (resp?.status) {
+          const detail = resp.data?.message || resp.data?.detail;
+          setReviewError(
+            detail
+              ? `Could not save card review (${resp.status}): ${detail}`
+              : resp.status === 403
+                ? "You do not have permission to review this deck (HTTP 403)."
+                : `Could not save card review (HTTP ${resp.status}). Please try again.`
+          );
+        } else {
+          setReviewError(
+            "Could not sync your card review to the server. Please check your connection."
+          );
+        }
+      } finally {
+        setGradingCard(false);
+      }
 
       if (isLastInQueue && user?.id && deckId) {
         try {
@@ -292,7 +330,7 @@ export default function StudyPage() {
         } catch {}
       }
     },
-    [study, user?.id, deckId]
+    [study, user?.id, deckId, gradingCard]
   );
 
   useEffect(() => {
@@ -379,7 +417,7 @@ export default function StudyPage() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto w-full max-w-2xl px-4 py-8 sm:px-6">
         <div className="duo-card p-8 text-center">
           <p className="text-sm font-bold text-[#64748B]">Loading cards...</p>
         </div>
@@ -389,9 +427,16 @@ export default function StudyPage() {
 
   if (error) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="rounded-[20px] border-2 border-[#FDA4AF] bg-[#FFF1F2] p-8 text-center shadow-[0_4px_0_#FECDD3]">
+      <div className="mx-auto w-full max-w-2xl px-4 py-8 sm:px-6">
+        <div role="alert" className="rounded-[20px] border-2 border-[#FDA4AF] bg-[#FFF1F2] p-8 text-center shadow-[0_4px_0_#FECDD3] space-y-4">
           <p className="text-sm font-bold text-[#B91C1C]">{error}</p>
+          <button
+            type="button"
+            onClick={() => setReloadNonce((n) => n + 1)}
+            className="duo-btn-secondary h-10 px-5 text-sm text-[#B91C1C]"
+          >
+            Retry
+          </button>
         </div>
       </div>
     );
@@ -399,7 +444,7 @@ export default function StudyPage() {
 
   if (!cards.length && !finished) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto w-full max-w-2xl px-4 py-8 sm:px-6">
         <div className="duo-card p-8 text-center">
           <p className="text-sm font-bold text-[#64748B]">
             No cards due for review (or this deck has no cards yet).
@@ -410,7 +455,7 @@ export default function StudyPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
+    <div className="mx-auto w-full max-w-2xl px-4 py-6 sm:px-6">
       <StudyHeader
         deckTitle={deckTitle}
         current={currentCardNumber}
@@ -427,6 +472,22 @@ export default function StudyPage() {
         </div>
         <ProgressBar value={Math.min(progressPct, 100)} />
       </div>
+
+      {reviewError && (
+        <div
+          role="alert"
+          className="mt-4 flex items-center justify-between gap-3 rounded-[14px] border-2 border-[#FDA4AF] bg-[#FFF1F2] px-4 py-2.5 text-xs font-bold text-[#B91C1C]"
+        >
+          <span>{reviewError}</span>
+          <button
+            type="button"
+            onClick={() => setReviewError(null)}
+            className="underline shrink-0"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       <section className="mt-6">
         {finished ? (
@@ -489,23 +550,12 @@ export default function StudyPage() {
             <div className="mt-6 h-24 w-full rounded-[14px] bg-[#F1F5F9]" />
           </div>
         ) : hasCard ? (
-          <div>
-            <Flashcard
-              key={study.card!.id}
-              card={study.card!}
-              flipped={study.flipped}
-              onFlip={study.flip}
-            />
-            {!study.flipped && (
-              <p className="mt-3.5 text-center text-xs font-semibold text-[#64748B]">
-                Press{" "}
-                <kbd className="rounded-[8px] border-2 border-[#CBD5E1] bg-white px-2 py-0.5 text-[11px] font-bold text-[#334155] shadow-[0_2px_0_#CBD5E1]">
-                  Space
-                </kbd>{" "}
-                to flip
-              </p>
-            )}
-          </div>
+          <Flashcard
+            key={study.card!.id}
+            card={study.card!}
+            flipped={study.flipped}
+            onFlip={study.flip}
+          />
         ) : (
           <div className="duo-card p-6 text-center">
             <p className="text-sm font-bold text-[#64748B]">

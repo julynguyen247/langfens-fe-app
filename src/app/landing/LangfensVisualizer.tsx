@@ -1,21 +1,196 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
+import todayData from "@/data/today.json";
+import { getToken, isTokenExpired } from "@/utils/cookie";
 
 interface LangfensVisualizerProps {
   onCTA?: () => void;
 }
 
+const STATION_ROUTES: Record<string, string> = {
+  today: "/practice/reading",
+  bbc: "/practice/listening",
+  ted: "/practice/writing",
+  daily: "/speaking",
+  focus: "/speaking/read-aloud",
+};
+
+const SOURCE_ROUTES: Record<string, string> = {
+  "src-spotify": "/assistant",
+  "src-youtube": "/practice",
+  "src-speaker": "/speaking",
+};
+
+const LABEL_ROUTES: Record<string, string> = {
+  "ielts reading": "/practice/reading",
+  "ielts listening": "/practice/listening",
+  "writing lab": "/practice/writing",
+  "ai speaking": "/speaking",
+  speaking: "/speaking",
+  "read-aloud": "/speaking/read-aloud",
+  "ai tutor": "/assistant",
+  "ielts practice": "/practice",
+  "voice mic": "/speaking",
+};
+
+function resolveVisualizerRoute(target: Element): string | null {
+  const btn = target.closest<HTMLElement>("[data-station], [data-pui]");
+  if (!btn) return null;
+  const station = btn.getAttribute("data-station");
+  if (station && STATION_ROUTES[station]) return STATION_ROUTES[station];
+  const pui = btn.getAttribute("data-pui");
+  if (pui && SOURCE_ROUTES[pui]) return SOURCE_ROUTES[pui];
+  if (pui === "search-go") {
+    const input = document.querySelector<HTMLInputElement>("[data-pui-search-input]");
+    const q = input?.value.trim();
+    return q ? `/practice?q=${encodeURIComponent(q)}` : "/practice";
+  }
+  const label = btn.textContent?.trim().toLowerCase() ?? "";
+  return LABEL_ROUTES[label] ?? null;
+}
+
+const LEGACY_VISUALIZER_API_PREFIXES = [
+  "/api/today",
+  "/api/world-cues",
+  "/api/brief",
+  "/api/suggest",
+  "/api/acoustid",
+  "/api/audius",
+  "/api/early-access",
+  "/api/feedback",
+  "/api/genius",
+  "/api/music",
+  "/api/nowplaying",
+  "/api/recognize",
+  "/api/screen-id",
+  "/api/soundcloud",
+  "/api/token",
+  "/api/youtube-search",
+];
+
+function buildLocalVisualizerResponse(pathname: string): Response {
+  let body: unknown = { ok: true };
+  if (pathname.startsWith("/api/today")) {
+    body = { ...todayData, day: new Date().toISOString().slice(0, 10) };
+  } else if (pathname.startsWith("/api/world-cues")) {
+    body = {
+      ok: true,
+      judge: "langfens-director-v1",
+      cues: [
+        { cue: "night", startSec: 0, endSec: 180, p: 0.95 },
+        { cue: "rain", startSec: 30, endSec: 60, p: 0.8 },
+      ],
+      acts: [
+        { action: "drop", atSec: 32 },
+        { action: "peak", atSec: 96 },
+      ],
+      stanzas: [],
+    };
+  } else if (pathname.startsWith("/api/brief")) {
+    body = {
+      brief: {
+        genres: ["ielts", "academic", "focus", "study"],
+        character: "focused",
+        vibe: "Structured Langfens IELTS study studio built for calm focus and steady progress.",
+        energyArc: "Steady, distraction-free IELTS preparation flow.",
+        language: "english",
+        confidence: 1.0,
+        dominantVocals: "spoken",
+        sadOrLonely: false,
+        allTimeBanger: false,
+        bpm: 112,
+        chantAnthem: false,
+        daypart: "study",
+        moves: {
+          fit: [
+            "pose_to_luckyDance",
+            "pose_to_WaveDance",
+            "pose_to_HypeDance",
+            "pose_to_ElasticDance",
+            "bop_hard",
+          ],
+        },
+      },
+    };
+  } else if (pathname.startsWith("/api/suggest")) {
+    body = {
+      ok: true,
+      suggestions: [
+        { title: "IELTS Reading: Urban Microgrids", artist: "Langfens Studio", durationS: 1200, explicit: false },
+        { title: "IELTS Listening: University Library Orientation", artist: "Langfens Studio", durationS: 900, explicit: false },
+        { title: "Read-Aloud Pronunciation Drill (/θ/ vs /ð/)", artist: "Langfens Speech Lab", durationS: 360, explicit: false },
+        { title: "IELTS Speaking Mock Examiner (Part 1–3)", artist: "Langfens AI Tutor", durationS: 840, explicit: false },
+        { title: "IELTS Writing Task 2 Band 7+ Feedback", artist: "Langfens Writing Lab", durationS: 2400, explicit: false },
+      ],
+    };
+  }
+  return new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
 export default function LangfensVisualizer({ onCTA }: LangfensVisualizerProps) {
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+
   const handleCTA = () => {
     if (onCTA) {
       onCTA();
     } else {
-      window.location.href = "/auth/login";
+      const token = getToken();
+      window.location.assign(token && !isTokenExpired(token) ? "/home" : "/auth/register");
     }
   };
 
   useEffect(() => {
+    const token = getToken();
+    setIsAuthenticated(Boolean(token && !isTokenExpired(token)));
+  }, []);
+
+  useEffect(() => {
+    // ponytail: keep legacy music /api/* server routes deleted; satisfy bundled WebGL landing locally with zero 404s
+    const origFetch = window.fetch.bind(window);
+    window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+      try {
+        const rawUrl =
+          typeof input === "string"
+            ? input
+            : input instanceof URL
+              ? input.toString()
+              : input.url;
+        const parsed = new URL(rawUrl, window.location.origin);
+        if (
+          parsed.origin === window.location.origin &&
+          parsed.pathname.startsWith("/ui/device_")
+        ) {
+          return Promise.resolve(
+            new Response(
+              '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"></svg>',
+              { status: 200, headers: { "Content-Type": "image/svg+xml" } }
+            )
+          );
+        }
+        if (
+          parsed.origin === window.location.origin &&
+          LEGACY_VISUALIZER_API_PREFIXES.some((p) => parsed.pathname.startsWith(p))
+        ) {
+          return Promise.resolve(buildLocalVisualizerResponse(parsed.pathname));
+        }
+      } catch {
+        // Fall through to real fetch for non-URL inputs
+      }
+      return origFetch(input, init);
+    };
+
+    // Failsafe: never trap "Start Free" behind #boot-cover if WebGL2 is unavailable on a device
+    const bootFailsafe = window.setTimeout(() => {
+      const cover = document.getElementById("boot-cover");
+      if (cover && !cover.classList.contains("boot-cover-done")) {
+        cover.classList.add("boot-cover-done");
+      }
+    }, 4500);
+
     const cssId = "langfens-visualizer-css";
     let createdLink: HTMLLinkElement | null = null;
     if (!document.getElementById(cssId)) {
@@ -40,7 +215,36 @@ export default function LangfensVisualizer({ onCTA }: LangfensVisualizerProps) {
       createdScript = script;
     }
 
+    // Capture-phase intercept so skill pills, source chips & search navigate directly to Langfens routes
+    // instead of starting the bundled visualizer's audio-capture / Spotify / YouTube loop.
+    const handleVisualizerClick = (event: MouseEvent) => {
+      if (!(event.target instanceof Element)) return;
+      const route = resolveVisualizerRoute(event.target);
+      if (!route) return;
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      window.location.assign(route);
+    };
+
+    const handleVisualizerKeydown = (event: KeyboardEvent) => {
+      if (event.key !== "Enter" || !(event.target instanceof HTMLInputElement)) return;
+      if (!event.target.matches("[data-pui-search-input]")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      const q = event.target.value.trim();
+      window.location.assign(q ? `/practice?q=${encodeURIComponent(q)}` : "/practice");
+    };
+
+    document.addEventListener("click", handleVisualizerClick, true);
+    document.addEventListener("keydown", handleVisualizerKeydown, true);
+
     return () => {
+      document.removeEventListener("click", handleVisualizerClick, true);
+      document.removeEventListener("keydown", handleVisualizerKeydown, true);
+      window.clearTimeout(bootFailsafe);
+      window.fetch = origFetch;
       createdLink?.remove();
       createdScript?.remove();
     };
@@ -154,6 +358,64 @@ export default function LangfensVisualizer({ onCTA }: LangfensVisualizerProps) {
           transition: opacity 0.5s ease;
         }
 
+        /* High-contrast top-left settings gear over bright sky/clouds */
+        #public-ui .pui-gear {
+          mix-blend-mode: normal !important;
+          background: rgba(15, 23, 42, 0.36) !important;
+          -webkit-backdrop-filter: blur(8px);
+          backdrop-filter: blur(8px);
+          border: 1px solid rgba(255, 255, 255, 0.28) !important;
+          color: #ffffff !important;
+          box-shadow: 0 4px 14px rgba(15, 23, 42, 0.2);
+          transition: opacity 0.22s ease, transform 0.22s ease, background 0.22s ease, border-color 0.22s ease;
+        }
+        #public-ui .pui-gear:hover,
+        #public-ui .pui-gear.is-open {
+          background: rgba(15, 23, 42, 0.56) !important;
+          border-color: rgba(56, 189, 248, 0.78) !important;
+        }
+
+        /* Brand wordmark contrast + compact IELTS bridge pill above search */
+        #public-ui .pui-top {
+          top: 124px;
+        }
+        #public-ui .pui-main-logo {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 8px;
+          margin-bottom: 8px;
+        }
+        #public-ui .pui-main-logo img {
+          filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.96))
+            drop-shadow(0 0 12px rgba(255, 255, 255, 0.85))
+            drop-shadow(0 4px 16px rgba(15, 23, 42, 0.34)) !important;
+        }
+        #public-ui .pui-main-logo img:hover {
+          transform: scale(1.04);
+          filter: drop-shadow(0 0 3px rgba(255, 255, 255, 1))
+            drop-shadow(0 0 16px rgba(255, 255, 255, 0.94))
+            drop-shadow(0 6px 22px rgba(37, 99, 235, 0.45)) !important;
+        }
+        #public-ui .pui-main-logo::after {
+          content: "AI IELTS Study Studio · 4 Skills";
+          display: inline-flex;
+          align-items: center;
+          padding: 4px 12px;
+          border-radius: 999px;
+          background: rgba(15, 23, 42, 0.56);
+          -webkit-backdrop-filter: blur(10px);
+          backdrop-filter: blur(10px);
+          border: 1px solid rgba(255, 255, 255, 0.32);
+          color: #e0f2fe;
+          font-size: 11.5px;
+          font-weight: 700;
+          letter-spacing: 0.03em;
+          line-height: 1.2;
+          box-shadow: 0 4px 14px rgba(15, 23, 42, 0.22);
+          pointer-events: none;
+        }
+
         /* Ensure stations grid sits above device in stacking order */
         .pui-stations {
           z-index: 50 !important;
@@ -164,28 +426,129 @@ export default function LangfensVisualizer({ onCTA }: LangfensVisualizerProps) {
           pointer-events: none !important;
         }
 
-        /* Clean station buttons: remove heavy dark box-shadow on hover / default */
-        .pui-station,
-        .pui-station:hover,
-        .pui-station:focus,
-        .pui-station:active {
-          box-shadow: none !important;
+        /* Cohesive frosted navy-blue glass across search, source chips & skill stations */
+        #public-ui .pui-searchbar {
+          background: rgba(15, 23, 42, 0.56) !important;
+          -webkit-backdrop-filter: blur(10px);
+          backdrop-filter: blur(10px);
+          border: 1.5px solid rgba(255, 255, 255, 0.34) !important;
+          box-shadow: 0 8px 24px rgba(15, 23, 42, 0.24) !important;
+        }
+        #public-ui .pui-searchbar:hover,
+        #public-ui .pui-searchbar:focus-within {
+          background: rgba(15, 23, 42, 0.72) !important;
+          border-color: #38bdf8 !important;
+        }
+        #public-ui .pui-station:not(.is-on),
+        html.pui-bright #public-ui .pui-station:not(.is-on) {
+          background: rgba(15, 23, 42, 0.56) !important;
+          -webkit-backdrop-filter: blur(10px);
+          backdrop-filter: blur(10px);
+          border: 1.5px solid rgba(255, 255, 255, 0.32) !important;
+          color: #f8fafc !important;
+          box-shadow: 0 4px 14px rgba(15, 23, 42, 0.22) !important;
           text-shadow: none !important;
         }
-        .pui-station:hover {
-          background: rgba(255, 255, 255, 0.15) !important;
-          border-color: #ffffff !important;
+        #public-ui .pui-station:not(.is-on):hover,
+        #public-ui .pui-station:not(.is-on):focus-visible {
+          background: rgba(15, 23, 42, 0.76) !important;
+          border-color: #38bdf8 !important;
+          color: #ffffff !important;
+          box-shadow: 0 6px 18px rgba(37, 99, 235, 0.28) !important;
           transform: translateY(-2px);
+        }
+        #public-ui .pui-chip-src:not(.is-on),
+        html.pui-bright #public-ui .pui-chip-src:not(.is-on) {
+          background: rgba(15, 23, 42, 0.56) !important;
+          -webkit-backdrop-filter: blur(10px);
+          backdrop-filter: blur(10px);
+          border: 1.5px solid rgba(255, 255, 255, 0.32) !important;
+          color: #e2e8f0 !important;
+        }
+        #public-ui .pui-chip-src:not(.is-on):hover,
+        #public-ui .pui-chip-src:not(.is-on):focus-visible {
+          background: rgba(15, 23, 42, 0.76) !important;
+          border-color: #38bdf8 !important;
+          color: #ffffff !important;
+          transform: translateY(-1px);
+        }
+        #public-ui .pui-sources-label {
+          color: #f8fafc;
+          font-weight: 600;
+          text-shadow: 0 1px 8px rgba(15, 23, 42, 0.65);
+        }
+        html.pui-bright #public-ui .pui-sources-label {
+          color: #0f172a;
+          text-shadow: 0 1px 10px rgba(255, 255, 255, 0.85);
+        }
+
+        /* ponytail: hide leftover audio-controller / Spotify / YouTube / dev / desktop-only-nudge DOM */
+        #tests-drawer,
+        #dev-panel,
+        #open-tests-btn,
+        .pui-dock-chip,
+        .pui-guide,
+        .pui-player,
+        .pui-radio-bar,
+        .pui-share-note,
+        .pui-sources-note,
+        .pui-micmode,
+        .pui-live {
+          display: none !important;
+        }
+
+        @media (max-width: 860px) {
+          #public-ui .pui-top {
+            top: 112px;
+          }
+        }
+
+        /* Mobile (<640px): hide PiP/Fullscreen controls and smooth right-edge fade on skill pill rail */
+        @media (max-width: 639px) {
+          .view-controls {
+            display: none !important;
+          }
+          #public-ui .pui-top {
+            top: 76px;
+          }
+          #public-ui .pui-main-logo::after {
+            font-size: 10.5px;
+            padding: 3px 10px;
+          }
+          #public-ui .pui-stations-row {
+            width: calc(100vw - 20px);
+            gap: 4px;
+          }
+          #public-ui .pui-stations-arrow {
+            width: 24px;
+            padding: 4px 0;
+            font-size: 22px;
+          }
+          #public-ui .pui-stations-grid {
+            flex: 1 1 auto;
+            padding: 6px 24px 6px 10px;
+            gap: 8px;
+            -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 64px), rgba(0, 0, 0, 0.35) calc(100% - 24px), transparent 100%);
+            mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 64px), rgba(0, 0, 0, 0.35) calc(100% - 24px), transparent 100%);
+          }
+          #public-ui .pui-stations-grid.fade-l.fade-r {
+            -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.35) 20px, #000 48px, #000 calc(100% - 64px), rgba(0, 0, 0, 0.35) calc(100% - 24px), transparent 100%);
+            mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.35) 20px, #000 48px, #000 calc(100% - 64px), rgba(0, 0, 0, 0.35) calc(100% - 24px), transparent 100%);
+          }
+          #public-ui .pui-stations-grid.fade-l:not(.fade-r) {
+            -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.35) 20px, #000 48px, #000 100%);
+            mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.35) 20px, #000 48px, #000 100%);
+          }
         }
       ` }} />
 
       {/* Boot Cover Overlay */}
       <div id="boot-cover">
         <div className="boot-view">
-          <span className="boot-brand-pill">Langfens IELTS</span>
-          <h1 className="boot-brand-title">Master IELTS with structured AI feedback</h1>
+          <span className="boot-brand-pill">Langfens · AI IELTS Studio</span>
+          <h1 className="boot-brand-title">Master IELTS with Evidence-Grounded AI</h1>
           <p className="boot-brand-subtitle">
-            Reading, Listening, Writing, and Speaking preparation built for your target band.
+            Conversational AI Tutor, phoneme-level pronunciation diagnostics, and multi-agent practice across all 4 skills.
           </p>
         </div>
         <div className="boot-bar"><i data-cover-bar></i></div>
@@ -195,15 +558,41 @@ export default function LangfensVisualizer({ onCTA }: LangfensVisualizerProps) {
         </div>
       </div>
 
-      {/* Floating CTA Button: Automatically hidden by CSS until boot-cover gets .boot-cover-done */}
-      <div className="langfens-cta-container fixed top-4 right-6 z-[300] pointer-events-auto">
-        <button
-          onClick={handleCTA}
-          className="bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-sm border-[3px] border-[#1D4ED8] rounded-full px-6 py-2 cursor-pointer transition-colors duration-150"
-          style={{ fontFamily: "var(--font-heading, inherit)" }}
-        >
-          Start Free
-        </button>
+      {/* Floating Top-Right CTA Bar: hidden by CSS until boot-cover gets .boot-cover-done */}
+      <div className="langfens-cta-container fixed top-[calc(18px+env(safe-area-inset-top,0px))] right-4 sm:right-6 z-[450] flex items-center gap-2 sm:gap-2.5 pointer-events-auto">
+        {isAuthenticated ? (
+          <a
+            href="/home"
+            onClick={(e) => {
+              if (onCTA) {
+                e.preventDefault();
+                onCTA();
+              }
+            }}
+            className="inline-flex h-10 items-center justify-center rounded-full border-2 border-[#1D4ED8] bg-[#2563EB] px-4 sm:px-5 text-xs sm:text-sm font-extrabold text-white shadow-[0_3px_0_#1D4ED8] transition-all duration-150 hover:-translate-y-[1px] hover:bg-[#1D4ED8] hover:shadow-[0_4px_0_#1E40AF] active:translate-y-[1px] active:shadow-[0_1px_0_#1D4ED8] cursor-pointer whitespace-nowrap"
+            style={{ fontFamily: "var(--font-heading, inherit)" }}
+          >
+            Open Dashboard
+          </a>
+        ) : (
+          <>
+            <a
+              href="/auth/login"
+              className="inline-flex h-10 items-center justify-center rounded-full border border-white/35 bg-slate-900/45 px-3.5 sm:px-4 text-xs sm:text-sm font-bold text-white backdrop-blur-md shadow-[0_2px_10px_rgba(15,23,42,0.2)] transition-all duration-150 hover:border-[#38BDF8] hover:bg-slate-900/65 whitespace-nowrap"
+              style={{ fontFamily: "var(--font-heading, inherit)" }}
+            >
+              Sign in
+            </a>
+            <button
+              type="button"
+              onClick={handleCTA}
+              className="inline-flex h-10 items-center justify-center rounded-full border-2 border-[#1D4ED8] bg-[#2563EB] px-4 sm:px-5 text-xs sm:text-sm font-extrabold text-white shadow-[0_3px_0_#1D4ED8] transition-all duration-150 hover:-translate-y-[1px] hover:bg-[#1D4ED8] hover:shadow-[0_4px_0_#1E40AF] active:translate-y-[1px] active:shadow-[0_1px_0_#1D4ED8] cursor-pointer whitespace-nowrap"
+              style={{ fontFamily: "var(--font-heading, inherit)" }}
+            >
+              Start Free
+            </button>
+          </>
+        )}
       </div>
 
       {/* WebGL Canvas & Public UI Mount Target */}

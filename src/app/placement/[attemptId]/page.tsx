@@ -19,6 +19,7 @@ import { useReactMediaRecorder } from "react-media-recorder";
 import { useLoadingStore } from "@/stores/loading";
 import { Group, Panel } from "react-resizable-panels";
 import { formatTestTime as formatTime } from "@/lib/time";
+import Modal from "@/components/Modal";
 
 type QA = Record<string, string>;
 type Tab = "reading" | "listening" | "writing" | "speaking";
@@ -26,13 +27,56 @@ type Tab = "reading" | "listening" | "writing" | "speaking";
 type SpeakingSource = "none" | "record" | "upload";
 type NoticeState = { kind: "error" | "success"; text: string } | null;
 
+function alignQuestionRangeMarkdown(
+  md: string | null | undefined,
+  startNum?: number,
+  endNum?: number,
+  options?: { stripLeadingHeading?: boolean }
+): string {
+  if (!md) return "";
+  let text = md;
+  if (options?.stripLeadingHeading) {
+    text = text.replace(/^\s*#{1,6}\s*questions?\s+\d+(?:\s*[–—-]\s*\d+)?\s*\n+/i, "");
+  }
+  if (
+    typeof startNum === "number" &&
+    typeof endNum === "number" &&
+    Number.isFinite(startNum) &&
+    Number.isFinite(endNum) &&
+    endNum > startNum
+  ) {
+    const expectedSpan = endNum - startNum;
+    text = text.replace(
+      /\b(questions?)\s+(\d+)\s*([–—-])\s*(\d+)\b/gi,
+      (match, word: string, rawStart: string, dash: string, rawEnd: string) => {
+        const s = Number(rawStart);
+        const e = Number(rawEnd);
+        if (e - s === expectedSpan && (s !== startNum || e !== endNum)) {
+          return `${word} ${startNum}${dash}${endNum}`;
+        }
+        return match;
+      }
+    );
+  }
+  return text.trim();
+}
+
 function deriveWritingWordTarget(
   section?: { title?: string; instructionsMd?: string | null } | null,
   question?: { promptMd?: string | null } | null
 ): number {
-  const combined = `${section?.title ?? ""} ${section?.instructionsMd ?? ""} ${question?.promptMd ?? ""}`;
+  const combined = `${section?.title ?? ""} ${section?.instructionsMd ?? ""} ${question?.promptMd ?? ""}`.replace(
+    /[*_`]/g,
+    ""
+  );
+  // Match explicit range like "Write 120–150 words" (use upper target) before broad fallbacks
+  const rangeMatch = combined.match(/\b\d{2,3}\s*[–—-]\s*(\d{2,3})\s+words?\b/i);
+  if (rangeMatch) {
+    const parsed = Number(rangeMatch[1]);
+    if (Number.isFinite(parsed) && parsed >= 50 && parsed <= 500) return parsed;
+  }
   const explicitMatch = combined.match(
-    /(?:at\s+least|minimum(?:\s+of)?)\s+(\d{2,3})\s+words?/i
+    /(?:at\s+least|minimum(?:\s+of)?|about|around)\s+(\d{2,3})\s+words?/i
   );
   if (explicitMatch) {
     const parsed = Number(explicitMatch[1]);
@@ -40,7 +84,7 @@ function deriveWritingWordTarget(
   }
   if (/\btask\s*2\b/i.test(combined)) return 250;
   if (/\btask\s*1\b/i.test(combined)) return 150;
-  if (/\bessay\b/i.test(combined)) return 250;
+  if (/\bessay\b/i.test(combined) && !/\bshort\s+essay\b/i.test(combined)) return 250;
   return 150;
 }
 
@@ -57,7 +101,20 @@ export default function MultiSkillAttemptPage() {
   const [speakingTaskIdx, setSpeakingTaskIdx] = useState(0);
   const [notice, setNotice] = useState<NoticeState>(null);
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const [submitConfirmOpen, setSubmitConfirmOpen] = useState(false);
+  const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
+  const [reloadNonce, setReloadNonce] = useState(0);
+  const [isDesktop, setIsDesktop] = useState(true);
   const lastAnswersRef = useRef<QA>({});
+
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    setIsDesktop(mq.matches);
+    const handler = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    mq.addEventListener("change", handler);
+    return () => mq.removeEventListener("change", handler);
+  }, []);
   const [speakingSource, setSpeakingSource] = useState<SpeakingSource>("none");
   const initialSecondsLeft = Number.isFinite(attempt?.timeLeft) && (attempt?.timeLeft ?? 0) > 0
     ? (attempt!.timeLeft as number)
@@ -96,14 +153,15 @@ export default function MultiSkillAttemptPage() {
   useEffect(() => {
     if (attempt) return;
     let cancelled = false;
+    setRestoreError(null);
     getAttemptDetail(attemptId).then(response => {
       if (cancelled) return;
       const data = response.data?.data;
       if (!data?.paper) throw new Error("Snapshot missing");
       setAttempt({ ...data, attemptId, durationSec: data.durationSec ?? data.paper.durationMin * 60, timeLeft: data.timeLeftSec ?? data.timeLeft });
-    }).catch(() => { if (!cancelled) setRestoreError("Could not restore this attempt. Please return to history."); });
+    }).catch(() => { if (!cancelled) setRestoreError("Could not restore this attempt. Please try again or return to history."); });
     return () => { cancelled = true; };
-  }, [attempt, attemptId, setAttempt]);
+  }, [attempt, attemptId, setAttempt, reloadNonce]);
 
   const readingQuestionsApi = useMemo(
     () =>
@@ -203,6 +261,58 @@ export default function MultiSkillAttemptPage() {
       .sort((a, b) => (a.displayIdx ?? a.idx) - (b.displayIdx ?? b.idx));
   }, [listeningSections.length, activeListeningSection, listeningQuestionsApi]);
 
+  const listeningRange = useMemo(() => {
+    if (listeningUiQuestions.length === 0) return { start: undefined, end: undefined };
+    const first = listeningUiQuestions[0];
+    const last = listeningUiQuestions[listeningUiQuestions.length - 1];
+    return {
+      start: first.displayIdx ?? first.idx,
+      end: last.displayIdx ?? last.idx,
+    };
+  }, [listeningUiQuestions]);
+
+  const listeningSectionInstructions = useMemo(
+    () =>
+      alignQuestionRangeMarkdown(
+        activeListeningSection?.instructionsMd,
+        listeningRange.start,
+        listeningRange.end
+      ),
+    [activeListeningSection?.instructionsMd, listeningRange.start, listeningRange.end]
+  );
+
+  const listeningQuestionGroups = useMemo(() => {
+    const rawGroups =
+      listeningSections.length > 1 && activeListeningSection
+        ? activeListeningSection.questionGroups ?? []
+        : sections.flatMap((s) => s.questionGroups ?? []);
+    const visibleById = new Map(listeningUiQuestions.map((q) => [q.id, q]));
+    return rawGroups.map((group) => {
+      const groupQs = (group.questions ?? [])
+        .map((q) => (q.id ? visibleById.get(q.id) : undefined))
+        .filter((q): q is NonNullable<typeof q> => Boolean(q));
+      if (groupQs.length === 0 || !group.instructionMd) return group;
+      const start = groupQs[0].displayIdx ?? groupQs[0].idx ?? listeningRange.start;
+      const end =
+        groupQs[groupQs.length - 1].displayIdx ??
+        groupQs[groupQs.length - 1].idx ??
+        listeningRange.end;
+      return {
+        ...group,
+        instructionMd: alignQuestionRangeMarkdown(group.instructionMd, start, end, {
+          stripLeadingHeading: true,
+        }),
+      };
+    });
+  }, [
+    listeningSections.length,
+    activeListeningSection,
+    sections,
+    listeningUiQuestions,
+    listeningRange.start,
+    listeningRange.end,
+  ]);
+
   // Completion is progress, not an estimate of language ability.
   const totalQuestions =
     readingQuestionsApi.length +
@@ -242,8 +352,10 @@ export default function MultiSkillAttemptPage() {
   }, [isRecording]);
 
   async function handleSubmit(auto = false) {
-    if (submitting) return;
-
+    if (submitting || submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitConfirmOpen(false);
+    setExitConfirmOpen(false);
     setNotice(null);
     setLoading(true);
     try {
@@ -251,8 +363,9 @@ export default function MultiSkillAttemptPage() {
       await session.submit();
 
       setLoading(false);
-      router.push(`/attempts/${attemptId}`);
+      router.replace(`/placement/${attemptId}/result`);
     } catch {
+      submittingRef.current = false;
       setSubmitting(false);
       setLoading(false);
       if (!auto) {
@@ -376,36 +489,73 @@ export default function MultiSkillAttemptPage() {
     { id: "speaking", label: "Speaking" },
   ];
 
-  if (session.error || restoreError) return <p role="alert" className="p-6">{session.error ?? restoreError}</p>;
+  if (session.error || restoreError) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[var(--background)] p-6">
+        <div role="alert" className="duo-card max-w-md p-6 text-center space-y-4">
+          <p className="text-sm font-bold text-[#B91C1C]">{session.error ?? restoreError}</p>
+          <div className="flex flex-wrap justify-center gap-3">
+            {restoreError && (
+              <button
+                type="button"
+                onClick={() => setReloadNonce((n) => n + 1)}
+                className="duo-btn-primary h-10 px-4 text-sm"
+              >
+                Retry
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => router.push("/history")}
+              className="duo-btn-secondary h-10 px-4 text-sm"
+            >
+              Back to History
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
   if (!attempt || !session.ready) return <p role="status" className="p-6">Loading test and saved answers...</p>;
 
   return (
     <div className="flex flex-col h-screen bg-[var(--background)] overflow-hidden">
 
       {/* EXAM HEADER */}
-      <header className="shrink-0 h-16 bg-white border-b-[2px] border-[var(--border)] flex items-center justify-between px-6 z-50">
+      <header className="shrink-0 min-h-16 bg-white border-b-[2px] border-[var(--border)] flex flex-wrap items-center justify-between gap-2 px-3 sm:px-6 py-2 z-50">
 
-        {/* Left: Title + Level badge */}
-        <div className="flex items-center gap-3">
+        {/* Left: Exit + Title + Answered pill */}
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={() => setExitConfirmOpen(true)}
+            disabled={submitting}
+            className="duo-btn-secondary h-9 px-3 text-xs shrink-0"
+          >
+            Exit
+          </button>
           <div
-            className="font-bold text-[var(--foreground)] flex items-center gap-2"
+            className="font-bold text-[var(--foreground)] flex items-center gap-1.5 text-sm sm:text-base truncate"
             style={{ fontFamily: "var(--font-heading)" }}
           >
             <span className="text-[var(--primary)] font-extrabold">EP</span>
-            <span>English Placement</span>
+            <span className="hidden sm:inline">English Placement</span>
           </div>
-          <span className="rounded-full border-2 border-[var(--border)] px-4 py-1.5 text-sm font-bold">{answeredCount} / {totalQuestions} answered</span>
+          <span className="rounded-full border-2 border-[var(--border)] px-2.5 sm:px-4 py-1 text-xs sm:text-sm font-bold tabular-nums shrink-0">
+            {answeredCount} / {totalQuestions}
+          </span>
         </div>
 
         {/* Center: Section Pills */}
-        <nav className="flex gap-1.5">
+        <nav className="order-3 lg:order-2 w-full lg:w-auto flex gap-1.5 overflow-x-auto pb-0.5 lg:pb-0">
           {TAB_ITEMS.map((t) => {
             const active = activeTab === t.id;
             return (
               <button
                 key={t.id}
+                type="button"
                 onClick={() => setActiveTab(t.id)}
-                className={`px-5 py-2 text-xs font-bold rounded-full border-[2px] transition-all ${
+                className={`px-3.5 sm:px-5 py-1.5 sm:py-2 text-xs font-bold rounded-full border-[2px] shrink-0 transition-all ${
                   active
                     ? "bg-[var(--primary)] text-white border-[var(--primary-dark)]"
                     : "text-[var(--text-muted)] bg-white border-[var(--border)] hover:border-[var(--primary)]"
@@ -418,17 +568,18 @@ export default function MultiSkillAttemptPage() {
         </nav>
 
         {/* Right: Timer & Submit */}
-        <div className="flex items-center gap-4">
+        <div className="order-2 lg:order-3 flex items-center gap-2 sm:gap-3">
           <div
-            className="font-extrabold text-[var(--foreground)] bg-[var(--primary-light)] px-4 py-2 rounded-full border-[2px] border-[var(--border)]"
+            className="font-extrabold text-xs sm:text-sm text-[var(--foreground)] bg-[var(--primary-light)] px-3 sm:px-4 py-1.5 sm:py-2 rounded-full border-[2px] border-[var(--border)] tabular-nums"
             style={{ fontFamily: "var(--font-mono)" }}
           >
             {formatTime(secondsLeft)}
           </div>
           <button
-            onClick={() => handleSubmit(false)}
+            type="button"
+            onClick={() => setSubmitConfirmOpen(true)}
             disabled={submitting}
-            className={`px-6 py-2 rounded-full text-sm font-bold border-[2px] transition-all ${
+            className={`px-4 sm:px-6 py-1.5 sm:py-2 rounded-full text-xs sm:text-sm font-bold border-[2px] transition-all shrink-0 ${
               submitting
                 ? "bg-[var(--border)] text-[var(--text-muted)] cursor-not-allowed border-[var(--border)]"
                 : "bg-[var(--primary)] text-white border-[var(--primary-dark)] hover:bg-[var(--primary-hover)]"
@@ -471,9 +622,9 @@ export default function MultiSkillAttemptPage() {
 
         {/* READING SECTION */}
         {activeTab === "reading" && (
-          <div className="h-full flex overflow-hidden">
-            <Group orientation="horizontal">
-              <Panel defaultSize={55} minSize={35} className="overflow-hidden">
+          <div className="flex flex-col h-full w-full overflow-hidden">
+            <Group orientation={isDesktop ? "horizontal" : "vertical"} className="h-full w-full flex-1 min-h-0">
+              <Panel defaultSize="55%" minSize="30%" className="overflow-hidden">
                 <div className="h-full flex flex-col border-r-[2px] border-[var(--border)] bg-white overflow-hidden">
                   {readingSections.length > 1 && (
                     <div className="shrink-0 flex flex-wrap items-center gap-2 border-b-2 border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5">
@@ -506,12 +657,13 @@ export default function MultiSkillAttemptPage() {
                       imageUrl={attempt?.paper?.imageUrl}
                       attemptId={attemptId}
                       sectionId={activeReadingSection?.id}
+                      disableVocabularyExtractor
                     />
                   </div>
                 </div>
               </Panel>
 
-              <Panel defaultSize={45} minSize={30} className="overflow-hidden">
+              <Panel defaultSize="45%" minSize="30%" className="overflow-hidden">
                 <div className="h-full flex flex-col overflow-hidden bg-[var(--background)]">
                   <div className="px-6 py-4 bg-white border-b-[2px] border-[var(--border)] flex-shrink-0">
                     <div className="flex items-center justify-between">
@@ -558,10 +710,11 @@ export default function MultiSkillAttemptPage() {
 
         {/* LISTENING SECTION */}
         {activeTab === "listening" && (
-          <div className="flex h-full w-full max-h-full bg-white overflow-hidden">
-            <Group orientation="horizontal">
-              <Panel>
-                <div className="h-full flex flex-col overflow-hidden bg-white">
+          <div className="flex flex-col h-full w-full max-h-full bg-white overflow-hidden">
+            {/* ponytail: react-resizable-panels v4 treats numeric defaultSize as px (45px crushed <audio> to 0px); use % strings + flex-col wrapper */}
+            <Group orientation={isDesktop ? "horizontal" : "vertical"} className="h-full w-full flex-1 min-h-0">
+              <Panel defaultSize={isDesktop ? "45%" : "38%"} minSize="25%">
+                <div className="h-full w-full flex flex-col overflow-hidden bg-white">
                   {listeningSections.length > 1 && (
                     <div className="shrink-0 flex flex-wrap items-center gap-2 border-b-2 border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5">
                       {listeningSections.map((sec, idx) => {
@@ -584,33 +737,39 @@ export default function MultiSkillAttemptPage() {
                       })}
                     </div>
                   )}
-                  <div className="shrink-0 h-[280px] overflow-hidden border-b-[2px] border-[var(--border)] bg-[#F8FAFC] relative">
+                  <div
+                    className={`shrink-0 w-full overflow-hidden border-b-[2px] border-[var(--border)] bg-[#F8FAFC] relative ${
+                      listeningAudioUrl.includes("youtube.com") || listeningAudioUrl.includes("youtu.be")
+                        ? "h-[280px]"
+                        : "px-6 py-6"
+                    }`}
+                  >
                     {listeningAudioUrl.includes("youtube.com") || listeningAudioUrl.includes("youtu.be") ? (
                       <YouTubePlayer key={activeListeningSection?.id ?? listeningSecIdx} src={listeningAudioUrl} />
                     ) : listeningAudioUrl ? (
-                      <div className="h-full flex items-center justify-center bg-[#F8FAFC] px-6">
-                        <audio key={activeListeningSection?.id ?? listeningSecIdx} controls className="w-full max-w-md">
+                      <div className="w-full flex flex-col items-stretch justify-center">
+                        <audio
+                          key={activeListeningSection?.id ?? listeningSecIdx}
+                          controls
+                          preload="metadata"
+                          className="block w-full"
+                        >
                           <source src={listeningAudioUrl} />
                         </audio>
                       </div>
                     ) : (
-                      <div className="h-full flex items-center justify-center text-[#64748B] bg-[#F8FAFC]">
+                      <div className="py-8 flex items-center justify-center text-[#64748B] bg-[#F8FAFC]">
                         <span className="text-sm font-bold">Audio unavailable for this section</span>
                       </div>
                     )}
                   </div>
                   <div className="flex-1 min-h-0 overflow-y-auto p-5">
-                    {activeListeningSection?.passageMd && (
+                    {listeningSectionInstructions && (
                       <div className="p-5 bg-white rounded-[2rem] border-[3px] border-[var(--border)]">
-                        <div className="prose prose-sm max-w-none
-                          [&_h1]:text-[var(--foreground)] [&_h1]:font-bold [&_h1]:text-xl [&_h1]:mb-4
-                          [&_h2]:text-[var(--foreground)] [&_h2]:font-bold [&_h2]:text-lg [&_h2]:mt-5 [&_h2]:mb-3
-                          [&_h3]:text-[var(--foreground)] [&_h3]:font-semibold [&_h3]:text-base
-                          [&_p]:text-[var(--foreground)] [&_p]:leading-relaxed
-                          [&_strong]:text-[var(--foreground)] [&_strong]:font-semibold
-                          [&_li]:text-[var(--foreground)] [&_li]:my-1
-                          [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-5">
-                          <ReactMarkdown>{activeListeningSection.passageMd}</ReactMarkdown>
+                        <div className="prose prose-sm max-w-none text-[var(--foreground)]">
+                          <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                            {listeningSectionInstructions}
+                          </ReactMarkdown>
                         </div>
                       </div>
                     )}
@@ -618,7 +777,7 @@ export default function MultiSkillAttemptPage() {
                 </div>
               </Panel>
 
-              <Panel>
+              <Panel defaultSize={isDesktop ? "55%" : "62%"} minSize="30%">
                 <div className="h-full flex flex-col overflow-hidden border-l-[2px] border-[var(--border)] bg-white z-20">
                   <div className="border-b-[2px] border-[var(--border)] px-5 py-4 bg-white sticky top-0 z-10 flex justify-between items-center">
                     <div>
@@ -637,15 +796,11 @@ export default function MultiSkillAttemptPage() {
                     </div>
                   </div>
                   <div className="flex-1 overflow-auto p-5 scroll-smooth bg-[var(--background)]">
+                    {/* ponytail: Listening instructions stay in the left pane; omit sectionInstructions here to avoid duplication */}
                     <QuestionPanel
                       attemptId={attemptId}
                       questions={listeningUiQuestions}
-                      questionGroups={
-                        listeningSections.length > 1 && activeListeningSection
-                          ? activeListeningSection.questionGroups ?? []
-                          : sections.flatMap((s) => s.questionGroups ?? [])
-                      }
-                      sectionInstructions={activeListeningSection?.instructionsMd}
+                      questionGroups={listeningQuestionGroups}
                       answers={session.answers}
                       onAnswersChange={session.changeAnswers}
                     />
@@ -658,8 +813,8 @@ export default function MultiSkillAttemptPage() {
 
         {/* WRITING SECTION */}
         {activeTab === "writing" && (
-          <div className="flex h-full overflow-hidden">
-            <div className="w-1/2 h-full overflow-y-auto bg-[var(--background)] border-r-[2px] border-[var(--border)] p-6">
+          <div className="flex flex-col lg:flex-row h-full overflow-y-auto lg:overflow-hidden">
+            <div className="w-full lg:w-1/2 lg:h-full lg:overflow-y-auto bg-[var(--background)] border-b-[2px] lg:border-b-0 lg:border-r-[2px] border-[var(--border)] p-4 sm:p-6">
               {writingTasks.length > 1 && (
                 <div className="mb-4 flex flex-wrap gap-2">
                   {writingTasks.map((item, idx) => {
@@ -717,7 +872,7 @@ export default function MultiSkillAttemptPage() {
               </div>
             </div>
 
-            <div className="w-1/2 flex flex-col bg-white relative">
+            <div className="w-full lg:w-1/2 flex-1 flex flex-col bg-white relative min-h-[360px]">
               <div className="shrink-0 h-10 border-b-[2px] border-[var(--border)] bg-[var(--background)] flex items-center px-4 gap-2">
                 <span className="text-xs font-bold text-[var(--text-muted)]">Word Processor</span>
               </div>
@@ -932,6 +1087,76 @@ export default function MultiSkillAttemptPage() {
           </div>
         )}
       </main>
+
+      {/* Exit Confirmation Modal */}
+      <Modal
+        open={exitConfirmOpen}
+        onClose={() => !submitting && setExitConfirmOpen(false)}
+        title="Exit Placement Test?"
+        footer={
+          <div className="flex justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={() => setExitConfirmOpen(false)}
+              disabled={submitting}
+              className="duo-btn-secondary h-10 px-4 text-sm"
+            >
+              Continue Test
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setExitConfirmOpen(false);
+                router.push("/home");
+              }}
+              disabled={submitting}
+              className="h-10 px-4 rounded-[14px] border-2 border-[#B91C1C] bg-[#DC2626] text-sm font-bold text-white"
+            >
+              Exit to Home
+            </button>
+          </div>
+        }
+      >
+        <p className="text-sm text-[#334155]">
+          Your answered items are autosaved, and you can resume or view your status from History. Are you sure you want to leave the placement test?
+        </p>
+      </Modal>
+
+      {/* Submit Confirmation Modal */}
+      <Modal
+        open={submitConfirmOpen}
+        onClose={() => !submitting && setSubmitConfirmOpen(false)}
+        title="Finish Placement Test?"
+        footer={
+          <div className="flex justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={() => setSubmitConfirmOpen(false)}
+              disabled={submitting}
+              className="duo-btn-secondary h-10 px-4 text-sm"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleSubmit(false)}
+              disabled={submitting}
+              className="duo-btn-primary h-10 px-5 text-sm"
+            >
+              {submitting ? "Submitting..." : "Submit Placement"}
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-2.5 text-sm text-[#334155]">
+          <p className="rounded-[14px] border-2 border-[#93C5FD] bg-[#EFF6FF] px-3.5 py-2.5 font-semibold text-[#0F172A]">
+            You have answered <span className="font-bold text-[#1D4ED8] tabular-nums">{answeredCount} / {totalQuestions}</span> tasks across Reading, Listening, Writing, and Speaking.
+          </p>
+          <p>
+            Once submitted, Writing and Speaking will be graded asynchronously and your CEFR placement level will be calculated.
+          </p>
+        </div>
+      </Modal>
     </div>
   );
 }

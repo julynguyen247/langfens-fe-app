@@ -85,6 +85,16 @@ export async function getPlacementStatus() {
   return res;
 }
 
+export async function getPlacementLatest() {
+  const res = await apisAttempt.get("/attempt/placement");
+  return res;
+}
+
+export async function getAttemptResultRaw(attemptId: string) {
+  const res = await apisAttempt.get(`/attempt/getresult/${attemptId}`);
+  return res;
+}
+
 export type PublicExamAttemptStat = {
   examId: string;
   attemptCount: number;

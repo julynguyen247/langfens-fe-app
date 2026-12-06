@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { register } from "@/services/auth";
+import { getToken, isTokenExpired } from "@/utils/cookie";
 import { useLoadingStore } from "@/stores/loading";
 import { AuthBrandPanel } from "../components/AuthBrandPanel";
 import { motion } from "framer-motion";
@@ -17,11 +18,17 @@ export default function Register() {
   const [error, setError] = useState("");
   const { setLoading } = useLoadingStore();
 
+  useEffect(() => {
+    const token = getToken();
+    if (token && !isTokenExpired(token)) {
+      router.replace("/home");
+    }
+  }, [router]);
+
   const passwordScore = useMemo(() => {
-    let score = 0;
-    if (password.length >= 8) score++;
-    if (/[a-z]/.test(password)) score++;
-    if (/[A-Z]/.test(password)) score++;
+    if (password.length < 8) return 0;
+    let score = 1;
+    if (/[a-z]/.test(password) && /[A-Z]/.test(password)) score++;
     if (/\d/.test(password)) score++;
     if (/[^A-Za-z0-9]/.test(password)) score++;
     return Math.min(score, 4);
@@ -172,7 +179,7 @@ export default function Register() {
                     <div
                       key={i}
                       className={`h-2.5 rounded-full transition-colors ${
-                        i < passwordScore ? `${barColor} duo-progress-shine` : "bg-[#E2E8F0]"
+                        i < Math.max(1, passwordScore) ? `${barColor} duo-progress-shine` : "bg-[#E2E8F0]"
                       }`}
                     />
                   ))}

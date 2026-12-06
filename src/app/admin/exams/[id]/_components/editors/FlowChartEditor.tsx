@@ -23,7 +23,9 @@ export function FlowChartEditor({
     const slugKey = raw
       .toLowerCase()
       .replace(/\s+/g, "-")
-      .replace(/[^a-z0-9-]/g, "");
+      .replace(/[^a-z0-9-]/g, "")
+      .replace(/-+/g, "-")
+      .replace(/^-|-$/g, "");
 
     if (!slugKey) return;
     if (keys.includes(slugKey)) {

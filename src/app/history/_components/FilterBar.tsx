@@ -1,6 +1,6 @@
 "use client";
 
-export type SkillTabKey = "reading" | "writing" | "speaking";
+export type SkillTabKey = "all" | "reading" | "listening" | "writing" | "speaking" | "placement";
 export type TimeRangeKey = "7d" | "30d" | "90d" | "all";
 export type ExamTypeFilter = "all" | "academic" | "general";
 export type SortKey = "newest" | "highest" | "lowest";
@@ -25,9 +25,12 @@ export interface FilterBarProps {
 }
 
 const SKILL_TABS: Array<{ key: SkillTabKey; label: string }> = [
-  { key: "reading", label: "Reading / Listening" },
+  { key: "all", label: "All" },
+  { key: "reading", label: "Reading" },
+  { key: "listening", label: "Listening" },
   { key: "writing", label: "Writing" },
   { key: "speaking", label: "Speaking" },
+  { key: "placement", label: "Placement" },
 ];
 
 const TIME_OPTIONS: Array<{ key: TimeRangeKey; label: string }> = [

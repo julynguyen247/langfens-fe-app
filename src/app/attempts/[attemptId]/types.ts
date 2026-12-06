@@ -32,8 +32,38 @@ export type GrammarError = {
   category?: string;
 };
 
+export type WritingRevisionDiff = {
+  parentSubmissionId: string;
+  previousRevisionNumber: number;
+  currentRevisionNumber: number;
+  wordCountDelta: number;
+  overallBandDelta?: number | null;
+  taskResponseDelta?: number | null;
+  coherenceDelta?: number | null;
+  lexicalDelta?: number | null;
+  grammarDelta?: number | null;
+  addedWordsCount: number;
+  removedWordsCount: number;
+  summaryNotes: string[];
+};
+
+export type Task1ArithmeticCheck = {
+  checked: boolean;
+  claimedNumbersCount: number;
+  matchedNumbersCount: number;
+  passed: boolean;
+  mismatches: Array<{
+    claimedValue: number;
+    context: string;
+    reason: string;
+  }>;
+  summary: string;
+};
+
 export type WritingDetail = {
   submissionId: string;
+  parentSubmissionId?: string | null;
+  revisionNumber?: number;
   taskText: string;
   imageUrl?: string;
   examType?: string | number;
@@ -49,6 +79,8 @@ export type WritingDetail = {
   improvedParagraph?: string;
   gradedAt?: string;
   grammarErrors?: GrammarError[];
+  revisionDiff?: WritingRevisionDiff | null;
+  task1ArithmeticCheck?: Task1ArithmeticCheck | null;
 };
 
 export type SpeakingCriterion = {

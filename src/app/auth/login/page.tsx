@@ -5,7 +5,7 @@ import { useLoadingStore } from "@/stores/loading";
 import { useUserStore } from "@/stores/userStore";
 import { AuthBrandPanel } from "../components/AuthBrandPanel";
 import { login } from "@/services/auth";
-import { setTokenCookie } from "@/utils/cookie";
+import { getToken, isTokenExpired, setTokenCookie } from "@/utils/cookie";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -13,6 +13,7 @@ import { motion } from "framer-motion";
 import { Input } from "@/components/ui/input";
 
 const REMEMBER_EMAIL_KEY = "langfens_remember_email";
+const HAS_GOOGLE_OAUTH = Boolean((process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? "").trim());
 
 export default function Login() {
   const router = useRouter();
@@ -22,7 +23,9 @@ export default function Login() {
       ? "Your email has been verified. You can now sign in."
       : searchParams.get("reset") === "1"
         ? "Your password has been reset. Please sign in with your new password."
-        : "";
+        : searchParams.get("erased") === "1"
+          ? "Your account and associated learning data have been permanently erased."
+          : "";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -32,6 +35,11 @@ export default function Login() {
   const { setLoading } = useLoadingStore();
 
   useEffect(() => {
+    const token = getToken();
+    if (token && !isTokenExpired(token)) {
+      router.replace("/home");
+      return;
+    }
     router.prefetch("/home");
     try {
       const savedEmail = localStorage.getItem(REMEMBER_EMAIL_KEY);
@@ -80,6 +88,9 @@ export default function Login() {
           // ignore storage errors
         }
         setTokenCookie(token);
+        // Clear any leftover in-memory attempt state from a prior user before fetching new user profile
+        const { useAttemptStore } = await import("@/stores/useAttemptStore");
+        useAttemptStore.getState().clear();
         // Pre-warm user profile in parallel with navigation (deduplicated with Header & Home)
         void useUserStore.getState().fetchUser(true);
         setLoading(false);
@@ -250,14 +261,18 @@ export default function Login() {
             </button>
           </form>
 
-          <div className="relative w-full flex items-center justify-center my-6">
-            <div className="w-full border-t border-[#E2E8F0]" />
-            <span className="absolute bg-white px-3 text-[#64748B] text-xs font-medium">
-              or
-            </span>
-          </div>
+          {HAS_GOOGLE_OAUTH && (
+            <>
+              <div className="relative w-full flex items-center justify-center my-6">
+                <div className="w-full border-t border-[#E2E8F0]" />
+                <span className="absolute bg-white px-3 text-[#64748B] text-xs font-medium">
+                  or
+                </span>
+              </div>
 
-          <GoogleLoginButton className="w-full" redirectTo="/home" />
+              <GoogleLoginButton className="w-full" redirectTo="/home" />
+            </>
+          )}
 
           <p className="mt-6 text-sm text-[#334155] text-center">
             Don&apos;t have a Langfens account?{" "}

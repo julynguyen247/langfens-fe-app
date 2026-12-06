@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { evaluateSmallEditPolicy, FEEDBACK_REASONS } from "@/app/admin/_lib/feedbackTaxonomy";
+import { uploadSectionAudio } from "@/app/admin/_lib/adminApi";
 import type { InternalDeliverySection } from "@/app/admin/_lib/types";
 
 export interface SectionEditorModalProps {
@@ -10,7 +11,13 @@ export interface SectionEditorModalProps {
   errorBanner?: string | null;
   onClose: () => void;
   onSave: (
-    updatedSection: { title: string; passageMd: string; instructionsMd: string; audioUrl?: string | null },
+    updatedSection: {
+      title: string;
+      passageMd: string;
+      instructionsMd: string;
+      audioUrl?: string | null;
+      transcriptMd?: string | null;
+    },
     feedbackMeta?: { reasons: string[]; comment: string; idempotencyKey?: string }
   ) => Promise<void> | void;
 }
@@ -27,8 +34,10 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
   const orig = originalSection || section;
   const [title, setTitle] = useState(section.title || "");
   const [audioUrl, setAudioUrl] = useState(section.audioUrl || "");
+  const [transcriptMd, setTranscriptMd] = useState(section.transcriptMd || "");
   const [passageMd, setPassageMd] = useState(section.passageMd || "");
   const [instructionsMd, setInstructionsMd] = useState(section.instructionsMd || "");
+  const [uploadingAudio, setUploadingAudio] = useState(false);
 
   const [selectedReasons, setSelectedReasons] = useState<string[]>([]);
   const [curatorComment, setCuratorComment] = useState("");
@@ -41,6 +50,7 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
   useEffect(() => {
     setTitle(section.title || "");
     setAudioUrl(section.audioUrl || "");
+    setTranscriptMd(section.transcriptMd || "");
     setPassageMd(section.passageMd || "");
     setInstructionsMd(section.instructionsMd || "");
     setSelectedReasons([]);
@@ -78,7 +88,8 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
           title,
           passageMd,
           instructionsMd,
-          audioUrl: audioUrl || null,
+          audioUrl: audioUrl.trim() || null,
+          transcriptMd: transcriptMd.trim() || null,
         },
         {
           reasons: selectedReasons,
@@ -131,6 +142,62 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
 
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                Audio URL &amp; Listening Upload
+              </label>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  aria-label="Audio URL"
+                  placeholder="https://.../listening-part1.mp3 or uploaded object key"
+                  value={audioUrl}
+                  onChange={(e) => setAudioUrl(e.target.value)}
+                  className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-300"
+                />
+                <label className="h-9 px-3 inline-flex items-center justify-center rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8] text-xs font-semibold hover:bg-[#DBEAFE] cursor-pointer shrink-0">
+                  <input
+                    type="file"
+                    accept=".mp3,.wav,.ogg,.m4a,.webm,.mp4,.aac,audio/*"
+                    className="hidden"
+                    disabled={uploadingAudio}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setUploadingAudio(true);
+                      setLocalError(null);
+                      try {
+                        const uploaded = await uploadSectionAudio(file);
+                        setAudioUrl(uploaded.audioUrl);
+                      } catch (err) {
+                        setLocalError((err as Error).message || "Audio upload failed");
+                      } finally {
+                        setUploadingAudio(false);
+                        e.target.value = "";
+                      }
+                    }}
+                  />
+                  {uploadingAudio ? "Uploading..." : "Upload Audio"}
+                </label>
+              </div>
+              {audioUrl && (
+                <audio controls src={audioUrl} className="mt-2 w-full h-8" />
+              )}
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                Instructions (Markdown)
+              </label>
+              <textarea
+                rows={2}
+                aria-label="Instructions Markdown"
+                value={instructionsMd}
+                onChange={(e) => setInstructionsMd(e.target.value)}
+                className="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-xs text-slate-900 focus:outline-none focus:border-blue-300 font-mono"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
                 Passage (Markdown)
               </label>
               <textarea
@@ -138,6 +205,19 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
                 aria-label="Passage Markdown"
                 value={passageMd}
                 onChange={(e) => setPassageMd(e.target.value)}
+                className="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs text-slate-900 focus:outline-none focus:border-blue-300 font-mono"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                Transcript (Markdown, optional for Listening)
+              </label>
+              <textarea
+                rows={3}
+                aria-label="Transcript Markdown"
+                value={transcriptMd}
+                onChange={(e) => setTranscriptMd(e.target.value)}
                 className="w-full bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs text-slate-900 focus:outline-none focus:border-blue-300 font-mono"
               />
             </div>

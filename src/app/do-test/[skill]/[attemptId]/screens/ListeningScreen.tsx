@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Group, Panel } from "react-resizable-panels";
-import ReactMarkdown from "react-markdown";
 import AudioPlayer from "@/features/exam/components/AudioPlayer";
 import ExamSplitHandle from "@/features/exam/components/ExamSplitHandle";
 import QuestionPanel from "@/features/exam/components/QuestionPanel";
@@ -144,11 +143,6 @@ export function ListeningScreen({ attemptId }: { attemptId: string }) {
                         {section.title || `Part ${index + 1}`}
                       </h3>
                       {section.audioUrl && <AudioPlayer src={section.audioUrl} />}
-                      {section.passageMd && (
-                        <div className="prose prose-sm max-w-none text-[#334155]">
-                          <ReactMarkdown>{section.passageMd}</ReactMarkdown>
-                        </div>
-                      )}
                     </section>
                   );
                 })}

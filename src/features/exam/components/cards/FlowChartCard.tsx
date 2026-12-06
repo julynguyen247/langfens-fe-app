@@ -213,6 +213,9 @@ export function FlowChartCard({
   const unrenderedBlankKeys = blankKeys.filter((k) => !renderedInlineKeys.has(k));
   const showReorder =
     renderedInlineKeys.size === 0 || Boolean(orderCorrects && orderCorrects.length > 0);
+  const hasCommittedOrder =
+    (isStringArray(value) && value.length > 0) ||
+    (isStructuredAnswer(value) && value.steps.length > 0);
 
   const renderStepContent = (label: string, stepKey: string) => {
     if (!/\[\d+\]/.test(label)) return label;
@@ -231,64 +234,77 @@ export function FlowChartCard({
   return (
     <div className="space-y-4">
       {items.length > 0 ? (
-        <ol className="space-y-0" aria-label="Flowchart steps">
-          {items.map((key, idx) => {
-            const node = (flowChartNodes || []).find((n) => n.key === key);
-            const humanLabel =
-              node?.label || promptLabelMap.get(key) || key.replace(/-/g, " ");
+        <div className="space-y-3">
+          <ol className="space-y-0" aria-label="Flowchart steps">
+            {items.map((key, idx) => {
+              const node = (flowChartNodes || []).find((n) => n.key === key);
+              const humanLabel =
+                node?.label || promptLabelMap.get(key) || key.replace(/-/g, " ");
 
-            return (
-              <li key={`${key}-${idx}`} className="flex flex-col">
-                <div className="duo-card-sm flex min-h-[56px] items-start gap-3 px-4 py-3">
-                  <span className="mt-[2px] inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-[#CBD5E1] bg-[#F1F5F9] px-0 pt-[1px] text-[11.5px] font-bold leading-none tabular-nums text-[#475569]">
-                    {idx + 1}
-                  </span>
+              return (
+                <li key={`${key}-${idx}`} className="flex flex-col">
+                  <div className="duo-card-sm flex min-h-[56px] items-start gap-3 px-4 py-3">
+                    <span className="mt-[2px] inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-[#CBD5E1] bg-[#F1F5F9] px-0 pt-[1px] text-[11.5px] font-bold leading-none tabular-nums text-[#475569]">
+                      {idx + 1}
+                    </span>
 
-                  <span className="min-w-0 flex-1 break-words text-[14px] font-normal leading-[28px] text-[#1E293B]">
-                    {renderStepContent(humanLabel, `${key}-${idx}`)}
-                  </span>
+                    <span className="min-w-0 flex-1 break-words text-[14px] font-normal leading-[28px] text-[#1E293B]">
+                      {renderStepContent(humanLabel, `${key}-${idx}`)}
+                    </span>
 
-                  {showReorder && (
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <button
-                        type="button"
-                        disabled={readOnly || idx === 0}
-                        onClick={() => handleMove(idx, "up")}
-                        aria-label={`Move step ${idx + 1} up`}
-                        title="Move up"
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-[10px] border-2 border-[#CBD5E1] bg-white text-[#334155] shadow-[0_2px_0_#CBD5E1] transition-all hover:border-[#1CB0F6] hover:bg-[#F0F9FF] hover:text-[#1D4ED8] hover:shadow-[0_2px_0_#7DD3FC] active:translate-y-[1px] active:shadow-none disabled:cursor-not-allowed disabled:translate-y-0 disabled:border-[#E2E8F0] disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:shadow-none disabled:opacity-100"
-                      >
-                        <svg aria-hidden="true" className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M5 15l7-7 7 7" />
-                        </svg>
-                      </button>
-                      <button
-                        type="button"
-                        disabled={readOnly || idx === items.length - 1}
-                        onClick={() => handleMove(idx, "down")}
-                        aria-label={`Move step ${idx + 1} down`}
-                        title="Move down"
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-[10px] border-2 border-[#CBD5E1] bg-white text-[#334155] shadow-[0_2px_0_#CBD5E1] transition-all hover:border-[#1CB0F6] hover:bg-[#F0F9FF] hover:text-[#1D4ED8] hover:shadow-[0_2px_0_#7DD3FC] active:translate-y-[1px] active:shadow-none disabled:cursor-not-allowed disabled:translate-y-0 disabled:border-[#E2E8F0] disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:shadow-none disabled:opacity-100"
-                      >
-                        <svg aria-hidden="true" className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                        </svg>
-                      </button>
+                    {showReorder && (
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={readOnly || idx === 0}
+                          onClick={() => handleMove(idx, "up")}
+                          aria-label={`Move step ${idx + 1} up`}
+                          title="Move up"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-[10px] border-2 border-[#CBD5E1] bg-white text-[#334155] shadow-[0_2px_0_#CBD5E1] transition-all hover:border-[#1CB0F6] hover:bg-[#F0F9FF] hover:text-[#1D4ED8] hover:shadow-[0_2px_0_#7DD3FC] active:translate-y-[1px] active:shadow-none disabled:cursor-not-allowed disabled:translate-y-0 disabled:border-[#E2E8F0] disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:shadow-none disabled:opacity-100"
+                        >
+                          <svg aria-hidden="true" className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M5 15l7-7 7 7" />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={readOnly || idx === items.length - 1}
+                          onClick={() => handleMove(idx, "down")}
+                          aria-label={`Move step ${idx + 1} down`}
+                          title="Move down"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-[10px] border-2 border-[#CBD5E1] bg-white text-[#334155] shadow-[0_2px_0_#CBD5E1] transition-all hover:border-[#1CB0F6] hover:bg-[#F0F9FF] hover:text-[#1D4ED8] hover:shadow-[0_2px_0_#7DD3FC] active:translate-y-[1px] active:shadow-none disabled:cursor-not-allowed disabled:translate-y-0 disabled:border-[#E2E8F0] disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:shadow-none disabled:opacity-100"
+                        >
+                          <svg aria-hidden="true" className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                          </svg>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {idx < items.length - 1 && (
+                    <div aria-hidden="true" className="flex justify-start pl-[22px] py-1.5 text-[#64748B]">
+                      <svg aria-hidden="true" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 5v14m0 0l-4-4m4 4l4-4" />
+                      </svg>
                     </div>
                   )}
-                </div>
-
-                {idx < items.length - 1 && (
-                  <div aria-hidden="true" className="flex justify-start pl-[22px] py-1.5 text-[#64748B]">
-                    <svg aria-hidden="true" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 5v14m0 0l-4-4m4 4l4-4" />
-                    </svg>
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ol>
+                </li>
+              );
+            })}
+          </ol>
+          {!readOnly && showReorder && !hasCommittedOrder && (
+            <div className="flex items-center justify-end">
+              <button
+                type="button"
+                onClick={() => persist(items, labels)}
+                className="inline-flex items-center gap-1.5 rounded-[10px] border-2 border-[#1CB0F6] bg-[#EFF6FF] px-3 py-1.5 text-xs font-bold text-[#1D4ED8] shadow-[0_2px_0_#7DD3FC] transition-all hover:bg-[#DBEAFE] active:translate-y-[1px] active:shadow-none"
+              >
+                Confirm this order
+              </button>
+            </div>
+          )}
+        </div>
       ) : (
         <p className="rounded-[16px] border-2 border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-4 py-5 text-center text-sm font-medium text-[#475569]">
           {readOnly

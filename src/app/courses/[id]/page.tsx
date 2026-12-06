@@ -4,7 +4,14 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { getCourseBySlug } from "@/services/courses";
+import {
+  enrollCourse,
+  extractCourseProgressItems,
+  getCourseBySlug,
+  getMyCourseProgress,
+  type CourseProgressItem,
+} from "@/services/courses";
+import { useUserStore } from "@/stores/userStore";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
@@ -76,34 +83,122 @@ export default function CourseDetailPage() {
   const params = useParams();
   const slug = params?.id as string;
   const router = useRouter();
+  const userId = useUserStore((s) => s.user?.id);
 
   const [course, setCourse] = useState<Course | null>(null);
+  const [progress, setProgress] = useState<CourseProgressItem | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
+  const [enrolled, setEnrolled] = useState(false);
+  const [enrolling, setEnrolling] = useState(false);
+  const [enrollError, setEnrollError] = useState<string | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
     async function fetchCourse() {
       if (!slug) return;
       try {
         setLoading(true);
+        setLoadError(null);
         const res = await getCourseBySlug(slug);
+        if (cancelled) return;
         const data = (res as any)?.data?.data ?? (res as any)?.data;
         const found = Array.isArray(data) ? data[0] : data;
         if (found && typeof found === "object" && "id" in found) {
           setCourse(found as Course);
+        } else {
+          setCourse(null);
         }
-      } catch (e) {
-        console.error("Failed to fetch course:", e);
+      } catch (e: unknown) {
+        if (cancelled) return;
+        const status = (e as { response?: { status?: number } })?.response?.status;
+        if (status !== 404) {
+          setLoadError("Could not load this course right now. Please try again.");
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
     fetchCourse();
-  }, [slug]);
+    return () => {
+      cancelled = true;
+    };
+  }, [slug, reloadNonce]);
+
+  useEffect(() => {
+    if (!course || !userId) {
+      setProgress(null);
+      setEnrolled(false);
+      return;
+    }
+    let cancelled = false;
+    getMyCourseProgress(userId)
+      .then((progRes) => {
+        if (cancelled) return;
+        const items = extractCourseProgressItems(progRes);
+        const match =
+          items.find(
+            (item) => item.courseId === course.id || item.slug === course.slug
+          ) ?? null;
+        setProgress(match);
+        setEnrolled(Boolean(match));
+      })
+      .catch(() => {
+        // Progress lookup is non-fatal; enroll is idempotent on start
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [course?.id, course?.slug, userId]);
+
+  const handleStartOrEnroll = async () => {
+    if (!course || enrolling) return;
+    if (!userId) {
+      router.push(`/courses/${slug}/learn`);
+      return;
+    }
+    if (enrolled) {
+      router.push(`/courses/${slug}/learn`);
+      return;
+    }
+    setEnrolling(true);
+    setEnrollError(null);
+    try {
+      await enrollCourse(course.id, userId);
+      setEnrolled(true);
+      router.push(`/courses/${slug}/learn`);
+    } catch {
+      setEnrollError("Could not enroll in this course. Please try again.");
+    } finally {
+      setEnrolling(false);
+    }
+  };
 
   if (loading) {
     return (
       <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 flex items-center justify-center">
         <div className="h-9 w-9 animate-spin rounded-full border-2 border-[#2563EB] border-t-transparent" />
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 flex flex-col items-center justify-center space-y-4">
+        <p role="alert" className="text-sm font-bold text-[#B91C1C]">{loadError}</p>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setReloadNonce((n) => n + 1)}
+            className="duo-btn-primary h-10 px-5 text-sm"
+          >
+            Retry
+          </button>
+          <Link href="/courses" className="duo-btn-secondary inline-flex items-center h-10 px-5 text-sm">
+            Back to courses
+          </Link>
+        </div>
       </div>
     );
   }
@@ -131,6 +226,27 @@ export default function CourseDetailPage() {
   );
   const categoryLabel = formatCategoryLabel(course.category);
   const levelLabel = formatLevelLabel(course.level);
+  const totalLessons = sortedLessons.length || progress?.totalLessons || 0;
+  const completedLessonsCount = progress
+    ? Math.min(totalLessons, progress.completedLessons)
+    : 0;
+  const progressPct = progress ? Math.min(100, Math.round(progress.percent)) : 0;
+  const isCompleted = Boolean(
+    progress &&
+      (progressPct >= 100 ||
+        (totalLessons > 0 && completedLessonsCount >= totalLessons))
+  );
+  const completedLessonIds = new Set(
+    progress?.completedLessonIds ??
+      (isCompleted ? sortedLessons.map((l) => l.id) : [])
+  );
+  const ctaLabel = enrolling
+    ? "Enrolling..."
+    : isCompleted
+      ? "Completed · Review Course"
+      : enrolled
+        ? "Continue Course"
+        : "Enroll & Start Course";
 
   return (
     <div className="w-full bg-[#F8FAFC]">
@@ -187,16 +303,44 @@ export default function CourseDetailPage() {
               )}
             </div>
 
-            <div className="shrink-0">
+            <div className="shrink-0 flex flex-col items-start lg:items-end gap-2">
               <button
                 type="button"
-                onClick={() => router.push(`/courses/${slug}/learn`)}
-                className="duo-btn-primary h-11 px-6 text-sm"
+                onClick={() => void handleStartOrEnroll()}
+                disabled={enrolling}
+                className={
+                  isCompleted
+                    ? "duo-btn-success h-11 px-6 text-sm"
+                    : "duo-btn-primary h-11 px-6 text-sm"
+                }
               >
-                Start Course
+                {ctaLabel}
               </button>
+              {enrollError && (
+                <p role="alert" className="text-xs font-bold text-[#B91C1C]">
+                  {enrollError}
+                </p>
+              )}
             </div>
           </div>
+
+          {progress && (
+            <div className="mt-5 border-t-2 border-[#F1F5F9] pt-4">
+              <div className="flex items-center justify-between text-xs font-bold tabular-nums mb-1.5">
+                <span className="text-[#475569]">
+                  Your progress: {completedLessonsCount} / {totalLessons}{" "}
+                  {totalLessons === 1 ? "lesson" : "lessons"} completed
+                </span>
+                <span className="text-[#15803D]">{progressPct}%</span>
+              </div>
+              <div className="duo-progress-track">
+                <div
+                  className="duo-progress-shine h-full rounded-full bg-[#58CC02] transition-all duration-300"
+                  style={{ width: `${progressPct}%` }}
+                />
+              </div>
+            </div>
+          )}
         </motion.div>
 
         {/* Stats Row */}
@@ -206,7 +350,7 @@ export default function CourseDetailPage() {
               {sortedLessons.length}
             </span>
             <span className="text-xs font-bold text-[#64748B]">
-              Lessons
+              {sortedLessons.length === 1 ? "Lesson" : "Lessons"}
             </span>
           </div>
           <div className="duo-card p-6 text-center">
@@ -214,7 +358,7 @@ export default function CourseDetailPage() {
               {totalDuration > 0 ? `${totalDuration}` : "—"}
             </span>
             <span className="text-xs font-bold text-[#64748B]">
-              Minutes estimated
+              {totalDuration === 1 ? "Minute estimated" : "Minutes estimated"}
             </span>
           </div>
           <div className="duo-card p-6 text-center">
@@ -234,46 +378,65 @@ export default function CourseDetailPage() {
           </h2>
 
           <div className="space-y-3">
-            {sortedLessons.map((lesson, idx) => (
-              <div
-                key={lesson.id}
-                className="duo-card-sm flex items-center gap-4 p-5"
-              >
-                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] text-sm font-extrabold leading-none pt-[1px] text-[#1D4ED8] shadow-[0_2px_0_#BFDBFE] tabular-nums">
-                  {idx + 1}
-                </span>
+            {sortedLessons.map((lesson, idx) => {
+              const lessonDone = completedLessonIds.has(lesson.id);
+              return (
+                <div
+                  key={lesson.id}
+                  className="duo-card-sm flex items-center gap-4 p-5"
+                >
+                  <span
+                    className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 text-sm font-extrabold leading-none pt-[1px] tabular-nums ${
+                      lessonDone
+                        ? "border-[#58CC02] bg-[#F0FDF4] text-[#15803D] shadow-[0_2px_0_#BBF7D0]"
+                        : "border-[#93C5FD] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#BFDBFE]"
+                    }`}
+                  >
+                    {lessonDone ? "✓" : idx + 1}
+                  </span>
 
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm font-extrabold text-[#0F172A]">
-                    {lesson.title}
-                  </div>
-                  <div className="mt-1 flex items-center gap-3">
-                    {lesson.durationMin && (
-                      <span className="text-xs font-semibold text-[#64748B] tabular-nums">
-                        {lesson.durationMin} min
-                      </span>
-                    )}
-                    {lesson.quizExamId && (
-                      <span className="rounded-full border-2 border-[#C4B5FD] bg-[#F5F3FF] px-2.5 py-0.5 text-xs font-extrabold text-[#7C3AED]">
-                        Quiz
-                      </span>
-                    )}
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-extrabold text-[#0F172A]">
+                      {lesson.title}
+                    </div>
+                    <div className="mt-1 flex items-center gap-3">
+                      {lesson.durationMin && (
+                        <span className="text-xs font-semibold text-[#64748B] tabular-nums">
+                          {lesson.durationMin} min
+                        </span>
+                      )}
+                      {lessonDone && (
+                        <span className="rounded-full border-2 border-[#86EFAC] bg-[#F0FDF4] px-2.5 py-0.5 text-xs font-extrabold text-[#15803D]">
+                          Completed
+                        </span>
+                      )}
+                      {lesson.quizExamId && (
+                        <span className="rounded-full border-2 border-[#C4B5FD] bg-[#F5F3FF] px-2.5 py-0.5 text-xs font-extrabold text-[#7C3AED]">
+                          Quiz
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
 
-        {/* Bottom CTA */}
-        {sortedLessons.length > 0 && (
+        {/* Bottom CTA only for longer curricula */}
+        {sortedLessons.length > 3 && (
           <div className="mt-8 text-center">
             <button
               type="button"
-              onClick={() => router.push(`/courses/${slug}/learn`)}
-              className="duo-btn-primary h-11 px-6 text-sm"
+              onClick={() => void handleStartOrEnroll()}
+              disabled={enrolling}
+              className={
+                isCompleted
+                  ? "duo-btn-success h-11 px-6 text-sm"
+                  : "duo-btn-primary h-11 px-6 text-sm"
+              }
             >
-              Start Course
+              {ctaLabel}
             </button>
           </div>
         )}

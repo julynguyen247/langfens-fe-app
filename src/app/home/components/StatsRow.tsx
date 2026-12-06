@@ -1,7 +1,6 @@
 'use client';
 
-import { motion, useReducedMotion, useSpring, useInView } from 'framer-motion';
-import { useEffect, useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 
 interface StatsRowProps {
   totalAttempts: number;
@@ -24,33 +23,6 @@ const STATS_CONFIG = [
   { key: 'streak', label: 'Day Streak', suffix: 'd', accentClass: 'text-[#B45309]' },
 ];
 
-function useAnimatedValue(
-  value: number,
-  prefersReducedMotion: boolean | null
-) {
-  const [displayValue, setDisplayValue] = useState(0);
-  const spring = useSpring(0, { stiffness: 100, damping: 20 });
-  const ref = useRef<HTMLDivElement>(null);
-  const isInView = useInView(ref, { once: true, margin: '-50px' });
-
-  useEffect(() => {
-    if (prefersReducedMotion) {
-      setDisplayValue(value);
-      return;
-    }
-
-    if (isInView) {
-      spring.set(value);
-      const unsubscribe = spring.on('change', (v) => {
-        setDisplayValue(Math.round(v));
-      });
-      return () => unsubscribe();
-    }
-  }, [spring, value, isInView, prefersReducedMotion]);
-
-  return { displayValue, ref };
-}
-
 function StatTile({
   label,
   value,
@@ -68,18 +40,15 @@ function StatTile({
   prefersReducedMotion: boolean | null;
   index: number;
 }) {
-  const { displayValue, ref } = useAnimatedValue(value, prefersReducedMotion);
-
   return (
     <motion.div
-      ref={ref}
       initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, delay: index * 0.06, ease: 'easeOut' }}
       className="duo-card flex min-w-0 flex-col items-center justify-center p-5 sm:p-6 text-center"
     >
       <span className={`text-2xl sm:text-3xl font-extrabold tabular-nums ${accentClass}`}>
-        {isTime ? formatTime(displayValue) : displayValue}
+        {isTime ? formatTime(value) : value}
         {suffix && <span className="text-base font-bold">{suffix}</span>}
       </span>
       <span className="mt-1.5 text-xs font-bold text-[#64748B] text-center">

@@ -51,6 +51,30 @@ export default function YouTubePlayer({ src }: YouTubePlayerProps) {
   return <AudioPlayer src={src} />;
 }
 
+let currentActiveAudio: HTMLAudioElement | null = null;
+
+function pauseOtherAudio(current: HTMLAudioElement) {
+  if (currentActiveAudio && currentActiveAudio !== current) {
+    try {
+      currentActiveAudio.pause();
+    } catch {
+      // ignore pause errors
+    }
+  }
+  if (typeof document !== "undefined") {
+    document.querySelectorAll("audio").forEach((el) => {
+      if (el !== current && !el.paused) {
+        try {
+          el.pause();
+        } catch {
+          // ignore
+        }
+      }
+    });
+  }
+  currentActiveAudio = current;
+}
+
 function AudioPlayer({ src }: { src: string }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -65,7 +89,13 @@ function AudioPlayer({ src }: { src: string }) {
     if (el) {
       el.pause();
       el.currentTime = 0;
+      if (currentActiveAudio === el) currentActiveAudio = null;
     }
+    return () => {
+      if (el && currentActiveAudio === el) {
+        currentActiveAudio = null;
+      }
+    };
   }, [src]);
 
   const togglePlay = () => {
@@ -75,6 +105,7 @@ function AudioPlayer({ src }: { src: string }) {
       el.pause();
       setPlaying(false);
     } else {
+      pauseOtherAudio(el);
       el.play().catch(() => {});
       setPlaying(true);
     }
@@ -91,6 +122,7 @@ function AudioPlayer({ src }: { src: string }) {
   const replay = () => {
     const el = audioRef.current;
     if (!el) return;
+    pauseOtherAudio(el);
     el.currentTime = 0;
     el.play().catch(() => {});
     setPlaying(true);
@@ -103,6 +135,11 @@ function AudioPlayer({ src }: { src: string }) {
       <audio
         ref={audioRef}
         src={src}
+        onPlay={() => {
+          if (audioRef.current) pauseOtherAudio(audioRef.current);
+          setPlaying(true);
+        }}
+        onPause={() => setPlaying(false)}
         onTimeUpdate={() => audioRef.current && setProgress(audioRef.current.currentTime)}
         onLoadedMetadata={() => audioRef.current && setDuration(audioRef.current.duration || 0)}
         onEnded={() => setPlaying(false)}

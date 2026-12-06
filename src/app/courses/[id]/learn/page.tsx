@@ -2,15 +2,18 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { EmptyState } from "@/components/ui/EmptyState";
 import {
   completeLesson,
+  enrollCourse,
+  extractCourseProgressItems,
   getCourseBySlug,
   getLessonById,
   getLessonsBySlug,
+  getMyCourseProgress,
 } from "@/services/courses";
 import { useUserStore } from "@/stores/userStore";
 
@@ -150,8 +153,14 @@ export default function CourseLearnPage() {
   const [completed, setCompleted] = useState<string[]>([]);
   const [markingComplete, setMarkingComplete] = useState(false);
   const [completionNotice, setCompletionNotice] = useState("");
+  const [completionError, setCompletionError] = useState<string | null>(null);
+  const [enrolled, setEnrolled] = useState(false);
+  const [enrolling, setEnrolling] = useState(false);
+  const [reloadNonce, setReloadNonce] = useState(0);
   const [showList, setShowList] = useState(true);
   const [note, setNote] = useState("");
+  const lessonsRef = useRef<Lesson[]>([]);
+  lessonsRef.current = lessons;
 
   useEffect(() => {
     if (!slug) {
@@ -167,6 +176,7 @@ export default function CourseLearnPage() {
       setLoadError(false);
       setCurrentIdx(0);
       setContentByLessonId({});
+      setEnrolled(false);
 
       try {
         const courseRes = await getCourseBySlug(slug);
@@ -218,7 +228,64 @@ export default function CourseLearnPage() {
     return () => {
       cancelled = true;
     };
-  }, [slug]);
+  }, [slug, reloadNonce]);
+
+  // Hydrate enrollment & completed lessons from backend /progress once per (course, user);
+  // enroll only if not already present in backend progress.
+  useEffect(() => {
+    if (!course?.id || !userId) return;
+
+    let cancelled = false;
+    const courseId = course.id;
+    const courseSlug = course.slug;
+
+    async function syncProgress() {
+      try {
+        const progRes = await getMyCourseProgress(userId!);
+        if (cancelled) return;
+        const items = extractCourseProgressItems(progRes);
+        const match = items.find(
+          (item) => item.courseId === courseId || item.slug === courseSlug
+        );
+
+        if (match) {
+          setEnrolled(true);
+          const allLessons = lessonsRef.current;
+          const backendIds = Array.isArray(match.completedLessonIds)
+            ? match.completedLessonIds
+            : match.percent >= 100 ||
+                (allLessons.length > 0 &&
+                  match.completedLessons >= allLessons.length)
+              ? allLessons.map((l) => l.id)
+              : [];
+
+          if (backendIds.length > 0) {
+            setCompleted((prev) => {
+              const merged = Array.from(new Set([...prev, ...backendIds]));
+              if (slug) writeCompletedToStorage(slug, merged);
+              return merged;
+            });
+          }
+          return;
+        }
+      } catch {
+        // Fall through to idempotent enroll if progress lookup failed
+      }
+
+      if (cancelled) return;
+      try {
+        await enrollCourse(courseId, userId!);
+        if (!cancelled) setEnrolled(true);
+      } catch {
+        // User can still read lessons and retry enrolling on completion
+      }
+    }
+
+    void syncProgress();
+    return () => {
+      cancelled = true;
+    };
+  }, [course?.id, course?.slug, slug, userId]);
 
   const current = lessons[currentIdx] ?? null;
   const currentId = current?.id ?? null;
@@ -276,24 +343,47 @@ export default function CourseLearnPage() {
     : 0;
   const courseSkill = useMemo(() => inferCourseSkill(course), [course]);
 
+  const handleEnroll = async () => {
+    if (!course?.id || !userId || enrolling) return;
+    setEnrolling(true);
+    setCompletionError(null);
+    try {
+      await enrollCourse(course.id, userId);
+      setEnrolled(true);
+      setCompletionNotice("Enrolled in course.");
+    } catch {
+      setCompletionError("Could not enroll in this course. Please try again.");
+    } finally {
+      setEnrolling(false);
+    }
+  };
+
   const handleMarkComplete = async () => {
     if (!current || completedSet.has(current.id) || markingComplete) return;
     setMarkingComplete(true);
     setCompletionNotice("");
+    setCompletionError(null);
 
     try {
       if (userId) {
+        if (course?.id && !enrolled) {
+          await enrollCourse(course.id, userId);
+          setEnrolled(true);
+        }
         await completeLesson(userId, current.id);
+      } else {
+        setCompletionNotice("Saved locally on this device.");
       }
-    } catch {
-      setCompletionNotice("Saved locally on this device.");
-    } finally {
+
       setCompleted((prev) => {
         if (prev.includes(current.id)) return prev;
         const next = [...prev, current.id];
         if (slug) writeCompletedToStorage(slug, next);
         return next;
       });
+    } catch {
+      setCompletionError("Could not save lesson progress to the server. Please retry.");
+    } finally {
       setMarkingComplete(false);
     }
   };
@@ -340,13 +430,24 @@ export default function CourseLearnPage() {
               }
               subtitle={
                 loadError || !course
-                  ? "We could not load this course right now. Return to the course catalog to choose another course."
+                  ? "We could not load this course right now. Retry or return to the course catalog."
                   : "Lessons for this course have not been published yet. Check back soon or explore other courses."
               }
               ctaText={course ? "Back to Course Overview" : "Browse All Courses"}
               ctaHref={course ? `/courses/${slug}` : "/courses"}
               icon={<CourseBookIcon />}
             />
+            {loadError && (
+              <div className="pb-6 text-center">
+                <button
+                  type="button"
+                  onClick={() => setReloadNonce((n) => n + 1)}
+                  className="duo-btn-secondary h-10 px-5 text-sm"
+                >
+                  Retry
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -479,9 +580,26 @@ export default function CourseLearnPage() {
                     </Link>
                   )}
 
+                  {userId && !enrolled && course?.id && (
+                    <button
+                      type="button"
+                      onClick={() => void handleEnroll()}
+                      disabled={enrolling}
+                      className="duo-btn-secondary inline-flex h-11 items-center justify-center px-4 text-sm"
+                    >
+                      {enrolling ? "Enrolling..." : "Enroll in Course"}
+                    </button>
+                  )}
+
                   {completionNotice && (
                     <span className="text-xs font-semibold text-[#64748B]">
                       {completionNotice}
+                    </span>
+                  )}
+
+                  {completionError && (
+                    <span role="alert" className="text-xs font-bold text-[#B91C1C]">
+                      {completionError}
                     </span>
                   )}
                 </div>

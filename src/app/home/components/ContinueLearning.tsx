@@ -15,6 +15,7 @@ const SKILL_TO_HREF: Record<string, string> = {
   Listening: '/practice/listening',
   Writing: '/practice/writing',
   Speaking: '/practice/speaking',
+  Placement: '/practice',
 };
 
 export function ContinueLearning({
@@ -32,7 +33,9 @@ export function ContinueLearning({
       : 'Start practicing';
 
   const subtitle = lastAttemptTitle
-    ? `Pick up where you left off in ${lastAttemptSkill}`
+    ? lastAttemptSkill === 'Placement'
+      ? 'Pick up where you left off in your Placement Test'
+      : `Pick up where you left off in ${lastAttemptSkill}`
     : weakestSkill
       ? `${weakestSkill} is your lowest average skill right now. Focus here for the biggest score jump.`
       : 'Choose a skill to begin your IELTS preparation.';

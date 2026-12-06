@@ -101,7 +101,7 @@ export default function SRFooter(props: {
 
   return (
     <footer className="sticky bottom-4 mt-6">
-      <div className="duo-card mx-auto grid max-w-2xl grid-cols-2 gap-2.5 p-3 sm:grid-cols-6">
+      <div className="duo-card mx-auto grid w-full max-w-2xl grid-cols-2 items-center gap-2.5 p-3 sm:grid-cols-[auto_repeat(4,minmax(0,1fr))_auto]">
         <div className="hidden sm:flex justify-start">
           <NavBtn onClick={onPrev} title="Previous card">
             <ArrowLeftIcon />

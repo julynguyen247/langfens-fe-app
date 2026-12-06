@@ -117,9 +117,15 @@ function parseTargets(
     });
     for (const k of keys) {
       const pair = normalizedPairs[k];
+      // ponytail: prefer promptTargetMap over pair[1] so unsanitized MATCHING_HEADING answer labels in paperWithAnswers never overwrite paragraph targets
+      const solePromptLabel =
+        keys.length === 1 && promptTargetMap.size === 1
+          ? Array.from(promptTargetMap.values())[0]
+          : undefined;
       const label =
-        (pair && pair.length > 1 && pair[1]?.trim()) ||
         promptTargetMap.get(k) ||
+        solePromptLabel ||
+        (pair && pair.length > 1 && pair[1]?.trim()) ||
         `Item ${k}`;
       targets.push({ key: k, label });
     }
@@ -169,7 +175,8 @@ export function MatchingCard({
       return Number.isInteger(n) && n > 0;
     });
     const base = questionNumber ?? 1;
-    return targets.map((t, idx) => (allPos ? Number(t.key) : base + idx));
+    const useRawKeyNum = allPos && targets.length > 0 && Number(targets[0].key) >= base;
+    return targets.map((t, idx) => (useRawKeyNum ? Number(t.key) : base + idx));
   }, [targets, questionNumber]);
 
   const [localPickedKey, setLocalPickedKey] = useState<string | null>(null);
@@ -205,7 +212,7 @@ export function MatchingCard({
   const choices = useMemo(() => {
     const list: { key: string; label: string; cleanLabel: string }[] = [];
     const promptChoices = Array.from(
-      (promptMd ?? "").replace(/\\n/g, "\n").matchAll(/^([A-Z])[.)]\s+(.+)$/gm),
+      (promptMd ?? "").replace(/\\n/g, "\n").matchAll(/^([A-Z])(?:[.)]|\s*[—–-])\s+(.+)$/gm),
       (m) => `${m[1]}. ${m[2]}`
     );
     const words = wordList?.length ? wordList : promptChoices;
@@ -214,16 +221,18 @@ export function MatchingCard({
       : words.map((word, i) => ({ id: word, idx: i + 1, contentMd: word }));
 
     for (const opt of pool) {
-      const match = opt.contentMd
-        .trim()
-        .match(/^\[([a-z0-9]+)\](?=$|\s)|^([a-z0-9]+)(?:[.)\-:]\s*|$)/i);
+      const trimmed = opt.contentMd.trim();
+      // ponytail: support "A — label" / "A – label" / "A. label" / "[A] label" without splitting hyphenated words like "Self-contained"
+      const match = trimmed.match(
+        /^\[([a-z0-9]+)\](?=$|\s)|^([a-z0-9]+)(?:[.):]\s*|\s+[-—–]\s+|$)/i
+      );
       const k =
         match?.[1] ??
         match?.[2] ??
         (wordList?.length ? opt.contentMd : String(opt.idx));
       const cleanLabel =
-        opt.contentMd
-          .replace(new RegExp(`^(\\[${k}\\]|${k}[.)\\-:])\\s*`, "i"), "")
+        trimmed
+          .replace(new RegExp(`^(\\[${k}\\]|${k}(?:[.):]|\\s+[-—–]))\\s*`, "i"), "")
           .trim() || opt.contentMd;
       list.push({ key: k, label: opt.contentMd, cleanLabel });
     }
@@ -257,6 +266,7 @@ export function MatchingCard({
 
   const renderDropSlot = (
     target: MatchingTarget,
+    displayNum: number | string,
     selectedVal: string,
     matchedLabel: string | undefined,
     widthClass: string
@@ -308,7 +318,7 @@ export function MatchingCard({
           <>
             <span className="flex min-w-0 items-start gap-2 text-left leading-[20px]">
               <span className="inline-flex h-[20px] min-w-[20px] shrink-0 items-center justify-center rounded-full bg-[#2563EB] px-0.5 pt-[1px] text-[11px] font-bold leading-none tabular-nums text-white">
-                {target.key}
+                {displayNum}
               </span>
               <span className="break-words">{matchedLabel || selectedVal}</span>
             </span>
@@ -318,7 +328,7 @@ export function MatchingCard({
                 e.stopPropagation();
                 handleSelect(target.key, "");
               }}
-              aria-label={`Clear item ${target.key}`}
+              aria-label={`Clear item ${displayNum}`}
               className="ml-2 inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border border-[#BFDBFE] bg-white leading-none text-[#475569] transition-colors hover:border-[#93C5FD] hover:text-[#0F172A]"
             >
               <svg aria-hidden="true" className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
@@ -327,7 +337,7 @@ export function MatchingCard({
             </button>
           </>
         ) : (
-          <span className="inline-flex items-center justify-center leading-none pt-[1px] tabular-nums">{target.key}</span>
+          <span className="inline-flex items-center justify-center leading-none pt-[1px] tabular-nums">{displayNum}</span>
         )}
       </div>
     );
@@ -371,7 +381,7 @@ export function MatchingCard({
                       {renderHiddenSelect(target, selectedVal)}
                       <div className="flex items-start gap-2.5">
                         <span className="inline-flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] px-0 pt-[1px] text-[12px] font-bold leading-none tabular-nums text-[#1D4ED8]">
-                          {target.key}
+                          {targetNums[tIdx]}
                         </span>
                         <span className="pt-[1px] text-[14px] leading-[22px] text-[#1E293B]">
                           {target.label}
@@ -487,6 +497,7 @@ export function MatchingCard({
                 </span>
                 {renderDropSlot(
                   target,
+                  targetNums[tIdx],
                   selectedVal,
                   matched?.cleanLabel,
                   "flex-1 min-w-[180px]"
@@ -529,6 +540,7 @@ export function MatchingCard({
                   </span>
                   {renderDropSlot(
                     target,
+                    targetNums[tIdx],
                     selectedVal,
                     matched?.cleanLabel,
                     "w-full"
@@ -538,6 +550,7 @@ export function MatchingCard({
                 <>
                   {renderDropSlot(
                     target,
+                    targetNums[tIdx],
                     selectedVal,
                     matched?.cleanLabel,
                     "w-full sm:w-[224px] shrink-0"

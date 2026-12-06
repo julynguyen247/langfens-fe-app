@@ -38,9 +38,22 @@ export function QuestionTypeBars({ items }: QuestionTypeBarsProps) {
   const [tab, setTab] = useState<SkillTabKey>("ALL");
 
   const filtered = useMemo(() => {
-    const base = tab === "ALL" ? items : items.filter((it) => matchesTab(it.type, tab));
+    const base = tab === "ALL" ? items : items.filter((it) => matchesItemTab(it, tab));
     return [...base].sort((a, b) => b.accuracy - a.accuracy);
   }, [items, tab]);
+
+  const duplicateLabels = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const it of filtered) {
+      const lbl = formatQuestionType(it.type);
+      counts.set(lbl, (counts.get(lbl) ?? 0) + 1);
+    }
+    return new Set(
+      Array.from(counts.entries())
+        .filter(([, count]) => count > 1)
+        .map(([lbl]) => lbl)
+    );
+  }, [filtered]);
 
   return (
     <div className="space-y-4">
@@ -73,13 +86,19 @@ export function QuestionTypeBars({ items }: QuestionTypeBarsProps) {
           {filtered.map((item, idx) => {
             const pct = Math.max(0, Math.min(100, Math.round(item.accuracy)));
             const tier = getAccuracyTier(pct);
+            const baseLabel = formatQuestionType(item.type);
+            const skillShort = formatSkillPrefix(item.skill);
+            const displayLabel =
+              tab === "ALL" && skillShort && duplicateLabels.has(baseLabel)
+                ? `${skillShort} · ${baseLabel}`
+                : baseLabel;
             return (
-              <div key={item.type} className="flex items-center gap-3">
+              <div key={`${item.skill ?? "ALL"}-${item.type}-${idx}`} className="flex items-center gap-3">
                 <span
                   className="w-40 text-sm font-medium text-[#334155] shrink-0 truncate"
-                  title={formatQuestionType(item.type)}
+                  title={displayLabel}
                 >
-                  {formatQuestionType(item.type)}
+                  {displayLabel}
                 </span>
                 <div
                   className="duo-progress-track flex-1"
@@ -118,6 +137,26 @@ function normaliseTypeKey(type: string): string {
     .toUpperCase()
     .replace(/[^A-Z0-9]+/g, "_")
     .replace(/^_|_$/g, "");
+}
+
+function formatSkillPrefix(skill: string | null | undefined): string {
+  if (!skill) return "";
+  const upper = skill.trim().toUpperCase();
+  if (upper === "READING") return "Reading";
+  if (upper === "LISTENING") return "Listening";
+  if (upper === "WRITING") return "Writing";
+  if (upper === "SPEAKING" || upper === "PRONUNCIATION") return "Speaking";
+  return "";
+}
+
+function matchesItemTab(item: QuestionTypeAccuracy, tab: SkillTabKey): boolean {
+  if (tab === "ALL") return true;
+  const explicit = item.skill?.trim().toUpperCase();
+  if (explicit) {
+    if (explicit === "PRONUNCIATION") return tab === "SPEAKING";
+    return explicit === tab;
+  }
+  return matchesTab(item.type, tab);
 }
 
 function matchesTab(type: string, tab: SkillTabKey): boolean {
@@ -193,7 +232,8 @@ function matchesTab(type: string, tab: SkillTabKey): boolean {
   if (tab === "LISTENING") return listeningTypes.has(norm) || norm.includes("LISTENING");
   if (tab === "READING") return readingTypes.has(norm) || norm.includes("READING");
   if (tab === "WRITING") return norm.includes("WRITING") || norm === "LONG_TEXT" || norm === "ESSAY";
-  if (tab === "SPEAKING") return norm.includes("SPEAKING") || norm === "AUDIO_RESPONSE";
+  if (tab === "SPEAKING")
+    return norm.includes("SPEAKING") || norm.includes("PRONUNCIATION") || norm === "AUDIO_RESPONSE";
   return true;
 }
 

@@ -2,7 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { getToken } from "@/utils/cookie";
+import { getToken, isTokenExpired, removeTokenCookie } from "@/utils/cookie";
+import { refreshAccessToken } from "@/utils/api.customize";
+import { useUserStore } from "@/stores/userStore";
+import { useAttemptStore } from "@/stores/useAttemptStore";
 
 type AuthWrapperProps = {
   children: React.ReactNode;
@@ -18,24 +21,55 @@ export default function AuthWrapper({ children }: AuthWrapperProps) {
   const router = useRouter();
   const [checked, setChecked] = useState(() => {
     if (!clientHydrated) return false;
-    return Boolean(getToken());
+    const token = getToken();
+    return Boolean(token && !isTokenExpired(token));
   });
 
   useEffect(() => {
+    let cancelled = false;
     clientHydrated = true;
-    const token = getToken();
+    useAttemptStore.getState().hydrate();
 
-    if (!token) {
-      setChecked(false);
-      router.replace("/auth/login");
-      return;
+    async function ensureAuthenticated() {
+      let token = getToken();
+
+      if (!token || isTokenExpired(token)) {
+        token = await refreshAccessToken({ redirectOnFailure: false });
+      }
+
+      if (cancelled) return;
+
+      if (!token) {
+        removeTokenCookie();
+        useUserStore.getState().clearUser();
+        setChecked(false);
+        router.replace("/auth/login");
+        return;
+      }
+
+      if (!useUserStore.getState().user) {
+        void useUserStore.getState().fetchUser();
+      }
+      setChecked(true);
     }
 
-    setChecked(true);
+    void ensureAuthenticated();
+
+    return () => {
+      cancelled = true;
+    };
   }, [router]);
 
   if (!checked) {
-    return null;
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex min-h-[40vh] items-center justify-center px-4 text-sm font-semibold text-[var(--text-muted)]"
+      >
+        Checking session...
+      </div>
+    );
   }
 
   return <>{children}</>;

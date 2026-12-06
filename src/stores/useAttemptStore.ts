@@ -41,7 +41,7 @@ export type AttemptSection = {
   passageMd: string;
   audioUrl?: string;
   transcriptMd?: string;
-  questionGroups: AttemptQuestionGroup[]; // Questions are only inside groups now
+  questionGroups: AttemptQuestionGroup[];
 };
 
 export type AttemptStartData = {
@@ -64,15 +64,13 @@ export type AttemptStartData = {
 
 type State = {
   byId: Record<string, AttemptStartData>;
+  hydrated: boolean;
   isSubmitting: boolean;
+  hydrate: () => void;
   setAttempt: (data: AttemptStartData) => void;
   setIsSubmitting: (submitting: boolean) => void;
   getAttempt: (id: string) => AttemptStartData | undefined;
   clear: (id?: string) => void;
-  // Per-attempt submit handler so the layout's Submit button can flush the
-  // latest in-memory answers (autosave is 2s-debounced; without this the
-  // layout would call `submitAttempt(attemptId)` with no answers and lose
-  // anything the user typed in the last 2 seconds).
   submitHandlers: Record<string, (() => Promise<void>) | undefined>;
   setSubmitHandler: (
     id: string,
@@ -118,10 +116,21 @@ function readOneFromSession(id: string): AttemptStartData | undefined {
 }
 
 export const useAttemptStore = create<State>((set, get) => ({
-  byId: loadAllFromSession(),
+  // Start empty during SSR and first client render to avoid hydration mismatch.
+  byId: {},
+  hydrated: false,
   isSubmitting: false,
   submitHandlers: {},
   answeredIdsByAttempt: {},
+
+  hydrate: () => {
+    if (typeof window === "undefined" || get().hydrated) return;
+    const fromSession = loadAllFromSession();
+    set((s) => ({
+      byId: { ...fromSession, ...s.byId },
+      hydrated: true,
+    }));
+  },
 
   setIsSubmitting: (submitting) => set({ isSubmitting: submitting }),
 
@@ -163,7 +172,7 @@ export const useAttemptStore = create<State>((set, get) => ({
         } catch {}
       }
 
-      return { byId: next };
+      return { byId: next, hydrated: true };
     }),
 
   getAttempt: (id) => {
@@ -173,7 +182,7 @@ export const useAttemptStore = create<State>((set, get) => ({
     const fromSession = readOneFromSession(id);
     if (!fromSession) return undefined;
 
-    set((s) => ({ byId: { ...s.byId, [fromSession.attemptId]: fromSession } }));
+    set((s) => ({ byId: { ...s.byId, [fromSession.attemptId]: fromSession }, hydrated: true }));
     return fromSession;
   },
 
@@ -190,7 +199,13 @@ export const useAttemptStore = create<State>((set, get) => ({
             for (const k of keys) sessionStorage.removeItem(k);
           } catch {}
         }
-        return { byId: {}, submitHandlers: {}, answeredIdsByAttempt: {} };
+        return {
+          byId: {},
+          hydrated: false,
+          isSubmitting: false,
+          submitHandlers: {},
+          answeredIdsByAttempt: {},
+        };
       }
 
       const next = { ...s.byId };
@@ -208,6 +223,10 @@ export const useAttemptStore = create<State>((set, get) => ({
         } catch {}
       }
 
-      return { byId: next, submitHandlers: nextHandlers, answeredIdsByAttempt: nextAnswered };
+      return {
+        byId: next,
+        submitHandlers: nextHandlers,
+        answeredIdsByAttempt: nextAnswered,
+      };
     }),
 }));

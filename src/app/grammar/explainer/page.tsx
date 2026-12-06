@@ -2,11 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import {
-  GrammarExplainerCard,
-  formatGrammarCategory,
-} from "@/app/attempts/[attemptId]/components/grammar/GrammarExplainerCard";
+import { formatGrammarCategory } from "@/app/attempts/[attemptId]/components/grammar/GrammarExplainerCard";
 import { WordDiff } from "@/app/attempts/[attemptId]/components/WordDiff";
+import { cleanCitationExcerpt, inferCitationCategory } from "@/app/assistant/assistantFormat";
 import { useGrammarAnalysis, type GrammarAnalysisRow } from "@/hooks/useGrammarAnalysis";
 import type { GrammarExplainResponse } from "@/types/writing";
 import { GRAMMAR_EXPLAIN_SEED_KEY } from "../_lib/grammarData";
@@ -76,6 +74,249 @@ const FALLBACK_EXAMPLES: Array<{ errorText: string; data: GrammarExplainResponse
 ];
 
 const STUDIO_MAX_ERRORS = 15;
+
+const SOURCE_LABELS: Record<string, string> = {
+  grammar_rules: "Grammar Reference",
+  grammar_knowledge: "Grammar Reference",
+  ielts_rubric: "IELTS Band Descriptors",
+  writing_rubric: "IELTS Writing Criteria",
+  style_guide: "Academic Style Guide",
+};
+
+const GRAMMAR_TOPIC_PREFIXES: Array<[RegExp, string]> = [
+  [/^gram-tense-/i, "Tense"],
+  [/^gram-sv-/i, "Subject-verb"],
+  [/^gram-wo-/i, "Word order"],
+  [/^gram-art-/i, "Article"],
+  [/^gram-prep-/i, "Preposition"],
+  [/^gram-pron-/i, "Pronoun"],
+  [/^gram-coll-/i, "Collocation"],
+  [/^gram-vn-/i, "Vietnamese L1"],
+];
+
+function formatSourceLabel(source: string): string {
+  const key = source.trim().toLowerCase();
+  if (SOURCE_LABELS[key]) return SOURCE_LABELS[key];
+  return source
+    .trim()
+    .replace(/[_-]+/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function inferGrammarSourceTopic(id: string, rawText: string): string {
+  const trimmed = id.trim();
+  for (const [pattern, label] of GRAMMAR_TOPIC_PREFIXES) {
+    if (pattern.test(trimmed)) return label;
+  }
+  return inferCitationCategory(id, rawText);
+}
+
+function parseGrammarSource(id: string, source: string, rawText: string): {
+  sourceLabel: string;
+  topicBadge: string;
+  summary: string;
+  examplePair: string | null;
+  examples: string | null;
+} {
+  const normalized = rawText.replace(/\r\n/g, "\n").trim();
+  const ruleMatch = normalized.match(
+    /(?:^|\n)\s*Rule:\s*([\s\S]*?)(?=\n\s*(?:Error|Correction|Examples?):|\s+(?:Error|Examples?):|$)/i
+  );
+  const errorMatch = normalized.match(
+    /(?:^|\n|\s)Error:\s*([\s\S]*?)(?=\n\s*Examples?:|\s+Examples?:|$)/i
+  );
+  const examplesMatch = normalized.match(/(?:^|\n|\s)Examples?:\s*([\s\S]*)$/i);
+
+  const rawRule = ruleMatch ? ruleMatch[1].trim() : normalized;
+  return {
+    sourceLabel: formatSourceLabel(source),
+    topicBadge: inferGrammarSourceTopic(id, normalized),
+    summary: cleanCitationExcerpt(rawRule, 190),
+    examplePair: errorMatch ? errorMatch[1].replace(/\s+/g, " ").trim() : null,
+    examples: examplesMatch ? examplesMatch[1].replace(/\s+/g, " ").trim() : null,
+  };
+}
+
+function ExplainerRuleCard({
+  data,
+  errorText,
+  defaultExpanded = false,
+}: {
+  data: GrammarExplainResponse | null;
+  errorText: string;
+  defaultExpanded?: boolean;
+}) {
+  const [expanded, setExpanded] = useState(defaultExpanded);
+
+  if (!data) {
+    return (
+      <article className="duo-card p-4 sm:p-6" data-testid="grammar-explainer-card">
+        <p className="break-words text-sm font-semibold text-[#1E293B]">{errorText}</p>
+        <p className="mt-1.5 text-sm text-[#64748B]">Could not explain this issue</p>
+      </article>
+    );
+  }
+
+  const citations =
+    data.evidence_status === "grounded" && Array.isArray(data.citations)
+      ? data.citations.filter(
+          (c) =>
+            typeof c?.id === "string" &&
+            c.id.trim() &&
+            typeof c.source === "string" &&
+            c.source.trim() &&
+            typeof c.text === "string" &&
+            c.text.trim()
+        )
+      : null;
+
+  const isNeutralCategory =
+    data.category === "word-order" ||
+    data.category === "preposition" ||
+    data.category === "other";
+
+  return (
+    <article className="duo-card" data-testid="grammar-explainer-card">
+      <button
+        type="button"
+        aria-expanded={expanded}
+        onClick={() => setExpanded((value) => !value)}
+        className="w-full p-4 sm:p-6 text-left flex items-start justify-between gap-3 sm:gap-4 transition-colors hover:bg-[#F8FAFC]/60 cursor-pointer"
+      >
+        <div className="flex-1 min-w-0">
+          <div className="flex flex-wrap items-center gap-2 mb-2">
+            <span
+              className={`rounded-full border-2 px-2.5 py-0.5 text-[11.5px] font-bold ${
+                isNeutralCategory
+                  ? "border-[#E2E8F0] bg-[#F8FAFC] text-[#475569]"
+                  : "border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8]"
+              }`}
+            >
+              {formatGrammarCategory(data.category)}
+            </span>
+            <span
+              className={`rounded-full border-2 px-2.5 py-0.5 text-[11.5px] font-bold ${
+                citations?.length
+                  ? "border-[#58CC02] bg-[#F0FDF4] text-[#15803D] shadow-[0_2px_0_#BBF7D0]"
+                  : "border-[#E2E8F0] bg-[#F8FAFC] text-[#475569]"
+              }`}
+            >
+              {citations?.length ? "Rule reference" : "AI explanation"}
+            </span>
+          </div>
+          <p className="break-words text-sm leading-relaxed text-[#1E293B]">
+            <WordDiff original={errorText} improved={data.correct_form} side="inline" />
+          </p>
+        </div>
+        <span
+          aria-hidden="true"
+          className={`mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] text-[#64748B] transition-transform duration-200 ${
+            expanded ? "rotate-180" : "rotate-0"
+          }`}
+        >
+          <svg
+            className="h-4 w-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.9}
+            aria-hidden="true"
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" d="M6 9l6 6 6-6" />
+          </svg>
+        </span>
+      </button>
+
+      {/* No max-h or overflow-hidden wrapper so wrapped text never clips vertically on 375px mobile */}
+      {expanded && (
+        <div className="border-t-2 border-[#F1F5F9] px-4 pb-5 pt-4 sm:px-6 sm:pb-6 space-y-4">
+          <div className="rounded-[14px] border-2 border-[#93C5FD] bg-[#EFF6FF]/70 p-4">
+            <p className="mb-1 text-xs font-bold text-[#1D4ED8]">Grammar Rule</p>
+            <p className="break-words text-sm text-[#1E293B] leading-relaxed">
+              {data.rule_description}
+            </p>
+          </div>
+
+          <div>
+            <p className="mb-1 text-xs font-bold text-[#64748B]">Explanation</p>
+            <p className="break-words text-sm text-[#334155] leading-relaxed">
+              {data.explanation}
+            </p>
+          </div>
+
+          {!!citations?.length && (
+            <div className="rounded-[14px] border-2 border-[#E2E8F0] bg-[#F8FAFC] p-4">
+              <p className="mb-2 text-xs font-bold text-[#64748B]">Sources</p>
+              <ul className="space-y-3">
+                {citations.map(({ id, source, text }) => {
+                  const parsed = parseGrammarSource(id, source, text);
+                  const hasDetails = Boolean(parsed.examplePair || parsed.examples);
+                  return (
+                    <li
+                      key={id}
+                      className="break-words rounded-[10px] border border-[#E2E8F0] bg-white p-3 text-sm text-[#334155] space-y-1.5"
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-full border border-[#BFDBFE] bg-[#EFF6FF] px-2 py-0.5 text-[11px] font-bold text-[#1D4ED8]">
+                          {parsed.topicBadge}
+                        </span>
+                        <span className="text-xs font-semibold text-[#475569]">
+                          {parsed.sourceLabel}
+                        </span>
+                      </div>
+                      <p className="leading-relaxed text-[#334155]">{parsed.summary}</p>
+                      {hasDetails && (
+                        <details className="pt-0.5 text-xs text-[#64748B]">
+                          <summary className="cursor-pointer font-bold text-[#475569] hover:text-[#1D4ED8] select-none">
+                            View full reference details
+                          </summary>
+                          <div className="mt-1.5 space-y-1 border-t border-[#F1F5F9] pt-1.5 leading-relaxed">
+                            {parsed.examplePair && (
+                              <p>
+                                <span className="font-semibold text-[#334155]">Contrast: </span>
+                                {parsed.examplePair}
+                              </p>
+                            )}
+                            {parsed.examples && (
+                              <p>
+                                <span className="font-semibold text-[#334155]">Examples: </span>
+                                {parsed.examples}
+                              </p>
+                            )}
+                          </div>
+                        </details>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+
+          {data.evidence_status === "kb_unavailable" && (
+            <p className="text-sm text-[#64748B]">Reference notes unavailable.</p>
+          )}
+
+          {data.examples.length > 0 && (
+            <div>
+              <p className="mb-2 text-xs font-bold text-[#64748B]">Examples</p>
+              <ol className="space-y-1.5">
+                {data.examples.map((ex, i) => (
+                  <li key={i} className="break-words text-sm text-[#334155] flex gap-2">
+                    <span className="min-w-[1.5rem] shrink-0 font-semibold tabular-nums text-[#64748B]">
+                      {i + 1}.
+                    </span>
+                    <span className="min-w-0">{ex}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+        </div>
+      )}
+    </article>
+  );
+}
 
 interface TextSpanMatch {
   key: string;
@@ -494,7 +735,7 @@ export default function GrammarExplainerPage() {
             <div className="space-y-4">
               {visibleRows?.map(({ key, errorText, explanation }) => (
                 <div key={key} id={`grammar-row-${key}`} className="scroll-mt-24">
-                  <GrammarExplainerCard
+                  <ExplainerRuleCard
                     data={explanation}
                     errorText={errorText}
                     defaultExpanded={key === firstExplanationKey}
@@ -546,7 +787,7 @@ export default function GrammarExplainerPage() {
             </div>
             <div className="space-y-4">
               {FALLBACK_EXAMPLES.map((ex, idx) => (
-                <GrammarExplainerCard
+                <ExplainerRuleCard
                   key={ex.errorText}
                   data={ex.data}
                   errorText={ex.errorText}

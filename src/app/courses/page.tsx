@@ -2,8 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { getCourses } from "@/services/courses";
+import {
+  extractCourseProgressItems,
+  getCourses,
+  getMyCourseProgress,
+  type CourseProgressItem,
+} from "@/services/courses";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { useUserStore } from "@/stores/userStore";
 
 type Course = {
   id: string;
@@ -17,16 +23,16 @@ type Course = {
   lessons?: { id: string; title: string }[];
 };
 
-const CATEGORIES = [
+const BASE_CATEGORIES = [
   "ALL",
+  "IELTS",
   "GRAMMAR",
-  "IELTS_GENERAL",
-  "IELTS_ACADEMIC",
   "GENERAL_ENGLISH",
 ] as const;
 
 const CATEGORY_LABELS: Record<string, string> = {
   ALL: "All",
+  IELTS: "IELTS",
   GRAMMAR: "Grammar",
   IELTS_GENERAL: "IELTS General",
   IELTS_ACADEMIC: "IELTS Academic",
@@ -120,37 +126,88 @@ function CourseBookIcon() {
 }
 
 export default function CoursesPage() {
+  const userId = useUserStore((s) => s.user?.id);
   const [courses, setCourses] = useState<Course[]>([]);
+  const [progressList, setProgressList] = useState<CourseProgressItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
   const [query, setQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
   const [page, setPage] = useState(1);
   const pageSize = 12;
 
   useEffect(() => {
+    let cancelled = false;
     async function fetchCourses() {
       try {
         setLoading(true);
+        setError(null);
         const res = await getCourses({ status: "Published" });
+        if (cancelled) return;
         const data = (res as any)?.data?.data ?? [];
         setCourses(Array.isArray(data) ? data : []);
       } catch (e) {
+        if (cancelled) return;
         console.error("Failed to fetch courses:", e);
-        setCourses([]);
+        setError("Could not load courses right now. Please try again.");
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
     fetchCourses();
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadNonce]);
+
+  useEffect(() => {
+    if (!userId) {
+      setProgressList([]);
+      return;
+    }
+    let cancelled = false;
+    getMyCourseProgress(userId)
+      .then((res) => {
+        if (!cancelled) setProgressList(extractCourseProgressItems(res));
+      })
+      .catch(() => {
+        // Non-fatal: catalog still renders without enrollment badges
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, reloadNonce]);
+
+  const progressMap = useMemo(() => {
+    const map = new Map<string, CourseProgressItem>();
+    for (const item of progressList) {
+      if (item.courseId) map.set(item.courseId, item);
+      if (item.slug) map.set(item.slug, item);
+    }
+    return map;
+  }, [progressList]);
+
+  const categories = useMemo(() => {
+    const list: string[] = [...BASE_CATEGORIES];
+    for (const c of courses) {
+      const cat = c.category?.trim().toUpperCase();
+      if (cat && !list.includes(cat)) list.push(cat);
+    }
+    return list;
+  }, [courses]);
 
   const filtered = useMemo(() => {
     let list = courses;
 
     if (categoryFilter !== "ALL") {
-      list = list.filter(
-        (c) => c.category?.trim().toUpperCase() === categoryFilter
-      );
+      list = list.filter((c) => {
+        const cat = c.category?.trim().toUpperCase() ?? "";
+        if (categoryFilter === "IELTS") {
+          return cat === "IELTS" || cat.startsWith("IELTS_");
+        }
+        return cat === categoryFilter;
+      });
     }
 
     const q = query.trim().toLowerCase();
@@ -219,9 +276,9 @@ export default function CoursesPage() {
 
         {/* Categories */}
         <div className="mt-4 flex flex-wrap gap-2.5">
-          {CATEGORIES.map((cat) => {
+          {categories.map((cat) => {
             const active = categoryFilter === cat;
-            const label = CATEGORY_LABELS[cat];
+            const label = CATEGORY_LABELS[cat] ?? formatCategoryLabel(cat);
             return (
               <button
                 type="button"
@@ -249,11 +306,14 @@ export default function CoursesPage() {
           {pageItems.map((c) => {
             const summary = stripMarkdown(c.descriptionMd);
             const levelLabel = formatLevelLabel(c.level);
+            const prog = progressMap.get(c.id) ?? progressMap.get(c.slug);
+            const progPct = prog ? Math.min(100, Math.round(prog.percent)) : null;
+            const isCompleted = progPct !== null && progPct >= 100;
             const lessonCount = Array.isArray(c.lessons)
               ? c.lessons.length
               : typeof c.lessonCount === "number"
                 ? c.lessonCount
-                : undefined;
+                : prog?.totalLessons;
 
             return (
               <article
@@ -271,9 +331,16 @@ export default function CoursesPage() {
                   </div>
                   <div className="flex flex-1 flex-col p-4">
                     <div>
-                      <span className="mb-2 inline-block rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] px-2.5 py-0.5 text-xs font-extrabold text-[#1D4ED8]">
-                        {formatCategoryLabel(c.category)}
-                      </span>
+                      <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                        <span className="inline-block rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] px-2.5 py-0.5 text-xs font-extrabold text-[#1D4ED8]">
+                          {formatCategoryLabel(c.category)}
+                        </span>
+                        {isCompleted && (
+                          <span className="inline-block rounded-full border-2 border-[#86EFAC] bg-[#F0FDF4] px-2.5 py-0.5 text-xs font-extrabold text-[#15803D]">
+                            Completed
+                          </span>
+                        )}
+                      </div>
                       <h2 className="line-clamp-2 text-base font-extrabold text-[#0F172A]">
                         {c.title}
                       </h2>
@@ -283,6 +350,23 @@ export default function CoursesPage() {
                         </p>
                       )}
                     </div>
+                    {prog && progPct !== null && (
+                      <div className="mt-3 space-y-1">
+                        <div className="flex items-center justify-between text-[11px] font-bold tabular-nums">
+                          <span className="text-[#475569]">
+                            {prog.completedLessons}/{prog.totalLessons}{" "}
+                            {prog.totalLessons === 1 ? "lesson" : "lessons"}
+                          </span>
+                          <span className="text-[#15803D]">{progPct}%</span>
+                        </div>
+                        <div className="h-2 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
+                          <div
+                            className="h-full rounded-full bg-[#58CC02] transition-all duration-300"
+                            style={{ width: `${progPct}%` }}
+                          />
+                        </div>
+                      </div>
+                    )}
                     <div className="mt-auto flex items-center justify-between gap-3 pt-3 text-xs font-bold text-[#64748B] tabular-nums">
                       <div className="flex items-center gap-2.5">
                         {typeof lessonCount === "number" && (
@@ -297,7 +381,7 @@ export default function CoursesPage() {
                         )}
                       </div>
                       <span className="text-[#2563EB] group-hover:underline">
-                        Open &rarr;
+                        {isCompleted ? "Review →" : prog ? "Continue →" : "Open →"}
                       </span>
                     </div>
                   </div>
@@ -308,8 +392,25 @@ export default function CoursesPage() {
         </section>
       )}
 
+      {/* Error state */}
+      {error && (
+        <div
+          role="alert"
+          className="mt-6 rounded-[20px] border-2 border-[#FDA4AF] bg-[#FFF1F2] p-8 text-center shadow-[0_4px_0_#FECDD3] space-y-4"
+        >
+          <p className="text-sm font-bold text-[#B91C1C]">{error}</p>
+          <button
+            type="button"
+            onClick={() => setReloadNonce((n) => n + 1)}
+            className="duo-btn-secondary h-10 px-5 text-sm text-[#B91C1C]"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
       {/* Empty state */}
-      {total === 0 && (
+      {!error && total === 0 && (
         <div className="duo-card mt-6">
           <EmptyState
             title={

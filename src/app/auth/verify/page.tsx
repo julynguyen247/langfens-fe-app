@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { verifyEmail, resendEmail } from "@/services/auth";
 import { useLoadingStore } from "@/stores/loading";
@@ -16,7 +17,7 @@ export default function VerifyEmailPage() {
   const [digits, setDigits] = useState<string[]>(Array(6).fill(""));
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
-  const [resendCooldown, setResendCooldown] = useState(60);
+  const [resendCooldown, setResendCooldown] = useState(() => (email ? 60 : 0));
   const [resendLoading, setResendLoading] = useState(false);
   const inputsRef = useRef<Array<HTMLInputElement | null>>([]);
 
@@ -118,7 +119,13 @@ export default function VerifyEmailPage() {
             Enter verification code
           </h1>
           <p className="text-sm font-normal text-[#64748B] mt-2 text-center">
-            Code sent to: <span className="font-semibold text-[#334155]">{email || "—"}</span>
+            {email ? (
+              <>
+                Code sent to: <span className="font-semibold text-[#334155]">{email}</span>
+              </>
+            ) : (
+              "No email address was provided. Register or sign in to request a verification code."
+            )}
           </p>
 
           <div className="mt-7 grid grid-cols-6 gap-2">
@@ -154,7 +161,7 @@ export default function VerifyEmailPage() {
 
           <button
             type="button"
-            disabled={!isComplete}
+            disabled={!isComplete || !email}
             onClick={submit}
             className="duo-btn-primary h-12 w-full mt-6 px-5 text-sm cursor-pointer disabled:cursor-not-allowed"
           >
@@ -165,14 +172,31 @@ export default function VerifyEmailPage() {
             Did not receive the code?{" "}
             <button
               type="button"
-              disabled={resendCooldown > 0 || resendLoading}
+              disabled={!email || resendCooldown > 0 || resendLoading}
               onClick={handleResend}
               className="font-semibold text-[#2563EB] hover:text-[#1D4ED8] hover:underline tabular-nums disabled:text-[#475569] disabled:cursor-not-allowed disabled:no-underline cursor-pointer transition-colors"
             >
               {resendLoading
                 ? "Sending..."
-                : `Resend ${resendCooldown > 0 ? `(${resendCooldown}s)` : ""}`}
+                : `Resend${resendCooldown > 0 ? ` (${resendCooldown}s)` : ""}`}
             </button>
+          </div>
+
+          <div className="mt-4 flex items-center justify-center gap-4 text-sm">
+            <Link
+              href="/auth/login"
+              className="font-semibold text-[#2563EB] hover:text-[#1D4ED8] hover:underline transition-colors"
+            >
+              Back to Login
+            </Link>
+            {!email && (
+              <Link
+                href="/auth/register"
+                className="font-semibold text-[#475569] hover:text-[#0F172A] hover:underline transition-colors"
+              >
+                Create account
+              </Link>
+            )}
           </div>
         </motion.div>
       </div>

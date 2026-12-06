@@ -1,7 +1,9 @@
-export type Skill = "Reading" | "Listening" | "Writing" | "Speaking";
+export type Skill = "Reading" | "Listening" | "Writing" | "Speaking" | "Placement";
 
 export interface Attempt {
   id: string;
+  examId?: string;
+  hasExplicitSkill?: boolean;
   title: string;
   skill: Skill;
   dateISO: string;

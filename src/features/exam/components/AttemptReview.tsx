@@ -12,7 +12,13 @@ import QuestionPanel from "./QuestionPanel";
 import PassageView from "./PassageView";
 import AudioPlayer from "./AudioPlayer";
 
-export function AttemptReview({ attemptId }: { attemptId: string }) {
+export function AttemptReview({
+  attemptId,
+  objectiveOnly = false,
+}: {
+  attemptId: string;
+  objectiveOnly?: boolean;
+}) {
   const router = useRouter();
   const setAttempt = useAttemptStore((s) => s.setAttempt);
   const [result, setResult] = useState<AttemptResultData | null>(null);
@@ -20,6 +26,7 @@ export function AttemptReview({ attemptId }: { attemptId: string }) {
   const [activeSection, setActiveSection] = useState(0);
   const [activeQuestionId, setActiveQuestionId] = useState<string | null>(null);
   const [filter, setFilter] = useState<ResultFilterType>("ALL");
+  const [mobileTab, setMobileTab] = useState<"passage" | "questions">("questions");
   const [retaking, setRetaking] = useState(false);
   const [retakeError, setRetakeError] = useState<string | null>(null);
 
@@ -30,11 +37,23 @@ export function AttemptReview({ attemptId }: { attemptId: string }) {
     setActiveSection(0);
     setActiveQuestionId(null);
     setFilter("ALL");
+    setMobileTab("questions");
     fetchAttemptResult(attemptId).then(
       (data) => {
         if (!cancelled) {
-          setResult(data);
-          const firstSection = data.paper.sections[0];
+          // ponytail: when opened from Placement Result (?view=objective), show only Reading/Listening sections
+          const filteredSections = objectiveOnly
+            ? data.paper.sections.filter((sec) => {
+                const qs = sectionQuestions(sec);
+                return qs.length === 0 || qs.some((q) => q.skill !== "WRITING" && q.skill !== "SPEAKING");
+              })
+            : data.paper.sections;
+          const nextData =
+            filteredSections.length > 0 && filteredSections.length !== data.paper.sections.length
+              ? { ...data, paper: { ...data.paper, sections: filteredSections } }
+              : data;
+          setResult(nextData);
+          const firstSection = nextData.paper.sections[0];
           const firstQuestion = firstSection ? sectionQuestions(firstSection)[0] : undefined;
           setActiveQuestionId(firstQuestion?.id ?? null);
         }
@@ -133,6 +152,7 @@ export function AttemptReview({ attemptId }: { attemptId: string }) {
       ) ?? -1;
     if (index >= 0) setActiveSection(index);
     setFilter("ALL");
+    setMobileTab("questions");
     const q = questions.find((item) => item.id === id);
     requestAnimationFrame(() =>
       requestAnimationFrame(() =>
@@ -195,8 +215,22 @@ export function AttemptReview({ attemptId }: { attemptId: string }) {
   }
 
   const isGrammar = result.paper.category === "GRAMMAR";
+  const isListeningSection =
+    Boolean(section.audioUrl) ||
+    currentSectionQuestions.some((q) => String(q.skill).toUpperCase() === "LISTENING");
+  const transcriptContent = section.transcriptMd?.trim() ?? "";
+  const leftPaneContent = isListeningSection
+    ? transcriptContent || section.instructionsMd || section.passageMd || ""
+    : section.passageMd || section.instructionsMd || "";
+  const leftPaneTitle =
+    isListeningSection && transcriptContent
+      ? `${section.title} — Transcript`
+      : section.title;
   const hasPassage = Boolean(
-    section.passageMd?.trim() || section.audioUrl || (!isGrammar && result.paper.imageUrl)
+    section.passageMd?.trim() ||
+      transcriptContent ||
+      section.audioUrl ||
+      (!isGrammar && result.paper.imageUrl)
   );
   const filters: Array<[ResultFilterType, string]> = [
     ["ALL", "All"],
@@ -207,51 +241,55 @@ export function AttemptReview({ attemptId }: { attemptId: string }) {
 
   return (
     <div className="academic-ui fixed inset-0 z-50 flex flex-col bg-[#F8FAFC] text-[#0F172A]">
-      {/* Top bar aligned with do-test h-[56px] */}
-      <header className="shrink-0 h-[56px] flex items-center justify-between gap-3 border-b-2 border-[#E2E8F0] bg-white px-4">
-        <div className="flex items-center gap-3 min-w-0">
-          <button
-            type="button"
-            onClick={() => router.push("/history")}
-            className="inline-flex items-center gap-1.5 h-8 rounded-[12px] border-2 border-[#E2E8F0] bg-white px-3 text-xs font-bold text-[#334155] shadow-[0_2px_0_#E2E8F0] transition-all hover:border-[#38BDF8] hover:bg-[#F0F9FF] hover:text-[#1D4ED8] hover:shadow-[0_2px_0_#BAE6FD] active:translate-y-[1px] active:shadow-none shrink-0"
-          >
-            <svg
-              width={14}
-              height={14}
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2.1}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
+      {/* Top bar aligned with do-test h-[56px] on desktop, compact 2-row stack on mobile */}
+      <header className="shrink-0 border-b-2 border-[#E2E8F0] bg-white px-3 py-2 md:h-[56px] md:px-4 md:py-0">
+        <div className="flex flex-col gap-2 md:h-full md:flex-row md:items-center md:justify-between md:gap-3">
+          <div className="flex items-center gap-2.5 md:gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => router.push("/history")}
+              className="inline-flex items-center gap-1.5 h-8 rounded-[12px] border-2 border-[#E2E8F0] bg-white px-2.5 sm:px-3 text-xs font-bold text-[#334155] shadow-[0_2px_0_#E2E8F0] transition-all hover:border-[#38BDF8] hover:bg-[#F0F9FF] hover:text-[#1D4ED8] hover:shadow-[0_2px_0_#BAE6FD] active:translate-y-[1px] active:shadow-none shrink-0"
             >
-              <path d="m15 18-6-6 6-6" />
-            </svg>
-            History
-          </button>
-          <h1 className="text-[15px] font-bold text-[#0F172A] truncate">
-            {result.paper.title}
-          </h1>
-        </div>
+              <svg
+                width={14}
+                height={14}
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2.1}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m15 18-6-6 6-6" />
+              </svg>
+              History
+            </button>
+            <h1 className="text-sm md:text-[15px] font-bold text-[#0F172A] truncate min-w-0">
+              {result.paper.title}
+            </h1>
+          </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="inline-flex items-center rounded-full border-2 border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1 text-xs font-bold tabular-nums text-[#334155] shadow-[0_2px_0_#E2E8F0]">
-            Score: {result.correctCount} / {result.totalQuestion}
-          </span>
-          {!isGrammar && result.ieltsBand != null && Number.isFinite(result.ieltsBand) && (
-            <span className="inline-flex items-center rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] px-3 py-1 text-xs font-bold tabular-nums text-[#1D4ED8] shadow-[0_2px_0_#BFDBFE]">
-              Band: {result.ieltsBand.toFixed(1)}
-            </span>
-          )}
-          <button
-            type="button"
-            onClick={() => void retake()}
-            disabled={retaking}
-            className="inline-flex h-8 items-center justify-center rounded-[12px] border-2 border-[#CBD5E1] bg-white px-3 text-xs font-bold text-[#334155] shadow-[0_2px_0_#CBD5E1] transition-all hover:border-[#38BDF8] hover:bg-[#F0F9FF] hover:text-[#1D4ED8] hover:shadow-[0_2px_0_#BAE6FD] active:translate-y-[1px] active:shadow-none disabled:translate-y-0 disabled:shadow-none disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:border-[#E2E8F0] disabled:opacity-100 disabled:cursor-not-allowed"
-          >
-            {retaking ? "Starting..." : "Retake exam"}
-          </button>
+          <div className="flex flex-wrap items-center justify-between gap-2 md:flex-nowrap md:justify-end md:shrink-0">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+              <span className="inline-flex items-center rounded-full border-2 border-[#E2E8F0] bg-[#F8FAFC] px-2.5 sm:px-3 py-1 text-xs font-bold tabular-nums text-[#334155] shadow-[0_2px_0_#E2E8F0] whitespace-nowrap">
+                Score: {result.correctCount} / {result.totalQuestion}
+              </span>
+              {!isGrammar && result.ieltsBand != null && Number.isFinite(result.ieltsBand) && (
+                <span className="inline-flex items-center rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] px-2.5 sm:px-3 py-1 text-xs font-bold tabular-nums text-[#1D4ED8] shadow-[0_2px_0_#BFDBFE] whitespace-nowrap">
+                  Band: {result.ieltsBand.toFixed(1)}
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => void retake()}
+              disabled={retaking}
+              className="inline-flex h-8 shrink-0 items-center justify-center rounded-[12px] border-2 border-[#CBD5E1] bg-white px-3 text-xs font-bold text-[#334155] shadow-[0_2px_0_#CBD5E1] transition-all hover:border-[#38BDF8] hover:bg-[#F0F9FF] hover:text-[#1D4ED8] hover:shadow-[0_2px_0_#BAE6FD] active:translate-y-[1px] active:shadow-none disabled:translate-y-0 disabled:shadow-none disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:border-[#E2E8F0] disabled:opacity-100 disabled:cursor-not-allowed whitespace-nowrap"
+            >
+              {retaking ? "Starting..." : "Retake exam"}
+            </button>
+          </div>
         </div>
       </header>
 
@@ -317,24 +355,63 @@ export function AttemptReview({ attemptId }: { attemptId: string }) {
         })}
       </nav>
 
+      {/* Mobile Passage/Transcript vs Questions tab toggle */}
+      {hasPassage && (
+        <div
+          role="group"
+          aria-label="Review view"
+          className="flex shrink-0 gap-2 border-b-2 border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 lg:hidden"
+        >
+          <button
+            type="button"
+            onClick={() => setMobileTab("passage")}
+            aria-pressed={mobileTab === "passage"}
+            className={`inline-flex h-9 flex-1 items-center justify-center rounded-[12px] border-2 px-3 text-sm font-bold transition-all active:translate-y-[1px] active:shadow-none ${
+              mobileTab === "passage"
+                ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#38BDF8]"
+                : "border-[#E2E8F0] bg-white text-[#475569] shadow-[0_2px_0_#E2E8F0] hover:border-[#93C5FD]"
+            }`}
+          >
+            {isListeningSection ? "Transcript" : "Passage"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileTab("questions")}
+            aria-pressed={mobileTab === "questions"}
+            className={`inline-flex h-9 flex-1 items-center justify-center rounded-[12px] border-2 px-3 text-sm font-bold tabular-nums transition-all active:translate-y-[1px] active:shadow-none ${
+              mobileTab === "questions"
+                ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#38BDF8]"
+                : "border-[#E2E8F0] bg-white text-[#475569] shadow-[0_2px_0_#E2E8F0] hover:border-[#93C5FD]"
+            }`}
+          >
+            Questions ({currentSectionQuestions.length})
+          </button>
+        </div>
+      )}
+
       {/* Split body */}
       <div
-        className={`exam-scroll flex-1 min-h-0 grid grid-cols-1 overflow-auto ${
-          hasPassage ? "lg:grid-cols-2 lg:overflow-hidden" : ""
+        className={`flex-1 min-h-0 overflow-hidden grid grid-cols-1 ${
+          hasPassage ? "lg:grid-cols-2" : ""
         }`}
       >
         {hasPassage && (
-          <div className="exam-scroll flex min-h-64 max-h-[45vh] flex-col overflow-auto border-b-2 border-[#E2E8F0] bg-white focus:outline-none focus-visible:outline-none lg:min-h-0 lg:max-h-none lg:overflow-hidden lg:border-b-0 lg:border-r-2">
+          <div
+            data-review-pane="passage"
+            className={`min-h-0 flex-col overflow-hidden bg-white focus:outline-none focus-visible:outline-none lg:border-r-2 lg:border-[#E2E8F0] ${
+              mobileTab === "passage" ? "flex" : "hidden lg:flex"
+            }`}
+          >
             {section.audioUrl && (
-              <div className="shrink-0 border-b-2 border-[#E2E8F0] p-4">
+              <div className="shrink-0 border-b-2 border-[#E2E8F0] p-3 sm:p-4">
                 <AudioPlayer src={section.audioUrl} />
               </div>
             )}
-            <div className="min-h-0 flex-1">
+            <div className="min-h-0 flex-1 overflow-hidden">
               <PassageView
                 passage={{
-                  title: section.title,
-                  content: section.passageMd ?? section.instructionsMd ?? "",
+                  title: leftPaneTitle,
+                  content: leftPaneContent,
                 }}
                 imageUrl={result.paper.imageUrl ?? undefined}
                 attemptId={attemptId}
@@ -344,10 +421,15 @@ export function AttemptReview({ attemptId }: { attemptId: string }) {
           </div>
         )}
 
-        <div className="flex min-h-0 flex-1 flex-col lg:overflow-hidden">
+        <div
+          data-review-pane="questions"
+          className={`min-h-0 flex-1 flex-col overflow-hidden ${
+            hasPassage && mobileTab !== "questions" ? "hidden lg:flex" : "flex"
+          }`}
+        >
           {/* Scoped filter pills for active section — aligned h-11 hairline with PassageView toolbar */}
           <div
-            className="flex min-h-11 shrink-0 items-center border-b-2 border-[#E2E8F0] bg-white px-5 py-1.5 lg:h-11 lg:py-0"
+            className="flex min-h-11 shrink-0 items-center border-b-2 border-[#E2E8F0] bg-white px-3 sm:px-5 py-1.5 lg:h-11 lg:py-0"
             aria-label="Filter questions"
           >
             <div

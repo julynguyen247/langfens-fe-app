@@ -9,6 +9,7 @@ import {
   updateNotificationSettings,
   markNotificationAsRead,
   markAllNotificationsAsRead,
+  formatNotificationMessage,
 } from "@/services/notifications";
 
 type NotificationItem = {
@@ -213,7 +214,7 @@ export default function NotificationsPage() {
   if (loading) {
     return (
       <div className="min-h-screen bg-[var(--background)]">
-        <main className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10">
           <div className="animate-pulse space-y-6">
             <div className="h-10 w-48 bg-[#E2E8F0] rounded-full" />
             <div className="h-4 w-64 bg-[#F1F5F9] rounded-full" />
@@ -224,7 +225,7 @@ export default function NotificationsPage() {
               <div className="h-16 bg-[#F1F5F9] rounded-[14px]" />
             </div>
           </div>
-        </main>
+        </div>
       </div>
     );
   }
@@ -245,7 +246,7 @@ export default function NotificationsPage() {
         )}
       </AnimatePresence>
 
-      <main className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10">
         {/* Header */}
         <motion.div
           initial={{ opacity: 0, y: -10 }}
@@ -361,7 +362,9 @@ export default function NotificationsPage() {
                               <span className="w-3 h-3 bg-[#1CB0F6] rounded-full shrink-0 mt-1" />
                             )}
                           </div>
-                          <p className="text-sm text-[#64748B] mt-0.5 line-clamp-2">{notification.message}</p>
+                          <p className="text-sm text-[#64748B] mt-0.5 line-clamp-2">
+                            {formatNotificationMessage(notification)}
+                          </p>
                           <p className="text-xs font-semibold tabular-nums text-[#64748B] mt-2">
                             {formatTime(notification.createdAt)}
                           </p>
@@ -427,7 +430,7 @@ export default function NotificationsPage() {
             </motion.div>
           )}
         </AnimatePresence>
-      </main>
+      </div>
     </div>
   );
 }

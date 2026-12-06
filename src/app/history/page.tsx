@@ -39,7 +39,7 @@ import {
 } from "./_lib/filters";
 
 export default function HistoryPage() {
-  const [readingAttempts, setReadingAttempts] = useState<AttemptRecord[]>([]);
+  const [coreAttempts, setCoreAttempts] = useState<AttemptRecord[]>([]);
   const [writingAttempts, setWritingAttempts] = useState<AttemptRecord[]>([]);
   const [speakingAttempts, setSpeakingAttempts] = useState<AttemptRecord[]>([]);
   const [trend, setTrend] = useState<TrendSeries[]>([]);
@@ -48,37 +48,44 @@ export default function HistoryPage() {
   } | null>(null);
   const [predictedBand, setPredictedBand] = useState<number | null>(null);
 
-  const [activeSkill, setActiveSkill] = useState<SkillTabKey>("reading");
+  const [activeSkill, setActiveSkill] = useState<SkillTabKey>("all");
   const [timeRange, setTimeRange] = useState<TimeRangeKey>("all");
   const [examType, setExamType] = useState<ExamTypeFilter>("all");
   const [sort, setSort] = useState<SortKey>("newest");
 
-  const [loadingReading, setLoadingReading] = useState(true);
+  const [loadingCore, setLoadingCore] = useState(true);
   const [loadingWriting, setLoadingWriting] = useState(true);
   const [loadingSpeaking, setLoadingSpeaking] = useState(true);
   const [loadingTrend, setLoadingTrend] = useState(true);
   const [loadingSummary, setLoadingSummary] = useState(true);
   const [loadingPredicted, setLoadingPredicted] = useState(true);
-  const [tabErrors, setTabErrors] = useState<Partial<Record<SkillTabKey, string>>>({});
+  const [tabErrors, setTabErrors] = useState<Partial<Record<"core" | "writing" | "speaking", string>>>({});
 
   function fetchSkillTab(skill: SkillTabKey, isCancelled?: () => boolean) {
-    if (skill === "reading") {
-      setLoadingReading(true);
-      setTabErrors((prev) => ({ ...prev, reading: undefined }));
+    if (skill === "all") {
+      fetchSkillTab("reading", isCancelled);
+      fetchSkillTab("writing", isCancelled);
+      fetchSkillTab("speaking", isCancelled);
+      return;
+    }
+
+    if (skill === "reading" || skill === "listening" || skill === "placement") {
+      setLoadingCore(true);
+      setTabErrors((prev) => ({ ...prev, core: undefined }));
       getAttempt(1, 50)
         .then((res) => {
           if (isCancelled?.()) return;
-          setReadingAttempts(parseReading(res));
+          setCoreAttempts(parseReading(res));
         })
         .catch(() => {
           if (isCancelled?.()) return;
           setTabErrors((prev) => ({
             ...prev,
-            reading: "Could not load reading & listening attempts right now.",
+            core: "Could not load reading & listening attempts right now.",
           }));
         })
         .finally(() => {
-          if (!isCancelled?.()) setLoadingReading(false);
+          if (!isCancelled?.()) setLoadingCore(false);
         });
       return;
     }
@@ -163,11 +170,27 @@ export default function HistoryPage() {
     };
   }, []);
 
+  const readingAttempts = useMemo(
+    () => coreAttempts.filter((a) => a.skill === "reading"),
+    [coreAttempts]
+  );
+  const listeningAttempts = useMemo(
+    () => coreAttempts.filter((a) => a.skill === "listening"),
+    [coreAttempts]
+  );
+  const placementAttempts = useMemo(
+    () => coreAttempts.filter((a) => a.skill === "placement"),
+    [coreAttempts]
+  );
+
   const allForCurrentTab: AttemptRecord[] = useMemo(() => {
+    if (activeSkill === "all") return [...coreAttempts, ...writingAttempts, ...speakingAttempts];
     if (activeSkill === "reading") return readingAttempts;
+    if (activeSkill === "listening") return listeningAttempts;
+    if (activeSkill === "placement") return placementAttempts;
     if (activeSkill === "writing") return writingAttempts;
     return speakingAttempts;
-  }, [activeSkill, readingAttempts, writingAttempts, speakingAttempts]);
+  }, [activeSkill, coreAttempts, readingAttempts, listeningAttempts, placementAttempts, writingAttempts, speakingAttempts]);
 
   const hasExamTypeOptions = useMemo(
     () =>
@@ -181,8 +204,8 @@ export default function HistoryPage() {
     const cutoff = timeRangeCutoff(timeRange);
     let list = allForCurrentTab.filter((item) => {
       if (cutoff != null) {
-        const finishedTs = item.finishedAt ? new Date(item.finishedAt).getTime() : 0;
-        if (!finishedTs || finishedTs < cutoff) return false;
+        const itemTs = ts(item);
+        if (!itemTs || itemTs < cutoff) return false;
       }
       if (hasExamTypeOptions && examType !== "all") {
         const tag = item.examType;
@@ -203,7 +226,7 @@ export default function HistoryPage() {
   }, [allForCurrentTab, timeRange, examType, hasExamTypeOptions, sort]);
 
   const stats = useMemo(() => {
-    const all = [...readingAttempts, ...writingAttempts, ...speakingAttempts];
+    const all = [...coreAttempts, ...writingAttempts, ...speakingAttempts];
     const totalAttempts =
       summaryCounts?.totalAttempts != null
         ? summaryCounts.totalAttempts
@@ -224,15 +247,18 @@ export default function HistoryPage() {
     }).length;
 
     return { totalAttempts, avgBand, bestBand, testsThisWeek };
-  }, [readingAttempts, writingAttempts, speakingAttempts, summaryCounts]);
+  }, [coreAttempts, writingAttempts, speakingAttempts, summaryCounts]);
 
   const counts = useMemo(
     () => ({
+      all: coreAttempts.length + writingAttempts.length + speakingAttempts.length,
       reading: readingAttempts.length,
+      listening: listeningAttempts.length,
       writing: writingAttempts.length,
       speaking: speakingAttempts.length,
+      placement: placementAttempts.length,
     }),
-    [readingAttempts, writingAttempts, speakingAttempts]
+    [coreAttempts, readingAttempts, listeningAttempts, placementAttempts, writingAttempts, speakingAttempts]
   );
 
   const totalTrendPoints = useMemo(() => {
@@ -254,15 +280,21 @@ export default function HistoryPage() {
     setSort("newest");
   }
 
-  const headerSkill = activeSkill;
-  const statsLoading = loadingSummary && loadingReading;
+  const statsLoading = loadingSummary && loadingCore;
   const activeTabLoading =
-    activeSkill === "reading"
-      ? loadingReading
-      : activeSkill === "writing"
-        ? loadingWriting
-        : loadingSpeaking;
-  const activeTabError = tabErrors[activeSkill];
+    activeSkill === "all"
+      ? loadingCore && loadingWriting && loadingSpeaking
+      : activeSkill === "reading" || activeSkill === "listening" || activeSkill === "placement"
+        ? loadingCore
+        : activeSkill === "writing"
+          ? loadingWriting
+          : loadingSpeaking;
+  const activeTabError =
+    activeSkill === "all"
+      ? tabErrors.core ?? tabErrors.writing ?? tabErrors.speaking
+      : activeSkill === "reading" || activeSkill === "listening" || activeSkill === "placement"
+        ? tabErrors.core
+        : tabErrors[activeSkill];
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-5">
@@ -401,7 +433,7 @@ export default function HistoryPage() {
               <AttemptCard
                 key={item.id}
                 attempt={item}
-                source={item.skill || headerSkill}
+                source={item.skill}
                 index={idx}
               />
             ))}

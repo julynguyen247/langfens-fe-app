@@ -226,17 +226,8 @@ export default function GroupPage() {
               id: String(item.id),
               title: String(item.title ?? "Untitled Speaking Prompt"),
               summary: String(item.taskText ?? ""),
-              imageUrl: resolveTopicCoverUrl(
-                {
-                  imageUrl: item.imageUrl,
-                  title: item.title,
-                  slug: item.slug,
-                  summary: item.taskText,
-                  examType: item.examType,
-                  partNumber,
-                },
-                "speaking"
-              ),
+              // ponytail: skip legacy speaking raster banners (baked-in text collides with card pills & Part 3 art mismatches); PracticeCard renders part-matched vector covers
+              imageUrl: undefined,
               attempts: serverAttempts ?? hist?.count,
               done: Boolean(hist?.done),
               lastScore: hist?.lastScore,

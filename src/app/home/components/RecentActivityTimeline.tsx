@@ -53,7 +53,7 @@ export function RecentActivityTimeline({
   }
 
   return (
-    <section className="duo-card p-6">
+    <section className="duo-card p-4 sm:p-6">
       <div className="mb-5 flex items-center justify-between">
         <h2 className="text-base font-extrabold text-[#0F172A]">Recent Activity</h2>
         <Link
@@ -73,31 +73,35 @@ export function RecentActivityTimeline({
           {attempts.map((attempt) => (
             <div
               key={attempt.id}
-              className="relative flex items-center gap-3.5"
+              className="relative flex items-center gap-3 sm:gap-3.5"
             >
               {/* Timeline dot */}
               <div className="relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-[#38BDF8] bg-[#EFF6FF]">
                 <div className="h-2.5 w-2.5 rounded-full bg-[#2563EB]" />
               </div>
 
-              {/* Content row */}
+              {/* Content row: 2-line responsive card on < sm so full test titles never crush on 375px */}
               <Link
                 href={attempt.href}
-                className="duo-card-sm flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left transition-all hover:-translate-y-[1px] hover:border-[#38BDF8] hover:bg-[#F0F9FF]/50 hover:shadow-[0_4px_0_#BAE6FD] active:translate-y-[1px] active:shadow-[0_2px_0_#BAE6FD]"
+                className="duo-card-sm flex min-w-0 flex-1 flex-col gap-1.5 px-3.5 py-3 text-left transition-all hover:-translate-y-[1px] hover:border-[#38BDF8] hover:bg-[#F0F9FF]/50 hover:shadow-[0_4px_0_#BAE6FD] active:translate-y-[1px] active:shadow-[0_2px_0_#BAE6FD] sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-4"
               >
-                <SkillBadge skill={attempt.skill} size="sm" />
-                <span className="min-w-0 flex-1 truncate text-sm font-bold text-[#0F172A]">
+                <div className="flex min-w-0 items-center justify-between gap-2 sm:contents">
+                  <SkillBadge skill={attempt.skill} size="sm" className="shrink-0 sm:order-1" />
+                  <div className="flex shrink-0 items-center gap-2 sm:order-3">
+                    {(attempt.band !== undefined || attempt.score !== undefined) && (
+                      <span className="shrink-0 rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] px-2.5 py-0.5 text-xs font-extrabold text-[#1D4ED8] tabular-nums">
+                        {attempt.scoreUnit === 'band' || attempt.band !== undefined
+                          ? `Band ${formatBand(attempt.band ?? attempt.score)}`
+                          : `${Math.round(attempt.score ?? 0)}%`}
+                      </span>
+                    )}
+                    <span className="shrink-0 text-xs font-semibold text-[#64748B] tabular-nums">
+                      {timeAgo(attempt.dateISO)}
+                    </span>
+                  </div>
+                </div>
+                <span className="min-w-0 text-sm font-bold leading-snug text-[#0F172A] break-words sm:order-2 sm:flex-1 sm:truncate">
                   {attempt.title}
-                </span>
-                {(attempt.band !== undefined || attempt.score !== undefined) && (
-                  <span className="shrink-0 rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] px-2.5 py-0.5 text-xs font-extrabold text-[#1D4ED8] tabular-nums">
-                    {attempt.scoreUnit === 'band' || attempt.band !== undefined
-                      ? `Band ${formatBand(attempt.band ?? attempt.score)}`
-                      : `${Math.round(attempt.score ?? 0)}%`}
-                  </span>
-                )}
-                <span className="shrink-0 text-xs font-semibold text-[#64748B] tabular-nums">
-                  {timeAgo(attempt.dateISO)}
                 </span>
               </Link>
             </div>

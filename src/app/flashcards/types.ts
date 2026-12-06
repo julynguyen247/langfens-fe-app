@@ -7,6 +7,8 @@ export type ApiDeck = {
   status: string;
   category?: string;
   cardCount?: number;
+  dueCount?: number;
+  masteredCount?: number;
   createdAt?: string;
   updatedAt?: string;
   mastery?: number;
@@ -14,12 +16,17 @@ export type ApiDeck = {
 };
 
 export type Subscription = {
-  id: string;
+  id?: string;
+  subscriptionId?: string;
   title: string;
+  slug?: string;
+  descriptionMd?: string;
   deckId: string;
   status: string;
   category?: string;
   cardCount?: number;
+  dueCount?: number;
+  masteredCount?: number;
   subscribeAt?: string;
   mastery?: number;
   lastStudied?: string;

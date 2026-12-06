@@ -124,6 +124,8 @@ export function useAttemptResult(attemptId: string, source: PageSource) {
 
           const detail: WritingDetail = {
             submissionId: String(raw.submissionId ?? raw.id ?? attemptId),
+            parentSubmissionId: raw.parentSubmissionId ?? null,
+            revisionNumber: typeof raw.revisionNumber === "number" ? raw.revisionNumber : 1,
             taskText: raw.taskText ?? "",
             imageUrl: raw.imageUrl ?? undefined,
             examType: raw.examType ?? undefined,
@@ -157,6 +159,8 @@ export function useAttemptResult(attemptId: string, source: PageSource) {
             grammarErrors: Array.isArray(raw.grammarErrors)
               ? raw.grammarErrors
               : [],
+            revisionDiff: raw.revisionDiff ?? null,
+            task1ArithmeticCheck: raw.task1ArithmeticCheck ?? null,
           };
 
           if (cancelled) return;

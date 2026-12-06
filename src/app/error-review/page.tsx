@@ -1,9 +1,10 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
+import remarkGfm from "remark-gfm";
 import { getWrongAnswers } from "@/services/analytics";
 import { getQuestionTypes } from "@/services/exams";
 import PenguinLottie from "@/components/PenguinLottie";
@@ -18,16 +19,24 @@ import { type WrongAnswersResult, type WrongAnswer } from "./types";
 import {
   formatQuestionType,
   formatCorrectAnswer,
+  formatPromptPreview,
   formatSkillLabel,
   formatUserAnswer,
   isUuidLike,
   normaliseWrongAnswers,
 } from "./utils";
-import { SKILLS, DATE_RANGES, SKILL_BADGE_STYLES } from "./constants";
+import {
+  CANONICAL_QUESTION_TYPES,
+  SKILLS,
+  DATE_RANGES,
+  SKILL_BADGE_STYLES,
+} from "./constants";
 
 export default function ErrorReviewPage() {
   const [data, setData] = useState<WrongAnswersResult | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
   const [questionTypes, setQuestionTypes] = useState<string[]>([]);
 
   const [skillFilter, setSkillFilter] = useState<string>("");
@@ -51,9 +60,11 @@ export default function ErrorReviewPage() {
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
     async function fetchErrors() {
       try {
         setLoading(true);
+        setError(null);
         const fromDate = new Date();
         fromDate.setDate(fromDate.getDate() - dateRange);
 
@@ -65,17 +76,24 @@ export default function ErrorReviewPage() {
           pageSize: 20,
         });
 
-        const result = (res as any)?.data?.data;
+        if (cancelled) return;
+        const result = (res as any)?.data?.data ?? (res as any)?.data;
         setData(normaliseWrongAnswers(result));
       } catch (e) {
         console.error("Failed to fetch wrong answers:", e);
-        setData(null);
+        if (!cancelled) {
+          setError("Could not load your error review right now. Please try again.");
+          setData(null);
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
-    fetchErrors();
-  }, [skillFilter, typeFilter, dateRange, page]);
+    void fetchErrors();
+    return () => {
+      cancelled = true;
+    };
+  }, [skillFilter, typeFilter, dateRange, page, reloadNonce]);
 
   const clearFilters = () => {
     setSkillFilter("");
@@ -84,12 +102,34 @@ export default function ErrorReviewPage() {
     setPage(1);
   };
 
+  const availableQuestionTypes = useMemo(() => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    const add = (raw: unknown) => {
+      const name =
+        typeof raw === "string"
+          ? raw.trim()
+          : raw && typeof raw === "object"
+            ? String((raw as { type?: unknown; name?: unknown }).type ?? (raw as { name?: unknown }).name ?? "").trim()
+            : "";
+      if (!name) return;
+      const key = name.toUpperCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push(key);
+    };
+    for (const t of CANONICAL_QUESTION_TYPES) add(t);
+    for (const t of questionTypes) add(t);
+    for (const t of Object.keys(data?.statsByType ?? {})) add(t);
+    return out;
+  }, [questionTypes, data?.statsByType]);
+
   const totalErrors = data?.total ?? 0;
   const maxPage = Math.ceil(totalErrors / 20) || 1;
 
   return (
     <div className="min-h-screen w-full bg-[#F8FAFC]">
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* PAGE HEADER */}
         <motion.div
           initial={{ opacity: 0, y: -10 }}
@@ -126,17 +166,36 @@ export default function ErrorReviewPage() {
               Errors by Type
             </span>
             <div className="flex flex-wrap gap-2">
-              {Object.entries(data.statsByType).map(([type, count]) => (
-                <span
-                  key={type}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF1F2] px-3.5 py-1.5 text-xs font-bold text-[#B91C1C] border-2 border-[#FDA4AF]"
-                >
-                  {formatQuestionType(type)}
-                  <span className="px-2 py-0.5 bg-white rounded-full text-[#B91C1C] font-extrabold tabular-nums border border-[#FECDD3]">
-                    {count}
-                  </span>
-                </span>
-              ))}
+              {Object.entries(data.statsByType).map(([type, count]) => {
+                const isSelected = typeFilter.toUpperCase() === type.toUpperCase();
+                return (
+                  <button
+                    key={type}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => {
+                      setTypeFilter(isSelected ? "" : type);
+                      setPage(1);
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold border-2 transition-all cursor-pointer ${
+                      isSelected
+                        ? "bg-[#2563EB] text-white border-[#1D4ED8] shadow-[0_3px_0_#1D4ED8]"
+                        : "bg-[#FFF1F2] text-[#B91C1C] border-[#FDA4AF] hover:border-[#FB7185] hover:bg-[#FFE4E6]"
+                    }`}
+                  >
+                    {formatQuestionType(type)}
+                    <span
+                      className={`px-2 py-0.5 rounded-full font-extrabold tabular-nums border ${
+                        isSelected
+                          ? "bg-white/20 text-white border-white/30"
+                          : "bg-white text-[#B91C1C] border-[#FECDD3]"
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </motion.div>
         )}
@@ -157,7 +216,7 @@ export default function ErrorReviewPage() {
               value={skillFilter}
               onChange={(e) => { setSkillFilter(e.target.value); setPage(1); }}
               aria-label="Filter by skill"
-              className="duo-input h-10 px-3.5 text-sm font-bold text-[#334155]"
+              className="duo-input h-10 max-w-full px-3.5 text-sm font-bold text-[#334155]"
             >
               <option value="">All Skills</option>
               {SKILLS.map((s) => (
@@ -169,22 +228,21 @@ export default function ErrorReviewPage() {
               value={typeFilter}
               onChange={(e) => { setTypeFilter(e.target.value); setPage(1); }}
               aria-label="Filter by question type"
-              className="duo-input h-10 px-3.5 text-sm font-bold text-[#334155]"
+              className="duo-input h-10 max-w-full px-3.5 text-sm font-bold text-[#334155]"
             >
               <option value="">All Types</option>
-              {questionTypes.map((t: any) => {
-                const typeName = typeof t === "string" ? t : t.type || t.name || "";
-                return (
-                  <option key={typeName} value={typeName}>{formatQuestionType(String(typeName))}</option>
-                );
-              })}
+              {availableQuestionTypes.map((typeName) => (
+                <option key={typeName} value={typeName}>
+                  {formatQuestionType(typeName)}
+                </option>
+              ))}
             </select>
 
             <select
               value={dateRange}
               onChange={(e) => { setDateRange(Number(e.target.value)); setPage(1); }}
               aria-label="Filter by date range"
-              className="duo-input h-10 px-3.5 text-sm font-bold text-[#334155]"
+              className="duo-input h-10 max-w-full px-3.5 text-sm font-bold text-[#334155]"
             >
               {DATE_RANGES.map((r) => (
                 <option key={r.days} value={r.days}>{r.label}</option>
@@ -207,6 +265,23 @@ export default function ErrorReviewPage() {
         {loading ? (
           <div className="flex items-center justify-center py-20">
             <div className="animate-spin h-10 w-10 border-2 border-[#DBEAFE] border-t-[#1CB0F6] rounded-full" />
+          </div>
+        ) : error ? (
+          <div
+            role="alert"
+            className="rounded-[20px] border-2 border-[#FDA4AF] bg-[#FFF1F2] p-8 text-center shadow-[0_4px_0_#FECDD3] space-y-4"
+          >
+            <h3 className="text-base font-extrabold text-[#B91C1C]">
+              Failed to load error review
+            </h3>
+            <p className="text-sm font-medium text-[#7F1D1D]">{error}</p>
+            <button
+              type="button"
+              onClick={() => setReloadNonce((n) => n + 1)}
+              className="duo-btn-primary h-10 px-5 text-sm"
+            >
+              Retry
+            </button>
           </div>
         ) : totalErrors === 0 ? (
           <motion.div
@@ -256,7 +331,7 @@ export default function ErrorReviewPage() {
 
                         {/* Question Content */}
                         <p className="text-sm font-bold text-[#0F172A] line-clamp-2 mb-3">
-                          {item.questionContent}
+                          {formatPromptPreview(item.questionContent) || item.questionContent}
                         </p>
 
                         {/* Meta */}
@@ -297,17 +372,21 @@ export default function ErrorReviewPage() {
 
             {/* Pagination */}
             {maxPage > 1 && (
-              <div className="mt-10 flex items-center justify-center gap-2.5">
+              <nav
+                aria-label="Error review pagination"
+                className="mt-10 pb-12 sm:pb-0 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2.5"
+              >
                 <button
                   type="button"
                   onClick={() => setPage(Math.max(1, page - 1))}
                   disabled={page === 1}
-                  className="duo-btn-secondary h-10 px-5 text-sm"
+                  aria-label="Previous page"
+                  className="duo-btn-secondary h-9 px-3 text-xs sm:h-10 sm:px-5 sm:text-sm"
                 >
-                  &larr; Prev
+                  &larr;<span className="hidden sm:inline"> Prev</span>
                 </button>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
                   {Array.from({ length: Math.min(5, maxPage) }, (_, i) => {
                     let pageNum = i + 1;
                     if (maxPage > 5) {
@@ -320,7 +399,8 @@ export default function ErrorReviewPage() {
                         key={pageNum}
                         type="button"
                         onClick={() => setPage(pageNum)}
-                        className={`inline-flex h-10 w-10 items-center justify-center rounded-full border-2 pt-[1px] text-sm font-bold leading-none tabular-nums transition-all active:translate-y-[1px] ${
+                        aria-current={pageNum === page ? "page" : undefined}
+                        className={`inline-flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border-2 pt-[1px] text-xs sm:text-sm font-bold leading-none tabular-nums transition-all active:translate-y-[1px] ${
                           pageNum === page
                             ? "border-[#1D4ED8] bg-[#2563EB] text-white shadow-[0_3px_0_#1D4ED8]"
                             : "border-[#E2E8F0] bg-white text-[#334155] shadow-[0_3px_0_#E2E8F0] hover:border-[#38BDF8] hover:text-[#1D4ED8]"
@@ -336,11 +416,12 @@ export default function ErrorReviewPage() {
                   type="button"
                   onClick={() => setPage(Math.min(maxPage, page + 1))}
                   disabled={page === maxPage}
-                  className="duo-btn-secondary h-10 px-5 text-sm"
+                  aria-label="Next page"
+                  className="duo-btn-secondary h-9 px-3 text-xs sm:h-10 sm:px-5 sm:text-sm"
                 >
-                  Next &rarr;
+                  <span className="hidden sm:inline">Next </span>&rarr;
                 </button>
-              </div>
+              </nav>
             )}
           </>
         )}
@@ -397,8 +478,10 @@ export default function ErrorReviewPage() {
                   </div>
 
                   {/* Question Content */}
-                  <div className="duo-card-sm prose prose-sm max-w-none mb-6 p-4 bg-[#F8FAFC]">
-                    <ReactMarkdown>{selectedAnswer.questionContent}</ReactMarkdown>
+                  <div className="duo-card-sm prose prose-sm max-w-none mb-6 p-4 bg-[#F8FAFC] overflow-x-auto">
+                    <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                      {selectedAnswer.questionContent}
+                    </ReactMarkdown>
                   </div>
 
                   {/* Answer Comparison */}
@@ -428,7 +511,9 @@ export default function ErrorReviewPage() {
                         Explanation
                       </div>
                       <div className="prose prose-sm max-w-none text-[#334155]">
-                        <ReactMarkdown>{selectedAnswer.explanation}</ReactMarkdown>
+                        <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                          {selectedAnswer.explanation}
+                        </ReactMarkdown>
                       </div>
                     </div>
                   )}
@@ -444,7 +529,7 @@ export default function ErrorReviewPage() {
             </motion.div>
           )}
         </AnimatePresence>
-      </main>
+      </div>
     </div>
   );
 }

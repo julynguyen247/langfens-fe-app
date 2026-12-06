@@ -4,6 +4,8 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 import LangfensHeader from "@/components/LangfensHeader";
 import AuthWrapper, { markAuthClientHydrated } from "@/components/AuthWrapper";
+import CopilotDrawer from "@/components/copilot/CopilotDrawer";
+import { useAttemptStore } from "@/stores/useAttemptStore";
 import { cn } from "@/lib/utils";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
@@ -14,6 +16,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     markAuthClientHydrated();
+    useAttemptStore.getState().hydrate();
   }, []);
 
   const source = searchParams.get("source");
@@ -31,6 +34,14 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     pathname.startsWith("/placement") ||
     pathname.startsWith("/admin");
 
+  const hideCopilot =
+    isLanding ||
+    pathname.startsWith("/do-test") ||
+    pathname.startsWith("/placement") ||
+    pathname.startsWith("/auth") ||
+    pathname.startsWith("/admin") ||
+    pathname.startsWith("/assistant");
+
   const requireAuth =
     pathname.startsWith("/attempts") ||
     pathname.startsWith("/history") ||
@@ -45,6 +56,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     pathname.startsWith("/grammar") ||
     pathname.startsWith("/speaking") ||
     pathname.startsWith("/profile") ||
+    pathname.startsWith("/settings") ||
+    pathname.startsWith("/onboarding") ||
+    pathname.startsWith("/assistant") ||
     pathname.startsWith("/achievements") ||
     pathname.startsWith("/leaderboard") ||
     pathname.startsWith("/analytics") ||
@@ -66,11 +80,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <main
         className={cn(
           hideHeader ? "min-h-screen" : "min-h-[calc(100vh-4rem)]",
-          !isLanding && "bg-[var(--background)]"
+          !isLanding && "bg-[var(--background)]",
+          !hideCopilot && "pb-20 sm:pb-0"
         )}
       >
         {content}
       </main>
+      {!hideCopilot && <CopilotDrawer />}
     </>
   );
 }

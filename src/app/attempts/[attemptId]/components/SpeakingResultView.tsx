@@ -5,8 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { PronunciationAnalysisPanel } from "@/components/result/PronunciationAnalysisPanel";
 import { ScoreCounter } from "@/components/ui/ScoreCounter";
 import { ConfettiTrigger } from "./ConfettiTrigger";
-import { CriterionCard } from "./CriterionCard";
-import type { AttemptResult, SpeakingDetail } from "../types";
+import type { AttemptResult, SpeakingCriterion, SpeakingDetail } from "../types";
 
 type Props = {
   attemptData?: AttemptResult;
@@ -22,6 +21,70 @@ const BAR_COLORS: Record<string, string> = {
   SPEAKING: "bg-[var(--skill-speaking)]",
 };
 
+function bandPillClass(band: number | undefined): string {
+  if (typeof band !== "number" || !Number.isFinite(band)) {
+    return "border-[#CBD5E1] bg-[#F8FAFC] text-[#475569] shadow-[0_2px_0_#E2E8F0]";
+  }
+  if (band < 3.5) {
+    return "border-[#FDA4AF] bg-[#FFF1F2] text-[#B91C1C] shadow-[0_2px_0_#FECDD3]";
+  }
+  if (band < 4.5) {
+    return "border-[#FCD34D] bg-[#FFFBEB] text-[#92400E] shadow-[0_2px_0_#FDE68A]";
+  }
+  if (band < 6.0) {
+    return "border-[#93C5FD] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#BFDBFE]";
+  }
+  return "border-[#58CC02] bg-[#F0FDF4] text-[#15803D] shadow-[0_2px_0_#BBF7D0]";
+}
+
+function overallBandColorClass(band: number | undefined): string {
+  if (typeof band !== "number" || !Number.isFinite(band)) return "text-[#2563EB]";
+  if (band < 3.5) return "text-[#DC2626]";
+  if (band < 4.5) return "text-[#D97706]";
+  return "text-[#2563EB]";
+}
+
+function humanizeFeedback(text: string): string {
+  return text
+    .replace(/\bENS3\s+diagnostic\s+evidence\b/gi, "Audio pronunciation analysis")
+    .replace(/\bENS3\b/gi, "audio pronunciation");
+}
+
+function SpeakingCriterionCard({
+  title,
+  criterion,
+}: {
+  title: string;
+  criterion: SpeakingCriterion;
+}) {
+  const hasBand = typeof criterion?.band === "number" && Number.isFinite(criterion.band);
+  const bandText = hasBand ? criterion.band.toFixed(1) : "—";
+  const comment =
+    typeof criterion?.comment === "string"
+      ? humanizeFeedback(criterion.comment.trim())
+      : "";
+
+  return (
+    <div className="duo-card-sm p-5">
+      <div className={`flex items-center justify-between gap-3 ${comment ? "mb-2.5" : ""}`}>
+        <h3 className="text-sm font-bold text-[#0F172A]">{title}</h3>
+        <span
+          className={`inline-flex items-center h-6 px-2.5 rounded-full border-2 text-xs font-bold tabular-nums shrink-0 ${bandPillClass(
+            hasBand ? criterion.band : undefined
+          )}`}
+        >
+          Band {bandText}
+        </span>
+      </div>
+      {comment && (
+        <p className="text-sm text-[#334155] leading-relaxed whitespace-pre-wrap break-words">
+          {comment}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function SpeakingResultView({
   speakingDetail,
   overallBand,
@@ -31,6 +94,17 @@ export function SpeakingResultView({
   const pronunciationId =
     speakingDetail?.pronunciationAnalysisId ??
     searchParams.get("pronunciationId");
+  const activePronunciationId =
+    pronunciationId && pronunciationId !== "unavailable"
+      ? pronunciationId
+      : null;
+  const hasAudioAnalysis = Boolean(activePronunciationId);
+  const hasCriterionCards = Boolean(
+    speakingDetail?.fluencyAndCoherence ||
+      speakingDetail?.lexicalResource ||
+      speakingDetail?.grammaticalRangeAndAccuracy ||
+      speakingDetail?.pronunciation
+  );
 
   const speakingBandBreakdowns = [
     speakingDetail?.fluencyAndCoherence && {
@@ -39,7 +113,7 @@ export function SpeakingResultView({
       score: speakingDetail.fluencyAndCoherence.band,
     },
     speakingDetail?.pronunciation && {
-      skill: "Pronunciation (Est.)",
+      skill: hasAudioAnalysis ? "Pronunciation" : "Pronunciation (Est.)",
       colorKey: "LISTENING",
       score: speakingDetail.pronunciation.band,
     },
@@ -124,7 +198,9 @@ export function SpeakingResultView({
             value={safeOverallBand}
             duration={1.2}
             decimals={1}
-            className="text-5xl sm:text-6xl font-bold tabular-nums text-[#2563EB]"
+            className={`text-5xl sm:text-6xl font-bold tabular-nums ${overallBandColorClass(
+              safeOverallBand
+            )}`}
           />
         ) : (
           <span className="text-5xl sm:text-6xl font-bold tabular-nums text-[#2563EB]">
@@ -140,29 +216,6 @@ export function SpeakingResultView({
           </p>
         )}
       </div>
-
-      {/* Pronunciation Notice + Acoustic Panel */}
-      <section
-        aria-label="Audio pronunciation analysis"
-        className="duo-card p-5 sm:p-6 space-y-2"
-      >
-        <h2 className="text-base font-bold text-[#0F172A]">
-          Pronunciation on your recording
-        </h2>
-        <p className="text-sm text-[#64748B] leading-relaxed">
-          The estimated band and pronunciation score come from the transcript, not a
-          sound-by-sound audio diagnosis. Audio-backed findings are shown below
-          and do not change that band.
-        </p>
-        {!pronunciationId && (
-          <p className="text-sm text-[#334155]">
-            No audio analysis is linked to this older result.
-          </p>
-        )}
-      </section>
-      {pronunciationId && (
-        <PronunciationAnalysisPanel key={pronunciationId} analysisId={pronunciationId} />
-      )}
 
       {/* Consolidated 4-col Criterion Summary Strip */}
       {speakingBandBreakdowns.length > 0 && (
@@ -185,13 +238,79 @@ export function SpeakingResultView({
                 </div>
                 <div className="duo-progress-track w-full">
                   <div
-                    className={`h-full rounded-full transition-all duration-500 duo-progress-shine ${BAR_COLORS[b.colorKey] ?? "bg-[#2563EB]"}`}
+                    className={`h-full rounded-full transition-all duration-500 duo-progress-shine ${
+                      hasScore && b.score < 3.5
+                        ? "bg-[#DC2626]"
+                        : hasScore && b.score < 4.5
+                        ? "bg-[#F59E0B]"
+                        : BAR_COLORS[b.colorKey] ?? "bg-[#2563EB]"
+                    }`}
                     style={{ width: `${pct}%` }}
                   />
                 </div>
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Detailed Feedback Cards */}
+      {hasCriterionCards && (
+        <div className="grid md:grid-cols-2 gap-4">
+          {speakingDetail?.fluencyAndCoherence && (
+            <SpeakingCriterionCard
+              title="Fluency & Coherence"
+              criterion={speakingDetail.fluencyAndCoherence}
+            />
+          )}
+          {speakingDetail?.lexicalResource && (
+            <SpeakingCriterionCard
+              title="Lexical Resource"
+              criterion={speakingDetail.lexicalResource}
+            />
+          )}
+          {speakingDetail?.grammaticalRangeAndAccuracy && (
+            <SpeakingCriterionCard
+              title="Grammatical Range & Accuracy"
+              criterion={speakingDetail.grammaticalRangeAndAccuracy}
+            />
+          )}
+          {speakingDetail?.pronunciation && (
+            <SpeakingCriterionCard
+              title={
+                hasAudioAnalysis
+                  ? "Pronunciation (Audio-Assisted)"
+                  : "Pronunciation (Transcript Estimate)"
+              }
+              criterion={speakingDetail.pronunciation}
+            />
+          )}
+        </div>
+      )}
+
+      {/* Suggestions */}
+      {speakingDetail?.suggestions && speakingDetail.suggestions.length > 0 && (
+        <div className="duo-card overflow-hidden">
+          <div className="bg-[#F8FAFC] px-5 sm:px-6 py-3.5 border-b-2 border-[#E2E8F0]">
+            <h2 className="text-base font-bold text-[#0F172A]">
+              Improvement Suggestions
+            </h2>
+          </div>
+          <div className="p-5 sm:p-6">
+            <ul className="space-y-2.5">
+              {speakingDetail.suggestions.map((s, i) => (
+                <li
+                  key={i}
+                  className="flex items-start gap-2.5 text-sm text-[#334155] leading-relaxed"
+                >
+                  <span className="text-[#2563EB] shrink-0 font-bold tabular-nums">
+                    {i + 1}.
+                  </span>
+                  <span>{humanizeFeedback(s)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       )}
 
@@ -227,60 +346,6 @@ export function SpeakingResultView({
         </div>
       )}
 
-      {/* Detailed Feedback Cards */}
-      <div className="grid md:grid-cols-2 gap-4">
-        {speakingDetail?.fluencyAndCoherence && (
-          <CriterionCard
-            title="Fluency & Coherence"
-            criterion={speakingDetail.fluencyAndCoherence}
-          />
-        )}
-        {speakingDetail?.lexicalResource && (
-          <CriterionCard
-            title="Lexical Resource"
-            criterion={speakingDetail.lexicalResource}
-          />
-        )}
-        {speakingDetail?.grammaticalRangeAndAccuracy && (
-          <CriterionCard
-            title="Grammatical Range & Accuracy"
-            criterion={speakingDetail.grammaticalRangeAndAccuracy}
-          />
-        )}
-        {speakingDetail?.pronunciation && (
-          <CriterionCard
-            title="Pronunciation (from transcript)"
-            criterion={speakingDetail.pronunciation}
-          />
-        )}
-      </div>
-
-      {/* Suggestions */}
-      {speakingDetail?.suggestions && speakingDetail.suggestions.length > 0 && (
-        <div className="duo-card overflow-hidden">
-          <div className="bg-[#F8FAFC] px-5 sm:px-6 py-3.5 border-b-2 border-[#E2E8F0]">
-            <h2 className="text-base font-bold text-[#0F172A]">
-              Improvement Suggestions
-            </h2>
-          </div>
-          <div className="p-5 sm:p-6">
-            <ul className="space-y-2.5">
-              {speakingDetail.suggestions.map((s, i) => (
-                <li
-                  key={i}
-                  className="flex items-start gap-2.5 text-sm text-[#334155] leading-relaxed"
-                >
-                  <span className="text-[#2563EB] shrink-0 font-bold tabular-nums">
-                    {i + 1}.
-                  </span>
-                  <span>{s}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      )}
-
       {/* Model Answer */}
       {speakingDetail?.improvedAnswer && (
         <div className="duo-card overflow-hidden">
@@ -295,6 +360,48 @@ export function SpeakingResultView({
             </p>
           </div>
         </div>
+      )}
+
+      {/* Detailed Audio Pronunciation Diagnostics */}
+      {activePronunciationId ? (
+        <PronunciationAnalysisPanel
+          key={activePronunciationId}
+          analysisId={activePronunciationId}
+          heading="Detailed Audio Pronunciation Diagnostics"
+        />
+      ) : (
+        <section
+          aria-label="Audio pronunciation analysis"
+          className="duo-card p-5 sm:p-6 space-y-2"
+        >
+          <h2 className="text-base font-bold text-[#0F172A]">
+            Pronunciation on your recording
+          </h2>
+          {pronunciationId === "unavailable" ? (
+            <>
+              <p className="text-sm text-[#64748B] leading-relaxed">
+                Audio pronunciation analysis was unavailable for this recording,
+                so the pronunciation estimate above is based on the transcript
+                only.
+              </p>
+              <PronunciationAnalysisPanel
+                key={pronunciationId}
+                analysisId={pronunciationId}
+              />
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-[#64748B] leading-relaxed">
+                The estimated pronunciation score is based on the transcript
+                because sound-by-sound audio diagnostics are not attached to
+                this submission.
+              </p>
+              <p className="text-sm text-[#334155]">
+                No audio analysis is linked to this older result.
+              </p>
+            </>
+          )}
+        </section>
       )}
 
       <div className="flex justify-center pt-2 pb-6">

@@ -189,9 +189,11 @@ export function expandQuestionSubItems(
     const n = Number(k);
     return Number.isInteger(n) && n > 0;
   });
+  // ponytail: follow 1-item BE numbering; only trust raw numeric keys when they are paper-wide (>= baseNumber), preventing local "1".."N" anchor collisions
+  const useRawKeyNumbers = allPositiveInts && Number(subKeys[0]) >= baseNumber;
 
   return subKeys.map((k, idx) => {
-    const num = allPositiveInts ? Number(k) : baseNumber + idx;
+    const num = useRawKeyNumbers ? Number(k) : baseNumber + idx;
     const rawVal = dict[k];
     const answered = typeof rawVal === "string" && rawVal.trim().length > 0;
     return {

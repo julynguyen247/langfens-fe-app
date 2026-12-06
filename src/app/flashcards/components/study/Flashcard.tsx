@@ -29,7 +29,7 @@ export default function Flashcard({
   }, [card.id]);
 
   return (
-    <div className="relative mx-auto max-w-2xl">
+    <div className="relative mx-auto w-full max-w-2xl">
       <div className="rounded-[20px] [transform-style:preserve-3d]">
         <div
           className="h-[340px] sm:h-[400px] w-full cursor-pointer select-none"
@@ -79,16 +79,9 @@ export default function Flashcard({
                 </ReactMarkdown>
               </div>
 
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onFlip();
-                }}
-                className="duo-btn-primary shrink-0 h-10 px-6 text-[13.5px]"
-              >
-                Flip Card
-              </button>
+              <p className="shrink-0 text-xs font-semibold text-[#64748B]">
+                Tap card to reveal answer
+              </p>
             </div>
 
             {/* Back Face */}
@@ -130,7 +123,7 @@ export default function Flashcard({
                   <span className="block text-xs font-extrabold uppercase tracking-wide text-[#1D4ED8] mb-0.5">
                     Example
                   </span>
-                  <span className="italic">&ldquo;{card.example}&rdquo;</span>
+                  <span className="italic whitespace-pre-line">&ldquo;{card.example}&rdquo;</span>
                 </div>
               )}
 

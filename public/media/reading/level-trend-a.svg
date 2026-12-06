@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 190" width="280" height="190" role="img" aria-labelledby="t d">
+  <title id="t">Line graph</title>
+  <desc id="d">Line graph that rises steadily from left to right.</desc>
+  <rect width="280" height="190" rx="12" fill="#FFFFFF"/>
+  <rect x="1" y="1" width="278" height="188" rx="11" fill="none" stroke="#E2E8F0" stroke-width="2"/>
+  <line x1="40" y1="20" x2="40" y2="150" stroke="#1E293B" stroke-width="2"/>
+  <line x1="40" y1="150" x2="255" y2="150" stroke="#1E293B" stroke-width="2"/>
+  <polyline points="40,126 75,108 110,90 145,72 180,54 215,36 250,24" fill="none" stroke="#1D4ED8" stroke-width="4" stroke-linejoin="round"/>
+  <text x="147" y="176" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" fill="#64748B">time of day  →</text>
+  <text transform="rotate(-90 22 90)" x="22" y="90" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" fill="#64748B">level</text>
+</svg>

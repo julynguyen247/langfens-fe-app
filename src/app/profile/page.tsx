@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -11,6 +12,7 @@ import {
 } from "@/services/gamification";
 import { getAnalyticsSummary, getPredictedBand } from "@/services/analytics";
 import { createStudyGoal, getActiveStudyGoal } from "@/services/studyPlan";
+import { updateMeProfile } from "@/services/auth";
 import { useUserStore } from "@/stores/userStore";
 import { SkillProgressBar } from "@/components/ui/SkillProgressBar";
 
@@ -129,6 +131,48 @@ function formatGoalDateInput(raw?: string): string {
   return `${y}-${m}-${d}`;
 }
 
+function formatFocusSkillsLabel(skills?: string[]): string {
+  if (!Array.isArray(skills) || skills.length === 0) return "";
+  return skills
+    .map((s) => {
+      const trimmed = String(s).trim();
+      return trimmed ? trimmed.charAt(0).toUpperCase() + trimmed.slice(1).toLowerCase() : "";
+    })
+    .filter(Boolean)
+    .join(", ");
+}
+
+const VALID_GOAL_SKILLS = new Set(["reading", "listening", "writing", "speaking"]);
+
+function parseFocusSkillsInput(raw: string): string[] {
+  return Array.from(
+    new Set(
+      raw
+        .split(/[,&/]+/)
+        .map((s) => s.trim().toLowerCase())
+        .filter((s) => VALID_GOAL_SKILLS.has(s))
+    )
+  );
+}
+
+function formatFriendlyName(raw?: string | null, email?: string | null): string {
+  const emailLower = (email ?? "").trim().toLowerCase();
+  const trimmed = (raw ?? "").trim();
+  if (trimmed && !trimmed.includes("@") && trimmed.toLowerCase() !== emailLower) {
+    return trimmed;
+  }
+  const source = trimmed.includes("@") ? trimmed : (email ?? "").trim();
+  if (source.includes("@")) {
+    const localPart = source.split("@")[0].trim();
+    const words = localPart
+      .split(/[._+-]+/)
+      .filter(Boolean)
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1));
+    if (words.length > 0) return words.join(" ");
+  }
+  return "IELTS Learner";
+}
+
 export default function ProfilePage() {
   const router = useRouter();
   const user = useUserStore((s) => s.user);
@@ -139,6 +183,8 @@ export default function ProfilePage() {
   const [analyticsSummary, setAnalyticsSummary] = useState<AnalyticsSummary | null>(null);
   const [predictedSummary, setPredictedSummary] = useState<AnalyticsSummary | null>(null);
   const [loadingStats, setLoadingStats] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [degradedAi, setDegradedAi] = useState<string | null>(null);
   const [checkinLoading, setCheckinLoading] = useState(false);
   const [checkinResult, setCheckinResult] = useState<{
     success: boolean;
@@ -149,6 +195,10 @@ export default function ProfilePage() {
   const [activeGoal, setActiveGoal] = useState<ActiveStudyGoal | null>(null);
   const [displayNameInput, setDisplayNameInput] = useState<string | null>(null);
   const [targetBand, setTargetBand] = useState("7.0");
+  const [currentLevel, setCurrentLevel] = useState("");
+  const [studyFocus, setStudyFocus] = useState("");
+  const [dailyMinutes, setDailyMinutes] = useState("30");
+  const [dailyMinutesHydrated, setDailyMinutesHydrated] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsFeedback, setSettingsFeedback] = useState<{
     type: "success" | "error";
@@ -156,35 +206,58 @@ export default function ProfilePage() {
   } | null>(null);
 
   useEffect(() => {
-    try {
-      const storedBand = localStorage.getItem("langfens_target_band");
-      if (storedBand) setTargetBand(storedBand);
-      const storedName = localStorage.getItem("langfens_display_name");
-      if (storedName) setDisplayNameInput(storedName);
-    } catch {
-      // ignore storage access errors
+    if (!user && !activeGoal) return;
+    if (displayNameInput === null && user) {
+      const candidate = (user.displayName || user.fullName || user.name || "").trim();
+      if (candidate && !candidate.includes("@")) {
+        setDisplayNameInput(candidate);
+      }
     }
-  }, []);
+    if (user && typeof user.targetBand === "number" && user.targetBand >= 5 && user.targetBand <= 9 && !activeGoal) {
+      setTargetBand(user.targetBand.toFixed(1));
+    }
+    if (user?.currentLevel && !currentLevel) {
+      setCurrentLevel(user.currentLevel);
+    }
+    if (!studyFocus) {
+      if (user?.studyFocus) {
+        setStudyFocus(user.studyFocus);
+      } else if (activeGoal?.focusSkills?.length) {
+        setStudyFocus(formatFocusSkillsLabel(activeGoal.focusSkills));
+      }
+    }
+    if (!dailyMinutesHydrated) {
+      if (typeof user?.dailyMinutes === "number" && user.dailyMinutes > 0) {
+        setDailyMinutes(String(user.dailyMinutes));
+        setDailyMinutesHydrated(true);
+      } else if (
+        typeof activeGoal?.studyHoursPerDay === "number" &&
+        Number.isFinite(activeGoal.studyHoursPerDay) &&
+        activeGoal.studyHoursPerDay > 0
+      ) {
+        setDailyMinutes(String(Math.round(activeGoal.studyHoursPerDay * 60)));
+        setDailyMinutesHydrated(true);
+      }
+    }
+  }, [user, activeGoal, displayNameInput, currentLevel, studyFocus, dailyMinutesHydrated]);
 
   const loadData = useCallback((isCancelled?: () => boolean) => {
     setLoadingStats(true);
+    setLoadError(null);
+    setDegradedAi(null);
 
-    if (!useUserStore.getState().user) {
-      void fetchUser();
-    }
+    const userPromise = fetchUser(true).catch(() => null);
 
-    getGamificationStats()
+    const statsPromise: Promise<boolean> = getGamificationStats()
       .then((statsRes) => {
-        if (isCancelled?.()) return;
+        if (isCancelled?.()) return true;
         const statsData = (statsRes as any)?.data?.data ?? (statsRes as any)?.data;
         setStats(normaliseUserStats(statsData));
+        return true;
       })
-      .catch(() => {})
-      .finally(() => {
-        if (!isCancelled?.()) setLoadingStats(false);
-      });
+      .catch(() => false);
 
-    getXpHistory(10)
+    const historyPromise = getXpHistory(10)
       .then((historyRes) => {
         if (isCancelled?.()) return;
         const historyData = (historyRes as any)?.data?.data ?? (historyRes as any)?.data ?? [];
@@ -192,7 +265,7 @@ export default function ProfilePage() {
       })
       .catch(() => {});
 
-    getAchievements()
+    const achievementsPromise = getAchievements()
       .then((achievementsRes) => {
         if (isCancelled?.()) return;
         const achievementsData = (achievementsRes as any)?.data?.data ?? (achievementsRes as any)?.data ?? [];
@@ -215,22 +288,24 @@ export default function ProfilePage() {
       })
       .catch(() => {});
 
-    getAnalyticsSummary()
+    const analyticsPromise: Promise<boolean> = getAnalyticsSummary()
       .then((analyticsRes) => {
-        if (isCancelled?.()) return;
+        if (isCancelled?.()) return true;
         const analyticsData = (analyticsRes as any)?.data?.data ?? (analyticsRes as any)?.data;
         setAnalyticsSummary(normaliseAnalyticsSummary(analyticsData));
+        return true;
       })
-      .catch(() => {});
+      .catch(() => false);
 
-    getPredictedBand()
+    const predictorPromise: Promise<boolean> = getPredictedBand()
       .then((predictedRes) => {
-        if (isCancelled?.()) return;
+        if (isCancelled?.()) return true;
         setPredictedSummary(normalisePredictedBand(predictedRes));
+        return true;
       })
-      .catch(() => {});
+      .catch(() => false);
 
-    getActiveStudyGoal()
+    const goalPromise = getActiveStudyGoal()
       .then((goalRes) => {
         if (isCancelled?.()) return;
         const goalData = (goalRes as any)?.data?.data ?? (goalRes as any)?.data;
@@ -253,6 +328,26 @@ export default function ProfilePage() {
         }
       })
       .catch(() => {});
+
+    void Promise.all([
+      userPromise,
+      statsPromise,
+      analyticsPromise,
+      predictorPromise,
+      historyPromise,
+      achievementsPromise,
+      goalPromise,
+    ]).then(([loadedUser, statsOk, analyticsOk, predictorOk]) => {
+      if (isCancelled?.()) return;
+      if (!loadedUser && !statsOk) {
+        setLoadError("Could not load your profile and progress data. Please check your connection and retry.");
+      } else if (!predictorOk || !analyticsOk) {
+        setDegradedAi(
+          "Band predictor or analytics summary is temporarily unavailable — showing your recorded account stats."
+        );
+      }
+      setLoadingStats(false);
+    });
   }, [fetchUser]);
 
   useEffect(() => {
@@ -263,19 +358,26 @@ export default function ProfilePage() {
     };
   }, [loadData]);
 
-  const userRecord = user as (typeof user & { fullName?: string }) | null;
   const userProfile: UserProfile | null = user
     ? {
         id: user.id,
         email: user.email,
-        username: user.username,
-        displayName: user.displayName || userRecord?.fullName || user.name,
+        username: user.userName || user.username,
+        displayName: user.displayName || user.fullName || user.name || undefined,
+        targetBand: user.targetBand,
+        currentLevel: user.currentLevel,
+        studyFocus: user.studyFocus,
+        dailyMinutes: user.dailyMinutes,
+        onboardingCompleted: user.onboardingCompleted,
+        consentAiMemory: user.consentAiMemory,
+        roles: user.roles,
         createdAt: user.createdAt,
       }
     : null;
-  const loading = loadingStats && !userProfile;
+  const loading = loadingStats && !userProfile && !loadError;
 
   async function handleCheckin() {
+    if (checkinLoading) return;
     setCheckinLoading(true);
     setCheckinResult(null);
     try {
@@ -306,7 +408,6 @@ export default function ProfilePage() {
   }
 
   const totalXpTarget = stats ? Math.max(1, stats.xpForNextLevel) : 1000;
-
   const xpProgress = stats
     ? Math.max(0, Math.min(100, (stats.totalXp / totalXpTarget) * 100))
     : 0;
@@ -319,8 +420,13 @@ export default function ProfilePage() {
         ? "ring-[#7C3AED]"
         : "ring-[#2563EB]";
 
-  const baseDisplayName = userProfile?.displayName || userProfile?.username || "IELTS Learner";
-  const displayName = (displayNameInput ?? baseDisplayName).trim() || baseDisplayName;
+  const rawStoredName =
+    userProfile?.displayName || userProfile?.username || userProfile?.email || "";
+  const baseDisplayName = formatFriendlyName(rawStoredName, userProfile?.email);
+  const displayName = formatFriendlyName(
+    (displayNameInput ?? baseDisplayName).trim() || baseDisplayName,
+    userProfile?.email
+  );
   const initials = displayName
     .split(" ")
     .filter(Boolean)
@@ -330,25 +436,39 @@ export default function ProfilePage() {
     .toUpperCase();
 
   async function handleSaveSettings() {
+    if (savingSettings) return;
     setSavingSettings(true);
     setSettingsFeedback(null);
-    try {
-      const nextName = (displayNameInput ?? baseDisplayName).trim();
-      if (nextName) {
-        localStorage.setItem("langfens_display_name", nextName);
-        setDisplayNameInput(nextName);
-        const currentUser = useUserStore.getState().user;
-        if (currentUser) {
-          useUserStore.getState().setUser({
-            ...currentUser,
-            displayName: nextName,
-            name: nextName,
-          });
-        }
-      }
-      localStorage.setItem("langfens_target_band", targetBand);
 
-      const parsedBand = Number.parseFloat(targetBand);
+    const nextName = (displayNameInput ?? baseDisplayName).trim();
+    const parsedBand = Number.parseFloat(targetBand);
+    const parsedMinutes = Number.parseInt(dailyMinutes, 10);
+
+    if (nextName.length > 120) {
+      setSettingsFeedback({
+        type: "error",
+        text: "Display name must be 120 characters or fewer.",
+      });
+      setSavingSettings(false);
+      return;
+    }
+
+    try {
+      const updatedUser = await updateMeProfile({
+        displayName: nextName || undefined,
+        targetBand: Number.isFinite(parsedBand) ? parsedBand : undefined,
+        currentLevel: currentLevel.trim() || undefined,
+        studyFocus: studyFocus.trim() || undefined,
+        dailyMinutes:
+          Number.isFinite(parsedMinutes) && parsedMinutes >= 1 && parsedMinutes <= 1440
+            ? parsedMinutes
+            : undefined,
+      });
+
+      if (updatedUser?.displayName) {
+        setDisplayNameInput(updatedUser.displayName);
+      }
+
       const goalDate = formatGoalDateInput(activeGoal?.targetDate);
       if (
         activeGoal &&
@@ -357,44 +477,48 @@ export default function ProfilePage() {
         parsedBand >= 5 &&
         parsedBand <= 9
       ) {
+        const parsedFocus = parseFocusSkillsInput(studyFocus);
         const focusSkills =
-          activeGoal.focusSkills.length > 0
-            ? activeGoal.focusSkills
-            : ["reading", "listening", "writing", "speaking"];
+          parsedFocus.length > 0
+            ? parsedFocus
+            : activeGoal.focusSkills.length > 0
+              ? activeGoal.focusSkills
+              : ["reading", "listening", "writing", "speaking"];
         const studyHoursPerDay = Math.min(
           4,
-          Math.max(1, Math.round(activeGoal.studyHoursPerDay || 2))
+          Math.max(
+            1,
+            Number.isFinite(parsedMinutes) && parsedMinutes > 0
+              ? Math.round(parsedMinutes / 60) || 1
+              : Math.round(activeGoal.studyHoursPerDay || 2)
+          )
         );
-        try {
-          await createStudyGoal({
-            targetBandScore: parsedBand,
-            targetDate: goalDate,
-            focusSkills,
-            studyHoursPerDay,
-          });
-          setActiveGoal((prev) =>
-            prev ? { ...prev, targetBandScore: parsedBand } : prev
-          );
-          setSettingsFeedback({
-            type: "success",
-            text: "Target band synced to Study Plan. Display name saved on this browser.",
-          });
-        } catch {
-          setSettingsFeedback({
-            type: "error",
-            text: "Display name saved on this browser, but we could not sync your target band. Please try again.",
-          });
-        }
-      } else {
-        setSettingsFeedback({
-          type: "success",
-          text: "Display preferences saved on this browser.",
+        await createStudyGoal({
+          targetBandScore: parsedBand,
+          targetDate: goalDate,
+          focusSkills,
+          studyHoursPerDay,
         });
+        setActiveGoal((prev) =>
+          prev
+            ? {
+                ...prev,
+                targetBandScore: parsedBand,
+                focusSkills,
+                studyHoursPerDay,
+              }
+            : prev
+        );
       }
+
+      setSettingsFeedback({
+        type: "success",
+        text: "Profile saved to your account.",
+      });
     } catch {
       setSettingsFeedback({
         type: "error",
-        text: "Could not save preferences on this browser. Please check storage permissions and try again.",
+        text: "Failed to save your profile to the server. Please retry.",
       });
     } finally {
       setSavingSettings(false);
@@ -433,6 +557,40 @@ export default function ProfilePage() {
     );
   }
 
+  if (loadError && !userProfile && !stats) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-12 sm:px-6 lg:px-8">
+        <div
+          role="alert"
+          className="duo-card p-6 sm:p-8 text-center space-y-4"
+        >
+          <span className="inline-flex items-center rounded-full border-2 border-[#FDA4AF] bg-[#FFF1F2] px-3 py-1 text-xs font-bold text-[#B91C1C]">
+            Profile Unavailable
+          </span>
+          <h1 className="text-2xl font-extrabold text-[#0F172A]">
+            Could not load profile
+          </h1>
+          <p className="text-sm font-medium text-[#475569]">{loadError}</p>
+          <div className="flex justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => loadData()}
+              className="duo-btn-primary h-11 px-6 text-sm cursor-pointer"
+            >
+              Retry
+            </button>
+            <Link
+              href="/home"
+              className="duo-btn-secondary inline-flex h-11 items-center px-6 text-sm"
+            >
+              Back to Home
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const TABS: { key: TabKey; label: string }[] = [
     { key: "overview", label: "Overview" },
     { key: "achievements", label: "Achievements" },
@@ -441,12 +599,25 @@ export default function ProfilePage() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
-      {/* ============================================ */}
-      {/* HERO — Player Card                           */}
-      {/* ============================================ */}
+      {degradedAi && (
+        <div
+          role="status"
+          className="rounded-2xl border-2 border-[#FCD34D] bg-[#FFFBEB] px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+        >
+          <p className="text-xs sm:text-sm font-bold text-[#92400E]">{degradedAi}</p>
+          <button
+            type="button"
+            onClick={() => loadData()}
+            className="rounded-full border-2 border-[#F59E0B] bg-white px-3.5 py-1 text-xs font-bold text-[#92400E] hover:bg-[#FEF3C7] cursor-pointer"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {/* HERO — Player Card */}
       <div className="duo-card overflow-hidden">
         <div className="relative p-6 sm:p-8 flex flex-col items-center text-center">
-          {/* Edit button */}
           <button
             type="button"
             onClick={() => setActiveTab("settings")}
@@ -455,7 +626,6 @@ export default function ProfilePage() {
             Edit
           </button>
 
-          {/* Avatar circle with single clean ring + Lv pill */}
           <div className="relative mb-5">
             <div
               className={`w-[88px] h-[88px] rounded-full bg-[#EFF6FF] flex items-center justify-center ring-2 ring-offset-2 ${avatarRingClass}`}
@@ -470,12 +640,16 @@ export default function ProfilePage() {
             </span>
           </div>
 
-          {/* Username */}
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A] mb-2">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A] mb-1">
             {displayName}
           </h1>
+          {userProfile?.email &&
+            userProfile.email.trim().toLowerCase() !== displayName.trim().toLowerCase() && (
+              <p className="text-sm font-medium text-[#64748B] mb-2.5 break-all">
+                {userProfile.email}
+              </p>
+            )}
 
-          {/* Title badge */}
           <div className="flex items-center justify-center gap-2.5 mb-5 flex-wrap">
             <span
               className={`text-xs font-bold px-3 py-0.5 rounded-full border-2 ${
@@ -488,6 +662,11 @@ export default function ProfilePage() {
             >
               {level >= 20 ? "Master Scholar" : level >= 10 ? "Senior Scholar" : "Scholar"}
             </span>
+            {userProfile?.currentLevel && (
+              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full border-2 border-[#E2E8F0] bg-[#F8FAFC] text-[#334155]">
+                Level {userProfile.currentLevel}
+              </span>
+            )}
             <span className="text-xs font-semibold text-[#64748B]">
               {userProfile?.createdAt
                 ? `Joined ${new Date(userProfile.createdAt).toLocaleDateString("en-US", { month: "short", year: "numeric" })}`
@@ -495,7 +674,6 @@ export default function ProfilePage() {
             </span>
           </div>
 
-          {/* XP bar progress */}
           <div className="w-full max-w-sm">
             <div className="flex justify-between text-xs font-bold text-[#64748B] mb-1.5">
               <span>XP to next level</span>
@@ -513,7 +691,6 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          {/* Daily check-in */}
           <div className="mt-5 flex items-center gap-3 flex-wrap justify-center">
             <button
               type="button"
@@ -548,9 +725,7 @@ export default function ProfilePage() {
         </div>
       </div>
 
-      {/* ============================================ */}
-      {/* STATS ROW — 4 inline stat cards              */}
-      {/* ============================================ */}
+      {/* STATS ROW */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         {[
           { label: "Total XP", value: stats?.totalXp.toLocaleString("en-US") ?? "0", accent: "text-[#B45309]" },
@@ -558,25 +733,17 @@ export default function ProfilePage() {
           { label: "Tests taken", value: String(stats?.totalTestsCompleted ?? 0), accent: "text-[#2563EB]" },
           { label: "Avg band", value: avgBand ? avgBand.toFixed(1) : "—", accent: "text-[#7C3AED]" },
         ].map((stat) => (
-          <div
-            key={stat.label}
-            className="duo-card p-5 text-center"
-          >
+          <div key={stat.label} className="duo-card p-5 text-center">
             <div className={`text-2xl sm:text-3xl font-bold tabular-nums mb-1 ${stat.accent}`}>
               {stat.value}
             </div>
-            <div className="text-xs font-bold text-[#64748B]">
-              {stat.label}
-            </div>
+            <div className="text-xs font-bold text-[#64748B]">{stat.label}</div>
           </div>
         ))}
       </div>
 
-      {/* ============================================ */}
-      {/* TABS                                         */}
-      {/* ============================================ */}
+      {/* TABS */}
       <div>
-        {/* Tab bar */}
         <div className="flex flex-wrap gap-2.5 mb-5">
           {TABS.map((tab) => (
             <button
@@ -594,7 +761,6 @@ export default function ProfilePage() {
           ))}
         </div>
 
-        {/* Tab content */}
         <AnimatePresence mode="wait">
           {activeTab === "overview" && (
             <motion.div
@@ -605,7 +771,6 @@ export default function ProfilePage() {
               transition={{ duration: 0.2 }}
               className="space-y-6"
             >
-              {/* Skill Progress Bars */}
               <div className="duo-card p-5 sm:p-6">
                 <h2 className="text-base font-bold text-[#0F172A] mb-4">
                   Skill Breakdown
@@ -628,7 +793,6 @@ export default function ProfilePage() {
                 </div>
               </div>
 
-              {/* Recent Activity Timeline */}
               <div className="duo-card p-5 sm:p-6">
                 <h2 className="text-base font-bold text-[#0F172A] mb-4">
                   Recent Activity
@@ -682,9 +846,7 @@ export default function ProfilePage() {
             >
               <div className="duo-card p-5 sm:p-6">
                 <div className="flex items-center justify-between mb-5">
-                  <h2 className="text-base font-bold text-[#0F172A]">
-                    Achievements
-                  </h2>
+                  <h2 className="text-base font-bold text-[#0F172A]">Achievements</h2>
                   <button
                     type="button"
                     onClick={() => router.push("/achievements")}
@@ -760,9 +922,9 @@ export default function ProfilePage() {
             >
               <div className="duo-card p-5 sm:p-6">
                 <h2 className="text-base font-bold text-[#0F172A] mb-5">
-                  Settings
+                  Profile &amp; Goal Settings
                 </h2>
-                <div className="space-y-4 max-w-md">
+                <div className="space-y-4 max-w-lg">
                   <div>
                     <label
                       htmlFor="profile-display-name"
@@ -773,6 +935,7 @@ export default function ProfilePage() {
                     <input
                       id="profile-display-name"
                       type="text"
+                      maxLength={120}
                       value={displayNameInput ?? baseDisplayName}
                       onChange={(e) => {
                         setDisplayNameInput(e.target.value);
@@ -780,10 +943,8 @@ export default function ProfilePage() {
                       }}
                       className="duo-input w-full h-11 px-3.5 text-sm font-medium text-[#0F172A] placeholder:text-[#64748B]"
                     />
-                    <p className="mt-1.5 text-xs font-medium text-[#64748B]">
-                      Saved locally on this browser.
-                    </p>
                   </div>
+
                   <div>
                     <label
                       htmlFor="profile-email"
@@ -799,38 +960,101 @@ export default function ProfilePage() {
                       className="w-full h-11 rounded-[14px] border-2 border-[#E2E8F0] bg-[#F1F5F9] px-3.5 text-sm font-medium text-[#475569] disabled:text-[#475569] disabled:opacity-100 cursor-not-allowed focus:outline-none"
                     />
                   </div>
-                  <div>
-                    <label
-                      htmlFor="profile-target-band"
-                      className="block text-sm font-bold text-[#334155] mb-1.5"
-                    >
-                      Target band score
-                    </label>
-                    <div className="relative">
-                      <select
-                        id="profile-target-band"
-                        value={targetBand}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label
+                        htmlFor="profile-target-band"
+                        className="block text-sm font-bold text-[#334155] mb-1.5"
+                      >
+                        Target band score
+                      </label>
+                      <div className="relative">
+                        <select
+                          id="profile-target-band"
+                          value={targetBand}
+                          onChange={(e) => {
+                            setTargetBand(e.target.value);
+                            setSettingsFeedback(null);
+                          }}
+                          className="duo-input w-full h-11 pl-3.5 pr-9 text-sm font-semibold tabular-nums text-[#0F172A] appearance-none cursor-pointer"
+                        >
+                          {["5.0", "5.5", "6.0", "6.5", "7.0", "7.5", "8.0", "8.5", "9.0"].map(
+                            (v) => (
+                              <option key={v} value={v}>
+                                {v}
+                              </option>
+                            )
+                          )}
+                        </select>
+                        <ChevronDownIcon className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#64748B]" />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="profile-daily-minutes"
+                        className="block text-sm font-bold text-[#334155] mb-1.5"
+                      >
+                        Daily study target (minutes)
+                      </label>
+                      <input
+                        id="profile-daily-minutes"
+                        type="number"
+                        min={5}
+                        max={480}
+                        step={5}
+                        value={dailyMinutes}
                         onChange={(e) => {
-                          setTargetBand(e.target.value);
+                          setDailyMinutes(e.target.value);
+                          setDailyMinutesHydrated(true);
                           setSettingsFeedback(null);
                         }}
-                        className="duo-input w-full h-11 pl-3.5 pr-9 text-sm font-semibold tabular-nums text-[#0F172A] appearance-none cursor-pointer"
-                      >
-                        {["5.0", "5.5", "6.0", "6.5", "7.0", "7.5", "8.0", "8.5", "9.0"].map(
-                          (v) => (
-                            <option key={v} value={v}>
-                              {v}
-                            </option>
-                          )
-                        )}
-                      </select>
-                      <ChevronDownIcon className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#64748B]" />
+                        className="duo-input w-full h-11 px-3.5 text-sm font-semibold tabular-nums text-[#0F172A]"
+                      />
                     </div>
-                    <p className="mt-1.5 text-xs font-medium text-[#64748B]">
-                      {activeGoal
-                        ? "Updates your active Study Plan target band."
-                        : "Saved locally on this browser until you create a Study Plan."}
-                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label
+                        htmlFor="profile-current-level"
+                        className="block text-sm font-bold text-[#334155] mb-1.5"
+                      >
+                        Current level
+                      </label>
+                      <input
+                        id="profile-current-level"
+                        type="text"
+                        placeholder="e.g. B2 or Band 6.0"
+                        value={currentLevel}
+                        onChange={(e) => {
+                          setCurrentLevel(e.target.value);
+                          setSettingsFeedback(null);
+                        }}
+                        className="duo-input w-full h-11 px-3.5 text-sm font-medium text-[#0F172A] placeholder:text-[#64748B]"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="profile-study-focus"
+                        className="block text-sm font-bold text-[#334155] mb-1.5"
+                      >
+                        Study focus
+                      </label>
+                      <input
+                        id="profile-study-focus"
+                        type="text"
+                        placeholder="e.g. Writing & Speaking"
+                        value={studyFocus}
+                        onChange={(e) => {
+                          setStudyFocus(e.target.value);
+                          setSettingsFeedback(null);
+                        }}
+                        className="duo-input w-full h-11 px-3.5 text-sm font-medium text-[#0F172A] placeholder:text-[#64748B]"
+                      />
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -863,14 +1087,30 @@ export default function ProfilePage() {
 
         {/* Quick links below tabs */}
         <div className="mt-6 duo-card divide-y-2 divide-[#F1F5F9] overflow-hidden">
+          <Link
+            href="/settings/memory-privacy"
+            className="w-full flex items-center justify-between gap-3 px-5 py-4 hover:bg-[#F8FAFC] transition-colors text-left"
+          >
+            <span className="text-sm font-bold text-[#0F172A]">
+              AI Memory &amp; Privacy Controls
+            </span>
+            <ChevronRightIcon className="text-[#64748B] shrink-0" />
+          </Link>
+          <Link
+            href="/onboarding"
+            className="w-full flex items-center justify-between gap-3 px-5 py-4 hover:bg-[#F8FAFC] transition-colors text-left"
+          >
+            <span className="text-sm font-bold text-[#0F172A]">
+              3-Step Goal &amp; Placement Setup
+            </span>
+            <ChevronRightIcon className="text-[#64748B] shrink-0" />
+          </Link>
           <button
             type="button"
             onClick={() => router.push("/leaderboard")}
             className="w-full flex items-center justify-between gap-3 px-5 py-4 hover:bg-[#F8FAFC] transition-colors text-left cursor-pointer"
           >
-            <span className="text-sm font-bold text-[#0F172A]">
-              Leaderboard
-            </span>
+            <span className="text-sm font-bold text-[#0F172A]">Leaderboard</span>
             <ChevronRightIcon className="text-[#64748B] shrink-0" />
           </button>
           <button
@@ -878,9 +1118,7 @@ export default function ProfilePage() {
             onClick={() => router.push("/analytics")}
             className="w-full flex items-center justify-between gap-3 px-5 py-4 hover:bg-[#F8FAFC] transition-colors text-left cursor-pointer"
           >
-            <span className="text-sm font-bold text-[#0F172A]">
-              Analytics
-            </span>
+            <span className="text-sm font-bold text-[#0F172A]">Analytics</span>
             <ChevronRightIcon className="text-[#64748B] shrink-0" />
           </button>
         </div>

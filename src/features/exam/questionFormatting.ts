@@ -135,7 +135,7 @@ export function extractMatchingIntro(promptMd?: string | null): string {
     }
     if (
       /^\d+[.)]\s+/.test(line) ||
-      /^[A-Z][.)]\s+/.test(line) ||
+      /^[A-Z](?:[.)]|\s*[—–-])\s+/.test(line) ||
       /^(?:x|ix|iv|v?i{1,3})[.)]\s+/i.test(line)
     ) {
       inListBlock = true;

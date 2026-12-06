@@ -5,17 +5,93 @@ import { GrammarExplainerCard, formatGrammarCategory } from './GrammarExplainerC
 import type { GrammarAnalysisState } from '@/hooks/useGrammarAnalysis';
 import type { GrammarError } from '../../types';
 
+export interface GrammarRuleItem {
+  id?: string;
+  text: string;
+  category?: string;
+}
+
 interface Props {
   analysis: GrammarAnalysisState;
   onRetry: () => void;
   graderComment?: string;
   graderBand?: number;
   essayErrors?: GrammarError[];
+  grammarRules?: GrammarRuleItem[];
 }
 
-function LoadingSkeleton() {
+const SENTENCE_END_RE = /[.!?]["')\]]*(?=\s|$)/g;
+const ABBREV_END_RE = /\b(?:e\.g|i\.e|vs|etc|dr|mr|mrs|ms|prof|fig|no)\.$/i;
+
+// ponytail: backend grade_service slices grammar_rules at [:400], which can end mid-word; repair to a clean sentence or word boundary.
+export function formatGrammarRuleSnippet(raw: string, maxLength = 380): string {
+  const text = raw.trim();
+  if (!text) return "";
+
+  const endsWithSentence = /[.!?]["')\]]*$/.test(text);
+  const findLastSentenceEnd = (input: string, minPos: number): number => {
+    let lastEnd = -1;
+    SENTENCE_END_RE.lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = SENTENCE_END_RE.exec(input)) !== null) {
+      const endPos = match.index + match[0].length;
+      if (endPos < minPos) continue;
+      const prefix = input.slice(0, endPos);
+      if (ABBREV_END_RE.test(prefix)) continue;
+      lastEnd = endPos;
+    }
+    return lastEnd;
+  };
+
+  if (text.length <= maxLength && endsWithSentence) {
+    return text;
+  }
+
+  const window = text.length > maxLength ? text.slice(0, maxLength) : text;
+  const lastSentenceEnd = findLastSentenceEnd(window, 15);
+
+  if (!endsWithSentence && lastSentenceEnd > 0) {
+    return window.slice(0, lastSentenceEnd).trim();
+  }
+
+  if (text.length <= maxLength && text.length < 340) {
+    return text;
+  }
+
+  if (lastSentenceEnd >= Math.floor(maxLength * 0.45)) {
+    return window.slice(0, lastSentenceEnd).trim();
+  }
+
+  // Drop the potentially sliced final word so we never end mid-word.
+  const cutBase = text.length > maxLength ? window : text.slice(0, text.length - 1);
+  const wordTrimmed = cutBase
+    .replace(/\s+\S*$/, "")
+    .replace(/[,;:\-–—(\[]+$/, "")
+    .trim();
+  return wordTrimmed ? `${wordTrimmed}…` : text;
+}
+
+function LoadingSkeleton({ phase }: { phase: 'detecting' | 'explaining' }) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" role="status" aria-live="polite">
+      <div className="duo-card p-4 sm:p-5 flex items-center gap-3 border-[#93C5FD] bg-[#EFF6FF]/60">
+        <span
+          className="h-5 w-5 shrink-0 rounded-full border-2 border-[#2563EB] border-t-transparent animate-spin"
+          aria-hidden="true"
+        />
+        <div className="min-w-0">
+          <p className="text-sm font-bold text-[#0F172A] leading-tight">
+            {phase === 'explaining'
+              ? 'Generating rule explanations…'
+              : 'Scanning your essay for grammar patterns…'}
+          </p>
+          <p className="mt-0.5 text-xs font-medium text-[#475569] leading-tight">
+            {phase === 'explaining'
+              ? 'Preparing examples and fixes for each detected issue.'
+              : 'Running AI grammar detection — this usually takes a few seconds.'}
+          </p>
+        </div>
+      </div>
       {[1, 2, 3].map((i) => (
         <div
           key={i}
@@ -123,14 +199,50 @@ function GraderAnalysisPanel({ comment, band }: { comment: string; band?: number
   );
 }
 
+function GrammarRulesPanel({ rules }: { rules: GrammarRuleItem[] }) {
+  if (rules.length === 0) return null;
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.25, delay: 0.12, ease: 'easeOut' }}
+      className="duo-card p-5 sm:p-6"
+    >
+      <div className="mb-4">
+        <p className="text-sm font-bold text-[#0F172A] leading-tight">
+          Matched grammar rules
+        </p>
+        <p className="mt-0.5 text-xs font-medium text-[#64748B] leading-tight">
+          Reference rules retrieved for your grammatical range &amp; accuracy review
+        </p>
+      </div>
+      <div className="space-y-3">
+        {rules.map((rule, i) => (
+          <div key={rule.id || i} className="duo-card-sm bg-[#F8FAFC] p-4 space-y-1.5">
+            {rule.category && (
+              <span className="inline-flex items-center rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] px-2.5 py-0.5 text-[11.5px] font-bold text-[#1D4ED8]">
+                {formatGrammarCategory(rule.category)}
+              </span>
+            )}
+            <p className="text-sm text-[#1E293B] leading-relaxed whitespace-pre-wrap">
+              {formatGrammarRuleSnippet(rule.text)}
+            </p>
+          </div>
+        ))}
+      </div>
+    </motion.div>
+  );
+}
+
 export function GrammarBatchView({
   analysis,
   onRetry,
   graderComment,
   graderBand,
   essayErrors = [],
+  grammarRules = [],
 }: Props) {
-  const isLoading = analysis.phase === 'detecting' || analysis.phase === 'explaining';
+  const validRules = grammarRules.filter((r) => typeof r?.text === 'string' && r.text.trim().length > 0);
 
   return (
     <div className="space-y-5">
@@ -157,14 +269,18 @@ export function GrammarBatchView({
             Grammar
           </p>
           <p className="mt-0.5 text-xs font-medium text-[#64748B] leading-tight">
-            {isLoading
+            {analysis.phase === 'detecting'
               ? 'Detecting grammar patterns in your essay...'
-              : 'Grammar issues and rule explanations found in your essay.'}
+              : analysis.phase === 'explaining'
+                ? 'Generating rule explanations for detected issues...'
+                : 'Grammar issues and rule explanations found in your essay.'}
           </p>
         </div>
       </motion.div>
 
-      {isLoading && <LoadingSkeleton />}
+      {(analysis.phase === 'detecting' || analysis.phase === 'explaining') && (
+        <LoadingSkeleton phase={analysis.phase} />
+      )}
 
       {analysis.phase === 'error' && (
         <div className="duo-card !border-[#FDA4AF] !shadow-[0_4px_0_#FECDD3] p-6 text-center">
@@ -229,20 +345,24 @@ export function GrammarBatchView({
       {analysis.phase === 'done' && analysis.rows.length === 0 && (
         <div
           role="status"
-          className="duo-card p-6 text-center"
+          className="duo-card !border-[#86EFAC] bg-[#F0FDF4]/60 p-6 text-center"
         >
-          <p className="text-sm font-bold text-[#334155]">No grammar issues detected</p>
-          {essayErrors.length > 0 && (
-            <p className="mt-1 text-sm text-[#64748B]">
-              The AI grammar checker runs independently of the grader&apos;s feedback above.
-            </p>
-          )}
+          <p className="text-sm font-bold text-[#15803D]">No grammar issues detected</p>
+          <p className="mt-1 text-sm text-[#334155]">
+            {essayErrors.length > 0
+              ? "The AI grammar checker runs independently of the grader's feedback above."
+              : 'No inline grammar errors detected in this essay.'}
+          </p>
         </div>
       )}
 
-      {analysis.phase === 'idle' && !graderComment && essayErrors.length === 0 && (
-        <div className="duo-card p-6 text-center">
-          <p className="text-sm font-semibold text-[#64748B]">No grammar data available.</p>
+      {validRules.length > 0 && <GrammarRulesPanel rules={validRules} />}
+
+      {analysis.phase === 'idle' && !graderComment && essayErrors.length === 0 && validRules.length === 0 && (
+        <div role="status" className="duo-card p-6 text-center">
+          <p className="text-sm font-semibold text-[#334155]">
+            No inline grammar errors detected in this essay.
+          </p>
         </div>
       )}
     </div>

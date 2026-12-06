@@ -2,12 +2,18 @@
 // CEFR + band descriptor mappings, date formatting, skill styling.
 
 export type SkillKey = "reading" | "listening" | "writing" | "speaking";
+export type AttemptSkillKey = SkillKey | "placement";
 
 export const SKILL_LABEL: Record<SkillKey, string> = {
   reading: "Reading",
   listening: "Listening",
   writing: "Writing",
   speaking: "Speaking",
+};
+
+export const ATTEMPT_SKILL_LABEL: Record<AttemptSkillKey, string> = {
+  ...SKILL_LABEL,
+  placement: "Placement",
 };
 
 // Maps a normalised skill string back to its long form so we can read
@@ -47,7 +53,7 @@ export function scaledPercentToIeltsBand(pct: number): number {
   return 0.0;
 }
 
-// CEFR mapping (IELTS → CEFR) — accepts numeric band rounded to 0.5.
+// CEFR mapping (IELTS → CEFR) — matches backend PlacementLevelMapper thresholds.
 export function cefrForBand(band: number | null | undefined): string {
   if (band == null || Number.isNaN(band)) return "—";
   const b = Math.round(band * 2) / 2;
@@ -56,7 +62,8 @@ export function cefrForBand(band: number | null | undefined): string {
   if (b >= 7.0) return "C1";
   if (b >= 5.5) return "B2";
   if (b >= 4.0) return "B1";
-  return "A2";
+  if (b >= 3.0) return "A2";
+  return "A1";
 }
 
 // British Council style band descriptor.
@@ -150,7 +157,7 @@ function toTitleCase(raw: string): string {
 }
 
 // Extract a human-readable exam-type label from various backend shapes.
-export function examTypeLabel(input: unknown, skill?: SkillKey): string {
+export function examTypeLabel(input: unknown, skill?: AttemptSkillKey): string {
   if (input == null) return "";
   const raw =
     typeof input === "number"
@@ -159,6 +166,7 @@ export function examTypeLabel(input: unknown, skill?: SkillKey): string {
         : ""
       : String(input).trim();
   if (!raw) return "";
+  if (skill === "placement" && raw.toUpperCase() === "PLACEMENT") return "";
 
   if (/^\d+$/.test(raw)) {
     const n = Number(raw);
@@ -204,7 +212,13 @@ export function normaliseStatus(raw: string | undefined | null): {
 // Read an attempt row and return the best-known band, regardless of which
 // skill it covers.
 export function effectiveBand(item: AttemptRecord): number | null {
-  const candidates = [item.bandScore, item.overallBand, item.writingBand, item.speakingBand];
+  const candidates = [
+    item.placementBand,
+    item.bandScore,
+    item.overallBand,
+    item.writingBand,
+    item.speakingBand,
+  ];
   for (const v of candidates) {
     if (typeof v === "number" && !Number.isNaN(v)) return v;
   }
@@ -235,10 +249,12 @@ export function smoothPath(points: Array<{ x: number; y: number }>): string {
 // Compact shape used throughout the redesigned page.
 export interface AttemptRecord {
   id: string;
-  skill: SkillKey;
+  skill: AttemptSkillKey;
   examTitle: string;
   status: string;
   bandScore?: number | null;
+  placementBand?: number | null;
+  placementLevel?: string | null;
   overallBand?: number | null;
   writingBand?: number | null;
   speakingBand?: number | null;

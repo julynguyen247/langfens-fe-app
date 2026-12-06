@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { getNotes, updateNote, deleteNote } from "@/services/notes";
 import { useUserStore } from "@/stores/userStore";
@@ -16,7 +17,65 @@ type Note = {
   content: string;
   createdAt: string;
   updatedAt: string;
+  examTitle?: string | null;
+  sectionTitle?: string | null;
+  skill?: string | null;
+  attemptStatus?: string | null;
 };
+
+function formatSkillLabel(raw?: string | null): string {
+  if (!raw || !raw.trim()) return "";
+  return raw
+    .trim()
+    .replace(/[_-]+/g, " ")
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(" ");
+}
+
+function getSkillBadgeStyle(skill?: string | null): string {
+  const styles: Record<string, string> = {
+    reading: "bg-[var(--skill-reading-light)] text-[var(--skill-reading)] border-[var(--skill-reading-border)]",
+    listening: "bg-[var(--skill-listening-light)] text-[var(--skill-listening)] border-[var(--skill-listening-border)]",
+    writing: "bg-[var(--skill-writing-light)] text-[var(--skill-writing)] border-[var(--skill-writing-border)]",
+    speaking: "bg-[var(--skill-speaking-light)] text-[var(--skill-speaking)] border-[var(--skill-speaking-border)]",
+  };
+  return styles[(skill ?? "").toLowerCase()] || "bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]";
+}
+
+function getNoteSourceLink(note: Note): { href: string; isInProgress: boolean } | null {
+  if (!note.attemptId) return null;
+  const skillUpper = (note.skill ?? "").trim().toUpperCase();
+  const statusUpper = (note.attemptStatus ?? "").trim().toUpperCase();
+  const isInProgress = Boolean(
+    statusUpper && statusUpper !== "GRADED" && statusUpper !== "SUBMITTED"
+  );
+  if (isInProgress) {
+    if (skillUpper === "PLACEMENT") {
+      return { href: `/placement/${note.attemptId}`, isInProgress: true };
+    }
+    if (skillUpper === "GRAMMAR") {
+      return { href: `/grammar/practice/${note.attemptId}`, isInProgress: true };
+    }
+    const slug = ["reading", "listening", "writing", "speaking"].includes(
+      skillUpper.toLowerCase()
+    )
+      ? skillUpper.toLowerCase()
+      : "reading";
+    return { href: `/do-test/${slug}/${note.attemptId}`, isInProgress: true };
+  }
+  if (skillUpper === "PLACEMENT") {
+    return { href: `/placement/${note.attemptId}/result`, isInProgress: false };
+  }
+  if (skillUpper === "WRITING" || skillUpper === "SPEAKING") {
+    return {
+      href: `/attempts/${note.attemptId}?source=${skillUpper.toLowerCase()}`,
+      isInProgress: false,
+    };
+  }
+  return { href: `/attempts/${note.attemptId}`, isInProgress: false };
+}
 
 function NotesIcon() {
   return (
@@ -134,11 +193,14 @@ export default function NotesPage() {
     });
   };
 
+  const normalizedQuery = searchQuery.toLowerCase();
   const filteredNotes = searchQuery
     ? notes.filter(
         (n) =>
-          n.content.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          n.selectedText?.toLowerCase().includes(searchQuery.toLowerCase())
+          n.content.toLowerCase().includes(normalizedQuery) ||
+          n.selectedText?.toLowerCase().includes(normalizedQuery) ||
+          n.examTitle?.toLowerCase().includes(normalizedQuery) ||
+          n.sectionTitle?.toLowerCase().includes(normalizedQuery)
       )
     : notes;
 
@@ -216,7 +278,15 @@ export default function NotesPage() {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <AnimatePresence mode="popLayout">
-            {filteredNotes.map((note, idx) => (
+            {filteredNotes.map((note, idx) => {
+              const sourceLink = getNoteSourceLink(note);
+              const skillLabel = formatSkillLabel(note.skill);
+              const showSection =
+                Boolean(note.sectionTitle) && note.sectionTitle !== note.examTitle;
+              const hasSourceHeader = Boolean(
+                skillLabel || note.examTitle || note.sectionTitle || sourceLink
+              );
+              return (
               <motion.div
                 key={note.id}
                 layout
@@ -226,6 +296,45 @@ export default function NotesPage() {
                 transition={{ delay: idx * 0.03 }}
                 className="duo-card overflow-hidden"
               >
+                {/* Source exam / passage context */}
+                {hasSourceHeader && (
+                  <div className="px-5 py-3 bg-[#F8FAFC] border-b-2 border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                      {skillLabel && (
+                        <span
+                          className={`inline-flex items-center h-6 px-2.5 text-[11px] font-bold rounded-full border-2 shrink-0 ${getSkillBadgeStyle(note.skill)}`}
+                        >
+                          {skillLabel}
+                        </span>
+                      )}
+                      {sourceLink?.isInProgress && (
+                        <span className="inline-flex items-center h-6 px-2.5 text-[11px] font-bold rounded-full border-2 border-[#FCD34D] bg-[#FFFBEB] text-[#B45309] shrink-0">
+                          In progress
+                        </span>
+                      )}
+                      {(note.examTitle || note.sectionTitle) && (
+                        <p className="text-xs font-bold text-[#0F172A] truncate min-w-0">
+                          {note.examTitle || note.sectionTitle}
+                          {note.examTitle && showSection && (
+                            <span className="font-semibold text-[#64748B]">
+                              {" "}
+                              &middot; {note.sectionTitle}
+                            </span>
+                          )}
+                        </p>
+                      )}
+                    </div>
+                    {sourceLink && (
+                      <Link
+                        href={sourceLink.href}
+                        className="shrink-0 inline-flex items-center gap-1 text-xs font-bold text-[#1D4ED8] hover:text-[#1E40AF] hover:underline whitespace-nowrap"
+                      >
+                        Open source &rarr;
+                      </Link>
+                    )}
+                  </div>
+                )}
+
                 {/* Selected text preview */}
                 {note.selectedText && (
                   <div className="px-5 py-3 bg-[#EFF6FF] border-b-2 border-[#DBEAFE]">
@@ -296,7 +405,8 @@ export default function NotesPage() {
                   )}
                 </div>
               </motion.div>
-            ))}
+              );
+            })}
           </AnimatePresence>
         </div>
       )}

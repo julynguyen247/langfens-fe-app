@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useCallback, Suspense } from "react";
+import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import {
   cancelGenerationRun,
@@ -214,42 +215,50 @@ function AdminGenerateContent() {
           </p>
         </div>
 
-        {recentRuns.length > 0 && (
-          <div className="flex items-center gap-2">
-            <label htmlFor="previous-runs-select" className="text-xs font-bold text-[#64748B] shrink-0">
-              Previous Runs:
-            </label>
-            <div className="relative">
-              <select
-                id="previous-runs-select"
-                value={currentRun?.id || ""}
-                onChange={(e) => handleSelectRun(e.target.value)}
-                className="duo-input h-10 appearance-none pl-3.5 pr-9 text-sm font-medium text-[#0F172A] max-w-xs truncate cursor-pointer"
-              >
-                <option value="" disabled>
-                  Select a run to inspect...
-                </option>
-                {recentRuns.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.configuration?.topic || r.id} ({r.status})
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/admin/ai-workbench"
+            className="duo-btn-secondary h-10 px-4 inline-flex items-center justify-center text-xs"
+          >
+            Open AI Workbench (8 Gates &amp; Patch)
+          </Link>
+          {recentRuns.length > 0 && (
+            <div className="flex items-center gap-2">
+              <label htmlFor="previous-runs-select" className="text-xs font-bold text-[#64748B] shrink-0">
+                Previous Runs:
+              </label>
+              <div className="relative">
+                <select
+                  id="previous-runs-select"
+                  value={currentRun?.id || ""}
+                  onChange={(e) => handleSelectRun(e.target.value)}
+                  className="duo-input h-10 appearance-none pl-3.5 pr-9 text-sm font-medium text-[#0F172A] max-w-xs truncate cursor-pointer"
+                >
+                  <option value="" disabled>
+                    Select a run to inspect...
                   </option>
-                ))}
-              </select>
-              <svg
-                className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#64748B]"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={1.9}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="m6 9 6 6 6-6" />
-              </svg>
+                  {recentRuns.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.configuration?.topic || r.id} ({r.status})
+                    </option>
+                  ))}
+                </select>
+                <svg
+                  className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#64748B]"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={1.9}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {pageError && (

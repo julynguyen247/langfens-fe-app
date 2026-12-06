@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createDeck, createDeckCard } from "@/services/vocabulary";
+import { createDeck, createDeckCard, publishDeck } from "@/services/vocabulary";
 import { useUserStore } from "@/stores/userStore";
 
 function slugify(input: string) {
@@ -33,7 +34,7 @@ export default function CreateDeckPage() {
   const [deckTitle, setDeckTitle] = useState("");
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState("");
-  const [status, setStatus] = useState<"draft" | "published">("published");
+  const [status, setStatus] = useState<"draft" | "published">("draft");
 
   const [cards, setCards] = useState<SingleCard[]>([
     { term: "", meaning: "", example: "" },
@@ -98,15 +99,17 @@ export default function CreateDeckPage() {
 
       const validCards = cards.filter(isValidCard);
 
-      await Promise.all(
-        validCards.map((card) =>
-          createDeckCard(deckId, {
-            frontMd: card.term.trim(),
-            backMd: card.meaning.trim(),
-            hintMd: card.example?.trim() || undefined,
-          })
-        )
-      );
+      for (const card of validCards) {
+        await createDeckCard(deckId, {
+          frontMd: card.term.trim(),
+          backMd: card.meaning.trim(),
+          hintMd: card.example?.trim() || undefined,
+        });
+      }
+
+      if (status === "published") {
+        await publishDeck(deckId);
+      }
 
       router.push("/flashcards");
     } catch (e: any) {
@@ -122,7 +125,16 @@ export default function CreateDeckPage() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
+    <div className="mx-auto max-w-7xl px-4 pt-8 pb-24 sm:px-6 sm:pb-12 lg:px-8 space-y-6">
+      <div>
+        <Link
+          href="/flashcards"
+          className="inline-flex items-center gap-1.5 text-sm font-bold text-[#2563EB] hover:text-[#1D4ED8] transition-colors"
+        >
+          ← Back to Flashcards
+        </Link>
+      </div>
+
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -130,7 +142,7 @@ export default function CreateDeckPage() {
             Create Deck
           </h1>
           <p className="mt-1 text-sm font-medium text-[#64748B]">
-            Add deck metadata and at least one flashcard to publish.
+            Add deck metadata and at least one flashcard to save your deck.
           </p>
         </div>
         <span className="inline-flex items-center h-8 px-3.5 rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] text-xs font-bold tabular-nums text-[#1D4ED8] shadow-[0_2px_0_#DBEAFE]">
@@ -168,11 +180,10 @@ export default function CreateDeckPage() {
               onChange={(e) => setCategory(e.target.value)}
             >
               <option value="">Select category</option>
-              <option value="ielts">IELTS</option>
-              <option value="vocabulary">Vocabulary</option>
-              <option value="grammar">Grammar</option>
-              <option value="academic">Academic</option>
-              <option value="general">General</option>
+              <option value="IELTS">IELTS</option>
+              <option value="Speaking">Speaking</option>
+              <option value="TOEIC">TOEIC</option>
+              <option value="VSTEP">VSTEP</option>
             </select>
           </div>
 
@@ -187,8 +198,8 @@ export default function CreateDeckPage() {
                 setStatus(e.target.value as "draft" | "published")
               }
             >
-              <option value="published">Published</option>
               <option value="draft">Draft</option>
+              <option value="published">Published</option>
             </select>
           </div>
 
@@ -267,7 +278,7 @@ export default function CreateDeckPage() {
       </section>
 
       {/* Footer */}
-      <section className="duo-card sticky bottom-4 bg-white/95 backdrop-blur p-4">
+      <section className="duo-card p-5 sm:p-6">
         {error && (
           <div
             role="alert"
@@ -277,7 +288,7 @@ export default function CreateDeckPage() {
           </div>
         )}
 
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <span className="text-xs font-bold text-[#64748B]">
             Minimum 1 valid card required
           </span>

@@ -85,7 +85,33 @@ export function BlankAcceptsEditor({
     ? "e.g. chlorophyll, chloroplast"
     : "e.g. apple, apples, an apple";
 
+  // ponytail: keep raw input strings per blank so spaces, trailing commas, and {m,n} regex quantifiers aren't clobbered mid-keystroke
+  const [rawTexts, setRawTexts] = useState<Record<string, string>>({});
+  const [rawRegex, setRawRegex] = useState<Record<string, string>>({});
+
+  const splitRegexPatterns = (raw: string): string[] => {
+    // Split on newlines or commas outside {...} quantifiers (e.g. ^\d{1,3}$)
+    const parts: string[] = [];
+    let buf = "";
+    let braceDepth = 0;
+    for (const ch of raw) {
+      if (ch === "{") braceDepth++;
+      else if (ch === "}" && braceDepth > 0) braceDepth--;
+      if ((ch === "\n" || (ch === "," && braceDepth === 0))) {
+        const trimmed = buf.trim();
+        if (trimmed) parts.push(trimmed);
+        buf = "";
+      } else {
+        buf += ch;
+      }
+    }
+    const tail = buf.trim();
+    if (tail) parts.push(tail);
+    return parts;
+  };
+
   const handleUpdateTexts = (key: string, rawCsv: string) => {
+    setRawTexts((prev) => ({ ...prev, [key]: rawCsv }));
     const items = rawCsv
       .split(",")
       .map((s) => s.trim())
@@ -96,10 +122,8 @@ export function BlankAcceptsEditor({
   };
 
   const handleUpdateRegex = (key: string, rawCsv: string) => {
-    const items = rawCsv
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
+    setRawRegex((prev) => ({ ...prev, [key]: rawCsv }));
+    const items = splitRegexPatterns(rawCsv);
 
     const nextRegex = { ...regex, [key]: items.length > 0 ? items : null };
     onChange(texts, nextRegex);
@@ -405,8 +429,15 @@ export function BlankAcceptsEditor({
                   <input
                     type="text"
                     placeholder={placeholder}
-                    value={acceptedTextsList.join(", ")}
+                    value={rawTexts[key] ?? acceptedTextsList.join(", ")}
                     onChange={(e) => handleUpdateTexts(key, e.target.value)}
+                    onBlur={() =>
+                      setRawTexts((prev) => {
+                        const next = { ...prev };
+                        delete next[key];
+                        return next;
+                      })
+                    }
                     className="w-full bg-slate-50 border border-slate-200 rounded-md px-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-300 font-mono"
                   />
                 </div>
@@ -418,8 +449,15 @@ export function BlankAcceptsEditor({
                   <input
                     type="text"
                     placeholder="e.g. ^apple(s)?$"
-                    value={acceptedRegexList.join(", ")}
+                    value={rawRegex[key] ?? acceptedRegexList.join(", ")}
                     onChange={(e) => handleUpdateRegex(key, e.target.value)}
+                    onBlur={() =>
+                      setRawRegex((prev) => {
+                        const next = { ...prev };
+                        delete next[key];
+                        return next;
+                      })
+                    }
                     className="w-full bg-slate-50 border border-slate-200 rounded-md px-3 py-1.5 text-xs text-slate-700 placeholder-slate-700 focus:outline-none focus:border-blue-300 font-mono text-[11px]"
                   />
                 </div>

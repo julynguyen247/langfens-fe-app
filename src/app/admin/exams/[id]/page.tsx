@@ -3,6 +3,8 @@
 import { useEffect, useState, use } from "react";
 import Link from "next/link";
 import {
+  approveExamRevision,
+  getExamReviewStatus,
   getFullExamForEditor,
   getQuestionsBySection,
   getSectionsByExam,
@@ -16,7 +18,9 @@ import {
   createOption,
   updateOption,
   deleteOption,
+  uploadSectionAudio,
 } from "@/app/admin/_lib/adminApi";
+import { getStoredAdminUser, isAdminRole } from "@/app/admin/_lib/adminAuth";
 import {
   AdminExamUpdate,
   AdminQuestionUpdate,
@@ -25,6 +29,7 @@ import {
   AdminSectionUpsert,
   ExamCategory,
   ExamLevel,
+  ExamReviewInfo,
   ExamStatus,
   InternalDeliveryExam,
   InternalDeliveryQuestion,
@@ -46,6 +51,14 @@ import {
 } from "@/app/admin/exams/reading-paper/readingPaperApi";
 import { FeedbackModal } from "@/app/admin/exams/reading-paper/FeedbackModal";
 import Modal from "@/components/Modal";
+function extractErrorStatus(err: unknown): number | null {
+  if (err && typeof err === "object" && "response" in err && err.response && typeof err.response === "object") {
+    const status = (err.response as { status?: unknown }).status;
+    return typeof status === "number" ? status : null;
+  }
+  return null;
+}
+
 function extractErrorMessage(err: unknown): string {
   if (err && typeof err === "object") {
     if ("response" in err && err.response && typeof err.response === "object") {
@@ -114,8 +127,20 @@ export default function AdminExamEditorPage({
   const examId = resolvedParams.id;
 
   const [exam, setExam] = useState<InternalDeliveryExam | null>(null);
+  const [reviewInfo, setReviewInfo] = useState<ExamReviewInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [approvingRevision, setApprovingRevision] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [publish409Message, setPublish409Message] = useState<string | null>(null);
+  const [uploadingAudioSectionId, setUploadingAudioSectionId] = useState<string | null>(null);
+  const [uploadingNewSectionAudio, setUploadingNewSectionAudio] = useState(false);
+  const [isAdminUser, setIsAdminUser] = useState(false);
+
+  useEffect(() => {
+    const stored = getStoredAdminUser();
+    setIsAdminUser(isAdminRole(stored?.roles));
+  }, []);
 
   // Meta edit form state
   const [metaDraft, setMetaDraft] = useState<AdminExamUpdate>({
@@ -194,32 +219,33 @@ export default function AdminExamEditorPage({
     try {
       setLoading(true);
       setError(null);
-      const data = await getFullExamForEditor(examId);
-      // Sprint 7 Phase 10 follow-up: getExamDelivery sanitizes OrderCorrects,
-      // BlankAcceptTexts, etc. so the initial render lacks answer-key fields.
-      // Re-fetch each section's questions (which return full fields from
-      // /admin/question/by-section) and overlay them onto the delivery.
+      const [data, rev] = await Promise.all([
+        getFullExamForEditor(examId),
+        getExamReviewStatus(examId),
+      ]);
+      setReviewInfo(rev);
+      setPublish409Message(null);
       const sectionsWithFullQuestions = await Promise.all(
         (data.sections || []).map(async (sec) => {
           const fresh = await getQuestionsBySection(sec.id || "").catch(() => []);
           return {
             ...sec,
             questions: (sec.questions || []).map((q) => {
-              // Delivery snapshot uses internal PaperJson Guid; admin endpoint
-              // returns admin DB UUID. Match by (sectionId, idx) instead.
               const full = fresh.find((f) => f.sectionId === q.sectionId && f.idx === q.idx);
               return {
                 ...q,
-                orderCorrects: full?.orderCorrects ?? null,
-                shortAnswerAcceptTexts: full?.shortAnswerAcceptTexts ?? null,
-                shortAnswerAcceptRegex: full?.shortAnswerAcceptRegex ?? null,
-                blankAcceptTexts: full?.blankAcceptTexts ?? null,
-                blankAcceptRegex: full?.blankAcceptRegex ?? null,
-                matchPairs: full?.matchPairs ?? null,
-                imageUrl: full?.imageUrl ?? null,
-                groupId: full?.groupId ?? null,
-                modelAnswers: full?.modelAnswers ?? null,
-                wordList: full?.wordList ?? null,
+                orderCorrects: full?.orderCorrects ?? q.orderCorrects ?? null,
+                shortAnswerAcceptTexts: full?.shortAnswerAcceptTexts ?? q.shortAnswerAcceptTexts ?? null,
+                shortAnswerAcceptRegex: full?.shortAnswerAcceptRegex ?? q.shortAnswerAcceptRegex ?? null,
+                blankAcceptTexts: full?.blankAcceptTexts ?? q.blankAcceptTexts ?? null,
+                blankAcceptRegex: full?.blankAcceptRegex ?? q.blankAcceptRegex ?? null,
+                matchPairs: full?.matchPairs ?? q.matchPairs ?? null,
+                imageUrl: full?.imageUrl ?? q.imageUrl ?? null,
+                groupId: full?.groupId ?? q.groupId ?? null,
+                modelAnswers: full?.modelAnswers ?? q.modelAnswers ?? null,
+                wordList: full?.wordList ?? q.wordList ?? null,
+                kcTag: full?.kcTag ?? q.kcTag ?? null,
+                evidenceJson: full?.evidenceJson ?? q.evidenceJson ?? null,
               };
             }),
           };
@@ -281,6 +307,8 @@ export default function AdminExamEditorPage({
               groupId: q.groupId ?? null,
               modelAnswers: q.modelAnswers ?? null,
               wordList: q.wordList ?? null,
+              kcTag: q.kcTag ?? null,
+              evidenceJson: q.evidenceJson ?? null,
               orderCorrects: q.orderCorrects ?? null,
               shortAnswerAcceptTexts: q.shortAnswerAcceptTexts ?? null,
               shortAnswerAcceptRegex: q.shortAnswerAcceptRegex ?? null,
@@ -328,6 +356,7 @@ export default function AdminExamEditorPage({
     e.preventDefault();
     try {
       setSavingMeta(true);
+      setPublish409Message(null);
       await updateExam(examId, metaDraft);
       setMetaSuccess(true);
       setTimeout(() => setMetaSuccess(false), 3000);
@@ -343,9 +372,15 @@ export default function AdminExamEditorPage({
           imageUrl: metaDraft.ImageUrl,
         });
       }
+      const rev = await getExamReviewStatus(examId);
+      setReviewInfo(rev);
       showToast("Exam settings saved", "success");
     } catch (err: unknown) {
-      showToast(extractErrorMessage(err), "error");
+      const msg = extractErrorMessage(err);
+      if (extractErrorStatus(err) === 409) {
+        setPublish409Message(msg);
+      }
+      showToast(msg, "error");
     } finally {
       setSavingMeta(false);
     }
@@ -413,16 +448,46 @@ export default function AdminExamEditorPage({
       const qType = overrideType || newQuestionType;
       const qSkill = overrideSkill || newQuestionSkill;
 
+      // ponytail: attach minimal valid scaffold per question family so BE ValidatePayload accepts creation for all 19 types
+      const completionTypes = new Set([
+        "SUMMARY_COMPLETION",
+        "TABLE_COMPLETION",
+        "NOTE_COMPLETION",
+        "FORM_COMPLETION",
+        "SENTENCE_COMPLETION",
+        "DIAGRAM_LABEL",
+        "MAP_LABEL",
+      ]);
+      const matchingTypes = new Set([
+        "MATCHING_HEADING",
+        "MATCHING_INFORMATION",
+        "MATCHING_FEATURES",
+        "MATCHING_ENDINGS",
+        "CLASSIFICATION",
+      ]);
+
+      let promptMd = `Question ${nextIdx} prompt`;
       const upsertDto: AdminQuestionUpsert = {
         SectionId: sectionId,
         Idx: nextIdx,
         Type: qType,
         Skill: qSkill,
         Difficulty: 1,
-        PromptMd: `Question ${nextIdx} prompt`,
+        PromptMd: promptMd,
         ExplanationMd: null,
         ImageUrl: null,
       };
+
+      if (completionTypes.has(qType)) {
+        upsertDto.PromptMd = `Complete the blank [1].`;
+        upsertDto.BlankAcceptTexts = { "1": ["answer"] };
+      } else if (qType === "SHORT_ANSWER") {
+        upsertDto.ShortAnswerAcceptTexts = ["answer"];
+      } else if (matchingTypes.has(qType)) {
+        upsertDto.MatchPairs = { "1": ["A", "Item 1"] };
+      } else if (qType === "FLOW_CHART") {
+        upsertDto.OrderCorrects = ["step-one", "step-two"];
+      }
 
       await createQuestion(upsertDto);
       setTargetSectionForNewQuestion(null);
@@ -469,6 +534,11 @@ export default function AdminExamEditorPage({
         OrderCorrects: q.orderCorrects || null,
         ShortAnswerAcceptTexts: q.shortAnswerAcceptTexts || null,
         ShortAnswerAcceptRegex: q.shortAnswerAcceptRegex || null,
+        GroupId: q.groupId ?? null,
+        WordList: q.wordList ?? null,
+        ModelAnswers: q.modelAnswers ?? null,
+        KcTag: q.kcTag ?? null,
+        EvidenceJson: q.evidenceJson ?? null,
       });
       if (created?.id && q.options && q.options.length > 0) {
         for (const opt of q.options) {
@@ -514,6 +584,11 @@ export default function AdminExamEditorPage({
         OrderCorrects: updatedQ.orderCorrects || null,
         ShortAnswerAcceptTexts: updatedQ.shortAnswerAcceptTexts || null,
         ShortAnswerAcceptRegex: updatedQ.shortAnswerAcceptRegex || null,
+        GroupId: updatedQ.groupId ?? null,
+        WordList: updatedQ.wordList ?? null,
+        ModelAnswers: updatedQ.modelAnswers ?? null,
+        KcTag: updatedQ.kcTag ?? null,
+        EvidenceJson: updatedQ.evidenceJson ?? null,
       };
 
       await updateQuestion(updatedQ.id, updateDto, feedbackMeta);
@@ -657,6 +732,28 @@ export default function AdminExamEditorPage({
                   {exam.slug}
                 </span>
               )}
+              <span
+                className={`px-2.5 py-0.5 text-[11px] font-bold rounded-full border-2 ${
+                  normalizeExamStatus(exam.status) === ExamStatus.Published
+                    ? "bg-[#F0FDF4] text-[#15803D] border-[#58CC02]"
+                    : normalizeExamStatus(exam.status) === ExamStatus.Archived
+                    ? "bg-[#FFF1F2] text-[#B91C1C] border-[#FDA4AF]"
+                    : "bg-[#FFFBEB] text-[#B45309] border-[#FCD34D]"
+                }`}
+              >
+                {normalizeExamStatus(exam.status)}
+              </span>
+              {reviewInfo && (
+                <span
+                  className={`px-2.5 py-0.5 text-[11px] font-bold rounded-full border-2 ${
+                    reviewInfo.isApproved
+                      ? "bg-[#F0F9FF] text-[#0369A1] border-[#7DD3FC]"
+                      : "bg-[#FFFBEB] text-[#B45309] border-[#FCD34D]"
+                  }`}
+                >
+                  {reviewInfo.isApproved ? "Approved Revision" : "Needs Revision Approval"}
+                </span>
+              )}
             </div>
             <p className="text-xs text-[#64748B] mt-0.5 tabular-nums">
               {[
@@ -676,11 +773,35 @@ export default function AdminExamEditorPage({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            disabled={approvingRevision}
+            onClick={async () => {
+              setApprovingRevision(true);
+              setPublish409Message(null);
+              try {
+                const updated = await approveExamRevision(examId);
+                setReviewInfo(updated);
+                showToast("Current revision approved for publication", "success");
+              } catch (err: unknown) {
+                showToast(extractErrorMessage(err), "error");
+              } finally {
+                setApprovingRevision(false);
+              }
+            }}
+            className="duo-btn-secondary h-9 px-3.5 inline-flex items-center justify-center gap-1.5 text-xs !border-[#7DD3FC] !bg-[#F0F9FF] !text-[#0369A1] !shadow-[0_3px_0_#BAE6FD] cursor-pointer disabled:opacity-60"
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span>{approvingRevision ? "Approving..." : "Approve Revision"}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() =>
               setCurationModalConfig({
                 isOpen: true,
                 mode: "accept",
-                title: "Accept Reading Paper",
+                title: "Accept & Approve Exam Revision",
                 targetDescription: exam.title,
               })
             }
@@ -692,42 +813,63 @@ export default function AdminExamEditorPage({
             <span>Accept</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() =>
-              setCurationModalConfig({
-                isOpen: true,
-                mode: "reject",
-                title: "Reject Paper with Reason Taxonomy",
-                targetDescription: exam.title,
-              })
-            }
-            className="h-9 px-3.5 inline-flex items-center justify-center gap-1.5 text-xs font-bold rounded-[14px] border-2 border-[#B91C1C] bg-[#DC2626] hover:bg-[#EF4444] text-white shadow-[0_4px_0_#B91C1C] active:translate-y-[2px] active:shadow-[0_2px_0_#B91C1C] transition-all cursor-pointer"
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-            <span>Reject</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={async () => {
-              try {
-                await publishPaper(examId);
-                showToast("Exam published successfully", "success");
-                await loadExam();
-              } catch (err: unknown) {
-                showToast(extractErrorMessage(err), "error");
+          {isAdminUser && (
+            <button
+              type="button"
+              onClick={() =>
+                setCurationModalConfig({
+                  isOpen: true,
+                  mode: "reject",
+                  title: "Reject & Archive Exam with Reason Taxonomy",
+                  targetDescription: exam.title,
+                })
               }
-            }}
-            className="duo-btn-primary h-9 px-3.5 inline-flex items-center justify-center gap-1.5 text-xs cursor-pointer"
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
-            </svg>
-            <span>Publish</span>
-          </button>
+              className="h-9 px-3.5 inline-flex items-center justify-center gap-1.5 text-xs font-bold rounded-[14px] border-2 border-[#B91C1C] bg-[#DC2626] hover:bg-[#EF4444] text-white shadow-[0_4px_0_#B91C1C] active:translate-y-[2px] active:shadow-[0_2px_0_#B91C1C] transition-all cursor-pointer"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+              <span>Reject</span>
+            </button>
+          )}
+
+          {isAdminUser && (
+            <button
+              type="button"
+              disabled={publishing}
+              onClick={async () => {
+                setPublishing(true);
+                setPublish409Message(null);
+                try {
+                  await publishPaper(examId, undefined, {
+                    title: exam.title,
+                    descriptionMd: exam.descriptionMd ?? null,
+                    category: exam.category,
+                    level: exam.level,
+                    durationMin: exam.durationMin,
+                    imageUrl: exam.imageUrl ?? null,
+                  });
+                  showToast("Exam published successfully", "success");
+                  await loadExam();
+                } catch (err: unknown) {
+                  const status = extractErrorStatus(err);
+                  const msg = extractErrorMessage(err);
+                  if (status === 409) {
+                    setPublish409Message(msg);
+                  }
+                  showToast(msg, "error");
+                } finally {
+                  setPublishing(false);
+                }
+              }}
+              className="duo-btn-primary h-9 px-3.5 inline-flex items-center justify-center gap-1.5 text-xs cursor-pointer disabled:opacity-60"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+              </svg>
+              <span>{publishing ? "Publishing..." : "Publish"}</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -741,6 +883,59 @@ export default function AdminExamEditorPage({
           </button>
         </div>
       </div>
+
+      {publish409Message && (
+        <div
+          role="alert"
+          className="duo-card !border-[#FCD34D] !bg-[#FFFBEB] !shadow-[0_3px_0_#FDE68A] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div className="space-y-0.5 text-xs text-[#92400E]">
+            <div className="font-bold">Publication Locked (409 Conflict)</div>
+            <p>{publish409Message}</p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={approvingRevision || publishing}
+              onClick={async () => {
+                setApprovingRevision(true);
+                try {
+                  await approveExamRevision(examId);
+                  if (isAdminUser) {
+                    await publishPaper(examId, undefined, {
+                      title: exam.title,
+                      descriptionMd: exam.descriptionMd ?? null,
+                      category: exam.category,
+                      level: exam.level,
+                      durationMin: exam.durationMin,
+                      imageUrl: exam.imageUrl ?? null,
+                    });
+                    showToast("Revision approved and exam published", "success");
+                  } else {
+                    showToast("Revision approved. An Admin can now publish.", "success");
+                  }
+                  setPublish409Message(null);
+                  await loadExam();
+                } catch (err: unknown) {
+                  showToast(extractErrorMessage(err), "error");
+                } finally {
+                  setApprovingRevision(false);
+                }
+              }}
+              className="duo-btn-primary h-8 px-3 text-xs cursor-pointer"
+            >
+              Approve Revision &amp; Publish
+            </button>
+            <button
+              type="button"
+              onClick={() => setPublish409Message(null)}
+              className="duo-btn-secondary h-8 px-3 text-xs cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
       {/* Exam Metadata Card */}
       <div className="duo-card p-5 sm:p-6">
         <form onSubmit={handleSaveMeta} className="space-y-4">
@@ -960,6 +1155,39 @@ export default function AdminExamEditorPage({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  <label className="duo-btn-secondary h-9 px-3 inline-flex items-center justify-center gap-1.5 text-xs cursor-pointer">
+                    <input
+                      type="file"
+                      accept=".mp3,.wav,.ogg,.m4a,.webm,.mp4,.aac,audio/*"
+                      className="hidden"
+                      disabled={!section.id || uploadingAudioSectionId === section.id}
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file || !section.id) return;
+                        setUploadingAudioSectionId(section.id);
+                        try {
+                          const uploaded = await uploadSectionAudio(file);
+                          await updateSection(section.id, {
+                            ExamId: examId,
+                            Idx: section.idx,
+                            Title: section.title,
+                            InstructionsMd: section.instructionsMd ?? null,
+                            PassageMd: section.passageMd ?? null,
+                            AudioUrl: uploaded.audioUrl,
+                            TranscriptMd: section.transcriptMd ?? null,
+                          });
+                          await loadSection(section.id);
+                          showToast("Listening audio uploaded & attached", "success");
+                        } catch (err: unknown) {
+                          showToast(extractErrorMessage(err), "error");
+                        } finally {
+                          setUploadingAudioSectionId(null);
+                          e.target.value = "";
+                        }
+                      }}
+                    />
+                    <span>{uploadingAudioSectionId === section.id ? "Uploading..." : "Upload Audio"}</span>
+                  </label>
                   <button
                     type="button"
                     onClick={() => section.id && setImportSectionId(section.id)}
@@ -976,7 +1204,7 @@ export default function AdminExamEditorPage({
                         sectionId: section.id,
                         sectionTitle: section.title,
                         sectionPassage: resolveSectionPassage(section),
-                        initialType: "CLASSIFICATION",
+                        initialType: "MULTIPLE_CHOICE_SINGLE",
                         initialSkill: section.audioUrl ? "LISTENING" : "READING",
                         autoGenerate: false,
                       });
@@ -989,6 +1217,12 @@ export default function AdminExamEditorPage({
                     </svg>
                     <span>AI Author</span>
                   </button>
+                  <Link
+                    href={`/admin/ai-workbench?examId=${encodeURIComponent(examId)}`}
+                    className="duo-btn-secondary h-9 px-3 inline-flex items-center justify-center text-xs"
+                  >
+                    AI Workbench
+                  </Link>
                   <button
                     type="button"
                     onClick={() => setEditingSection(section)}
@@ -1158,15 +1392,41 @@ export default function AdminExamEditorPage({
 
               <div className="space-y-1.5">
                 <label className="block text-xs font-bold uppercase tracking-wider text-[#334155]">
-                  Audio URL (Required for Listening sections)
+                  Audio URL or Upload (Required for Listening sections)
                 </label>
-                <input
-                  type="url"
-                  placeholder="https://.../listening-part1.mp3"
-                  value={sectionDraft.AudioUrl || ""}
-                  onChange={(e) => setSectionDraft({ ...sectionDraft, AudioUrl: e.target.value })}
-                  className="duo-input h-10 w-full px-3.5 text-sm font-medium text-[#0F172A] placeholder:text-[#64748B]"
-                />
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    placeholder="https://.../listening-part1.mp3"
+                    value={sectionDraft.AudioUrl || ""}
+                    onChange={(e) => setSectionDraft({ ...sectionDraft, AudioUrl: e.target.value })}
+                    className="duo-input h-10 flex-1 px-3.5 text-sm font-medium text-[#0F172A] placeholder:text-[#64748B]"
+                  />
+                  <label className="duo-btn-secondary h-10 px-3.5 inline-flex items-center justify-center text-xs cursor-pointer shrink-0">
+                    <input
+                      type="file"
+                      accept=".mp3,.wav,.ogg,.m4a,.webm,.mp4,.aac,audio/*"
+                      className="hidden"
+                      disabled={uploadingNewSectionAudio}
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        setUploadingNewSectionAudio(true);
+                        try {
+                          const uploaded = await uploadSectionAudio(file);
+                          setSectionDraft((prev) => ({ ...prev, AudioUrl: uploaded.audioUrl }));
+                          showToast("Audio uploaded", "success");
+                        } catch (err: unknown) {
+                          showToast(extractErrorMessage(err), "error");
+                        } finally {
+                          setUploadingNewSectionAudio(false);
+                          e.target.value = "";
+                        }
+                      }}
+                    />
+                    {uploadingNewSectionAudio ? "Uploading..." : "Upload Audio"}
+                  </label>
+                </div>
               </div>
 
               <div className="space-y-1.5">
@@ -1234,8 +1494,8 @@ export default function AdminExamEditorPage({
                 Title: updatedData.title,
                 InstructionsMd: updatedData.instructionsMd || null,
                 PassageMd: updatedData.passageMd || null,
-                AudioUrl: updatedData.audioUrl || null,
-                TranscriptMd: editingSection.transcriptMd || null,
+                AudioUrl: updatedData.audioUrl ?? editingSection.audioUrl ?? null,
+                TranscriptMd: updatedData.transcriptMd ?? editingSection.transcriptMd ?? null,
               };
 
               await updateSection(editingSection.id, updateDto, feedbackMeta);
@@ -1327,11 +1587,22 @@ export default function AdminExamEditorPage({
             setSubmittingCuration(true);
             try {
               if (curationModalConfig.mode === "reject") {
-                await rejectPaper(examId, { reasons, comment: comment || undefined, idempotencyKey });
-                showToast("Exam rejected with reason taxonomy", "info");
+                await rejectPaper(
+                  examId,
+                  { reasons, comment: comment || undefined, idempotencyKey },
+                  {
+                    title: exam.title,
+                    descriptionMd: exam.descriptionMd ?? null,
+                    category: exam.category,
+                    level: exam.level,
+                    durationMin: exam.durationMin,
+                    imageUrl: exam.imageUrl ?? null,
+                  }
+                );
+                showToast("Exam archived with reason taxonomy", "info");
               } else if (curationModalConfig.mode === "accept") {
                 await acceptPaper(examId, { reasons, comment: comment || undefined, idempotencyKey });
-                showToast("Exam accepted", "success");
+                showToast("Exam revision accepted", "success");
               }
               setCurationModalConfig(null);
               await loadExam();

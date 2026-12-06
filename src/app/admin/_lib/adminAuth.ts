@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getToken, setTokenCookie, removeTokenCookie } from "@/utils/cookie";
 import { apisAuth } from "@/utils/api.customize";
+
 export interface AdminUser {
   id: string;
   email: string;
@@ -13,9 +14,47 @@ export interface AdminUser {
 
 export const ADMIN_AUTH_KEY = "langfens_admin_auth";
 
+export const ROLE_ADMIN = "ADMIN";
+export const ROLE_CONTENT_REVIEWER = "CONTENT_REVIEWER";
+
+function normalizeRoles(roles?: string[] | null): string[] {
+  if (!roles || !Array.isArray(roles)) return [];
+  return roles
+    .filter((r): r is string => typeof r === "string" && r.trim().length > 0)
+    .map((r) => r.trim().toUpperCase());
+}
+
 export function isAdminRole(roles?: string[] | null): boolean {
-  if (!roles || !Array.isArray(roles)) return false;
-  return roles.some((r) => typeof r === "string" && r.toUpperCase() === "ADMIN");
+  return normalizeRoles(roles).includes(ROLE_ADMIN);
+}
+
+export function isContentReviewerRole(roles?: string[] | null): boolean {
+  const norm = normalizeRoles(roles);
+  return norm.includes(ROLE_CONTENT_REVIEWER) || norm.includes("CONTENTREVIEWER");
+}
+
+export function hasAdminPortalAccess(roles?: string[] | null): boolean {
+  return isAdminRole(roles) || isContentReviewerRole(roles);
+}
+
+const REVIEWER_ALLOWED_PREFIXES = [
+  "/admin/dashboard",
+  "/admin/ai-workbench",
+  "/admin/generate",
+  "/admin/exams",
+  "/admin/writing",
+  "/admin/speaking",
+  "/admin/questions",
+  "/admin/kb",
+];
+
+export function canAccessAdminPath(roles: string[] | null | undefined, pathname: string): boolean {
+  if (isAdminRole(roles)) return true;
+  if (!isContentReviewerRole(roles)) return false;
+  if (pathname === "/admin" || pathname === "/admin/login") return true;
+  return REVIEWER_ALLOWED_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(prefix + "/")
+  );
 }
 
 export function getStoredAdminUser(): AdminUser | null {
@@ -29,7 +68,7 @@ export function getStoredAdminUser(): AdminUser | null {
       typeof parsed === "object" &&
       "roles" in parsed &&
       Array.isArray(parsed.roles) &&
-      isAdminRole(parsed.roles)
+      hasAdminPortalAccess(parsed.roles)
     ) {
       return {
         id: typeof parsed.id === "string" ? parsed.id : "",
@@ -55,8 +94,8 @@ export function clearStoredAdminUser(): void {
 }
 
 /**
- * Authenticates an admin user using the backend auth-service.
- * Validates credentials via /auth/login and confirms ADMIN role via /auth/me.
+ * Authenticates an administrator or content reviewer using auth-service.
+ * Validates credentials via /auth/login and confirms ADMIN or CONTENT_REVIEWER role via /auth/me.
  */
 export async function loginAdmin(
   email: string,
@@ -91,19 +130,19 @@ export async function loginAdmin(
 
     setTokenCookie(token);
 
-    // Verify user profile and roles from auth-service /auth/me
     const meRes = await apisAuth.get("/auth/me", {
       headers: { Authorization: `Bearer ${token}` },
     });
     const userData = meRes.data?.data || meRes.data;
     const roles = Array.isArray(userData?.roles) ? userData.roles : [];
 
-    if (!isAdminRole(roles)) {
+    if (!hasAdminPortalAccess(roles)) {
       removeTokenCookie();
       clearStoredAdminUser();
       return {
         success: false,
-        message: "Access denied. Your account does not have administrator privileges.",
+        message:
+          "Access denied. Your account does not have administrator privileges (ADMIN or CONTENT_REVIEWER role required).",
       };
     }
 
@@ -142,7 +181,7 @@ export async function fetchCurrentAdminUser(): Promise<AdminUser | null> {
     const userData = meRes.data?.data || meRes.data;
     const roles = Array.isArray(userData?.roles) ? userData.roles : [];
 
-    if (!isAdminRole(roles)) {
+    if (!hasAdminPortalAccess(roles)) {
       clearStoredAdminUser();
       removeTokenCookie();
       return null;
@@ -174,7 +213,6 @@ export function useRequireAdmin(
 ): UseRequireAdminResult {
   const router = useRouter();
 
-  // Keep initial render identical on SSR and client hydration (read cookie/localStorage only after mount).
   const [user, setUser] = useState<AdminUser | null>(null);
   const [isAuthorized, setIsAuthorized] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(enabled);
@@ -200,7 +238,7 @@ export function useRequireAdmin(
     }
 
     const stored = getStoredAdminUser();
-    if (stored && isAdminRole(stored.roles)) {
+    if (stored && hasAdminPortalAccess(stored.roles)) {
       setUser(stored);
       setIsAuthorized(true);
       setIsLoading(false);
@@ -211,7 +249,7 @@ export function useRequireAdmin(
     async function checkAuth() {
       const admin = await fetchCurrentAdminUser();
       if (isMounted) {
-        if (admin && isAdminRole(admin.roles)) {
+        if (admin && hasAdminPortalAccess(admin.roles)) {
           setUser(admin);
           setIsAuthorized(true);
         } else {
@@ -225,7 +263,7 @@ export function useRequireAdmin(
       }
     }
 
-    checkAuth();
+    void checkAuth();
 
     return () => {
       isMounted = false;

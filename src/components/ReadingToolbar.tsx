@@ -411,7 +411,7 @@ export default function ReadingToolbar({
 
                   {entry.pronunciations?.[0]?.ipa && (
                     <div className="text-xs text-[#64748B]">
-                      /{entry.pronunciations[0].ipa}/
+                      /{entry.pronunciations[0].ipa.replace(/^\/+|\/+$/g, "")}/
                     </div>
                   )}
 

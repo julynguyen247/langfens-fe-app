@@ -7,6 +7,7 @@ import {
   getUnreadNotificationCount,
   markNotificationAsRead,
   markAllNotificationsAsRead,
+  formatNotificationMessage,
 } from "@/services/notifications";
 import { getToken } from "@/utils/cookie";
 
@@ -20,8 +21,19 @@ type NotificationItem = {
   createdAt: string;
 };
 
-export function NotificationBell() {
-  const [isOpen, setIsOpen] = useState(false);
+type NotificationBellProps = {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+};
+
+export function NotificationBell({ open, onOpenChange }: NotificationBellProps = {}) {
+  const [internalOpen, setInternalOpen] = useState(false);
+  const isControlled = open !== undefined;
+  const isOpen = isControlled ? open : internalOpen;
+  const setIsOpen = (next: boolean) => {
+    if (!isControlled) setInternalOpen(next);
+    onOpenChange?.(next);
+  };
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -47,6 +59,7 @@ export function NotificationBell() {
 
   // Close dropdown when clicking outside or pressing Escape
   useEffect(() => {
+    if (!isOpen) return;
     function handleClickOutside(event: MouseEvent) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setIsOpen(false);
@@ -63,7 +76,7 @@ export function NotificationBell() {
       document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, []);
+  }, [isOpen]);
 
   async function fetchNotifications() {
     setLoading(true);
@@ -185,7 +198,7 @@ export function NotificationBell() {
           <motion.span
             initial={{ scale: 0 }}
             animate={{ scale: 1 }}
-            className="absolute top-1 right-1 min-w-[18px] h-[18px] bg-[#DC2626] text-white text-[10px] font-bold tabular-nums rounded-full flex items-center justify-center px-1 leading-none"
+            className="absolute -top-1 -right-1 ring-2 ring-white min-w-[18px] h-[18px] bg-[#DC2626] text-white text-[10px] font-bold tabular-nums rounded-full flex items-center justify-center px-1 leading-none"
           >
             {unreadCount > 99 ? "99+" : unreadCount}
           </motion.span>
@@ -199,7 +212,7 @@ export function NotificationBell() {
             initial={{ opacity: 0, y: -10, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -10, scale: 0.95 }}
-            className="absolute right-0 top-full mt-2.5 w-80 sm:w-96 rounded-[18px] border-2 border-[#E2E8F0] shadow-[0_6px_0_#CBD5E1] overflow-hidden z-50 bg-white"
+            className="fixed inset-x-3 top-16 mt-2 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2.5 sm:w-80 md:w-96 rounded-[18px] border-2 border-[#E2E8F0] shadow-[0_6px_0_#CBD5E1] overflow-hidden z-50 bg-white"
           >
             {/* Header */}
             <div className="px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between gap-2">
@@ -278,7 +291,7 @@ export function NotificationBell() {
                             )}
                           </div>
                           <p className="text-xs line-clamp-2 mt-0.5 text-[#64748B]">
-                            {notification.message}
+                            {formatNotificationMessage(notification)}
                           </p>
                           <p className="text-[11px] mt-1 tabular-nums text-[#64748B]">
                             {formatTime(notification.createdAt)}
