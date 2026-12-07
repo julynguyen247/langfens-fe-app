@@ -215,6 +215,14 @@ export function AttemptReview({
   }
 
   const isGrammar = result.paper.category === "GRAMMAR";
+  const inferredSkill = questions
+    .find((q) => ["READING", "LISTENING", "WRITING", "SPEAKING"].includes(q.skill))
+    ?.skill.toLowerCase();
+  const practiceHref = isGrammar
+    ? "/grammar"
+    : inferredSkill
+      ? `/practice/${inferredSkill}`
+      : "/practice";
   const isListeningSection =
     Boolean(section.audioUrl) ||
     currentSectionQuestions.some((q) => String(q.skill).toUpperCase() === "LISTENING");
@@ -238,13 +246,15 @@ export function AttemptReview({
     ["INCORRECT", "Wrong"],
     ["UNANSWERED", "Unanswered"],
   ];
+  const activeFilterLabel =
+    filters.find(([key]) => key === filter)?.[1] ?? "selected";
 
   return (
     <div className="academic-ui fixed inset-0 z-50 flex flex-col bg-[#F8FAFC] text-[#0F172A]">
       {/* Top bar aligned with do-test h-[56px] on desktop, compact 2-row stack on mobile */}
       <header className="shrink-0 border-b-2 border-[#E2E8F0] bg-white px-3 py-2 md:h-[56px] md:px-4 md:py-0">
         <div className="flex flex-col gap-2 md:h-full md:flex-row md:items-center md:justify-between md:gap-3">
-          <div className="flex items-center gap-2.5 md:gap-3 min-w-0">
+          <div className="flex items-center gap-2 md:gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => router.push("/history")}
@@ -264,6 +274,13 @@ export function AttemptReview({
                 <path d="m15 18-6-6 6-6" />
               </svg>
               History
+            </button>
+            <button
+              type="button"
+              onClick={() => router.push(practiceHref)}
+              className="inline-flex items-center h-8 rounded-[12px] border-2 border-[#E2E8F0] bg-white px-2.5 sm:px-3 text-xs font-bold text-[#334155] shadow-[0_2px_0_#E2E8F0] transition-all hover:border-[#38BDF8] hover:bg-[#F0F9FF] hover:text-[#1D4ED8] hover:shadow-[0_2px_0_#BAE6FD] active:translate-y-[1px] active:shadow-none shrink-0"
+            >
+              Practice
             </button>
             <h1 className="text-sm md:text-[15px] font-bold text-[#0F172A] truncate min-w-0">
               {result.paper.title}
@@ -325,35 +342,37 @@ export function AttemptReview({
       )}
 
       {/* Section tabs */}
-      <nav
-        aria-label="Exam sections"
-        className="exam-scroll flex shrink-0 items-center gap-2 overflow-x-auto border-b-2 border-[#E2E8F0] bg-white px-4 py-2.5"
-      >
-        {result.paper.sections.map((sec, index) => {
-          const rawTitle = (sec.title ?? "").trim();
-          const tabLabel = !rawTitle
-            ? `Part ${index + 1}`
-            : /^(?:part|passage|section)\s+\d+/i.test(rawTitle)
-              ? rawTitle
-              : `Part ${index + 1}: ${rawTitle}`;
-          return (
-            <button
-              key={sec.id ?? index}
-              type="button"
-              title={tabLabel}
-              aria-current={activeSection === index ? "page" : undefined}
-              onClick={() => handleSelectSection(index)}
-              className={`inline-flex h-8 max-w-[260px] shrink-0 items-center rounded-full border-2 px-3.5 text-xs font-bold transition-all active:translate-y-[1px] active:shadow-none ${
-                activeSection === index
-                  ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#38BDF8]"
-                  : "border-[#E2E8F0] bg-white text-[#334155] shadow-[0_2px_0_#E2E8F0] hover:border-[#93C5FD] hover:bg-[#F8FAFC]"
-              }`}
-            >
-              <span className="truncate">{tabLabel}</span>
-            </button>
-          );
-        })}
-      </nav>
+      {result.paper.sections.length > 1 && (
+        <nav
+          aria-label="Exam sections"
+          className="exam-scroll flex shrink-0 items-center gap-2 overflow-x-auto border-b-2 border-[#E2E8F0] bg-white px-4 py-2.5"
+        >
+          {result.paper.sections.map((sec, index) => {
+            const rawTitle = (sec.title ?? "").trim();
+            const tabLabel = !rawTitle
+              ? `Part ${index + 1}`
+              : /^(?:part|passage|section)\s+\d+/i.test(rawTitle)
+                ? rawTitle
+                : `Part ${index + 1}: ${rawTitle}`;
+            return (
+              <button
+                key={sec.id ?? index}
+                type="button"
+                title={tabLabel}
+                aria-current={activeSection === index ? "page" : undefined}
+                onClick={() => handleSelectSection(index)}
+                className={`inline-flex h-8 max-w-[260px] shrink-0 items-center rounded-full border-2 px-3.5 text-xs font-bold transition-all active:translate-y-[1px] active:shadow-none ${
+                  activeSection === index
+                    ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#38BDF8]"
+                    : "border-[#E2E8F0] bg-white text-[#334155] shadow-[0_2px_0_#E2E8F0] hover:border-[#93C5FD] hover:bg-[#F8FAFC]"
+                }`}
+              >
+                <span className="truncate">{tabLabel}</span>
+              </button>
+            );
+          })}
+        </nav>
+      )}
 
       {/* Mobile Passage/Transcript vs Questions tab toggle */}
       {hasPassage && (
@@ -433,8 +452,8 @@ export function AttemptReview({
             aria-label="Filter questions"
           >
             <div
-              className={`flex flex-wrap items-center gap-2 ${
-                hasPassage ? "" : "mx-auto w-full max-w-3xl"
+              className={`exam-scroll flex w-full min-w-0 flex-nowrap items-center gap-2 overflow-x-auto py-0.5 sm:flex-wrap sm:overflow-visible sm:py-0 ${
+                hasPassage ? "" : "mx-auto max-w-3xl"
               }`}
             >
               {filters.map(([key, label]) => {
@@ -454,7 +473,7 @@ export function AttemptReview({
                     key={key}
                     aria-pressed={filter === key}
                     onClick={() => setFilter(key)}
-                    className={`inline-flex h-7 items-center rounded-full border-2 px-3 text-xs font-bold tabular-nums transition-all active:translate-y-[1px] active:shadow-none ${
+                    className={`inline-flex h-8 shrink-0 whitespace-nowrap items-center rounded-full border-2 px-3 text-xs font-bold tabular-nums transition-all active:translate-y-[1px] active:shadow-none ${
                       filter === key
                         ? activeTone
                         : "border-[#E2E8F0] bg-white text-[#334155] shadow-[0_2px_0_#E2E8F0] hover:border-[#93C5FD] hover:bg-[#F8FAFC]"
@@ -469,15 +488,51 @@ export function AttemptReview({
 
           <div className="exam-scroll flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 focus:outline-none focus-visible:outline-none">
             <div className={hasPassage ? "" : "mx-auto w-full max-w-3xl"}>
-              <QuestionPanel
-                attemptId={attemptId}
-                questions={visibleQuestions}
-                initialAnswers={initialAnswers}
-                isReviewMode
-                reviewData={reviewData}
-                questionGroups={section.questionGroups}
-                sectionInstructions={section.instructionsMd}
-              />
+              {visibleQuestions.length === 0 && currentSectionQuestions.length > 0 ? (
+                <div className="mx-auto my-8 max-w-md rounded-[18px] border-2 border-[#E2E8F0] bg-white p-6 text-center shadow-[0_3px_0_#E2E8F0] space-y-3">
+                  <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full border-2 border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8]">
+                    <svg
+                      className="h-5 w-5"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"
+                      />
+                    </svg>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-sm font-bold text-[#0F172A]">
+                      No {activeFilterLabel.toLowerCase()} questions in this section
+                    </p>
+                    <p className="text-xs leading-relaxed text-[#64748B]">
+                      There are no questions matching the &ldquo;{activeFilterLabel}&rdquo; filter in this section.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setFilter("ALL")}
+                    className="duo-btn-secondary inline-flex h-9 items-center justify-center px-4 text-xs font-bold cursor-pointer"
+                  >
+                    Show all questions
+                  </button>
+                </div>
+              ) : (
+                <QuestionPanel
+                  attemptId={attemptId}
+                  questions={visibleQuestions}
+                  initialAnswers={initialAnswers}
+                  isReviewMode
+                  reviewData={reviewData}
+                  questionGroups={section.questionGroups}
+                  sectionInstructions={section.instructionsMd}
+                />
+              )}
             </div>
           </div>
         </div>
@@ -486,7 +541,7 @@ export function AttemptReview({
       {/* Footer navigator h-[60px] */}
       <nav
         aria-label="Question navigator"
-        className="exam-scroll shrink-0 h-[60px] flex items-center gap-1.5 overflow-x-auto border-t-2 border-[#E2E8F0] bg-white px-4 focus:outline-none focus-visible:outline-none"
+        className="exam-scroll shrink-0 h-[60px] flex items-center gap-1.5 overflow-x-auto border-t-2 border-[#E2E8F0] bg-white pl-3 pr-5 sm:px-4 focus:outline-none focus-visible:outline-none"
       >
         {questions.map((q) => {
           const st = status(q);
@@ -497,7 +552,7 @@ export function AttemptReview({
               type="button"
               onClick={() => selectQuestion(q.id)}
               aria-label={`Question ${q.displayIdx}: ${st.toLowerCase().replace(/_/g, " ")}`}
-              className={`shrink-0 inline-flex items-center justify-center h-7 min-w-7 px-1.5 pt-[1px] rounded-full border-2 text-xs font-bold leading-none tabular-nums transition-all active:translate-y-[1px] active:shadow-none ${
+              className={`shrink-0 inline-flex items-center justify-center h-8 min-w-8 px-1.5 pt-[1px] rounded-full border-2 text-xs font-bold leading-none tabular-nums transition-all active:translate-y-[1px] active:shadow-none ${
                 st === "CORRECT"
                   ? "border-[#58CC02] bg-[#F0FDF4] text-[#15803D] shadow-[0_2px_0_#86EFAC]"
                   : st === "INCORRECT"

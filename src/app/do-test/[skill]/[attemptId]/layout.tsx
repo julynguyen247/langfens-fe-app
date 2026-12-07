@@ -160,8 +160,13 @@ function DoTestAttemptShell({ children }: { children: React.ReactNode }) {
   const testTitle = useMemo(() => {
     if (!attempt?.paper?.title) return `${prettySkill} Test`;
     const title = attempt.paper.title.trim();
-    if (title.toLowerCase().startsWith(prettySkill.toLowerCase())) return title;
-    return `${prettySkill} — ${title}`;
+    if (title.toLowerCase().includes(prettySkill.toLowerCase())) return title;
+    return (
+      <>
+        <span className="hidden sm:inline">{prettySkill} — </span>
+        {title}
+      </>
+    );
   }, [attempt?.paper?.title, prettySkill]);
 
   const gotoSection = (id: string) => {
@@ -245,7 +250,9 @@ function DoTestAttemptShell({ children }: { children: React.ReactNode }) {
             ui.setNotesOpen(!ui.notesOpen);
           }}
           aria-pressed={ui.notesOpen}
-          className={`inline-flex h-8 items-center gap-1.5 rounded-[12px] border-2 px-3 text-[13px] font-bold leading-none transition-all active:translate-y-[1px] active:shadow-none ${
+          aria-label="View notes"
+          title="View study notes"
+          className={`inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-[12px] border-2 px-2.5 text-[13px] font-bold leading-none transition-all active:translate-y-[1px] active:shadow-none sm:h-8 sm:min-w-0 sm:px-3 ${
             ui.notesOpen
               ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#38BDF8]"
               : "border-[#E2E8F0] bg-white text-[#334155] shadow-[0_2px_0_#E2E8F0] hover:border-[#38BDF8] hover:bg-[#F0F9FF] hover:text-[#1D4ED8] hover:shadow-[0_2px_0_#BAE6FD]"
@@ -270,7 +277,9 @@ function DoTestAttemptShell({ children }: { children: React.ReactNode }) {
           type="button"
           onClick={() => setSettingsOpen((v) => !v)}
           aria-expanded={settingsOpen}
-          className={`inline-flex h-8 items-center gap-1.5 rounded-[12px] border-2 px-3 text-[13px] font-bold leading-none transition-all active:translate-y-[1px] active:shadow-none ${
+          aria-label="Settings"
+          title="Test settings"
+          className={`inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-[12px] border-2 px-2.5 text-[13px] font-bold leading-none transition-all active:translate-y-[1px] active:shadow-none sm:h-8 sm:min-w-0 sm:px-3 ${
             settingsOpen
               ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#38BDF8]"
               : "border-[#E2E8F0] bg-white text-[#334155] shadow-[0_2px_0_#E2E8F0] hover:border-[#38BDF8] hover:bg-[#F0F9FF] hover:text-[#1D4ED8] hover:shadow-[0_2px_0_#BAE6FD]"

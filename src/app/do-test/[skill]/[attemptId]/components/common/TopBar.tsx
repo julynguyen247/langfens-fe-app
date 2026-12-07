@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import React from "react";
 
 interface TopBarProps {
-  title?: string;
+  title?: React.ReactNode;
   onClose?: () => void;
   centerSlot?: React.ReactNode;
   rightSlot?: React.ReactNode;

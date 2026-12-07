@@ -392,16 +392,19 @@ const QuestionPanel = memo(function QuestionPanel({
       banner.startIdx !== banner.endIdx
         ? `Questions ${banner.startIdx} - ${banner.endIdx}`
         : `Question ${banner.startIdx ?? fallbackNumber}`;
+    const instructionBody = banner.instruction
+      .replace(/^#{0,6}\s*\*{0,2}Questions?\s+\d+(?:\s*[–—-]\s*\d+)?\*{0,2}\s*(?:\n+|$)/i, "")
+      .trim();
 
     return (
       <div className={`!mb-4 ${showDivider ? "border-t-2 border-[#F1F5F9] pt-6" : ""}`}>
         <h3 className="mb-2 text-[17px] font-extrabold tracking-[-0.01em] text-[#0F172A]">
           {rangeLabel}
         </h3>
-        {banner.instruction && (
+        {instructionBody && (
           <div className="prose prose-sm max-w-none text-[13.5px] leading-[1.6] text-[#334155]">
             <ReactMarkdown remarkPlugins={[remarkGfm]}>
-              {formatInstructionMarkdown(banner.instruction)}
+              {formatInstructionMarkdown(instructionBody)}
             </ReactMarkdown>
           </div>
         )}
