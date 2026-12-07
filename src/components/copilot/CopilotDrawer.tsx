@@ -39,6 +39,42 @@ const HIDDEN_PREFIXES = ["/do-test", "/placement", "/auth", "/admin", "/assistan
 const DRAWER_MARKDOWN_CLASS =
   "space-y-1.5 break-words [&_p]:leading-relaxed [&_ul]:list-disc [&_ul]:pl-4 [&_ol]:list-decimal [&_ol]:pl-4 [&_li]:my-0.5 [&_strong]:font-extrabold [&_code]:rounded [&_code]:bg-[#E2E8F0] [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-[0.9em] [&_pre]:overflow-x-auto [&_pre]:rounded-md [&_pre]:bg-[#0F172A] [&_pre]:p-2 [&_pre]:text-[#F8FAFC] [&_a]:text-[#2563EB] [&_a]:underline";
 
+const SURFACE_LABELS: Record<string, string> = {
+  home: "Home",
+  error_review: "Error Review",
+  flashcards: "Flashcards",
+  course_learn: "Lesson",
+  course: "Course",
+  attempt: "Attempt Review",
+  grammar: "Grammar",
+  pronunciation_read_aloud: "Read-Aloud",
+  speaking: "Speaking",
+  writing: "Writing",
+  analytics: "Progress",
+  practice: "Practice",
+};
+
+const GENERIC_ROUTE_VERBS = new Set(["create", "new", "edit"]);
+
+function formatSurfaceLabel(surface: string): string {
+  const clean = surface.trim();
+  if (!clean) return "Study Page";
+  if (SURFACE_LABELS[clean]) return SURFACE_LABELS[clean];
+  return clean
+    .replace(/_/g, " ")
+    .replace(/\s+/g, " ")
+    .split(" ")
+    .map((word) =>
+      word ? word.charAt(0).toUpperCase() + word.slice(1).toLowerCase() : ""
+    )
+    .join(" ");
+}
+
+function hasLinkedItemContext(entityId?: string | null): boolean {
+  const clean = entityId?.trim().toLowerCase();
+  return Boolean(clean && !GENERIC_ROUTE_VERBS.has(clean));
+}
+
 function contextQuickPrompts(surface: string): string[] {
   switch (surface) {
     case "attempt":
@@ -105,6 +141,10 @@ function CopilotDrawerInner({ defaultOpen = false }: CopilotDrawerProps) {
 
   const sendingRef = useRef(false);
   const bodyScrollRef = useRef<HTMLDivElement | null>(null);
+  const launcherBtnRef = useRef<HTMLButtonElement | null>(null);
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const prevOpenRef = useRef<boolean>(defaultOpen);
 
   useEffect(() => {
     setExamLocked(false);
@@ -117,6 +157,32 @@ function CopilotDrawerInner({ defaultOpen = false }: CopilotDrawerProps) {
       bodyScrollRef.current.scrollTop = bodyScrollRef.current.scrollHeight;
     }
   }, [messages, open]);
+
+  useEffect(() => {
+    if (!open || hidden) return;
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setOpen(false);
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [open, hidden]);
+
+  useEffect(() => {
+    const wasOpen = prevOpenRef.current;
+    prevOpenRef.current = open;
+    if (hidden) return;
+    if (!wasOpen && open) {
+      if (examLocked) {
+        closeBtnRef.current?.focus();
+      } else {
+        inputRef.current?.focus();
+      }
+    } else if (wasOpen && !open) {
+      launcherBtnRef.current?.focus();
+    }
+  }, [open, hidden, examLocked]);
 
   if (hidden) return null;
 
@@ -215,17 +281,28 @@ function CopilotDrawerInner({ defaultOpen = false }: CopilotDrawerProps) {
     void submitText(draft);
   }
 
+  function handleNewChat() {
+    setMessages([]);
+    setSessionId(null);
+    setErrorMsg("");
+    setDegraded(false);
+    setLastFailedText(null);
+  }
+
   const quickPrompts = contextQuickPrompts(pageContext.surface);
+  const surfaceLabel = formatSurfaceLabel(pageContext.surface);
+  const showLinkedIndicator = hasLinkedItemContext(pageContext.entityId);
 
   return (
     <>
       {/* Floating launcher button — icon-only on <640px so it stays out of the way on mobile */}
       {!open && (
         <button
+          ref={launcherBtnRef}
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Open AI Copilot Drawer"
-          className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-40 inline-flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-2 rounded-full border-2 border-[#1D4ED8] bg-[#2563EB] p-0 sm:px-4 sm:py-2.5 text-sm font-extrabold text-white shadow-[0_4px_0_#1E40AF] transition-all hover:bg-[#1D4ED8] active:translate-y-[2px] active:shadow-[0_2px_0_#1E40AF]"
+          className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-40 inline-flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-2 rounded-full border-2 border-[#1D4ED8] bg-[#2563EB] p-0 sm:px-4 sm:py-2.5 text-sm font-extrabold text-white shadow-[0_4px_0_#1E40AF] transition-all hover:bg-[#1D4ED8] active:translate-y-[2px] active:shadow-[0_2px_0_#1E40AF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
         >
           <svg
             className="h-5 w-5 sm:h-4 sm:w-4"
@@ -254,38 +331,54 @@ function CopilotDrawerInner({ defaultOpen = false }: CopilotDrawerProps) {
         >
           {/* Header */}
           <div className="flex items-center justify-between gap-2 border-b-2 border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-3 sm:px-4">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-[#2563EB]" />
-                <h2 className="whitespace-nowrap text-sm font-extrabold text-[#0F172A]">
-                  Langfens Copilot
-                </h2>
-                <span className="hidden sm:inline-block max-w-[96px] truncate rounded-full border border-[#BFDBFE] bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-extrabold uppercase text-[#1D4ED8]">
-                  {pageContext.surface.replace(/_/g, " ")}
-                </span>
-              </div>
-              {pageContext.entityId && (
-                <p className="mt-0.5 truncate text-[11px] font-medium text-[#64748B]">
-                  Context ID: {pageContext.entityId}
-                </p>
-              )}
+            <div className="flex min-w-0 items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="inline-block h-2 w-2 shrink-0 rounded-full bg-[#2563EB]"
+              />
+              <h2 className="truncate whitespace-nowrap text-sm font-extrabold text-[#0F172A]">
+                Langfens Copilot
+              </h2>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
               <Link
                 href="/assistant"
-                className="whitespace-nowrap rounded-[10px] border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs font-bold text-[#2563EB] hover:bg-[#EFF6FF]"
+                className="inline-flex h-9 items-center whitespace-nowrap rounded-[10px] border border-[#CBD5E1] bg-white px-3 text-xs font-bold text-[#2563EB] hover:bg-[#EFF6FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
               >
                 Full Studio
               </Link>
               <button
+                ref={closeBtnRef}
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Close AI Copilot Drawer"
-                className="whitespace-nowrap rounded-[10px] border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs font-bold text-[#334155] hover:bg-[#F1F5F9]"
+                className="inline-flex h-9 items-center whitespace-nowrap rounded-[10px] border border-[#CBD5E1] bg-white px-3 text-xs font-bold text-[#334155] hover:bg-[#F1F5F9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
               >
                 Close
               </button>
             </div>
+          </div>
+
+          {/* Context sub-bar */}
+          <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] bg-[#EFF6FF]/60 px-3.5 py-2 sm:px-4 text-xs">
+            <p className="min-w-0 truncate font-semibold text-[#1E3A8A]">
+              <span>Studying: {surfaceLabel}</span>
+              {showLinkedIndicator && (
+                <span className="font-medium text-[#475569]">
+                  {" "}· Linked to this item
+                </span>
+              )}
+            </p>
+            {messages.length > 0 && (
+              <button
+                type="button"
+                onClick={handleNewChat}
+                disabled={loading}
+                className="shrink-0 whitespace-nowrap rounded-lg border border-[#BFDBFE] bg-white px-2.5 py-1 text-[11px] font-bold text-[#1D4ED8] hover:bg-[#EFF6FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 disabled:opacity-50"
+              >
+                New chat
+              </button>
+            )}
           </div>
 
           {/* Body */}
@@ -334,7 +427,7 @@ function CopilotDrawerInner({ defaultOpen = false }: CopilotDrawerProps) {
                       type="button"
                       disabled={loading}
                       onClick={() => void submitText(prompt)}
-                      className="rounded-[12px] border-2 border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-left text-xs font-bold text-[#1E293B] transition-colors hover:border-[#93C5FD] hover:bg-[#EFF6FF]"
+                      className="rounded-[12px] border-2 border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-left text-xs font-bold text-[#1E293B] transition-colors hover:border-[#93C5FD] hover:bg-[#EFF6FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
                     >
                       {prompt}
                     </button>
@@ -513,9 +606,11 @@ function CopilotDrawerInner({ defaultOpen = false }: CopilotDrawerProps) {
             className="flex gap-2 border-t-2 border-[#E2E8F0] bg-[#F8FAFC] p-3"
           >
             <input
+              ref={inputRef}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               disabled={loading || examLocked}
+              aria-label="Ask Copilot about this page"
               placeholder={
                 examLocked
                   ? "Locked during active exam"

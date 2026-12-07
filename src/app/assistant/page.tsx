@@ -82,13 +82,13 @@ const MODES: {
   {
     id: "pronunciation_bridge",
     label: "Pronunciation Bridge",
-    short: "Shadowing",
+    short: "Pronunciation Bridge",
     description:
-      "Build minimal-pair & shadowing drills for acoustic practice.",
+      "Create custom pronunciation drills and read-aloud shadowing passages.",
     starterPrompts: [
-      "Drill /θ/ vs /s/ sounds",
-      "Create a 40-word shadowing passage targeting /ð/",
-      "Practice final /-s/ and /-ed/ consonant clusters",
+      "Drill /θ/ vs /s/ sounds (e.g. 'think' vs 'sink')",
+      "Create a 40-word shadowing passage for /ð/ (e.g. 'this', 'brother')",
+      "Practice word endings: -s and -ed (e.g. 'walks', 'worked')",
     ],
   },
 ];
@@ -219,6 +219,8 @@ function AssistantPageInner() {
   const [memoryCount, setMemoryCount] = useState<number | null>(null);
   const [showMicCheck, setShowMicCheck] = useState(false);
   const [selectedDeviceId, setSelectedDeviceId] = useState("");
+  const [pendingModeSwitch, setPendingModeSwitch] =
+    useState<AssistantMode | null>(null);
   const hydratedKeyRef = useRef<string | null>(null);
 
   // IELTS Mock FSM stage & countdown timer
@@ -359,6 +361,7 @@ function AssistantPageInner() {
   }, [stopVoiceSession]);
 
   function startNewChat() {
+    setPendingModeSwitch(null);
     setSessionId(null);
     setMessages([]);
     setDraft("");
@@ -383,13 +386,14 @@ function AssistantPageInner() {
     }
   }
 
-  function selectMode(next: AssistantMode) {
-    if (next === mode) return;
+  function applyModeSwitch(next: AssistantMode) {
+    setPendingModeSwitch(null);
     setMode(next);
     setSessionId(null);
     setMessages([]);
     setErrorMsg("");
     setDegraded(false);
+    setLastFailedMessage(null);
     setIeltsStageIdx(0);
     setStageTimerSec(0);
     setTimerRunning(false);
@@ -398,6 +402,18 @@ function AssistantPageInner() {
         JSON.stringify({ type: "config", mode: next, session_id: null })
       );
     }
+  }
+
+  function selectMode(next: AssistantMode) {
+    if (next === mode) {
+      setPendingModeSwitch(null);
+      return;
+    }
+    if (messages.length > 0) {
+      setPendingModeSwitch(next);
+      return;
+    }
+    applyModeSwitch(next);
   }
 
   function advanceIeltsStage(nextIdx?: number) {
@@ -763,9 +779,12 @@ function AssistantPageInner() {
   }
 
   const activeModeMeta = MODES.find((m) => m.id === mode) ?? MODES[0];
+  const pendingModeMeta = pendingModeSwitch
+    ? MODES.find((m) => m.id === pendingModeSwitch) ?? null
+    : null;
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8 space-y-5">
+    <div className="mx-auto max-w-5xl px-4 py-4 sm:px-6 sm:py-6 lg:px-8 space-y-3.5 sm:space-y-5">
       {/* Header */}
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
@@ -838,25 +857,29 @@ function AssistantPageInner() {
       <div
         role="tablist"
         aria-label="Assistant modes"
-        className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4"
+        className="grid grid-cols-2 gap-2 sm:gap-2.5 lg:grid-cols-4"
       >
         {MODES.map((m) => {
           const active = mode === m.id;
           return (
             <button
               key={m.id}
+              id={`assistant-tab-${m.id}`}
               type="button"
               role="tab"
               aria-selected={active}
+              aria-controls="assistant-tabpanel"
               onClick={() => selectMode(m.id)}
-              className={`flex flex-col rounded-[16px] border-2 p-3.5 text-left transition-all ${
+              className={`flex flex-col rounded-[16px] border-2 p-2.5 sm:p-3.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 ${
                 active
                   ? "border-[#2563EB] bg-[#EFF6FF] shadow-[0_3px_0_#93C5FD]"
                   : "border-[#E2E8F0] bg-white hover:bg-[#F8FAFC]"
               }`}
             >
-              <p className="text-sm font-extrabold text-[#0F172A]">{m.label}</p>
-              <p className="mt-1 text-xs font-medium leading-relaxed text-[#64748B]">
+              <p className="text-xs sm:text-sm font-extrabold text-[#0F172A]">
+                {m.label}
+              </p>
+              <p className="hidden sm:block mt-1 text-xs font-medium leading-relaxed text-[#64748B]">
                 {m.description}
               </p>
             </button>
@@ -864,27 +887,79 @@ function AssistantPageInner() {
         })}
       </div>
 
+      {pendingModeMeta && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border-2 border-[#FCD34D] bg-[#FFFBEB] px-4 py-3 text-xs text-[#92400E]"
+        >
+          <p className="font-bold leading-relaxed">
+            Switch to {pendingModeMeta.label}? This starts a new chat and clears
+            the current messages.
+          </p>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => applyModeSwitch(pendingModeMeta.id)}
+              className="inline-flex h-9 items-center rounded-[10px] border-2 border-[#92400E] bg-[#B45309] px-3 text-xs font-extrabold text-white hover:bg-[#92400E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
+            >
+              Switch mode
+            </button>
+            <button
+              type="button"
+              onClick={() => setPendingModeSwitch(null)}
+              className="inline-flex h-9 items-center rounded-[10px] border-2 border-[#FCD34D] bg-white px-3 text-xs font-bold text-[#92400E] hover:bg-[#FEF3C7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
+            >
+              Stay
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Mode-specific toolbars: IELTS Mock FSM OR Pronunciation Bridge */}
       {mode === "ielts_mock" && (
         <section
           aria-label="IELTS Speaking Mock Examiner stages"
           className="duo-card p-4 space-y-3"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-extrabold text-[#0F172A]">
-              IELTS Speaking Mock Stages
-            </h2>
-            <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="space-y-0.5">
+              <h2 className="text-sm font-extrabold text-[#0F172A]">
+                IELTS Speaking Mock Stages
+              </h2>
+              <p className="text-xs font-medium text-[#475569]">
+                Self-paced progress tracker &amp; Part 2 countdown timer — send
+                a message or tap a starter below to begin with the examiner.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
               {stageTimerSec > 0 && (
-                <span className="rounded-full border-2 border-[#FCD34D] bg-[#FFFBEB] px-3 py-0.5 text-xs font-extrabold tabular-nums text-[#92400E]">
-                  Timer: {Math.floor(stageTimerSec / 60)}:
-                  {String(stageTimerSec % 60).padStart(2, "0")}
-                </span>
+                <>
+                  <span className="inline-flex min-h-[36px] items-center rounded-full border-2 border-[#FCD34D] bg-[#FFFBEB] px-3 py-1 text-xs font-extrabold tabular-nums text-[#92400E]">
+                    Timer: {Math.floor(stageTimerSec / 60)}:
+                    {String(stageTimerSec % 60).padStart(2, "0")}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setTimerRunning((running) => !running)}
+                    className="inline-flex min-h-[36px] items-center rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-xs font-bold text-[#334155] hover:bg-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
+                  >
+                    {timerRunning ? "Pause" : "Resume"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setStageTimerSec(IELTS_STAGES[ieltsStageIdx].timerSec)
+                    }
+                    className="inline-flex min-h-[36px] items-center rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-xs font-bold text-[#334155] hover:bg-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
+                  >
+                    Reset
+                  </button>
+                </>
               )}
               <button
                 type="button"
                 onClick={() => advanceIeltsStage()}
-                className="rounded-lg border border-[#93C5FD] bg-[#EFF6FF] px-3 py-1 text-xs font-bold text-[#1D4ED8]"
+                className="inline-flex min-h-[36px] items-center rounded-lg border border-[#93C5FD] bg-[#EFF6FF] px-3 py-1.5 text-xs font-bold text-[#1D4ED8] hover:bg-[#DBEAFE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
               >
                 Next Stage
               </button>
@@ -896,7 +971,7 @@ function AssistantPageInner() {
                 key={st.id}
                 type="button"
                 onClick={() => advanceIeltsStage(idx)}
-                className={`rounded-full border px-2.5 py-1 text-[11px] font-bold ${
+                className={`inline-flex min-h-[36px] items-center rounded-full border px-3 py-1.5 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 ${
                   idx === ieltsStageIdx
                     ? "border-[#6D28D9] bg-[#F5F3FF] text-[#6D28D9]"
                     : idx < ieltsStageIdx
@@ -918,8 +993,8 @@ function AssistantPageInner() {
               Guided Pronunciation &amp; Shadowing Bridge
             </h2>
             <p className="text-xs text-[#475569]">
-              Generate a custom drill below, then analyze your audio at phoneme
-              level in Read-Aloud.
+              Step 1: Generate a custom drill below. Step 2: Open it in
+              Read-Aloud to check your pronunciation.
             </p>
           </div>
           <Link
@@ -928,7 +1003,7 @@ function AssistantPageInner() {
                 ? `?mode=read_aloud&text=${encodeURIComponent(draft.trim())}`
                 : ""
             }`}
-            className="duo-btn-primary inline-flex h-9 items-center px-4 text-xs"
+            className="duo-btn-secondary inline-flex h-9 items-center px-4 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
           >
             Open in Read-Aloud Analyzer
           </Link>
@@ -991,13 +1066,18 @@ function AssistantPageInner() {
       )}
 
       {/* Main Conversation Card */}
-      <section className="duo-card flex min-h-[460px] flex-col overflow-hidden">
+      <section
+        id="assistant-tabpanel"
+        role="tabpanel"
+        aria-labelledby={`assistant-tab-${mode}`}
+        className="duo-card flex min-h-[340px] sm:min-h-[460px] flex-col overflow-hidden"
+      >
         <div
           ref={chatScrollRef}
-          className="flex-1 space-y-4 overflow-y-auto p-5 sm:p-6 max-h-[580px]"
+          className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6 max-h-[580px]"
         >
           {messages.length === 0 && !loading && (
-            <div className="py-10 px-2 space-y-4 text-center">
+            <div className="py-6 sm:py-10 px-2 space-y-4 text-center">
               <div className="space-y-1.5">
                 <p className="text-base font-extrabold text-[#0F172A]">
                   {activeModeMeta.label}
@@ -1005,9 +1085,13 @@ function AssistantPageInner() {
                 <p className="mx-auto max-w-md text-xs leading-relaxed text-[#64748B]">
                   {activeModeMeta.description}
                 </p>
+                <p className="mx-auto max-w-md text-xs font-medium text-[#475569]">
+                  Type a question below, tap a starter prompt, or turn on
+                  Voice-to-Voice to speak.
+                </p>
               </div>
               <div className="space-y-2 pt-1">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-[#94A3B8]">
+                <p className="text-[11px] font-bold uppercase tracking-wide text-[#475569]">
                   Try asking
                 </p>
                 <div className="mx-auto flex max-w-2xl flex-wrap justify-center gap-2">
@@ -1017,7 +1101,7 @@ function AssistantPageInner() {
                       type="button"
                       disabled={loading}
                       onClick={() => void sendText(prompt)}
-                      className="rounded-full border border-[#CBD5E1] bg-white px-3.5 py-2 text-xs font-bold text-[#1E293B] shadow-[0_1px_0_#E2E8F0] transition-colors hover:border-[#2563EB] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
+                      className="rounded-full border border-[#CBD5E1] bg-white px-3.5 py-2 text-xs font-bold text-[#1E293B] shadow-[0_1px_0_#E2E8F0] transition-colors hover:border-[#2563EB] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
                     >
                       {prompt}
                     </button>
@@ -1320,10 +1404,11 @@ function AssistantPageInner() {
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             disabled={loading}
+            aria-label="Message for AI Assistant"
             placeholder={`Ask in ${activeModeMeta.short} mode…`}
             className="duo-input h-10 min-w-[200px] flex-1 px-3.5 text-sm text-[#0F172A] placeholder:text-[#64748B] disabled:bg-[#F1F5F9]"
           />
-          {draft.trim() && asrChips.length === 0 && (
+          {voiceActive && draft.trim() && asrChips.length === 0 && (
             <button
               type="button"
               onClick={loadDraftIntoChips}
