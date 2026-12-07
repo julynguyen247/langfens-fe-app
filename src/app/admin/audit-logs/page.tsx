@@ -129,7 +129,7 @@ export default function AdminAuditLogsPage() {
               ? "Filter action (e.g. APPROVE, PUBLISH, BATCH_APPROVE_MICRO)"
               : "Filter action (e.g. USER_ROLES_UPDATED)"
           }
-          className="duo-input h-10 flex-1 px-3.5 text-xs"
+          className="duo-input h-10 w-full sm:flex-1 shrink-0 px-3.5 text-xs"
         />
         <input
           type="text"
@@ -139,7 +139,7 @@ export default function AdminAuditLogsPage() {
             setPage(1);
           }}
           placeholder={activeTab === "editorial" ? "Filter by Exam UUID..." : "Filter by User ID..."}
-          className="duo-input h-10 flex-1 px-3.5 text-xs font-mono"
+          className="duo-input h-10 w-full sm:flex-1 shrink-0 px-3.5 text-xs font-mono"
         />
         <button
           type="button"
@@ -158,67 +158,77 @@ export default function AdminAuditLogsPage() {
         editorialLogs.length === 0 ? (
           <AdminEmptyState title="No editorial audit logs found" description="Try clearing your action or Exam ID filter." />
         ) : (
-          <div className="duo-card overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-[#F8FAFC] border-b-2 border-[#E2E8F0] text-[11px] uppercase text-[#64748B]">
-                <tr>
-                  <th className="px-4 py-3">Timestamp</th>
-                  <th className="px-4 py-3">Action</th>
-                  <th className="px-4 py-3">Actor Role</th>
-                  <th className="px-4 py-3">Target</th>
-                  <th className="px-4 py-3">Revision SHA-256</th>
-                  <th className="px-4 py-3">Details</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#F1F5F9]">
-                {editorialLogs.map((log) => (
-                  <tr key={log.id} className="hover:bg-[#F8FAFC]">
-                    <td className="px-4 py-3 text-[#64748B] whitespace-nowrap">{log.createdAtUtc?.slice(0, 19).replace("T", " ")}</td>
-                    <td className="px-4 py-3 font-bold text-[#1D4ED8]">{log.action}</td>
-                    <td className="px-4 py-3 font-mono">{log.actorRole}</td>
-                    <td className="px-4 py-3 font-mono text-[11px]">
-                      {log.targetType} {log.targetId ? `· ${log.targetId.slice(0, 8)}` : ""}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-[11px] text-[#64748B]">
-                      {log.revisionSha256 ? `${log.revisionSha256.slice(0, 12)}…` : "—"}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-[11px] text-[#334155] max-w-xs truncate" title={log.detailsJson || ""}>
-                      {log.detailsJson || "—"}
-                    </td>
+          <div className="duo-card overflow-hidden">
+            <div className="md:hidden px-4 py-2 text-[11px] font-semibold text-[#64748B] bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
+              <span>Swipe horizontally to inspect all columns →</span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-[#F8FAFC] border-b-2 border-[#E2E8F0] text-[11px] uppercase text-[#64748B]">
+                  <tr>
+                    <th className="px-4 py-3">Timestamp</th>
+                    <th className="px-4 py-3">Action</th>
+                    <th className="px-4 py-3">Actor Role</th>
+                    <th className="px-4 py-3">Target</th>
+                    <th className="px-4 py-3">Revision SHA-256</th>
+                    <th className="px-4 py-3">Details</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-[#F1F5F9]">
+                  {editorialLogs.map((log) => (
+                    <tr key={log.id} className="hover:bg-[#F8FAFC]">
+                      <td className="px-4 py-3 text-[#64748B] whitespace-nowrap">{log.createdAtUtc?.slice(0, 19).replace("T", " ")}</td>
+                      <td className="px-4 py-3 font-bold text-[#1D4ED8]">{log.action}</td>
+                      <td className="px-4 py-3 font-mono">{log.actorRole}</td>
+                      <td className="px-4 py-3 font-mono text-[11px]">
+                        {log.targetType} {log.targetId ? `· ${log.targetId.slice(0, 8)}` : ""}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-[11px] text-[#64748B]">
+                        {log.revisionSha256 ? `${log.revisionSha256.slice(0, 12)}…` : "—"}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-[11px] text-[#334155] max-w-xs truncate" title={log.detailsJson || ""}>
+                        {log.detailsJson || "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )
       ) : securityLogs.length === 0 ? (
         <AdminEmptyState title="No security audit logs found" description="Try clearing your action or User ID filter." />
       ) : (
-        <div className="duo-card overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-[#F8FAFC] border-b-2 border-[#E2E8F0] text-[11px] uppercase text-[#64748B]">
-              <tr>
-                <th className="px-4 py-3">Timestamp</th>
-                <th className="px-4 py-3">Action</th>
-                <th className="px-4 py-3">Actor</th>
-                <th className="px-4 py-3">Target</th>
-                <th className="px-4 py-3">IP</th>
-                <th className="px-4 py-3">Detail</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#F1F5F9]">
-              {securityLogs.map((log) => (
-                <tr key={log.id} className="hover:bg-[#F8FAFC]">
-                  <td className="px-4 py-3 text-[#64748B] whitespace-nowrap">{log.createdAtUtc?.slice(0, 19).replace("T", " ")}</td>
-                  <td className="px-4 py-3 font-bold text-[#B45309]">{log.action}</td>
-                  <td className="px-4 py-3 font-mono text-[11px]">{log.actorUserId?.slice(0, 8) || "—"}</td>
-                  <td className="px-4 py-3 font-mono text-[11px]">{log.targetUserId?.slice(0, 8) || "—"}</td>
-                  <td className="px-4 py-3 font-mono text-[11px] text-[#64748B]">{log.ipAddress || "—"}</td>
-                  <td className="px-4 py-3 text-[#334155] max-w-md">{log.detail || "—"}</td>
+        <div className="duo-card overflow-hidden">
+          <div className="md:hidden px-4 py-2 text-[11px] font-semibold text-[#64748B] bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
+            <span>Swipe horizontally to inspect all columns →</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-[#F8FAFC] border-b-2 border-[#E2E8F0] text-[11px] uppercase text-[#64748B]">
+                <tr>
+                  <th className="px-4 py-3">Timestamp</th>
+                  <th className="px-4 py-3">Action</th>
+                  <th className="px-4 py-3">Actor</th>
+                  <th className="px-4 py-3">Target</th>
+                  <th className="px-4 py-3">IP</th>
+                  <th className="px-4 py-3">Detail</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-[#F1F5F9]">
+                {securityLogs.map((log) => (
+                  <tr key={log.id} className="hover:bg-[#F8FAFC]">
+                    <td className="px-4 py-3 text-[#64748B] whitespace-nowrap">{log.createdAtUtc?.slice(0, 19).replace("T", " ")}</td>
+                    <td className="px-4 py-3 font-bold text-[#B45309]">{log.action}</td>
+                    <td className="px-4 py-3 font-mono text-[11px]">{log.actorUserId?.slice(0, 8) || "—"}</td>
+                    <td className="px-4 py-3 font-mono text-[11px]">{log.targetUserId?.slice(0, 8) || "—"}</td>
+                    <td className="px-4 py-3 font-mono text-[11px] text-[#64748B]">{log.ipAddress || "—"}</td>
+                    <td className="px-4 py-3 text-[#334155] max-w-md">{log.detail || "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 

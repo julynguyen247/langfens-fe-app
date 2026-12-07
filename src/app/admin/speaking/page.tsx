@@ -390,11 +390,11 @@ export default function AdminSpeakingPage() {
       )}
 
       <div className="duo-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="duo-card-sm bg-[#F8FAFC] p-1 inline-flex items-center gap-1 self-start">
+        <div className="duo-card-sm bg-[#F8FAFC] p-1 grid grid-cols-2 sm:inline-flex items-center gap-1 w-full sm:w-auto sm:self-start">
           <button
             type="button"
             onClick={() => setActiveTab("speaking_exams")}
-            className={`h-8 px-3 rounded-[10px] text-xs border-2 cursor-pointer ${
+            className={`min-h-9 py-1.5 px-2.5 sm:px-3 leading-tight text-center rounded-[10px] text-xs border-2 cursor-pointer ${
               activeTab === "speaking_exams"
                 ? "bg-[#EFF6FF] text-[#1D4ED8] border-[#1CB0F6] font-bold"
                 : "border-transparent text-[#334155] font-semibold"
@@ -405,7 +405,7 @@ export default function AdminSpeakingPage() {
           <button
             type="button"
             onClick={() => setActiveTab("roleplay_cms")}
-            className={`h-8 px-3 rounded-[10px] text-xs border-2 cursor-pointer ${
+            className={`min-h-9 py-1.5 px-2.5 sm:px-3 leading-tight text-center rounded-[10px] text-xs border-2 cursor-pointer ${
               activeTab === "roleplay_cms"
                 ? "bg-[#EFF6FF] text-[#1D4ED8] border-[#1CB0F6] font-bold"
                 : "border-transparent text-[#334155] font-semibold"

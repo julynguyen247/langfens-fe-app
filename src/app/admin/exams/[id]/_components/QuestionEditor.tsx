@@ -648,7 +648,7 @@ export function QuestionEditor({
           <button
             type="button"
             onClick={() => setIsOpen(!isOpen)}
-            className="p-1 text-slate-500 hover:text-slate-800 transition shrink-0"
+            className="h-8 w-8 inline-flex items-center justify-center rounded-md text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 transition shrink-0 cursor-pointer"
             aria-label={isOpen ? "Collapse" : "Expand"}
           >
             <svg
