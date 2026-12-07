@@ -36,6 +36,24 @@ const ACCENT_OPTIONS: { value: PronunciationAccent; label: string }[] = [
   { value: "au", label: "AU (Australian)" },
 ];
 
+const STARTER_PASSAGES: { id: string; label: string; text: string }[] = [
+  {
+    id: "warmup",
+    label: "Short warm-up",
+    text: "The weather this morning is bright and cool. I enjoy walking through the park while birds sing in the trees.",
+  },
+  {
+    id: "daily",
+    label: "Daily routine",
+    text: "Every weekday I wake up around seven, make a cup of coffee, and plan my study goals before checking my messages.",
+  },
+  {
+    id: "academic",
+    label: "Academic topic",
+    text: "Public transportation reduces traffic congestion and lowers air pollution, making large cities healthier and more affordable for residents.",
+  },
+];
+
 function formatStatus(status: string): string {
   return (
     STATUS_LABELS[status.toLowerCase()] ??
@@ -365,17 +383,21 @@ function ReadAloudContent() {
           Speaking · Read-Aloud &amp; Phoneme Analysis
         </span>
         <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A]">
-          Feedback on your whole recording
+          Read-Aloud &amp; Pronunciation Feedback
         </h1>
         <p className="text-sm font-medium text-[#334155]">
-          Upload or record your English speech. Inspect phoneme-level findings,
-          fluency metrics, 1.0× / 0.75× TTS models, and relevant audio regions.
+          Record or upload English speech to check individual sounds, pace, and
+          1.0× / 0.75× model audio across US, UK, or AU accents.
         </p>
         <p className="text-xs font-medium text-[#64748B]">
           Research mode: model findings are suspected, not independently
           validated on new learners. This is not an IELTS band assessment.
         </p>
       </header>
+
+      <div className="rounded-[14px] border-2 border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5 text-xs font-bold text-[#334155]">
+        1. Choose mode &amp; accent → 2. Check mic (and pick or paste text if reading) → 3. Record or upload
+      </div>
 
       {error && (
         <div
@@ -473,9 +495,41 @@ function ReadAloudContent() {
         </fieldset>
 
         {mode === "read_aloud" ? (
-          <label className="block space-y-2 text-sm font-bold text-[#0F172A]">
-            Full reading text
+          <div className="space-y-2">
+            <label
+              htmlFor="read-aloud-reference"
+              className="block text-sm font-bold text-[#0F172A]"
+            >
+              Full reading text
+            </label>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs font-semibold text-[#64748B]">
+                Starter passages:
+              </span>
+              {STARTER_PASSAGES.map((sample) => (
+                <button
+                  key={sample.id}
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => setReference(sample.text)}
+                  className="inline-flex min-h-8 items-center rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-1.5 text-xs font-bold text-[#334155] transition-colors hover:border-[#93C5FD] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {sample.label}
+                </button>
+              ))}
+              {reference.trim().length > 0 && (
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => setReference("")}
+                  className="inline-flex min-h-8 items-center rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-bold text-[#64748B] transition-colors hover:border-[#FDA4AF] hover:bg-[#FFF1F2] hover:text-[#B91C1C] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
             <textarea
+              id="read-aloud-reference"
               value={reference}
               maxLength={6000}
               rows={5}
@@ -484,7 +538,7 @@ function ReadAloudContent() {
               placeholder="Paste any English passage you want to read aloud."
               className="duo-input block w-full px-4 py-3 text-sm font-normal text-[#0F172A] placeholder:text-[#64748B] disabled:border-[#E2E8F0] disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:opacity-100"
             />
-          </label>
+          </div>
         ) : (
           <p className="text-sm font-normal text-[#64748B]">
             Speech recognition supplies an inferred transcript. Without intended
@@ -499,11 +553,28 @@ function ReadAloudContent() {
           after 24 hours and can be deleted sooner.
         </p>
 
+        {mode === "read_aloud" && !referenceReady && (
+          <div
+            role="status"
+            className="rounded-[12px] border-2 border-[#FCD34D] bg-[#FFFBEB] px-3.5 py-2.5 text-xs font-bold text-[#92400E]"
+          >
+            Enter or choose a reading passage above to unlock recording and analysis.
+          </div>
+        )}
+
         <AudioRecorderBar
           onSendAudio={submit}
           deviceId={selectedDeviceId || undefined}
           disabled={disabled || !referenceReady}
+          submitLabel="Analyze Recording"
+          disabledStatusText={!referenceReady ? "Add text first" : undefined}
         />
+
+        <div className="flex items-center gap-3 text-[11px] font-extrabold uppercase tracking-wider text-[#64748B]">
+          <span className="h-px flex-1 bg-[#E2E8F0]" aria-hidden="true" />
+          <span>OR upload a recorded file</span>
+          <span className="h-px flex-1 bg-[#E2E8F0]" aria-hidden="true" />
+        </div>
 
         <form
           className="flex flex-col gap-3 sm:flex-row sm:items-end"

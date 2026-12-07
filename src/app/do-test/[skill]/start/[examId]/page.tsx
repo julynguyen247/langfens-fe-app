@@ -7,7 +7,7 @@ import { motion } from "framer-motion";
 import { startAttempt } from "@/services/attempts";
 import { getPublicExams } from "@/services/exams";
 import { getWritingExamById, startWritingExam } from "@/services/writing";
-import { startSpeakingExam } from "@/services/speaking";
+import * as speakingService from "@/services/speaking";
 import { useAttemptStore } from "@/stores/useAttemptStore";
 import { SkillBadge } from "@/components/ui/SkillBadge";
 import { apisExam } from "@/utils/api.customize";
@@ -20,6 +20,7 @@ type ExamOverview = {
   totalQuestions?: number;
   minWords?: number;
   unitLabel?: string;
+  formatLabel?: string;
 };
 
 const SKILL_META: Record<Skill, { label: string; description: string }> = {
@@ -64,11 +65,53 @@ export default function StartAttemptPage() {
   const meta = SKILL_META[skill] ?? SKILL_META.reading;
 
   useEffect(() => {
-    if (skill !== "listening" && skill !== "reading" && skill !== "writing") return;
+    if (
+      skill !== "listening" &&
+      skill !== "reading" &&
+      skill !== "writing" &&
+      skill !== "speaking"
+    )
+      return;
     let cancelled = false;
 
     async function loadExamMeta() {
       try {
+        if (skill === "speaking") {
+          if (typeof speakingService.getSpeakingExamsById !== "function") return;
+          const res = await speakingService.getSpeakingExamsById(examId);
+          if (cancelled) return;
+          const detail = (res as any)?.data?.data ?? (res as any)?.data;
+          if (!detail || typeof detail !== "object") return;
+
+          const rawPart = detail.partNumber ?? detail.examType;
+          const partNum =
+            typeof rawPart === "number"
+              ? rawPart >= 1 && rawPart <= 3
+                ? rawPart
+                : null
+              : typeof rawPart === "string"
+                ? (() => {
+                    const match = rawPart
+                      .trim()
+                      .match(/^(?:part[\s_-]*)?([123])$/i);
+                    return match ? Number(match[1]) : null;
+                  })()
+                : null;
+
+          setExam({
+            title:
+              typeof detail.title === "string" && detail.title.trim()
+                ? detail.title
+                : undefined,
+            durationMin:
+              typeof detail.durationMin === "number" && detail.durationMin > 0
+                ? detail.durationMin
+                : undefined,
+            formatLabel: partNum ? `Part ${partNum}` : undefined,
+          });
+          return;
+        }
+
         if (skill === "writing") {
           const res = await getWritingExamById(examId);
           if (cancelled) return;
@@ -192,7 +235,8 @@ export default function StartAttemptPage() {
     exam?.minWords && exam.minWords > 0
       ? `${exam.minWords}+ words`
       : undefined;
-  const secondaryMetaLabel = wordTargetLabel ?? questionsLabel;
+  const formatLabel = exam?.formatLabel?.trim() || undefined;
+  const secondaryMetaLabel = wordTargetLabel ?? questionsLabel ?? formatLabel;
   const secondaryMetaHeading = wordTargetLabel
     ? exam?.unitLabel
       ? `${exam.unitLabel} target`
@@ -255,7 +299,7 @@ export default function StartAttemptPage() {
       }
 
       if (skill === "speaking") {
-        const res = await startSpeakingExam(examId);
+        const res = await speakingService.startSpeakingExam(examId);
         const payload = res?.data?.data ?? res?.data;
         const speakingExamId: string = payload?.id ?? examId;
 
@@ -288,7 +332,15 @@ export default function StartAttemptPage() {
           <div className="mb-6 flex items-center justify-between gap-3">
             <SkillBadge skill={skill in SKILL_META ? skill : "reading"} size="lg" />
             <Link
-              href={skill === "listening" ? "/practice/listening" : "/practice"}
+              href={
+                skill === "speaking"
+                  ? "/practice/speaking"
+                  : skill === "listening"
+                    ? "/practice/listening"
+                    : skill === "reading"
+                      ? "/practice/reading"
+                      : "/practice"
+              }
               className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#64748B] hover:text-[#0F172A] transition-colors"
             >
               <svg

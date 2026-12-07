@@ -18,6 +18,8 @@ type AudioRecorderBarProps = {
   onSendAudio?: (audioFile: File) => Promise<void>;
   deviceId?: string;
   maxDurationSeconds?: number;
+  submitLabel?: string;
+  disabledStatusText?: string;
 };
 
 function formatSeconds(seconds: number): string {
@@ -73,6 +75,8 @@ export default function AudioRecorderBar({
   onSendAudio,
   deviceId,
   maxDurationSeconds = 180,
+  submitLabel = "Send Voice",
+  disabledStatusText,
 }: AudioRecorderBarProps) {
   const [seconds, setSeconds] = useState(0);
   const [submitting, setSubmitting] = useState(false);
@@ -101,8 +105,16 @@ export default function AudioRecorderBar({
       return onSendAudio ? "Processing audio..." : "Transcribing...";
     if (isRecording) return "Recording";
     if (mediaBlobUrl) return "Recorded";
+    if (disabled && disabledStatusText) return disabledStatusText;
     return "Ready";
-  }, [isRecording, mediaBlobUrl, onSendAudio, submitting]);
+  }, [
+    disabled,
+    disabledStatusText,
+    isRecording,
+    mediaBlobUrl,
+    onSendAudio,
+    submitting,
+  ]);
 
   useEffect(() => {
     if (!isRecording) return;
@@ -219,8 +231,8 @@ export default function AudioRecorderBar({
             ? "Sending…"
             : onSendAudio
             ? error && mediaBlobUrl
-              ? "Retry Send Voice"
-              : "Send Voice"
+              ? `Retry ${submitLabel}`
+              : submitLabel
             : "Use Recording"}
         </button>
 

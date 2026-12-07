@@ -251,6 +251,12 @@ export function MicPreflightCheck({
         </div>
       </div>
 
+      {!testing && permState !== "denied" && permState !== "unsupported" && (
+        <p className="text-xs font-medium text-[#64748B]">
+          Click Test Microphone and speak normally — the bar below turns green when your voice is detected.
+        </p>
+      )}
+
       {/* Input device selector */}
       {devices.length > 0 && (
         <label className="block space-y-1 text-xs font-bold text-[#475569]">
