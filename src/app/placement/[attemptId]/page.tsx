@@ -34,9 +34,12 @@ function alignQuestionRangeMarkdown(
   options?: { stripLeadingHeading?: boolean }
 ): string {
   if (!md) return "";
-  let text = md;
+  let text = md.replace(/\\n/g, "\n");
   if (options?.stripLeadingHeading) {
-    text = text.replace(/^\s*#{1,6}\s*questions?\s+\d+(?:\s*[–—-]\s*\d+)?\s*\n+/i, "");
+    text = text.replace(
+      /^\s*(?:#{1,6}\s*\*{0,2}questions?\s+\d+(?:\s*[–—-]\s*\d+)?\s*:?\*{0,2}\s*(?:\r?\n+|$)|\*\*questions?\s+\d+(?:\s*[–—-]\s*\d+)?\s*:?\*\*\s*(?::\s*|\s*[–—-]\s+|\r?\n+|$))/i,
+      ""
+    );
   }
   if (
     typeof startNum === "number" &&
@@ -106,6 +109,9 @@ export default function MultiSkillAttemptPage() {
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [isDesktop, setIsDesktop] = useState(true);
+  const [readingMobilePane, setReadingMobilePane] = useState<"passage" | "questions">("passage");
+  const [listeningInstructionsOpen, setListeningInstructionsOpen] = useState(false);
+  const [writingMobilePane, setWritingMobilePane] = useState<"prompt" | "editor">("prompt");
   const lastAnswersRef = useRef<QA>({});
 
   useEffect(() => {
@@ -249,6 +255,59 @@ export default function MultiSkillAttemptPage() {
       .sort((a, b) => (a.displayIdx ?? a.idx) - (b.displayIdx ?? b.idx));
   }, [readingSections.length, activeReadingSection, readingQuestionsApi]);
 
+  const readingRange = useMemo(() => {
+    if (readingUiQuestions.length === 0) return { start: undefined, end: undefined };
+    const first = readingUiQuestions[0];
+    const last = readingUiQuestions[readingUiQuestions.length - 1];
+    return {
+      start: first.displayIdx ?? first.idx,
+      end: last.displayIdx ?? last.idx,
+    };
+  }, [readingUiQuestions]);
+
+  const readingSectionInstructions = useMemo(
+    () =>
+      alignQuestionRangeMarkdown(
+        activeReadingSection?.instructionsMd,
+        readingRange.start,
+        readingRange.end,
+        { stripLeadingHeading: true }
+      ),
+    [activeReadingSection?.instructionsMd, readingRange.start, readingRange.end]
+  );
+
+  const readingQuestionGroups = useMemo(() => {
+    const rawGroups =
+      readingSections.length > 1 && activeReadingSection
+        ? activeReadingSection.questionGroups ?? []
+        : sections.flatMap((s) => s.questionGroups ?? []);
+    const visibleById = new Map(readingUiQuestions.map((q) => [q.id, q]));
+    return rawGroups.map((group) => {
+      const groupQs = (group.questions ?? [])
+        .map((q) => (q.id ? visibleById.get(q.id) : undefined))
+        .filter((q): q is NonNullable<typeof q> => Boolean(q));
+      if (groupQs.length === 0 || !group.instructionMd) return group;
+      const start = groupQs[0].displayIdx ?? groupQs[0].idx ?? readingRange.start;
+      const end =
+        groupQs[groupQs.length - 1].displayIdx ??
+        groupQs[groupQs.length - 1].idx ??
+        readingRange.end;
+      return {
+        ...group,
+        instructionMd: alignQuestionRangeMarkdown(group.instructionMd, start, end, {
+          stripLeadingHeading: true,
+        }),
+      };
+    });
+  }, [
+    readingSections.length,
+    activeReadingSection,
+    sections,
+    readingUiQuestions,
+    readingRange.start,
+    readingRange.end,
+  ]);
+
   const listeningUiQuestions = useMemo(() => {
     const source =
       listeningSections.length > 1 && activeListeningSection
@@ -320,6 +379,25 @@ export default function MultiSkillAttemptPage() {
     writingTasks.length +
     speakingTasks.length;
   const answeredCount = Object.values(answers).filter(textAnswer => hasAnswer({ textAnswer })).length;
+
+  const readingAnsweredCount = readingQuestionsApi.filter((q) =>
+    hasAnswer({ textAnswer: answers[String(q.id)] })
+  ).length;
+  const listeningAnsweredCount = listeningQuestionsApi.filter((q) =>
+    hasAnswer({ textAnswer: answers[String(q.id)] })
+  ).length;
+  const writingAnsweredCount = writingTasks.filter(({ question }) =>
+    hasAnswer({ textAnswer: answers[String(question.id)] })
+  ).length;
+  const speakingAnsweredCount = speakingTasks.filter(({ question }) =>
+    hasAnswer({ textAnswer: answers[String(question.id)] })
+  ).length;
+  const skillAnsweredMap: Record<Tab, number> = {
+    reading: readingAnsweredCount,
+    listening: listeningAnsweredCount,
+    writing: writingAnsweredCount,
+    speaking: speakingAnsweredCount,
+  };
 
   const mergeAndAutoSave = (partial: QA) => session.changeAnswers(partial);
 
@@ -516,7 +594,18 @@ export default function MultiSkillAttemptPage() {
       </div>
     );
   }
-  if (!attempt || !session.ready) return <p role="status" className="p-6">Loading test and saved answers...</p>;
+  if (!attempt || !session.ready) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[var(--background)] p-6">
+        <div role="status" className="duo-card max-w-md w-full p-8 text-center space-y-3">
+          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-[#DBEAFE] border-t-[#2563EB]" />
+          <p className="text-sm font-bold text-[#64748B]">
+            Loading test and saved answers...
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col h-screen bg-[var(--background)] overflow-hidden">
@@ -547,21 +636,34 @@ export default function MultiSkillAttemptPage() {
         </div>
 
         {/* Center: Section Pills */}
-        <nav className="order-3 lg:order-2 w-full lg:w-auto flex gap-1.5 overflow-x-auto pb-0.5 lg:pb-0">
+        <nav
+          aria-label="Placement test sections"
+          className="order-3 lg:order-2 w-full lg:w-auto flex gap-1.5 overflow-x-auto pb-0.5 lg:pb-0"
+        >
           {TAB_ITEMS.map((t) => {
             const active = activeTab === t.id;
+            const hasSkillProgress = skillAnsweredMap[t.id] > 0;
             return (
               <button
                 key={t.id}
                 type="button"
+                aria-current={active ? "step" : undefined}
                 onClick={() => setActiveTab(t.id)}
-                className={`px-3.5 sm:px-5 py-1.5 sm:py-2 text-xs font-bold rounded-full border-[2px] shrink-0 transition-all ${
+                className={`inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3 sm:px-5 py-2 text-xs font-bold rounded-full border-[2px] shrink-0 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-1 ${
                   active
                     ? "bg-[var(--primary)] text-white border-[var(--primary-dark)]"
                     : "text-[var(--text-muted)] bg-white border-[var(--border)] hover:border-[var(--primary)]"
                 }`}
               >
                 {t.label}
+                {hasSkillProgress && (
+                  <span
+                    aria-hidden="true"
+                    className={`h-2 w-2 rounded-full shrink-0 ${
+                      active ? "bg-[#86EFAC]" : "bg-[#58CC02]"
+                    }`}
+                  />
+                )}
               </button>
             );
           })}
@@ -579,7 +681,7 @@ export default function MultiSkillAttemptPage() {
             type="button"
             onClick={() => setSubmitConfirmOpen(true)}
             disabled={submitting}
-            className={`px-4 sm:px-6 py-1.5 sm:py-2 rounded-full text-xs sm:text-sm font-bold border-[2px] transition-all shrink-0 ${
+            className={`min-h-[36px] px-4 sm:px-6 py-2 rounded-full text-xs sm:text-sm font-bold border-[2px] transition-all shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-1 ${
               submitting
                 ? "bg-[var(--border)] text-[var(--text-muted)] cursor-not-allowed border-[var(--border)]"
                 : "bg-[var(--primary)] text-white border-[var(--primary-dark)] hover:bg-[var(--primary-hover)]"
@@ -618,16 +720,128 @@ export default function MultiSkillAttemptPage() {
       )}
 
       {/* MAIN CONTENT VIEWPORT */}
-      <main className="flex-1 min-h-0 overflow-hidden relative">
+      <div className="flex-1 min-h-0 overflow-hidden relative">
 
         {/* READING SECTION */}
         {activeTab === "reading" && (
           <div className="flex flex-col h-full w-full overflow-hidden">
-            <Group orientation={isDesktop ? "horizontal" : "vertical"} className="h-full w-full flex-1 min-h-0">
-              <Panel defaultSize="55%" minSize="30%" className="overflow-hidden">
-                <div className="h-full flex flex-col border-r-[2px] border-[var(--border)] bg-white overflow-hidden">
+            {isDesktop ? (
+              <Group orientation="horizontal" className="h-full w-full flex-1 min-h-0">
+                <Panel defaultSize="55%" minSize="30%" className="overflow-hidden">
+                  <div className="h-full flex flex-col border-r-[2px] border-[var(--border)] bg-white overflow-hidden">
+                    {readingSections.length > 1 && (
+                      <div className="shrink-0 flex flex-wrap items-center gap-2 border-b-2 border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5">
+                        {readingSections.map((sec, idx) => {
+                          const active = idx === readingSecIdx;
+                          return (
+                            <button
+                              key={sec.id || idx}
+                              type="button"
+                              onClick={() => setReadingSecIdx(idx)}
+                              aria-pressed={active}
+                              className={`h-8 px-3.5 rounded-full border-2 text-xs font-bold transition-all cursor-pointer ${
+                                active
+                                  ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#38BDF8]"
+                                  : "border-[#E2E8F0] bg-white text-[#475569] shadow-[0_2px_0_#E2E8F0] hover:border-[#93C5FD]"
+                              }`}
+                            >
+                              {sec.title || `Passage ${idx + 1}`}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                    <div className="flex-1 min-h-0 overflow-hidden bg-white">
+                      <PassageView
+                        passage={{
+                          title: activeReadingSection?.title || "Reading Passage",
+                          content: activeReadingSection?.passageMd || "",
+                        }}
+                        imageUrl={attempt?.paper?.imageUrl}
+                        attemptId={attemptId}
+                        sectionId={activeReadingSection?.id}
+                        disableVocabularyExtractor
+                      />
+                    </div>
+                  </div>
+                </Panel>
+
+                <Panel defaultSize="45%" minSize="30%" className="overflow-hidden">
+                  <div className="h-full flex flex-col overflow-hidden bg-[var(--background)]">
+                    <div className="px-6 py-4 bg-white border-b-[2px] border-[var(--border)] flex-shrink-0">
+                      <div className="flex items-center justify-between">
+                        <h2
+                          className="font-bold text-[var(--foreground)]"
+                          style={{ fontFamily: "var(--font-heading)" }}
+                        >
+                          Questions
+                        </h2>
+                        <span
+                          className="text-sm font-bold tabular-nums text-[var(--text-muted)] bg-[var(--primary-light)] px-3 py-1 rounded-full border-[2px] border-[var(--border)]"
+                          style={{ fontFamily: "var(--font-mono)" }}
+                        >
+                          {readingUiQuestions.length} questions
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex-1 overflow-auto p-4 lg:p-6
+                      [scrollbar-width:thin] [scrollbar-color:var(--border)_transparent]
+                      [&::-webkit-scrollbar]:w-2
+                      [&::-webkit-scrollbar-track]:bg-transparent
+                      [&::-webkit-scrollbar-thumb]:bg-[var(--border)]
+                      [&::-webkit-scrollbar-thumb]:rounded-full
+                    ">
+                      <QuestionPanel
+                        attemptId={attemptId}
+                        questions={readingUiQuestions}
+                        questionGroups={readingQuestionGroups}
+                        sectionInstructions={readingSectionInstructions}
+                        answers={session.answers}
+                        onAnswersChange={session.changeAnswers}
+                      />
+                    </div>
+                  </div>
+                </Panel>
+              </Group>
+            ) : (
+              <div className="flex flex-col flex-1 min-h-0 w-full overflow-hidden">
+                <div className="sticky top-0 z-20 shrink-0 bg-white border-b-[2px] border-[var(--border)] px-3 py-2">
+                  <div className="grid grid-cols-2 gap-1.5 rounded-full bg-[var(--background)] p-1 border-[2px] border-[var(--border)]">
+                    <button
+                      type="button"
+                      aria-pressed={readingMobilePane === "passage"}
+                      onClick={() => setReadingMobilePane("passage")}
+                      className={`min-h-[36px] rounded-full px-3 py-1.5 text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] ${
+                        readingMobilePane === "passage"
+                          ? "bg-[var(--primary)] text-white shadow-sm"
+                          : "text-[var(--text-muted)] hover:text-[var(--foreground)]"
+                      }`}
+                    >
+                      Passage
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={readingMobilePane === "questions"}
+                      onClick={() => setReadingMobilePane("questions")}
+                      className={`min-h-[36px] rounded-full px-3 py-1.5 text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] ${
+                        readingMobilePane === "questions"
+                          ? "bg-[var(--primary)] text-white shadow-sm"
+                          : "text-[var(--text-muted)] hover:text-[var(--foreground)]"
+                      }`}
+                    >
+                      Questions ({readingUiQuestions.length})
+                    </button>
+                  </div>
+                </div>
+
+                <div
+                  className={`flex-1 min-h-0 flex-col bg-white overflow-hidden ${
+                    readingMobilePane === "passage" ? "flex" : "hidden"
+                  }`}
+                >
                   {readingSections.length > 1 && (
-                    <div className="shrink-0 flex flex-wrap items-center gap-2 border-b-2 border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5">
+                    <div className="shrink-0 flex flex-wrap items-center gap-2 border-b-2 border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2">
                       {readingSections.map((sec, idx) => {
                         const active = idx === readingSecIdx;
                         return (
@@ -636,7 +850,7 @@ export default function MultiSkillAttemptPage() {
                             type="button"
                             onClick={() => setReadingSecIdx(idx)}
                             aria-pressed={active}
-                            className={`h-8 px-3.5 rounded-full border-2 text-xs font-bold transition-all cursor-pointer ${
+                            className={`min-h-[36px] px-3.5 rounded-full border-2 text-xs font-bold transition-all cursor-pointer ${
                               active
                                 ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#38BDF8]"
                                 : "border-[#E2E8F0] bg-white text-[#475569] shadow-[0_2px_0_#E2E8F0] hover:border-[#93C5FD]"
@@ -661,111 +875,209 @@ export default function MultiSkillAttemptPage() {
                     />
                   </div>
                 </div>
-              </Panel>
 
-              <Panel defaultSize="45%" minSize="30%" className="overflow-hidden">
-                <div className="h-full flex flex-col overflow-hidden bg-[var(--background)]">
-                  <div className="px-6 py-4 bg-white border-b-[2px] border-[var(--border)] flex-shrink-0">
-                    <div className="flex items-center justify-between">
-                      <h2
-                        className="font-bold text-[var(--foreground)]"
-                        style={{ fontFamily: "var(--font-heading)" }}
-                      >
-                        Questions
-                      </h2>
-                      <span
-                        className="text-sm font-bold tabular-nums text-[var(--text-muted)] bg-[var(--primary-light)] px-3 py-1 rounded-full border-[2px] border-[var(--border)]"
-                        style={{ fontFamily: "var(--font-mono)" }}
-                      >
-                        {readingUiQuestions.length} questions
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex-1 overflow-auto p-4 lg:p-6
-                    [scrollbar-width:thin] [scrollbar-color:var(--border)_transparent]
-                    [&::-webkit-scrollbar]:w-2
-                    [&::-webkit-scrollbar-track]:bg-transparent
-                    [&::-webkit-scrollbar-thumb]:bg-[var(--border)]
-                    [&::-webkit-scrollbar-thumb]:rounded-full
-                  ">
+                <div
+                  className={`flex-1 min-h-0 flex-col bg-[var(--background)] overflow-hidden ${
+                    readingMobilePane === "questions" ? "flex" : "hidden"
+                  }`}
+                >
+                  <div className="flex-1 min-h-0 overflow-y-auto p-4">
                     <QuestionPanel
                       attemptId={attemptId}
                       questions={readingUiQuestions}
-                      questionGroups={
-                        readingSections.length > 1 && activeReadingSection
-                          ? activeReadingSection.questionGroups ?? []
-                          : sections.flatMap((s) => s.questionGroups ?? [])
-                      }
-                      sectionInstructions={activeReadingSection?.instructionsMd}
+                      questionGroups={readingQuestionGroups}
+                      sectionInstructions={readingSectionInstructions}
                       answers={session.answers}
                       onAnswersChange={session.changeAnswers}
                     />
                   </div>
                 </div>
-              </Panel>
-            </Group>
+              </div>
+            )}
+
+            <div className="shrink-0 border-t-[2px] border-[var(--border)] bg-white px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-[var(--text-muted)] tabular-nums truncate">
+                Step 1 of 4 · Reading {readingAnsweredCount}/{readingQuestionsApi.length}
+              </span>
+              <button
+                type="button"
+                onClick={() => setActiveTab("listening")}
+                className="min-h-[36px] shrink-0 rounded-full border-[2px] border-[var(--primary-dark)] bg-[var(--primary)] px-4 py-1.5 text-xs font-bold text-white hover:bg-[var(--primary-hover)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-1"
+              >
+                Next: Listening →
+              </button>
+            </div>
           </div>
         )}
 
         {/* LISTENING SECTION */}
         {activeTab === "listening" && (
           <div className="flex flex-col h-full w-full max-h-full bg-white overflow-hidden">
-            {/* ponytail: react-resizable-panels v4 treats numeric defaultSize as px (45px crushed <audio> to 0px); use % strings + flex-col wrapper */}
-            <Group orientation={isDesktop ? "horizontal" : "vertical"} className="h-full w-full flex-1 min-h-0">
-              <Panel defaultSize={isDesktop ? "45%" : "38%"} minSize="25%">
-                <div className="h-full w-full flex flex-col overflow-hidden bg-white">
-                  {listeningSections.length > 1 && (
-                    <div className="shrink-0 flex flex-wrap items-center gap-2 border-b-2 border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5">
-                      {listeningSections.map((sec, idx) => {
-                        const active = idx === listeningSecIdx;
-                        return (
-                          <button
-                            key={sec.id || idx}
-                            type="button"
-                            onClick={() => setListeningSecIdx(idx)}
-                            aria-pressed={active}
-                            className={`h-8 px-3.5 rounded-full border-2 text-xs font-bold transition-all cursor-pointer ${
-                              active
-                                ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#38BDF8]"
-                                : "border-[#E2E8F0] bg-white text-[#475569] shadow-[0_2px_0_#E2E8F0] hover:border-[#93C5FD]"
-                            }`}
-                          >
-                            {sec.title || `Part ${idx + 1}`}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                  <div
-                    className={`shrink-0 w-full overflow-hidden border-b-[2px] border-[var(--border)] bg-[#F8FAFC] relative ${
-                      listeningAudioUrl.includes("youtube.com") || listeningAudioUrl.includes("youtu.be")
-                        ? "h-[280px]"
-                        : "px-6 py-6"
-                    }`}
-                  >
-                    {listeningAudioUrl.includes("youtube.com") || listeningAudioUrl.includes("youtu.be") ? (
-                      <YouTubePlayer key={activeListeningSection?.id ?? listeningSecIdx} src={listeningAudioUrl} />
-                    ) : listeningAudioUrl ? (
-                      <div className="w-full flex flex-col items-stretch justify-center">
-                        <audio
-                          key={activeListeningSection?.id ?? listeningSecIdx}
-                          controls
-                          preload="metadata"
-                          className="block w-full"
-                        >
-                          <source src={listeningAudioUrl} />
-                        </audio>
-                      </div>
-                    ) : (
-                      <div className="py-8 flex items-center justify-center text-[#64748B] bg-[#F8FAFC]">
-                        <span className="text-sm font-bold">Audio unavailable for this section</span>
+            {isDesktop ? (
+              /* ponytail: react-resizable-panels v4 treats numeric defaultSize as px (45px crushed <audio> to 0px); use % strings + flex-col wrapper */
+              <Group orientation="horizontal" className="h-full w-full flex-1 min-h-0">
+                <Panel defaultSize="45%" minSize="25%">
+                  <div className="h-full w-full flex flex-col overflow-hidden bg-white">
+                    {listeningSections.length > 1 && (
+                      <div className="shrink-0 flex flex-wrap items-center gap-2 border-b-2 border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5">
+                        {listeningSections.map((sec, idx) => {
+                          const active = idx === listeningSecIdx;
+                          return (
+                            <button
+                              key={sec.id || idx}
+                              type="button"
+                              onClick={() => setListeningSecIdx(idx)}
+                              aria-pressed={active}
+                              className={`h-8 px-3.5 rounded-full border-2 text-xs font-bold transition-all cursor-pointer ${
+                                active
+                                  ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#38BDF8]"
+                                  : "border-[#E2E8F0] bg-white text-[#475569] shadow-[0_2px_0_#E2E8F0] hover:border-[#93C5FD]"
+                              }`}
+                            >
+                              {sec.title || `Part ${idx + 1}`}
+                            </button>
+                          );
+                        })}
                       </div>
                     )}
+                    <div
+                      className={`shrink-0 w-full overflow-hidden border-b-[2px] border-[var(--border)] bg-[#F8FAFC] relative ${
+                        listeningAudioUrl.includes("youtube.com") || listeningAudioUrl.includes("youtu.be")
+                          ? "h-[280px]"
+                          : "px-6 py-6"
+                      }`}
+                    >
+                      {listeningAudioUrl.includes("youtube.com") || listeningAudioUrl.includes("youtu.be") ? (
+                        <YouTubePlayer key={activeListeningSection?.id ?? listeningSecIdx} src={listeningAudioUrl} />
+                      ) : listeningAudioUrl ? (
+                        <div className="w-full flex flex-col items-stretch justify-center">
+                          <audio
+                            key={activeListeningSection?.id ?? listeningSecIdx}
+                            controls
+                            preload="metadata"
+                            className="block w-full"
+                          >
+                            <source src={listeningAudioUrl} />
+                          </audio>
+                        </div>
+                      ) : (
+                        <div className="py-8 flex items-center justify-center text-[#64748B] bg-[#F8FAFC]">
+                          <span className="text-sm font-bold">Audio unavailable for this section</span>
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex-1 min-h-0 overflow-y-auto p-5">
+                      {listeningSectionInstructions && (
+                        <div className="p-5 bg-white rounded-[2rem] border-[3px] border-[var(--border)]">
+                          <div className="prose prose-sm max-w-none text-[var(--foreground)]">
+                            <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                              {listeningSectionInstructions}
+                            </ReactMarkdown>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex-1 min-h-0 overflow-y-auto p-5">
-                    {listeningSectionInstructions && (
-                      <div className="p-5 bg-white rounded-[2rem] border-[3px] border-[var(--border)]">
+                </Panel>
+
+                <Panel defaultSize="55%" minSize="30%">
+                  <div className="h-full flex flex-col overflow-hidden border-l-[2px] border-[var(--border)] bg-white z-20">
+                    <div className="border-b-[2px] border-[var(--border)] px-5 py-4 bg-white sticky top-0 z-10 flex justify-between items-center">
+                      <div>
+                        <h2
+                          className="text-lg font-bold text-[var(--foreground)]"
+                          style={{ fontFamily: "var(--font-heading)" }}
+                        >
+                          {activeListeningSection?.title || "Listening"}
+                        </h2>
+                        <p
+                          className="text-xs font-bold tabular-nums text-[var(--text-muted)]"
+                          style={{ fontFamily: "var(--font-mono)" }}
+                        >
+                          {listeningUiQuestions.length} questions
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex-1 overflow-auto p-5 scroll-smooth bg-[var(--background)]">
+                      {/* ponytail: Listening instructions stay in the left pane; omit sectionInstructions here to avoid duplication */}
+                      <QuestionPanel
+                        attemptId={attemptId}
+                        questions={listeningUiQuestions}
+                        questionGroups={listeningQuestionGroups}
+                        answers={session.answers}
+                        onAnswersChange={session.changeAnswers}
+                      />
+                    </div>
+                  </div>
+                </Panel>
+              </Group>
+            ) : (
+              <div className="flex flex-col flex-1 min-h-0 w-full overflow-hidden">
+                {listeningSections.length > 1 && (
+                  <div className="shrink-0 flex flex-wrap items-center gap-2 border-b-2 border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2">
+                    {listeningSections.map((sec, idx) => {
+                      const active = idx === listeningSecIdx;
+                      return (
+                        <button
+                          key={sec.id || idx}
+                          type="button"
+                          onClick={() => setListeningSecIdx(idx)}
+                          aria-pressed={active}
+                          className={`min-h-[36px] px-3.5 rounded-full border-2 text-xs font-bold transition-all cursor-pointer ${
+                            active
+                              ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#38BDF8]"
+                              : "border-[#E2E8F0] bg-white text-[#475569] shadow-[0_2px_0_#E2E8F0] hover:border-[#93C5FD]"
+                          }`}
+                        >
+                          {sec.title || `Part ${idx + 1}`}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div
+                  className={`shrink-0 w-full overflow-hidden border-b-[2px] border-[var(--border)] bg-[#F8FAFC] relative ${
+                    listeningAudioUrl.includes("youtube.com") || listeningAudioUrl.includes("youtu.be")
+                      ? "h-[200px]"
+                      : "px-4 py-3"
+                  }`}
+                >
+                  {listeningAudioUrl.includes("youtube.com") || listeningAudioUrl.includes("youtu.be") ? (
+                    <YouTubePlayer key={activeListeningSection?.id ?? listeningSecIdx} src={listeningAudioUrl} />
+                  ) : listeningAudioUrl ? (
+                    <div className="w-full flex flex-col items-stretch justify-center">
+                      <audio
+                        key={activeListeningSection?.id ?? listeningSecIdx}
+                        controls
+                        preload="metadata"
+                        className="block w-full"
+                      >
+                        <source src={listeningAudioUrl} />
+                      </audio>
+                    </div>
+                  ) : (
+                    <div className="py-2 flex items-center justify-center text-[#64748B] bg-[#F8FAFC]">
+                      <span className="text-xs font-bold">Audio unavailable for this section</span>
+                    </div>
+                  )}
+                </div>
+
+                {listeningSectionInstructions && (
+                  <div className="shrink-0 border-b-[2px] border-[var(--border)] bg-white px-4 py-2">
+                    <button
+                      type="button"
+                      aria-expanded={listeningInstructionsOpen}
+                      onClick={() => setListeningInstructionsOpen((prev) => !prev)}
+                      className="flex w-full min-h-[32px] items-center justify-between text-xs font-bold text-[var(--primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] rounded"
+                    >
+                      <span>{listeningInstructionsOpen ? "Hide instructions" : "Show instructions"}</span>
+                      <span aria-hidden="true" className="text-[11px]">
+                        {listeningInstructionsOpen ? "▲" : "▼"}
+                      </span>
+                    </button>
+                    {listeningInstructionsOpen && (
+                      <div className="mt-2 max-h-40 overflow-y-auto rounded-[16px] border-2 border-[var(--border)] bg-[#F8FAFC] p-3">
                         <div className="prose prose-sm max-w-none text-[var(--foreground)]">
                           <ReactMarkdown remarkPlugins={[remarkGfm]}>
                             {listeningSectionInstructions}
@@ -774,319 +1086,417 @@ export default function MultiSkillAttemptPage() {
                       </div>
                     )}
                   </div>
-                </div>
-              </Panel>
+                )}
 
-              <Panel defaultSize={isDesktop ? "55%" : "62%"} minSize="30%">
-                <div className="h-full flex flex-col overflow-hidden border-l-[2px] border-[var(--border)] bg-white z-20">
-                  <div className="border-b-[2px] border-[var(--border)] px-5 py-4 bg-white sticky top-0 z-10 flex justify-between items-center">
-                    <div>
-                      <h2
-                        className="text-lg font-bold text-[var(--foreground)]"
-                        style={{ fontFamily: "var(--font-heading)" }}
-                      >
-                        {activeListeningSection?.title || "Listening"}
-                      </h2>
-                      <p
-                        className="text-xs font-bold tabular-nums text-[var(--text-muted)]"
-                        style={{ fontFamily: "var(--font-mono)" }}
-                      >
-                        {listeningUiQuestions.length} questions
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex-1 overflow-auto p-5 scroll-smooth bg-[var(--background)]">
-                    {/* ponytail: Listening instructions stay in the left pane; omit sectionInstructions here to avoid duplication */}
-                    <QuestionPanel
-                      attemptId={attemptId}
-                      questions={listeningUiQuestions}
-                      questionGroups={listeningQuestionGroups}
-                      answers={session.answers}
-                      onAnswersChange={session.changeAnswers}
-                    />
-                  </div>
+                <div className="flex-1 min-h-0 overflow-y-auto p-4 scroll-smooth bg-[var(--background)]">
+                  <QuestionPanel
+                    attemptId={attemptId}
+                    questions={listeningUiQuestions}
+                    questionGroups={listeningQuestionGroups}
+                    answers={session.answers}
+                    onAnswersChange={session.changeAnswers}
+                  />
                 </div>
-              </Panel>
-            </Group>
+              </div>
+            )}
+
+            <div className="shrink-0 border-t-[2px] border-[var(--border)] bg-white px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setActiveTab("reading")}
+                className="min-h-[36px] shrink-0 rounded-full border-[2px] border-[var(--border)] bg-white px-3.5 py-1.5 text-xs font-bold text-[var(--text-body)] hover:border-[var(--primary)] hover:text-[var(--primary)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-1"
+              >
+                ← Reading
+              </button>
+              <span className="text-xs font-bold text-[var(--text-muted)] tabular-nums truncate text-center">
+                <span className="hidden sm:inline">Step 2 of 4 · </span>Listening {listeningAnsweredCount}/{listeningQuestionsApi.length}
+              </span>
+              <button
+                type="button"
+                onClick={() => setActiveTab("writing")}
+                className="min-h-[36px] shrink-0 rounded-full border-[2px] border-[var(--primary-dark)] bg-[var(--primary)] px-4 py-1.5 text-xs font-bold text-white hover:bg-[var(--primary-hover)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-1"
+              >
+                Next: Writing →
+              </button>
+            </div>
           </div>
         )}
 
         {/* WRITING SECTION */}
         {activeTab === "writing" && (
-          <div className="flex flex-col lg:flex-row h-full overflow-y-auto lg:overflow-hidden">
-            <div className="w-full lg:w-1/2 lg:h-full lg:overflow-y-auto bg-[var(--background)] border-b-[2px] lg:border-b-0 lg:border-r-[2px] border-[var(--border)] p-4 sm:p-6">
-              {writingTasks.length > 1 && (
-                <div className="mb-4 flex flex-wrap gap-2">
-                  {writingTasks.map((item, idx) => {
-                    const active = idx === writingTaskIdx;
-                    return (
-                      <button
-                        key={item.question.id || idx}
-                        type="button"
-                        onClick={() => setWritingTaskIdx(idx)}
-                        aria-pressed={active}
-                        className={`h-8 px-3.5 rounded-full border-2 text-xs font-bold transition-all cursor-pointer ${
-                          active
-                            ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#38BDF8]"
-                            : "border-[#E2E8F0] bg-white text-[#475569] shadow-[0_2px_0_#E2E8F0] hover:border-[#93C5FD]"
-                        }`}
-                      >
-                        {item.section.title || `Writing Task ${idx + 1}`}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-              <div className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] p-8 min-h-full">
-                <div className="flex items-center justify-between mb-6">
-                  <span className="font-bold text-xs text-white bg-[var(--foreground)] px-4 py-1.5 rounded-full">
-                    {writingSection?.title || "Writing Task"}
-                  </span>
-                  <span className="text-xs font-bold tabular-nums text-[var(--primary-dark)] bg-[var(--primary-light)] px-3 py-1 rounded-full border-[2px] border-blue-200">
-                    Target: {writingWordTarget} words
-                  </span>
-                </div>
-
-                {writingSection?.instructionsMd && (
-                  <div className="mb-6 pb-6 border-b-[2px] border-[var(--border)]">
-                    <p className="text-xs font-bold text-[var(--text-muted)] mb-2">
-                      Instructions
-                    </p>
-                    <div className="prose prose-sm max-w-none text-[var(--text-body)]">
-                      <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                        {writingSection.instructionsMd}
-                      </ReactMarkdown>
-                    </div>
-                  </div>
-                )}
-
-                {writingQuestion && (
-                  <div className="prose prose-lg max-w-none text-[var(--foreground)] leading-loose">
-                    <ReactMarkdown>{writingQuestion.promptMd}</ReactMarkdown>
-                  </div>
-                )}
-
-                {!writingQuestion && (
-                  <p className="text-sm text-[var(--text-muted)]">No writing task found.</p>
-                )}
+          <div className="flex flex-col h-full w-full overflow-hidden">
+            <div className="lg:hidden shrink-0 bg-white border-b-[2px] border-[var(--border)] px-3 py-2">
+              <div className="grid grid-cols-2 gap-1.5 rounded-full bg-[var(--background)] p-1 border-[2px] border-[var(--border)]">
+                <button
+                  type="button"
+                  aria-pressed={writingMobilePane === "prompt"}
+                  onClick={() => setWritingMobilePane("prompt")}
+                  className={`min-h-[36px] rounded-full px-3 py-1.5 text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] ${
+                    writingMobilePane === "prompt"
+                      ? "bg-[var(--primary)] text-white shadow-sm"
+                      : "text-[var(--text-muted)] hover:text-[var(--foreground)]"
+                  }`}
+                >
+                  Prompt
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={writingMobilePane === "editor"}
+                  onClick={() => setWritingMobilePane("editor")}
+                  className={`min-h-[36px] rounded-full px-3 py-1.5 text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] ${
+                    writingMobilePane === "editor"
+                      ? "bg-[var(--primary)] text-white shadow-sm"
+                      : "text-[var(--text-muted)] hover:text-[var(--foreground)]"
+                  }`}
+                >
+                  Write Essay
+                </button>
               </div>
             </div>
 
-            <div className="w-full lg:w-1/2 flex-1 flex flex-col bg-white relative min-h-[360px]">
-              <div className="shrink-0 h-10 border-b-[2px] border-[var(--border)] bg-[var(--background)] flex items-center px-4 gap-2">
-                <span className="text-xs font-bold text-[var(--text-muted)]">Word Processor</span>
+            <div className="flex flex-col lg:flex-row flex-1 min-h-0 overflow-hidden">
+              <div
+                className={`w-full lg:w-1/2 flex-1 lg:flex-none lg:h-full overflow-y-auto bg-[var(--background)] lg:border-r-[2px] border-[var(--border)] p-4 sm:p-6 ${
+                  writingMobilePane === "prompt" ? "block" : "hidden lg:block"
+                }`}
+              >
+                {writingTasks.length > 1 && (
+                  <div className="mb-4 flex flex-wrap gap-2">
+                    {writingTasks.map((item, idx) => {
+                      const active = idx === writingTaskIdx;
+                      return (
+                        <button
+                          key={item.question.id || idx}
+                          type="button"
+                          onClick={() => setWritingTaskIdx(idx)}
+                          aria-pressed={active}
+                          className={`h-8 px-3.5 rounded-full border-2 text-xs font-bold transition-all cursor-pointer ${
+                            active
+                              ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#38BDF8]"
+                              : "border-[#E2E8F0] bg-white text-[#475569] shadow-[0_2px_0_#E2E8F0] hover:border-[#93C5FD]"
+                          }`}
+                        >
+                          {item.section.title || `Writing Task ${idx + 1}`}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                <div className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] p-4 sm:p-6 lg:p-8 lg:min-h-full">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-5 sm:mb-6">
+                    <span className="font-bold text-xs text-white bg-[var(--foreground)] px-4 py-1.5 rounded-full">
+                      {writingSection?.title || "Writing Task"}
+                    </span>
+                    <span className="text-xs font-bold tabular-nums text-[var(--primary-dark)] bg-[var(--primary-light)] px-3 py-1 rounded-full border-[2px] border-blue-200">
+                      Target: {writingWordTarget} words
+                    </span>
+                  </div>
+
+                  {writingSection?.instructionsMd && (
+                    <div className="mb-5 sm:mb-6 pb-5 sm:pb-6 border-b-[2px] border-[var(--border)]">
+                      <p className="text-xs font-bold text-[var(--text-muted)] mb-2">
+                        Instructions
+                      </p>
+                      <div className="prose prose-sm max-w-none text-[var(--text-body)]">
+                        <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                          {writingSection.instructionsMd}
+                        </ReactMarkdown>
+                      </div>
+                    </div>
+                  )}
+
+                  {writingQuestion && (
+                    <div className="prose prose-base sm:prose-lg max-w-none text-[var(--foreground)] leading-relaxed sm:leading-loose">
+                      <ReactMarkdown>{writingQuestion.promptMd}</ReactMarkdown>
+                    </div>
+                  )}
+
+                  {!writingQuestion && (
+                    <p className="text-sm text-[var(--text-muted)]">No writing task found.</p>
+                  )}
+                </div>
               </div>
 
-              <textarea
-                value={writingValue}
-                onChange={(e) => handleWritingChange(e.target.value)}
-                placeholder="Start typing your essay here..."
-                className="flex-1 w-full p-8 resize-none outline-none text-lg text-[var(--foreground)] leading-8 selection:bg-[var(--primary-light)]"
-                style={{ fontFamily: "var(--font-heading)" }}
-                spellCheck={false}
-              />
+              <div
+                className={`w-full lg:w-1/2 flex-1 min-h-0 flex-col bg-white relative ${
+                  writingMobilePane === "editor" ? "flex" : "hidden lg:flex"
+                }`}
+              >
+                <div className="shrink-0 h-10 border-b-[2px] border-[var(--border)] bg-[var(--background)] flex items-center justify-between px-4 gap-2">
+                  <span className="text-xs font-bold text-[var(--text-muted)]">Word Processor</span>
+                  <span className="text-xs font-bold text-[var(--text-muted)] tabular-nums">
+                    Step 3 of 4 · Writing {writingAnsweredCount}/{writingTasks.length}
+                  </span>
+                </div>
 
-              <div className="shrink-0 h-14 border-t-[2px] border-[var(--border)] bg-white px-6 flex items-center justify-between">
-                <div className="flex flex-col">
-                  <span className="text-xs font-bold text-[var(--text-muted)]">Word Count</span>
+                <textarea
+                  value={writingValue}
+                  onChange={(e) => handleWritingChange(e.target.value)}
+                  placeholder="Start typing your essay here..."
+                  className="flex-1 w-full p-4 sm:p-6 lg:p-8 resize-none outline-none text-base sm:text-lg text-[var(--foreground)] leading-7 sm:leading-8 selection:bg-[var(--primary-light)]"
+                  style={{ fontFamily: "var(--font-heading)" }}
+                  spellCheck={false}
+                />
+              </div>
+            </div>
+
+            <div className="shrink-0 border-t-[2px] border-[var(--border)] bg-white px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("listening")}
+                  className="min-h-[36px] shrink-0 rounded-full border-[2px] border-[var(--border)] bg-white px-3.5 py-1.5 text-xs font-bold text-[var(--text-body)] hover:border-[var(--primary)] hover:text-[var(--primary)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-1"
+                >
+                  ← Listening
+                </button>
+                <div className="flex flex-col leading-tight min-w-0">
+                  <span className="text-[10px] sm:text-xs font-bold text-[var(--text-muted)]">Word Count</span>
                   <span
-                    className={`text-lg font-extrabold tabular-nums ${writingWordCount >= writingWordTarget ? "text-[#15803D]" : "text-[var(--foreground)]"}`}
+                    className={`text-sm sm:text-base font-extrabold tabular-nums ${writingWordCount >= writingWordTarget ? "text-[#15803D]" : "text-[var(--foreground)]"}`}
                     style={{ fontFamily: "var(--font-mono)" }}
                   >
                     {writingWordCount} / {writingWordTarget}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("speaking")}
-                  className="text-sm font-bold text-[var(--primary)] bg-[var(--primary-light)] px-4 py-2 rounded-full border-[2px] border-[var(--border)] hover:bg-[var(--primary)] hover:text-white hover:border-[var(--primary-dark)] transition-all"
-                >
-                  Skip this section
-                </button>
               </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab("speaking")}
+                className={`min-h-[36px] shrink-0 rounded-full border-[2px] px-4 py-1.5 text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-1 ${
+                  writingWordCount > 0
+                    ? "bg-[var(--primary)] text-white border-[var(--primary-dark)] hover:bg-[var(--primary-hover)]"
+                    : "text-[var(--primary)] bg-[var(--primary-light)] border-[var(--border)] hover:bg-[var(--primary)] hover:text-white hover:border-[var(--primary-dark)]"
+                }`}
+              >
+                {writingWordCount > 0 ? "Next: Speaking →" : "Skip to Speaking →"}
+              </button>
             </div>
           </div>
         )}
 
         {/* SPEAKING SECTION */}
         {activeTab === "speaking" && (
-          <div className="h-full overflow-y-auto bg-[var(--background)] p-8">
-            <div className="max-w-3xl mx-auto space-y-8">
-              {speakingTasks.length > 1 && (
-                <div className="flex flex-wrap justify-center gap-2">
-                  {speakingTasks.map((item, idx) => {
-                    const active = idx === speakingTaskIdx;
-                    return (
+          <div className="flex flex-col h-full w-full overflow-hidden">
+            <div className="flex-1 min-h-0 overflow-y-auto bg-[var(--background)]">
+              <div className="max-w-5xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
+                {speakingTasks.length > 1 && (
+                  <div className="flex flex-wrap gap-2">
+                    {speakingTasks.map((item, idx) => {
+                      const active = idx === speakingTaskIdx;
+                      return (
+                        <button
+                          key={item.question.id || idx}
+                          type="button"
+                          onClick={() => setSpeakingTaskIdx(idx)}
+                          aria-pressed={active}
+                          className={`min-h-[36px] px-3.5 rounded-full border-2 text-xs font-bold transition-all cursor-pointer ${
+                            active
+                              ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#38BDF8]"
+                              : "border-[#E2E8F0] bg-white text-[#475569] shadow-[0_2px_0_#E2E8F0] hover:border-[#93C5FD]"
+                          }`}
+                        >
+                          {item.section.title || `Speaking Part ${idx + 1}`}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+                  {/* Topic Card */}
+                  <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] p-5 sm:p-7 text-left space-y-4"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold text-xs text-white bg-[var(--foreground)] px-4 py-1.5 rounded-full">
+                          Speaking Task
+                        </span>
+                        <span className="text-xs font-bold text-[var(--primary-dark)] bg-[var(--primary-light)] px-3 py-1 rounded-full border-[2px] border-blue-200">
+                          Optional
+                        </span>
+                      </div>
+                      <p className="text-xs font-medium text-[var(--text-muted)]">
+                        No microphone? You can skip Speaking and still finish your placement test.
+                      </p>
+                    </div>
+
+                    {speakingSection?.instructionsMd && (
+                      <div className="prose prose-sm max-w-none text-[var(--text-body)] pb-4 border-b-[2px] border-[var(--border)]">
+                        <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                          {speakingSection.instructionsMd}
+                        </ReactMarkdown>
+                      </div>
+                    )}
+
+                    {speakingQuestion && (
+                      <div className="prose prose-sm sm:prose-base max-w-none text-[var(--foreground)] leading-relaxed">
+                        <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                          {speakingQuestion.promptMd}
+                        </ReactMarkdown>
+                      </div>
+                    )}
+
+                    {!speakingQuestion && (
+                      <p className="text-sm text-[var(--text-muted)]">No speaking task found.</p>
+                    )}
+                  </motion.div>
+
+                  {/* Recorder Panel */}
+                  <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.1 }}
+                    className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] p-5 sm:p-7 space-y-5"
+                  >
+                    <p className="text-xs font-bold text-[var(--text-muted)] text-center">
+                      1. Record or upload → 2. Listen back → 3. Save
+                    </p>
+
+                    {/* Timer & Status */}
+                    <div className="flex items-center justify-center gap-4 sm:gap-6">
+                      <div className="bg-[var(--primary-light)] rounded-[1.5rem] px-5 py-2.5 border-[2px] border-[var(--border)] text-center">
+                        <span className="text-xs font-bold text-[var(--text-muted)] block mb-0.5">Duration</span>
+                        <span
+                          className="font-extrabold text-xl sm:text-2xl text-[var(--foreground)] tabular-nums"
+                          style={{ fontFamily: "var(--font-mono)" }}
+                        >
+                          {formatTime(seconds)}
+                        </span>
+                      </div>
+                      <div className="text-center">
+                        <span className="text-xs font-bold text-[var(--text-muted)] block mb-1">Status</span>
+                        <span className={`inline-flex items-center px-4 py-1.5 rounded-full text-xs font-bold border-[2px] ${
+                          status === "recording"
+                            ? "bg-red-50 text-red-700 border-red-200"
+                            : status === "stopped"
+                            ? "bg-[var(--skill-speaking-light)] text-[var(--skill-speaking)] border-[var(--skill-speaking-border)]"
+                            : "bg-[var(--background)] text-[var(--text-muted)] border-[var(--border)]"
+                        }`}>
+                          <span className={`mr-2 h-2.5 w-2.5 rounded-full ${
+                            status === "recording"
+                              ? "bg-[var(--destructive)] animate-pulse"
+                              : status === "stopped"
+                              ? "bg-[var(--skill-speaking)]"
+                              : "bg-[var(--text-muted)]"
+                          }`} />
+                          {status === "idle" && "Ready"}
+                          {status === "recording" && "Recording..."}
+                          {status === "stopped" && "Recorded"}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Microphone Button */}
+                    <div className="flex justify-center">
                       <button
-                        key={item.question.id || idx}
                         type="button"
-                        onClick={() => setSpeakingTaskIdx(idx)}
-                        aria-pressed={active}
-                        className={`h-8 px-3.5 rounded-full border-2 text-xs font-bold transition-all cursor-pointer ${
-                          active
-                            ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#38BDF8]"
-                            : "border-[#E2E8F0] bg-white text-[#475569] shadow-[0_2px_0_#E2E8F0] hover:border-[#93C5FD]"
+                        aria-label={isRecording ? "Stop voice recording" : "Start voice recording"}
+                        onClick={isRecording ? handleStopRecording : handleStartRecording}
+                        disabled={uploading || speakingSource === "upload"}
+                        className={`w-24 h-24 sm:w-28 sm:h-28 rounded-full flex items-center justify-center transition-all font-extrabold text-2xl sm:text-3xl text-white border-[3px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 ${
+                          isRecording
+                            ? "bg-[var(--destructive)] border-red-700 animate-pulse"
+                            : uploading || speakingSource === "upload"
+                            ? "bg-[var(--border)] cursor-not-allowed border-[var(--border)] text-[var(--text-muted)]"
+                            : "bg-[var(--primary)] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)]"
                         }`}
                       >
-                        {item.section.title || `Speaking Part ${idx + 1}`}
+                        {isRecording ? "STOP" : "REC"}
                       </button>
-                    );
-                  })}
-                </div>
-              )}
+                    </div>
 
-              {/* Topic Card */}
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] p-8 text-center"
+                    {mediaBlobUrl && (
+                      <div className="space-y-1.5 max-w-sm mx-auto">
+                        <p className="text-xs font-bold text-[var(--text-muted)] text-center">
+                          Listen back before saving
+                        </p>
+                        <audio controls src={mediaBlobUrl} className="w-full" />
+                      </div>
+                    )}
+
+                    {/* Action Buttons */}
+                    <div className="flex flex-col gap-3 max-w-sm mx-auto">
+                      <input
+                        type="file"
+                        accept="audio/mp3,audio/wav"
+                        id="speaking-upload"
+                        className="hidden"
+                        disabled={speakingSource === "record" || uploading}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) handleUploadAudio(file);
+                        }}
+                      />
+
+                      <label
+                        htmlFor="speaking-upload"
+                        className={`w-full min-h-[44px] px-4 py-2.5 rounded-full font-bold text-sm text-center transition-all flex items-center justify-center gap-2 ${
+                          speakingSource === "record" || uploading
+                            ? "bg-[var(--background)] text-[var(--text-muted)] cursor-not-allowed border-[2px] border-[var(--border)]"
+                            : "bg-white text-[var(--text-body)] border-[2px] border-[var(--border)] hover:border-[var(--primary)] cursor-pointer"
+                        }`}
+                      >
+                        Upload mp3 / wav
+                      </label>
+
+                      <button
+                        type="button"
+                        onClick={handleGrade}
+                        disabled={!mediaBlobUrl || uploading}
+                        className={`w-full min-h-[44px] px-4 py-2.5 rounded-full font-bold text-sm border-[2px] transition-all flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-1 ${
+                          mediaBlobUrl && !uploading
+                            ? "bg-[var(--skill-speaking)] text-white border-[var(--skill-speaking)] hover:opacity-90"
+                            : "bg-[var(--background)] text-[var(--text-muted)] cursor-not-allowed border-[var(--border)]"
+                        }`}
+                      >
+                        {uploading
+                          ? "Uploading..."
+                          : mediaBlobUrl
+                          ? "Save Speaking Audio"
+                          : "Record first to save"}
+                      </button>
+
+                      {(mediaBlobUrl || speakingSource === "upload") && (
+                        <button
+                          type="button"
+                          onClick={resetSpeaking}
+                          className="text-xs font-bold text-[var(--destructive)] hover:underline text-center"
+                        >
+                          Clear audio & start over
+                        </button>
+                      )}
+                    </div>
+                  </motion.div>
+                </div>
+              </div>
+            </div>
+
+            <div className="shrink-0 border-t-[2px] border-[var(--border)] bg-white px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setActiveTab("writing")}
+                className="min-h-[36px] shrink-0 rounded-full border-[2px] border-[var(--border)] bg-white px-3.5 py-1.5 text-xs font-bold text-[var(--text-body)] hover:border-[var(--primary)] hover:text-[var(--primary)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-1"
               >
-                <div className="flex items-center justify-center gap-2 mb-6">
-                  <span className="font-bold text-xs text-white bg-[var(--foreground)] px-4 py-1.5 rounded-full">
-                    Speaking Task
-                  </span>
-                  <span className="text-xs font-bold text-[var(--primary-dark)] bg-[var(--primary-light)] px-3 py-1 rounded-full border-[2px] border-blue-200">
-                    Optional
-                  </span>
-                </div>
-
-                {speakingSection?.instructionsMd && (
-                  <div className="text-sm text-[var(--text-body)] mb-6">
-                    <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                      {speakingSection.instructionsMd}
-                    </ReactMarkdown>
-                  </div>
-                )}
-
-                {speakingQuestion && (
-                  <div className="text-xl font-bold text-[var(--foreground)] leading-relaxed">
-                    <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                      {speakingQuestion.promptMd}
-                    </ReactMarkdown>
-                  </div>
-                )}
-
-                {!speakingQuestion && (
-                  <p className="text-sm text-[var(--text-muted)]">No speaking task found.</p>
-                )}
-              </motion.div>
-
-              {/* Recorder Panel */}
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.1 }}
-                className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] p-8"
+                ← Writing
+              </button>
+              <span className="text-xs font-bold text-[var(--text-muted)] tabular-nums truncate text-center">
+                <span className="hidden sm:inline">Step 4 of 4 · </span>Speaking {speakingAnsweredCount}/{speakingTasks.length}
+              </span>
+              <button
+                type="button"
+                onClick={() => setSubmitConfirmOpen(true)}
+                disabled={submitting}
+                className="min-h-[36px] shrink-0 rounded-full border-[2px] border-[var(--primary-dark)] bg-[var(--primary)] px-4 py-1.5 text-xs font-bold text-white hover:bg-[var(--primary-hover)] disabled:opacity-60 disabled:cursor-not-allowed transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-1"
               >
-                {/* Timer & Status */}
-                <div className="flex items-center justify-center gap-6 mb-8">
-                  <div className="bg-[var(--primary-light)] rounded-[2rem] px-6 py-3 border-[2px] border-[var(--border)] text-center">
-                    <span className="text-xs font-bold text-[var(--text-muted)] block mb-1">Duration</span>
-                    <span
-                      className="font-extrabold text-2xl text-[var(--foreground)]"
-                      style={{ fontFamily: "var(--font-mono)" }}
-                    >
-                      {formatTime(seconds)}
-                    </span>
-                  </div>
-                  <div className="text-center">
-                    <span className="text-xs font-bold text-[var(--text-muted)] block mb-1">Status</span>
-                    <span className={`inline-flex items-center px-4 py-1.5 rounded-full text-xs font-bold border-[2px] ${
-                      status === "recording"
-                        ? "bg-red-50 text-red-700 border-red-200"
-                        : status === "stopped"
-                        ? "bg-[var(--skill-speaking-light)] text-[var(--skill-speaking)] border-[var(--skill-speaking-border)]"
-                        : "bg-[var(--background)] text-[var(--text-muted)] border-[var(--border)]"
-                    }`}>
-                      <span className={`mr-2 h-2.5 w-2.5 rounded-full ${
-                        status === "recording"
-                          ? "bg-[var(--destructive)] animate-pulse"
-                          : status === "stopped"
-                          ? "bg-[var(--skill-speaking)]"
-                          : "bg-[var(--text-muted)]"
-                      }`} />
-                      {status === "idle" && "Ready"}
-                      {status === "recording" && "Recording..."}
-                      {status === "stopped" && "Recorded"}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Microphone Button */}
-                <div className="flex justify-center mb-8">
-                  <button
-                    onClick={isRecording ? handleStopRecording : handleStartRecording}
-                    disabled={uploading || speakingSource === "upload"}
-                    className={`w-32 h-32 rounded-full flex items-center justify-center transition-all font-extrabold text-3xl text-white border-[3px] ${
-                      isRecording
-                        ? "bg-[var(--destructive)] border-red-700 animate-pulse"
-                        : uploading || speakingSource === "upload"
-                        ? "bg-[var(--border)] cursor-not-allowed border-[var(--border)] text-[var(--text-muted)]"
-                        : "bg-[var(--primary)] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)]"
-                    }`}
-                  >
-                    {isRecording ? "STOP" : "REC"}
-                  </button>
-                </div>
-
-                {/* Action Buttons */}
-                <div className="flex flex-col gap-3 max-w-sm mx-auto">
-                  <input
-                    type="file"
-                    accept="audio/mp3,audio/wav"
-                    id="speaking-upload"
-                    className="hidden"
-                    disabled={speakingSource === "record" || uploading}
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) handleUploadAudio(file);
-                    }}
-                  />
-
-                  <label
-                    htmlFor="speaking-upload"
-                    className={`w-full px-4 py-3 rounded-full font-bold text-sm text-center transition-all flex items-center justify-center gap-2 ${
-                      speakingSource === "record" || uploading
-                        ? "bg-[var(--background)] text-[var(--text-muted)] cursor-not-allowed border-[2px] border-[var(--border)]"
-                        : "bg-white text-[var(--text-body)] border-[2px] border-[var(--border)] hover:border-[var(--primary)] cursor-pointer"
-                    }`}
-                  >
-                    Upload mp3 / wav
-                  </label>
-
-                  <button
-                    type="button"
-                    onClick={handleGrade}
-                    disabled={!mediaBlobUrl || uploading}
-                    className={`w-full px-4 py-3 rounded-full font-bold text-sm border-[2px] transition-all flex items-center justify-center gap-2 ${
-                      mediaBlobUrl && !uploading
-                        ? "bg-[var(--skill-speaking)] text-white border-[var(--skill-speaking)] hover:opacity-90"
-                        : "bg-[var(--background)] text-[var(--text-muted)] cursor-not-allowed border-[var(--border)]"
-                    }`}
-                  >
-                    {uploading
-                      ? "Uploading..."
-                      : mediaBlobUrl
-                      ? "Save & Continue"
-                      : "Record first to save"}
-                  </button>
-
-                  {(mediaBlobUrl || speakingSource === "upload") && (
-                    <button
-                      type="button"
-                      onClick={resetSpeaking}
-                      className="text-xs font-bold text-[var(--destructive)] hover:underline text-center"
-                    >
-                      Clear audio & start over
-                    </button>
-                  )}
-                </div>
-              </motion.div>
-
+                Review &amp; Finish Test
+              </button>
             </div>
           </div>
         )}
-      </main>
+      </div>
 
       {/* Exit Confirmation Modal */}
       <Modal
@@ -1148,12 +1558,49 @@ export default function MultiSkillAttemptPage() {
           </div>
         }
       >
-        <div className="space-y-2.5 text-sm text-[#334155]">
+        <div className="space-y-3 text-sm text-[#334155]">
           <p className="rounded-[14px] border-2 border-[#93C5FD] bg-[#EFF6FF] px-3.5 py-2.5 font-semibold text-[#0F172A]">
             You have answered <span className="font-bold text-[#1D4ED8] tabular-nums">{answeredCount} / {totalQuestions}</span> tasks across Reading, Listening, Writing, and Speaking.
           </p>
-          <p>
-            Once submitted, Writing and Speaking will be graded asynchronously and your CEFR placement level will be calculated.
+          <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {[
+              { label: "Reading", answered: readingAnsweredCount, total: readingQuestionsApi.length, optional: false },
+              { label: "Listening", answered: listeningAnsweredCount, total: listeningQuestionsApi.length, optional: false },
+              { label: "Writing", answered: writingAnsweredCount, total: writingTasks.length, optional: false },
+              { label: "Speaking", answered: speakingAnsweredCount, total: speakingTasks.length, optional: true },
+            ].map((item) => {
+              const complete = item.total > 0 && item.answered >= item.total;
+              const started = item.answered > 0;
+              return (
+                <li
+                  key={item.label}
+                  className="flex items-center justify-between gap-2 rounded-[12px] border-2 border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs font-bold"
+                >
+                  <span className="flex items-center gap-2 text-[#0F172A] min-w-0">
+                    <span
+                      aria-hidden="true"
+                      className={`h-2.5 w-2.5 rounded-full shrink-0 ${
+                        complete
+                          ? "bg-[#58CC02]"
+                          : started
+                            ? "bg-[#2563EB]"
+                            : "bg-[#CBD5E1]"
+                      }`}
+                    />
+                    <span className="truncate">{item.label}</span>
+                  </span>
+                  <span className="tabular-nums text-[#334155] shrink-0">
+                    {item.answered}/{item.total}
+                    {item.optional && (
+                      <span className="font-semibold text-[#64748B]"> · Optional</span>
+                    )}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="leading-relaxed">
+            Reading and Listening scores appear right away. If you submitted Writing or Speaking, AI will grade them automatically in about 1–2 minutes and estimate your English level (A1–C2) and IELTS band.
           </p>
         </div>
       </Modal>
