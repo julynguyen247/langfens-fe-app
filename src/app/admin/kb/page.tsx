@@ -181,12 +181,12 @@ export default function AdminKbPage() {
               <table className="w-full text-left text-xs">
                 <thead className="bg-[#F8FAFC] border-b-2 border-[#E2E8F0] text-[11px] font-bold uppercase text-[#64748B]">
                   <tr>
-                    <th className="px-5 py-3">Collection Stem</th>
-                    <th className="px-5 py-3">Corpus File</th>
-                    <th className="px-5 py-3">Manifest Records</th>
-                    <th className="px-5 py-3">Live Qdrant Chunks</th>
-                    <th className="px-5 py-3">Parity</th>
-                    <th className="px-5 py-3">SHA-256</th>
+                    <th className="px-3 xl:px-5 py-3">Collection Stem</th>
+                    <th className="hidden xl:table-cell px-3 xl:px-5 py-3">Corpus File</th>
+                    <th className="px-3 xl:px-5 py-3">Manifest Records</th>
+                    <th className="px-3 xl:px-5 py-3">Live Qdrant Chunks</th>
+                    <th className="px-3 xl:px-5 py-3">Parity</th>
+                    <th className="px-3 xl:px-5 py-3">SHA-256</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F1F5F9]">
@@ -195,13 +195,16 @@ export default function AdminKbPage() {
                     const matched = status.qdrant_available && live >= entry.record_count;
                     return (
                       <tr key={stem} className="hover:bg-[#F8FAFC]">
-                        <td className="px-5 py-3.5 font-bold text-[#0F172A]">{stem}</td>
-                        <td className="px-5 py-3.5 font-mono text-[#334155]">{entry.file}</td>
-                        <td className="px-5 py-3.5 font-bold tabular-nums">{entry.record_count}</td>
-                        <td className="px-5 py-3.5 font-bold tabular-nums text-[#1D4ED8]">
+                        <td className="px-3 xl:px-5 py-3.5">
+                          <div className="font-bold text-[#0F172A]">{stem}</div>
+                          <div className="xl:hidden font-mono text-[11px] text-[#64748B] mt-0.5">{entry.file}</div>
+                        </td>
+                        <td className="hidden xl:table-cell px-3 xl:px-5 py-3.5 font-mono text-[#334155]">{entry.file}</td>
+                        <td className="px-3 xl:px-5 py-3.5 font-bold tabular-nums">{entry.record_count}</td>
+                        <td className="px-3 xl:px-5 py-3.5 font-bold tabular-nums text-[#1D4ED8]">
                           {status.qdrant_available ? live : "—"}
                         </td>
-                        <td className="px-5 py-3.5">
+                        <td className="px-3 xl:px-5 py-3.5">
                           <span
                             className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
                               !status.qdrant_available
@@ -214,8 +217,12 @@ export default function AdminKbPage() {
                             {!status.qdrant_available ? "OFFLINE" : matched ? "SYNCED" : "DRIFT"}
                           </span>
                         </td>
-                        <td className="px-5 py-3.5 font-mono text-[11px] text-[#64748B]">
-                          {entry.sha256.slice(0, 16)}…
+                        <td
+                          className="px-3 xl:px-5 py-3.5 font-mono text-[11px] text-[#64748B] whitespace-nowrap"
+                          title={entry.sha256}
+                        >
+                          <span className="xl:hidden">{entry.sha256.slice(0, 10)}…</span>
+                          <span className="hidden xl:inline">{entry.sha256.slice(0, 16)}…</span>
                         </td>
                       </tr>
                     );

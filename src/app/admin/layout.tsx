@@ -211,7 +211,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     }
   };
 
-  const renderNavLink = (item: NavItem) => {
+  const renderNavLink = (item: NavItem, isDesktop: boolean) => {
     const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
     return (
       <Link
@@ -220,7 +220,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         title={item.description}
         aria-current={isActive ? "page" : undefined}
         onClick={() => setMobileMenuOpen(false)}
-        className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-[14px] text-sm transition-all border-2 ${
+        className={`flex items-center gap-2.5 px-2.5 ${
+          isDesktop ? "py-1 [@media(min-height:840px)]:py-1.5" : "py-1.5"
+        } rounded-[14px] text-sm transition-all border-2 ${
           isActive
             ? "bg-[#EFF6FF] text-[#1D4ED8] border-[#1CB0F6] font-bold shadow-[0_3px_0_#38BDF8]"
             : "text-[#334155] border-transparent hover:text-[#0F172A] hover:bg-[#F8FAFC]"
@@ -279,20 +281,31 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </button>
         </div>
 
-        <nav className="py-2.5 px-2.5 space-y-2.5" aria-label="Admin navigation">
+        <nav
+          className={
+            isDesktop
+              ? "py-2 px-2.5 space-y-1.5 [@media(min-height:840px)]:py-2.5 [@media(min-height:840px)]:space-y-2.5"
+              : "py-2.5 px-2.5 space-y-2.5"
+          }
+          aria-label="Admin navigation"
+        >
           <div className="space-y-0.5">
             <p className="px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
               Editorial Workbench
             </p>
-            {editorialItems.map(renderNavLink)}
+            {editorialItems.map((item) => renderNavLink(item, isDesktop))}
           </div>
 
           {adminItems.length > 0 && (
-            <div className="space-y-0.5 pt-2 border-t-2 border-[#F1F5F9]">
+            <div
+              className={`space-y-0.5 ${
+                isDesktop ? "pt-1.5 [@media(min-height:840px)]:pt-2" : "pt-2"
+              } border-t-2 border-[#F1F5F9]`}
+            >
               <p className="px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
                 Platform Admin
               </p>
-              {adminItems.map(renderNavLink)}
+              {adminItems.map((item) => renderNavLink(item, isDesktop))}
             </div>
           )}
         </nav>

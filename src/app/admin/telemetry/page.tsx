@@ -220,14 +220,14 @@ export default function AdminTelemetryPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
                 <div className="duo-card p-5 space-y-2">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-[#64748B]">By Provider</h3>
                   {Object.keys(aiUsage.by_provider || {}).length === 0 ? (
                     <p className="text-xs text-[#64748B]">No provider breakdown recorded.</p>
                   ) : (
                     Object.entries(aiUsage.by_provider).map(([prov, stats]) => (
-                      <div key={prov} className="flex items-center justify-between text-xs p-2.5 rounded-[10px] bg-[#F8FAFC] border border-[#E2E8F0]">
+                      <div key={prov} className="flex flex-wrap items-center justify-between gap-2 text-xs p-2.5 rounded-[10px] bg-[#F8FAFC] border border-[#E2E8F0]">
                         <span className="font-bold text-[#0F172A]">{prov}</span>
                         <span className="font-mono text-[#334155]">
                           {stats.calls} calls · {stats.tokens.toLocaleString()} tok · ${stats.cost_usd.toFixed(4)}
@@ -242,8 +242,8 @@ export default function AdminTelemetryPage() {
                     <p className="text-xs text-[#64748B]">No route breakdown recorded.</p>
                   ) : (
                     Object.entries(aiUsage.by_route).slice(0, 8).map(([route, stats]) => (
-                      <div key={route} className="flex items-center justify-between gap-2 text-xs p-2.5 rounded-[10px] bg-[#F8FAFC] border border-[#E2E8F0]">
-                        <span className="font-mono text-[#1D4ED8] truncate">{route}</span>
+                      <div key={route} className="flex items-center justify-between gap-2 min-w-0 text-xs p-2.5 rounded-[10px] bg-[#F8FAFC] border border-[#E2E8F0]">
+                        <span className="font-mono text-[#1D4ED8] truncate min-w-0" title={route}>{route}</span>
                         <span className="font-mono text-[#334155] shrink-0">
                           {stats.calls} · ${stats.cost_usd.toFixed(4)}
                         </span>
@@ -313,37 +313,50 @@ export default function AdminTelemetryPage() {
           {aiUsage && aiUsage.recent_records && aiUsage.recent_records.length > 0 && (
             <section className="space-y-3">
               <h2 className="text-base font-bold text-[#0F172A]">Recent AI Ledger Calls</h2>
-              <div className="duo-card overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-[#F8FAFC] border-b-2 border-[#E2E8F0] text-[11px] uppercase text-[#64748B]">
-                    <tr>
-                      <th className="px-4 py-3">Time</th>
-                      <th className="px-4 py-3">Route</th>
-                      <th className="px-4 py-3">Provider / Model</th>
-                      <th className="px-4 py-3">Tokens</th>
-                      <th className="px-4 py-3">Cost</th>
-                      <th className="px-4 py-3">Latency</th>
-                      <th className="px-4 py-3">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#F1F5F9]">
-                    {aiUsage.recent_records.map((r) => (
-                      <tr key={r.id}>
-                        <td className="px-4 py-2.5 text-[#64748B] whitespace-nowrap">{r.timestamp?.slice(0, 19).replace("T", " ")}</td>
-                        <td className="px-4 py-2.5 font-mono text-[#1D4ED8]">{r.route}</td>
-                        <td className="px-4 py-2.5">{r.provider} {r.model ? `/ ${r.model}` : ""}</td>
-                        <td className="px-4 py-2.5 tabular-nums">{r.total_tokens}</td>
-                        <td className="px-4 py-2.5 tabular-nums">${r.estimated_cost_usd.toFixed(5)}</td>
-                        <td className="px-4 py-2.5 tabular-nums">{r.latency_ms} ms</td>
-                        <td className="px-4 py-2.5 font-bold">
-                          <span className={r.success ? "text-[#15803D]" : "text-[#B91C1C]"}>
-                            {r.success ? "OK" : "ERR"}
-                          </span>
-                        </td>
+              <div className="duo-card overflow-hidden">
+                <div className="md:hidden px-4 py-2 text-[11px] font-semibold text-[#64748B] bg-[#F8FAFC] border-b border-[#E2E8F0]">
+                  Swipe horizontally to inspect all columns →
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-[#F8FAFC] border-b-2 border-[#E2E8F0] text-[11px] uppercase text-[#64748B]">
+                      <tr>
+                        <th className="px-2.5 xl:px-4 py-3">Time</th>
+                        <th className="px-2.5 xl:px-4 py-3">Route</th>
+                        <th className="px-2.5 xl:px-4 py-3">Provider / Model</th>
+                        <th className="px-2.5 xl:px-4 py-3">Tokens</th>
+                        <th className="px-2.5 xl:px-4 py-3">Cost</th>
+                        <th className="px-2.5 xl:px-4 py-3">Latency</th>
+                        <th className="px-2.5 xl:px-4 py-3">Status</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-[#F1F5F9]">
+                      {aiUsage.recent_records.map((r) => (
+                        <tr key={r.id}>
+                          <td className="px-2.5 xl:px-4 py-2.5 text-[#64748B] xl:whitespace-nowrap">{r.timestamp?.slice(0, 19).replace("T", " ")}</td>
+                          <td className="px-2.5 xl:px-4 py-2.5 font-mono text-[#1D4ED8]">
+                            <div className="max-w-[150px] xl:max-w-none truncate" title={r.route}>
+                              {r.route}
+                            </div>
+                          </td>
+                          <td className="px-2.5 xl:px-4 py-2.5">
+                            <div className="max-w-[105px] xl:max-w-none break-words">
+                              {r.provider} {r.model ? `/ ${r.model}` : ""}
+                            </div>
+                          </td>
+                          <td className="px-2.5 xl:px-4 py-2.5 tabular-nums">{r.total_tokens}</td>
+                          <td className="px-2.5 xl:px-4 py-2.5 tabular-nums">${r.estimated_cost_usd.toFixed(5)}</td>
+                          <td className="px-2.5 xl:px-4 py-2.5 tabular-nums">{r.latency_ms} ms</td>
+                          <td className="px-2.5 xl:px-4 py-2.5 font-bold whitespace-nowrap">
+                            <span className={r.success ? "text-[#15803D]" : "text-[#B91C1C]"}>
+                              {r.success ? "OK" : "ERR"}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </section>
           )}
