@@ -31,6 +31,7 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState("");
+  const [needsVerification, setNeedsVerification] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const { setLoading } = useLoadingStore();
 
@@ -59,15 +60,18 @@ export default function Login() {
   const emailChangeHandler = (e: React.ChangeEvent<HTMLInputElement>) => {
     setEmail(e.target.value);
     setError("");
+    setNeedsVerification(false);
   };
 
   const passwordChangeHandler = (e: React.ChangeEvent<HTMLInputElement>) => {
     setPassword(e.target.value);
     setError("");
+    setNeedsVerification(false);
   };
 
   const loginHandler = async () => {
     if (submitting) return;
+    setNeedsVerification(false);
     if (!isEmailValid) {
       setError("Enter a valid email address");
       return;
@@ -100,6 +104,7 @@ export default function Login() {
       setError("Login failed. Please try again.");
     } catch (err: any) {
       if (err?.response?.status === 401) {
+        setNeedsVerification(true);
         setError("Please activate your account");
         return;
       }
@@ -164,6 +169,7 @@ export default function Login() {
                 onChange={emailChangeHandler}
                 placeholder="name@email.com"
                 type="email"
+                autoComplete="email"
                 className="duo-input h-12 px-3.5 text-sm font-medium text-[#0F172A] placeholder:text-[#64748B]"
               />
             </div>
@@ -182,10 +188,13 @@ export default function Login() {
                   onChange={passwordChangeHandler}
                   placeholder="Password"
                   type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
                   className="duo-input h-12 pl-3.5 pr-16 text-sm font-medium text-[#0F172A] placeholder:text-[#64748B]"
                 />
                 <button
                   type="button"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute right-2 top-1/2 -translate-y-1/2 h-8 px-2.5 rounded-[8px] text-xs font-bold text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9] transition-colors cursor-pointer"
                 >
@@ -199,7 +208,15 @@ export default function Login() {
                 role="alert"
                 className="rounded-[14px] border-2 border-[#FDA4AF] bg-[#FFF1F2] px-4 py-2.5 text-sm font-bold text-[#B91C1C]"
               >
-                {error}
+                <p>{error}</p>
+                {needsVerification && (
+                  <Link
+                    href={`/auth/verify?email=${encodeURIComponent(email.trim())}`}
+                    className="mt-1.5 inline-flex min-h-[32px] items-center text-xs font-bold text-[#1D4ED8] underline underline-offset-2 hover:text-[#1E40AF]"
+                  >
+                    Verify your email →
+                  </Link>
+                )}
               </div>
             )}
 

@@ -29,6 +29,20 @@ const LEVEL_OPTIONS = [
   { value: "C2", label: "C2 — Mastery (Band 8.0+)" },
 ] as const;
 
+const ONBOARDING_STEPS = [
+  { id: 1 as const, label: "1. Goal & Pace" },
+  { id: 2 as const, label: "2. Level" },
+  { id: 3 as const, label: "3. Daily Focus" },
+];
+
+function getTodayLocalIso(): string {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
 function defaultTargetDate(): string {
   const d = new Date();
   d.setDate(d.getDate() + 90);
@@ -36,6 +50,48 @@ function defaultTargetDate(): string {
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
+}
+
+function parseLocalIsoDate(iso: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
+  if (!match) return null;
+  const y = Number(match[1]);
+  const m = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(y, m - 1, day);
+  if (
+    date.getFullYear() !== y ||
+    date.getMonth() !== m - 1 ||
+    date.getDate() !== day
+  ) {
+    return null;
+  }
+  return date;
+}
+
+function formatReadableLocalDate(iso: string): string {
+  const parsed = parseLocalIsoDate(iso);
+  if (!parsed) return iso;
+  return parsed.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+function formatDateTimelineHint(iso: string): string | null {
+  const target = parseLocalIsoDate(iso);
+  if (!target) return null;
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diffDays = Math.round(
+    (target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)
+  );
+  if (diffDays < 0) return "This date is in the past — pick a future exam date.";
+  if (diffDays === 0) return "Exam day is today.";
+  if (diffDays < 14) return `In ${diffDays} ${diffDays === 1 ? "day" : "days"}.`;
+  const weeks = Math.round(diffDays / 7);
+  return `About ${weeks} ${weeks === 1 ? "week" : "weeks"} away.`;
 }
 
 const DAILY_MINUTE_PRESETS = [20, 30, 45, 60, 90, 120, 180, 240] as const;
@@ -198,6 +254,22 @@ export default function OnboardingPage() {
     [focusSkills]
   );
 
+  const todayIso = useMemo(() => getTodayLocalIso(), []);
+  const dateTimelineHint = useMemo(() => formatDateTimelineHint(targetDate), [targetDate]);
+  const formattedTargetDate = useMemo(
+    () => formatReadableLocalDate(targetDate),
+    [targetDate]
+  );
+  const levelSummaryLabel = useMemo(() => {
+    if (levelMode === "placement") {
+      if (placement.completed && placement.level) {
+        return `${placement.level} (Placement)`;
+      }
+      return "Placement diagnostic";
+    }
+    return currentLevel;
+  }, [levelMode, placement.completed, placement.level, currentLevel]);
+
   const handleFinish = async () => {
     if (submitting) return;
     setSubmitting(true);
@@ -269,7 +341,7 @@ export default function OnboardingPage() {
 
   if (completed) {
     return (
-      <div className="mx-auto max-w-2xl px-4 py-12 sm:px-6">
+      <div className="mx-auto max-w-2xl px-4 pt-8 pb-24 sm:px-6 sm:py-12">
         <div className="rounded-[2rem] border-[3px] border-[#93C5FD] bg-white p-8 text-center space-y-5">
           <span className="inline-flex items-center rounded-full border-2 border-[#86EFAC] bg-[#F0FDF4] px-3.5 py-1 text-xs font-bold text-[#15803D]">
             Setup Complete
@@ -311,7 +383,7 @@ export default function OnboardingPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 space-y-6">
+    <div className="mx-auto max-w-3xl px-4 pt-6 pb-24 sm:px-6 sm:py-10 space-y-6">
       {/* Header & Step Progress */}
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-3">
@@ -325,21 +397,59 @@ export default function OnboardingPage() {
           </div>
           <Link
             href="/home"
-            className="text-xs sm:text-sm font-bold text-[var(--text-muted)] hover:text-[var(--primary)]"
+            className="whitespace-nowrap shrink-0 inline-flex min-h-[36px] items-center rounded-full px-2 text-xs sm:text-sm font-bold text-[var(--text-muted)] hover:text-[var(--primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
           >
             Skip for now
           </Link>
         </div>
 
         <div className="grid grid-cols-3 gap-2" aria-label="Onboarding steps">
-          {[1, 2, 3].map((s) => (
-            <div
-              key={s}
-              className={`h-2.5 rounded-full transition-colors ${
-                s <= step ? "bg-[var(--primary)]" : "bg-[var(--border)]"
-              }`}
-            />
-          ))}
+          {ONBOARDING_STEPS.map((s) => {
+            const isCurrent = s.id === step;
+            const isCompleted = s.id < step;
+            const bar = (
+              <span
+                aria-hidden="true"
+                className={`block h-2.5 w-full rounded-full transition-colors ${
+                  s.id <= step ? "bg-[var(--primary)]" : "bg-[var(--border)]"
+                }`}
+              />
+            );
+            if (isCompleted) {
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => setStep(s.id)}
+                  className="group flex flex-col gap-1.5 rounded-xl p-1 -m-1 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/50 disabled:cursor-not-allowed"
+                >
+                  {bar}
+                  <span className="text-[11px] sm:text-xs font-bold text-[var(--primary)] group-hover:underline truncate">
+                    {s.label}
+                  </span>
+                </button>
+              );
+            }
+            return (
+              <div
+                key={s.id}
+                aria-current={isCurrent ? "step" : undefined}
+                className="flex flex-col gap-1.5 p-1 -m-1"
+              >
+                {bar}
+                <span
+                  className={`text-[11px] sm:text-xs truncate ${
+                    isCurrent
+                      ? "font-bold text-[var(--foreground)]"
+                      : "font-semibold text-[var(--text-muted)]"
+                  }`}
+                >
+                  {s.label}
+                </span>
+              </div>
+            );
+          })}
         </div>
       </div>
 
@@ -351,7 +461,7 @@ export default function OnboardingPage() {
                 1. Set your target band &amp; schedule
               </h2>
               <p className="mt-1 text-sm text-[var(--text-body)]">
-                We use this to calibrate weekly test targets and study plan adherence.
+                Pick your goal band and daily pace — you can change these anytime.
               </p>
             </div>
 
@@ -364,8 +474,9 @@ export default function OnboardingPage() {
                   <button
                     key={band}
                     type="button"
+                    aria-pressed={targetBand === band}
                     onClick={() => setTargetBand(band)}
-                    className={`h-11 rounded-full border-2 text-sm font-bold tabular-nums cursor-pointer transition-colors ${
+                    className={`h-11 rounded-full border-2 text-sm font-bold tabular-nums cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/50 ${
                       targetBand === band
                         ? "border-[#1D4ED8] bg-[#EFF6FF] text-[#1D4ED8]"
                         : "border-[var(--border)] bg-white text-[#334155] hover:border-[#93C5FD]"
@@ -375,6 +486,9 @@ export default function OnboardingPage() {
                   </button>
                 ))}
               </div>
+              <p className="text-xs text-[var(--text-muted)]">
+                Not sure yet? Band 6.5–7.0 is the most common target for study or work.
+              </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -388,10 +502,16 @@ export default function OnboardingPage() {
                 <input
                   id="onboarding-target-date"
                   type="date"
+                  min={todayIso}
                   value={targetDate}
                   onChange={(e) => setTargetDate(e.target.value)}
                   className="duo-input h-11 w-full px-3.5 text-sm font-semibold text-[#0F172A]"
                 />
+                {dateTimelineHint && (
+                  <p className="mt-1.5 text-xs font-medium text-[var(--text-muted)]">
+                    {dateTimelineHint}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -450,45 +570,79 @@ export default function OnboardingPage() {
             <div className="grid grid-cols-1 gap-3">
               <button
                 type="button"
+                aria-pressed={levelMode === "placement"}
                 onClick={() => setLevelMode("placement")}
-                className={`rounded-2xl border-2 p-4 text-left transition-colors cursor-pointer ${
+                className={`rounded-2xl border-2 p-4 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/50 ${
                   levelMode === "placement"
                     ? "border-[#2563EB] bg-[#EFF6FF]"
                     : "border-[var(--border)] bg-white hover:border-[#93C5FD]"
                 }`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-bold text-[var(--foreground)]">
-                    4-Skill Placement Diagnostic
+                <div className="flex items-start gap-3">
+                  <span
+                    aria-hidden="true"
+                    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
+                      levelMode === "placement"
+                        ? "border-[#2563EB] bg-white"
+                        : "border-[#CBD5E1] bg-white"
+                    }`}
+                  >
+                    {levelMode === "placement" && (
+                      <span className="h-2.5 w-2.5 rounded-full bg-[#2563EB]" />
+                    )}
                   </span>
-                  <span className="rounded-full border border-[#93C5FD] bg-white px-2.5 py-0.5 text-xs font-bold text-[#1D4ED8]">
-                    {placement.completed
-                      ? `Completed${placement.band ? ` (Band ${placement.band})` : ""}`
-                      : "Recommended"}
-                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-sm font-bold text-[var(--foreground)]">
+                        4-Skill Placement Diagnostic
+                      </span>
+                      <span className="rounded-full border border-[#93C5FD] bg-white px-2.5 py-0.5 text-xs font-bold text-[#1D4ED8]">
+                        {placement.completed
+                          ? `Completed${placement.band ? ` (Band ${placement.band})` : ""}`
+                          : "Recommended"}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-[var(--text-body)]">
+                      {placement.completed
+                        ? `Detected level: ${placement.level || "Assessed"}. We will align your study plan to this baseline.`
+                        : "Quick ~10–15 min 4-skill check right after setup to personalize your starting level."}
+                    </p>
+                  </div>
                 </div>
-                <p className="mt-1 text-xs text-[var(--text-body)]">
-                  {placement.completed
-                    ? `Detected level: ${placement.level || "Assessed"}. We will align your study plan to this baseline.`
-                    : "Finish onboarding, then launch the timed 4-skill diagnostic immediately."}
-                </p>
               </button>
 
               <button
                 type="button"
+                aria-pressed={levelMode === "self"}
                 onClick={() => setLevelMode("self")}
-                className={`rounded-2xl border-2 p-4 text-left transition-colors cursor-pointer ${
+                className={`rounded-2xl border-2 p-4 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/50 ${
                   levelMode === "self"
                     ? "border-[#2563EB] bg-[#EFF6FF]"
                     : "border-[var(--border)] bg-white hover:border-[#93C5FD]"
                 }`}
               >
-                <div className="text-sm font-bold text-[var(--foreground)]">
-                  Select my current level manually
+                <div className="flex items-start gap-3">
+                  <span
+                    aria-hidden="true"
+                    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
+                      levelMode === "self"
+                        ? "border-[#2563EB] bg-white"
+                        : "border-[#CBD5E1] bg-white"
+                    }`}
+                  >
+                    {levelMode === "self" && (
+                      <span className="h-2.5 w-2.5 rounded-full bg-[#2563EB]" />
+                    )}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-bold text-[var(--foreground)]">
+                      Select my current level manually
+                    </div>
+                    <p className="mt-1 text-xs text-[var(--text-body)]">
+                      Start practicing right away using your estimated IELTS band.
+                    </p>
+                  </div>
                 </div>
-                <p className="mt-1 text-xs text-[var(--text-body)]">
-                  Start practicing right away using your estimated IELTS band.
-                </p>
               </button>
             </div>
 
@@ -537,7 +691,7 @@ export default function OnboardingPage() {
                     type="button"
                     aria-pressed={selected}
                     onClick={() => toggleSkill(skill.id)}
-                    className={`rounded-2xl border-2 p-4 text-left transition-colors cursor-pointer ${
+                    className={`rounded-2xl border-2 p-4 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/50 ${
                       selected
                         ? "border-[#2563EB] bg-[#EFF6FF]"
                         : "border-[var(--border)] bg-white hover:border-[#93C5FD]"
@@ -561,12 +715,19 @@ export default function OnboardingPage() {
               })}
             </div>
 
+            {focusSkills.length === 1 && (
+              <p className="text-xs font-medium text-[var(--text-muted)]">
+                Keep at least 1 skill selected for your daily plan.
+              </p>
+            )}
+
             <div className="rounded-2xl border-2 border-[var(--border)] bg-[var(--background)] p-4 space-y-1 text-xs sm:text-sm text-[var(--text-body)]">
               <p className="font-bold text-[var(--foreground)]">Summary</p>
               <p>
                 Target Band <span className="font-bold">{targetBand}</span> by{" "}
-                <span className="font-bold">{targetDate}</span> ·{" "}
-                <span className="font-bold">{dailyMinutes} min/day</span> · Focus:{" "}
+                <span className="font-bold">{formattedTargetDate}</span> ·{" "}
+                <span className="font-bold">{dailyMinutes} min/day</span> · Level:{" "}
+                <span className="font-bold">{levelSummaryLabel}</span> · Focus:{" "}
                 <span className="font-bold">{studyFocusSummary}</span>
               </p>
             </div>

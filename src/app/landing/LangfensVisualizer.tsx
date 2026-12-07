@@ -189,7 +189,7 @@ export default function LangfensVisualizer({ onCTA }: LangfensVisualizerProps) {
       if (cover && !cover.classList.contains("boot-cover-done")) {
         cover.classList.add("boot-cover-done");
       }
-    }, 4500);
+    }, 2200);
 
     const cssId = "langfens-visualizer-css";
     let createdLink: HTMLLinkElement | null = null;
@@ -320,9 +320,10 @@ export default function LangfensVisualizer({ onCTA }: LangfensVisualizerProps) {
         }
         .boot-pct {
           position: absolute;
-          top: calc(22px + env(safe-area-inset-top, 0px));
-          right: calc(var(--boot-inset) + env(safe-area-inset-right, 0px));
-          font-size: clamp(24px, 3.2vw, 38px); font-weight: 600;
+          top: calc(62px + env(safe-area-inset-top, 0px));
+          left: calc(28px + env(safe-area-inset-left, 0px));
+          right: auto;
+          font-size: 16px; font-weight: 700;
           color: #3E3E40; font-variant-numeric: tabular-nums;
         }
         .boot-logo {
@@ -342,20 +343,17 @@ export default function LangfensVisualizer({ onCTA }: LangfensVisualizerProps) {
           }
           .boot-bar { width: 40vw; height: 24px; }
           .boot-bar i { top: 3px; left: 3px; bottom: 3px; min-width: 18px; max-width: calc(100% - 6px); }
-          .boot-pct { font-size: 22px; }
+          .boot-pct {
+            top: calc(56px + env(safe-area-inset-top, 0px));
+            font-size: 14px;
+          }
           .boot-logo { width: clamp(120px, 38vw, 180px); }
         }
 
-        /* Pure CSS gate: Start Free button is 100% invisible while boot-cover is active */
-        #boot-cover:not(.boot-cover-done) ~ .langfens-cta-container {
-          opacity: 0 !important;
-          pointer-events: none !important;
-          visibility: hidden !important;
-        }
         .langfens-cta-container {
           opacity: 1;
           pointer-events: auto;
-          transition: opacity 0.5s ease;
+          transition: opacity 0.35s ease;
         }
 
         /* High-contrast top-left settings gear over bright sky/clouds */
@@ -377,7 +375,7 @@ export default function LangfensVisualizer({ onCTA }: LangfensVisualizerProps) {
 
         /* Brand wordmark contrast + compact IELTS bridge pill above search */
         #public-ui .pui-top {
-          top: 124px;
+          top: 104px;
         }
         #public-ui .pui-main-logo {
           display: flex;
@@ -398,10 +396,13 @@ export default function LangfensVisualizer({ onCTA }: LangfensVisualizerProps) {
             drop-shadow(0 6px 22px rgba(37, 99, 235, 0.45)) !important;
         }
         #public-ui .pui-main-logo::after {
-          content: "AI IELTS Study Studio · 4 Skills";
+          content: "Free 4-Skill IELTS Prep · AI Tutor, Writing & Speaking Feedback";
           display: inline-flex;
           align-items: center;
-          padding: 4px 12px;
+          justify-content: center;
+          max-width: min(560px, 90vw);
+          text-align: center;
+          padding: 6px 14px;
           border-radius: 999px;
           background: rgba(15, 23, 42, 0.56);
           -webkit-backdrop-filter: blur(10px);
@@ -411,7 +412,7 @@ export default function LangfensVisualizer({ onCTA }: LangfensVisualizerProps) {
           font-size: 11.5px;
           font-weight: 700;
           letter-spacing: 0.03em;
-          line-height: 1.2;
+          line-height: 1.35;
           box-shadow: 0 4px 14px rgba(15, 23, 42, 0.22);
           pointer-events: none;
         }
@@ -482,6 +483,35 @@ export default function LangfensVisualizer({ onCTA }: LangfensVisualizerProps) {
           text-shadow: 0 1px 10px rgba(255, 255, 255, 0.85);
         }
 
+        #public-ui .pui-stations-arrow,
+        html.pui-bright #public-ui .pui-stations-arrow {
+          width: 36px;
+          min-width: 36px;
+          height: 36px;
+          min-height: 36px;
+          padding: 0;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          border-radius: 999px;
+          background: rgba(15, 23, 42, 0.56);
+          -webkit-backdrop-filter: blur(8px);
+          backdrop-filter: blur(8px);
+          border: 1px solid rgba(255, 255, 255, 0.28);
+          color: #ffffff;
+          font-size: 22px;
+          line-height: 1;
+          text-shadow: none;
+          box-shadow: 0 4px 12px rgba(15, 23, 42, 0.22);
+          transition: background 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
+        }
+        #public-ui .pui-stations-arrow:not([disabled]):hover,
+        #public-ui .pui-stations-arrow:not([disabled]):focus-visible {
+          background: rgba(15, 23, 42, 0.78);
+          border-color: #38bdf8;
+          opacity: 1;
+        }
+
         /* ponytail: hide leftover audio-controller / Spotify / YouTube / dev / desktop-only-nudge DOM */
         #tests-drawer,
         #dev-panel,
@@ -513,16 +543,36 @@ export default function LangfensVisualizer({ onCTA }: LangfensVisualizerProps) {
           }
           #public-ui .pui-main-logo::after {
             font-size: 10.5px;
-            padding: 3px 10px;
+            padding: 5px 12px;
+            border-radius: 18px;
+          }
+          #public-ui .pui-sources {
+            gap: 6px 8px;
+            padding: 8px 10px;
+            border-radius: 18px;
+            background: rgba(15, 23, 42, 0.56);
+            -webkit-backdrop-filter: blur(10px);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.24);
+          }
+          #public-ui .pui-sources-label,
+          html.pui-bright #public-ui .pui-sources-label {
+            flex: 0 0 100%;
+            text-align: center;
+            color: #f8fafc;
+            text-shadow: none;
+            font-size: 11px;
+            letter-spacing: 0.02em;
+          }
+          #public-ui .pui-chip-src {
+            padding: 7px 11px;
+            font-size: 12.5px;
+            white-space: nowrap;
           }
           #public-ui .pui-stations-row {
             width: calc(100vw - 20px);
             gap: 4px;
-          }
-          #public-ui .pui-stations-arrow {
-            width: 24px;
-            padding: 4px 0;
-            font-size: 22px;
           }
           #public-ui .pui-stations-grid {
             flex: 1 1 auto;
@@ -558,7 +608,7 @@ export default function LangfensVisualizer({ onCTA }: LangfensVisualizerProps) {
         </div>
       </div>
 
-      {/* Floating Top-Right CTA Bar: hidden by CSS until boot-cover gets .boot-cover-done */}
+      {/* Floating Top-Right CTA Bar: usable immediately over boot-cover and 3D scene */}
       <div className="langfens-cta-container fixed top-[calc(18px+env(safe-area-inset-top,0px))] right-4 sm:right-6 z-[450] flex items-center gap-2 sm:gap-2.5 pointer-events-auto">
         {isAuthenticated ? (
           <a
@@ -569,7 +619,7 @@ export default function LangfensVisualizer({ onCTA }: LangfensVisualizerProps) {
                 onCTA();
               }
             }}
-            className="inline-flex h-10 items-center justify-center rounded-full border-2 border-[#1D4ED8] bg-[#2563EB] px-4 sm:px-5 text-xs sm:text-sm font-extrabold text-white shadow-[0_3px_0_#1D4ED8] transition-all duration-150 hover:-translate-y-[1px] hover:bg-[#1D4ED8] hover:shadow-[0_4px_0_#1E40AF] active:translate-y-[1px] active:shadow-[0_1px_0_#1D4ED8] cursor-pointer whitespace-nowrap"
+            className="inline-flex h-[40px] min-h-[40px] items-center justify-center rounded-full border-2 border-[#1D4ED8] bg-[#2563EB] px-4 sm:px-5 text-xs sm:text-sm font-extrabold text-white shadow-[0_3px_0_#1D4ED8] transition-all duration-150 hover:-translate-y-[1px] hover:bg-[#1D4ED8] hover:shadow-[0_4px_0_#1E40AF] active:translate-y-[1px] active:shadow-[0_1px_0_#1D4ED8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8] focus-visible:ring-offset-2 cursor-pointer whitespace-nowrap"
             style={{ fontFamily: "var(--font-heading, inherit)" }}
           >
             Open Dashboard
@@ -578,7 +628,7 @@ export default function LangfensVisualizer({ onCTA }: LangfensVisualizerProps) {
           <>
             <a
               href="/auth/login"
-              className="inline-flex h-10 items-center justify-center rounded-full border border-white/35 bg-slate-900/45 px-3.5 sm:px-4 text-xs sm:text-sm font-bold text-white backdrop-blur-md shadow-[0_2px_10px_rgba(15,23,42,0.2)] transition-all duration-150 hover:border-[#38BDF8] hover:bg-slate-900/65 whitespace-nowrap"
+              className="inline-flex h-[40px] min-h-[40px] items-center justify-center rounded-full border border-white/35 bg-slate-900/75 px-3.5 sm:px-4 text-xs sm:text-sm font-bold text-white backdrop-blur-md shadow-[0_2px_10px_rgba(15,23,42,0.2)] transition-all duration-150 hover:border-[#38BDF8] hover:bg-slate-900/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8] focus-visible:ring-offset-2 whitespace-nowrap"
               style={{ fontFamily: "var(--font-heading, inherit)" }}
             >
               Sign in
@@ -586,7 +636,7 @@ export default function LangfensVisualizer({ onCTA }: LangfensVisualizerProps) {
             <button
               type="button"
               onClick={handleCTA}
-              className="inline-flex h-10 items-center justify-center rounded-full border-2 border-[#1D4ED8] bg-[#2563EB] px-4 sm:px-5 text-xs sm:text-sm font-extrabold text-white shadow-[0_3px_0_#1D4ED8] transition-all duration-150 hover:-translate-y-[1px] hover:bg-[#1D4ED8] hover:shadow-[0_4px_0_#1E40AF] active:translate-y-[1px] active:shadow-[0_1px_0_#1D4ED8] cursor-pointer whitespace-nowrap"
+              className="inline-flex h-[40px] min-h-[40px] items-center justify-center rounded-full border-2 border-[#1D4ED8] bg-[#2563EB] px-4 sm:px-5 text-xs sm:text-sm font-extrabold text-white shadow-[0_3px_0_#1D4ED8] transition-all duration-150 hover:-translate-y-[1px] hover:bg-[#1D4ED8] hover:shadow-[0_4px_0_#1E40AF] active:translate-y-[1px] active:shadow-[0_1px_0_#1D4ED8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8] focus-visible:ring-offset-2 cursor-pointer whitespace-nowrap"
               style={{ fontFamily: "var(--font-heading, inherit)" }}
             >
               Start Free

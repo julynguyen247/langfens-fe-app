@@ -113,7 +113,7 @@ export default function Register() {
             Create your account
           </h1>
           <p className="text-sm font-normal text-[#64748B] mt-2 text-center">
-            Start your IELTS journey with Langfens.
+            Free account — start practicing in under a minute.
           </p>
 
           <form
@@ -136,6 +136,7 @@ export default function Register() {
                 onChange={emailChangeHandler}
                 placeholder="name@email.com"
                 type="email"
+                autoComplete="email"
                 className="duo-input h-12 px-3.5 text-sm font-medium text-[#0F172A] placeholder:text-[#64748B]"
               />
               <p className="text-xs text-[#64748B]">
@@ -157,15 +158,49 @@ export default function Register() {
                   onChange={passwordChangeHandler}
                   placeholder="Password"
                   type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
                   className="duo-input h-12 pl-3.5 pr-16 text-sm font-medium text-[#0F172A] placeholder:text-[#64748B]"
                 />
                 <button
                   type="button"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute right-2 top-1/2 -translate-y-1/2 h-8 px-2.5 rounded-[8px] text-xs font-bold text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9] transition-colors cursor-pointer"
                 >
                   {showPassword ? "Hide" : "Show"}
                 </button>
+              </div>
+              <div className="pt-1 space-y-2">
+                <p className="text-xs text-[#64748B]">
+                  Use 8+ characters plus at least one number, uppercase letter, or symbol.
+                </p>
+                <ul className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs font-medium">
+                  {[
+                    { met: password.length >= 8, label: "8+ characters" },
+                    {
+                      met: /[a-z]/.test(password) && /[A-Z]/.test(password),
+                      label: "Upper & lowercase",
+                    },
+                    { met: /\d/.test(password), label: "Number (0-9)" },
+                    { met: /[^A-Za-z0-9]/.test(password), label: "Special character" },
+                  ].map((item) => (
+                    <li
+                      key={item.label}
+                      className={`flex items-center gap-1.5 transition-colors ${
+                        item.met ? "text-[#15803D] font-semibold" : "text-[#64748B]"
+                      }`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`inline-block h-2 w-2 shrink-0 rounded-full transition-colors ${
+                          item.met ? "bg-[#58CC02]" : "bg-[#CBD5E1]"
+                        }`}
+                      />
+                      <span>{item.label}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             </div>
 
@@ -184,16 +219,6 @@ export default function Register() {
                     />
                   ))}
                 </div>
-                <ul className="mt-2.5 text-xs font-medium text-[#64748B] space-y-1">
-                  <li className="flex items-center gap-2">
-                    <span className={`inline-block w-2 h-2 rounded-full ${password.length >= 8 ? "bg-[#58CC02]" : "bg-[#CBD5E1]"}`} />
-                    At least 8 characters
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <span className={`inline-block w-2 h-2 rounded-full ${/[A-Z]/.test(password) && /\d/.test(password) && /[^A-Za-z0-9]/.test(password) ? "bg-[#58CC02]" : "bg-[#CBD5E1]"}`} />
-                    Contains uppercase, numbers, and special characters
-                  </li>
-                </ul>
               </div>
             )}
 
@@ -220,7 +245,7 @@ export default function Register() {
                 href="/auth/login"
                 className="text-[#2563EB] hover:text-[#1D4ED8] font-semibold hover:underline transition-colors"
               >
-                Login
+                Sign in
               </Link>
             </p>
           </form>
