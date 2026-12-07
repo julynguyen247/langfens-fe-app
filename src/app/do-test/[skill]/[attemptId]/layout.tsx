@@ -164,16 +164,20 @@ function DoTestAttemptShell({ children }: { children: React.ReactNode }) {
           : "Speaking";
 
   const testTitle = useMemo(() => {
-    if (!attempt?.paper?.title) return `${prettySkill} Test`;
-    const title = attempt.paper.title.trim();
-    if (title.toLowerCase().includes(prettySkill.toLowerCase())) return title;
+    const fallbackAttemptTitle = (attempt as { title?: unknown } | undefined)?.title;
+    const rawTitle =
+      ui.headerTitle?.trim() ||
+      attempt?.paper?.title?.trim() ||
+      (typeof fallbackAttemptTitle === "string" ? fallbackAttemptTitle.trim() : "");
+    if (!rawTitle) return `${prettySkill} Test`;
+    if (rawTitle.toLowerCase().includes(prettySkill.toLowerCase())) return rawTitle;
     return (
       <>
         <span className="hidden sm:inline">{prettySkill} — </span>
-        {title}
+        {rawTitle}
       </>
     );
-  }, [attempt?.paper?.title, prettySkill]);
+  }, [ui.headerTitle, attempt, prettySkill]);
 
   const gotoSection = (id: string) => {
     const nextParams = new URLSearchParams(searchParams.toString());
@@ -258,7 +262,7 @@ function DoTestAttemptShell({ children }: { children: React.ReactNode }) {
           aria-pressed={ui.notesOpen}
           aria-label="View notes"
           title="View notes"
-          className={`inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-[12px] border-2 px-2.5 text-[13px] font-bold leading-none transition-all active:translate-y-[1px] active:shadow-none sm:min-w-0 sm:px-3 ${
+          className={`inline-flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-[12px] border-2 px-2.5 text-[13px] font-bold leading-none transition-all active:translate-y-[1px] active:shadow-none sm:h-8 sm:min-w-0 sm:px-3 ${
             ui.notesOpen
               ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#38BDF8]"
               : "border-[#E2E8F0] bg-white text-[#334155] shadow-[0_2px_0_#E2E8F0] hover:border-[#38BDF8] hover:bg-[#F0F9FF] hover:text-[#1D4ED8] hover:shadow-[0_2px_0_#BAE6FD]"
@@ -283,9 +287,9 @@ function DoTestAttemptShell({ children }: { children: React.ReactNode }) {
           type="button"
           onClick={() => setSettingsOpen((v) => !v)}
           aria-expanded={settingsOpen}
-          aria-label="Settings"
-          title="Settings"
-          className={`inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-[12px] border-2 px-2.5 text-[13px] font-bold leading-none transition-all active:translate-y-[1px] active:shadow-none sm:min-w-0 sm:px-3 ${
+          aria-label="Test settings"
+          title="Test settings"
+          className={`inline-flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-[12px] border-2 px-2.5 text-[13px] font-bold leading-none transition-all active:translate-y-[1px] active:shadow-none sm:h-8 sm:min-w-0 sm:px-3 ${
             settingsOpen
               ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#38BDF8]"
               : "border-[#E2E8F0] bg-white text-[#334155] shadow-[0_2px_0_#E2E8F0] hover:border-[#38BDF8] hover:bg-[#F0F9FF] hover:text-[#1D4ED8] hover:shadow-[0_2px_0_#BAE6FD]"
@@ -317,6 +321,8 @@ function DoTestAttemptShell({ children }: { children: React.ReactNode }) {
                     key={opt.id}
                     type="button"
                     onClick={() => ui.setFontSize(opt.id)}
+                    aria-pressed={ui.fontSize === opt.id}
+                    aria-label={`Text size ${opt.label}`}
                     className={`inline-flex h-8 items-center justify-center rounded-[10px] border-2 text-xs font-bold transition-all active:translate-y-[1px] active:shadow-none ${
                       ui.fontSize === opt.id
                         ? "border-[#1D4ED8] bg-[#2563EB] text-white shadow-[0_2px_0_#1D4ED8]"
@@ -491,7 +497,7 @@ function DoTestAttemptShell({ children }: { children: React.ReactNode }) {
       <Modal
         open={openConfirm}
         onClose={() => setOpenConfirm(false)}
-        title="Exit Test?"
+        title={skill === "writing" ? "Leave Writing Task?" : "Exit Test?"}
         footer={
           <div className="flex justify-end gap-2.5">
             <button
@@ -499,23 +505,33 @@ function DoTestAttemptShell({ children }: { children: React.ReactNode }) {
               onClick={() => setOpenConfirm(false)}
               className="duo-btn-secondary inline-flex h-10 items-center justify-center px-4 text-[13.5px]"
             >
-              Continue Test
+              {skill === "writing" ? "Continue Writing" : "Continue Test"}
             </button>
             <button
               type="button"
               onClick={confirmExit}
               disabled={isSubmitting}
-              className="inline-flex h-10 items-center justify-center rounded-[14px] border-2 border-[#B91C1C] bg-[#DC2626] px-4 text-[13.5px] font-bold text-white shadow-[0_4px_0_#B91C1C] transition-all hover:bg-[#EF4444] active:translate-y-[2px] active:shadow-[0_2px_0_#B91C1C] disabled:translate-y-0 disabled:cursor-not-allowed disabled:border-[#E2E8F0] disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:shadow-none disabled:opacity-100"
+              className={
+                skill === "writing"
+                  ? "duo-btn-primary inline-flex h-10 items-center justify-center px-4 text-[13.5px]"
+                  : "inline-flex h-10 items-center justify-center rounded-[14px] border-2 border-[#B91C1C] bg-[#DC2626] px-4 text-[13.5px] font-bold text-white shadow-[0_4px_0_#B91C1C] transition-all hover:bg-[#EF4444] active:translate-y-[2px] active:shadow-[0_2px_0_#B91C1C] disabled:translate-y-0 disabled:cursor-not-allowed disabled:border-[#E2E8F0] disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:shadow-none disabled:opacity-100"
+              }
             >
-              {isAutoGraded ? "Exit & Submit" : "Exit Without Saving"}
+              {skill === "writing"
+                ? "Leave Task"
+                : isAutoGraded
+                  ? "Exit & Submit"
+                  : "Exit Without Saving"}
             </button>
           </div>
         }
       >
         <p className="text-sm text-[#334155]">
-          {isAutoGraded
-            ? "If you exit now, your test will be submitted and graded immediately."
-            : "If you exit now, your progress will not be saved."}
+          {skill === "writing"
+            ? "Your draft is saved locally on this device so you can return and continue later. Nothing will be submitted for grading."
+            : isAutoGraded
+              ? "If you exit now, your test will be submitted and graded immediately."
+              : "If you exit now, your progress will not be saved."}
         </p>
       </Modal>
 

@@ -16,6 +16,16 @@ import {
 import { autoSaveAttempt } from "@/services/attempts";
 import { motion } from "framer-motion";
 import { formatTime } from "./shared";
+import {
+  FONT_SIZE_CLASS_MAP,
+  useDoTestUi,
+} from "../components/common/DoTestUiContext";
+
+function formatClockHHMM(date = new Date()): string {
+  const hh = String(date.getHours()).padStart(2, "0");
+  const mm = String(date.getMinutes()).padStart(2, "0");
+  return `${hh}:${mm}`;
+}
 
 interface WritingDraft {
   answer: string;
@@ -116,6 +126,9 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
   const searchParams = useSearchParams();
   const reviseFrom = searchParams.get("reviseFrom") || undefined;
   const { setLoading } = useLoadingStore();
+  const ui = useDoTestUi();
+  const fontClass = ui ? FONT_SIZE_CLASS_MAP[ui.fontSize] : "text-[15px]";
+  const setHeaderTitle = ui?.setHeaderTitle;
 
   const attempt = useAttemptStore((s) => s.byId[attemptId]);
   const examId =
@@ -139,13 +152,17 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
   const [grading, setGrading] = useState(false);
   const [gradingStatusText, setGradingStatusText] = useState<string>("");
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [draftSavedNotice, setDraftSavedNotice] = useState<string>("");
+  const [autosaveStatus, setAutosaveStatus] = useState<{
+    label: string;
+    tone: "idle" | "restored" | "saved";
+  }>({ label: "Auto-save on", tone: "idle" });
   const submittingRef = useRef(false);
   const mountedRef = useRef(true);
   const hydratedExpiredRef = useRef(false);
   const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [chartZoomOpen, setChartZoomOpen] = useState(false);
   const [assistOpen, setAssistOpen] = useState(false);
   const [assistMounted, setAssistMounted] = useState(false);
   const [assistWord, setAssistWord] = useState("");
@@ -245,6 +262,13 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
   );
 
   useEffect(() => {
+    setHeaderTitle?.(exam?.title?.trim() || null);
+    return () => {
+      setHeaderTitle?.(null);
+    };
+  }, [setHeaderTitle, exam?.title]);
+
+  useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
@@ -340,6 +364,11 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
 
         setAnswer(initialAnswer);
         setWordCount(countWords(initialAnswer));
+        if (existingDraft?.answer?.trim()) {
+          setAutosaveStatus({ label: "Restored local draft", tone: "restored" });
+        } else {
+          setAutosaveStatus({ label: "Auto-save on", tone: "idle" });
+        }
         setDeadlineMs(resolvedDeadline);
         setSecondsLeft(Math.max(0, Math.ceil((resolvedDeadline - Date.now()) / 1000)));
         if (isHydratedExpiredDraft) {
@@ -428,7 +457,10 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
       durationSec,
       parentSubmissionId,
     });
-    setDraftSavedNotice("Saved locally");
+    setAutosaveStatus({
+      label: `Saved locally · ${formatClockHHMM()}`,
+      tone: "saved",
+    });
 
     // If backed by an attempt-service attempt paper, also sync server autosave
     const firstSection = (attempt as any)?.paper?.sections?.[0];
@@ -447,7 +479,14 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
           ],
           clientRevision: Date.now(),
         })
-          .then(() => setDraftSavedNotice("Saved to server"))
+          .then(() => {
+            if (mountedRef.current) {
+              setAutosaveStatus({
+                label: `Saved to server · ${formatClockHHMM()}`,
+                tone: "saved",
+              });
+            }
+          })
           .catch(() => {});
       }, 1200);
     }
@@ -616,37 +655,106 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
   return (
     <>
       <div className="flex flex-col h-full w-full overflow-hidden bg-[#F8FAFC]">
-        {/* Mobile / Tablet switcher */}
-        <div className="lg:hidden flex shrink-0 gap-2 border-b-2 border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2">
-          <button
-            type="button"
-            onClick={() => setMobileTab("prompt")}
-            aria-pressed={mobileTab === "prompt"}
-            className={`inline-flex h-9 flex-1 items-center justify-center rounded-[12px] border-2 px-3 text-sm font-bold transition-all active:translate-y-[1px] active:shadow-none ${
-              mobileTab === "prompt"
-                ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#38BDF8]"
-                : "border-[#E2E8F0] bg-white text-[#475569] shadow-[0_2px_0_#E2E8F0] hover:border-[#93C5FD]"
-            }`}
-          >
-            Prompt
-          </button>
-          <button
-            type="button"
-            onClick={() => setMobileTab("editor")}
-            aria-pressed={mobileTab === "editor"}
-            className={`inline-flex h-9 flex-1 items-center justify-center rounded-[12px] border-2 px-3 text-sm font-bold tabular-nums transition-all active:translate-y-[1px] active:shadow-none ${
-              mobileTab === "editor"
-                ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#38BDF8]"
-                : "border-[#E2E8F0] bg-white text-[#475569] shadow-[0_2px_0_#E2E8F0] hover:border-[#93C5FD]"
-            }`}
-          >
-            Your Response ({wordCount})
-          </button>
+        {/* Mobile / Tablet utility bar + tab switcher */}
+        <div className="lg:hidden flex shrink-0 flex-col gap-2 border-b-2 border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2">
+          {/* Row 1: live countdown + word progress + Dict & Translate toggle */}
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span
+                className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-full border-2 px-2.5 text-xs font-bold tabular-nums ${
+                  secondsLeft <= 120
+                    ? "border-[#FDA4AF] bg-[#FFF1F2] text-[#DC2626]"
+                    : "border-[#E2E8F0] bg-white text-[#0F172A]"
+                }`}
+              >
+                <svg
+                  className="h-3.5 w-3.5 shrink-0"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2.1}
+                  aria-hidden="true"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z" />
+                </svg>
+                {formatTime(secondsLeft)}
+              </span>
+              <span
+                className={`inline-flex h-8 shrink-0 items-center rounded-full border-2 px-2.5 text-xs font-bold tabular-nums ${
+                  reachedTarget
+                    ? "border-[#86EFAC] bg-[#F0FDF4] text-[#15803D]"
+                    : "border-[#E2E8F0] bg-white text-[#475569]"
+                }`}
+              >
+                {wordCount}/{wordTarget}w
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setAssistMounted(true);
+                setAssistOpen((v) => !v);
+              }}
+              aria-expanded={assistOpen}
+              aria-label="Toggle dictionary and translate panel"
+              title="Open dictionary & translate"
+              className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[12px] border-2 px-2.5 text-xs font-bold whitespace-nowrap transition-all active:translate-y-[2px] ${
+                assistOpen
+                  ? "border-[#1D4ED8] bg-[#2563EB] text-white shadow-[0_3px_0_#1D4ED8] active:shadow-[0_1px_0_#1D4ED8]"
+                  : "border-[#CBD5E1] bg-white text-[#1D4ED8] shadow-[0_3px_0_#CBD5E1] hover:border-[#38BDF8] hover:bg-[#F0F9FF] hover:shadow-[0_3px_0_#BAE6FD] active:shadow-[0_1px_0_#BAE6FD]"
+              }`}
+            >
+              <svg
+                className="h-3.5 w-3.5 shrink-0"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25"
+                />
+              </svg>
+              <span>Dict &amp; Translate</span>
+            </button>
+          </div>
+
+          {/* Row 2: equal-width Prompt / Response tab switcher */}
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setMobileTab("prompt")}
+              aria-pressed={mobileTab === "prompt"}
+              className={`inline-flex h-10 flex-1 items-center justify-center rounded-[12px] border-2 px-3 text-sm font-bold transition-all active:translate-y-[1px] active:shadow-none ${
+                mobileTab === "prompt"
+                  ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#38BDF8]"
+                  : "border-[#E2E8F0] bg-white text-[#475569] shadow-[0_2px_0_#E2E8F0] hover:border-[#93C5FD]"
+              }`}
+            >
+              Prompt
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileTab("editor")}
+              aria-pressed={mobileTab === "editor"}
+              className={`inline-flex h-10 flex-1 items-center justify-center rounded-[12px] border-2 px-3 text-sm font-bold tabular-nums transition-all active:translate-y-[1px] active:shadow-none ${
+                mobileTab === "editor"
+                  ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#38BDF8]"
+                  : "border-[#E2E8F0] bg-white text-[#475569] shadow-[0_2px_0_#E2E8F0] hover:border-[#93C5FD]"
+              }`}
+            >
+              Your Response ({wordCount})
+            </button>
+          </div>
         </div>
 
         <div className="flex flex-col lg:flex-row flex-1 min-h-0 overflow-hidden">
           {/* LEFT: PROMPT */}
-          <div className={`w-full lg:w-1/2 flex-1 lg:flex-none overflow-y-auto exam-scroll p-5 sm:p-6 ${mobileTab === "prompt" ? "block" : "hidden lg:block"}`}>
+          <div className={`w-full flex-1 lg:min-w-0 overflow-y-auto exam-scroll p-5 sm:p-6 ${mobileTab === "prompt" ? "block" : "hidden lg:block"}`}>
             {/* Accent strip */}
             <div className="mx-auto max-w-xl">
               <div className="flex items-center justify-end mb-4">
@@ -673,7 +781,7 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
 
                 {/* Prompt body */}
                 {hasPrompt ? (
-                  <p className="text-[15px] leading-[1.75] text-[#1E293B] whitespace-pre-line">
+                  <p className={`${fontClass} leading-[1.75] text-[#1E293B] whitespace-pre-line`}>
                     {writingPrompt}
                   </p>
                 ) : (
@@ -685,15 +793,39 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
                   </div>
                 )}
 
-              {/* Task image */}
+              {/* Task image (tap/click to enlarge) */}
               {taskImageUrl && (
                 <div className="mt-5">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={taskImageUrl}
-                    alt={`${examTitle} chart`}
-                    className="w-full h-auto rounded-[14px] border-2 border-[#E2E8F0] bg-white"
-                  />
+                  <button
+                    type="button"
+                    onClick={() => setChartZoomOpen(true)}
+                    aria-label={`Enlarge ${examTitle} chart`}
+                    className="group block w-full text-left rounded-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={taskImageUrl}
+                      alt={`${examTitle} chart`}
+                      className="w-full h-auto rounded-[14px] border-2 border-[#E2E8F0] bg-white transition-colors group-hover:border-[#93C5FD]"
+                    />
+                    <span className="mt-2 flex items-center justify-center gap-1.5 text-xs font-bold text-[#2563EB] group-hover:text-[#1D4ED8]">
+                      <svg
+                        className="h-3.5 w-3.5 shrink-0"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        strokeWidth={2.1}
+                        aria-hidden="true"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 100-15 7.5 7.5 0 000 15zM10.5 7.5v6m-3-3h6"
+                        />
+                      </svg>
+                      Tap or click chart to enlarge
+                    </span>
+                  </button>
                 </div>
               )}
 
@@ -723,93 +855,136 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
                 </ul>
               </div>
             </motion.div>
+
+            {/* Mobile bottom CTA on Prompt tab */}
+            <div className="lg:hidden mt-4 pb-2">
+              <button
+                type="button"
+                onClick={() => setMobileTab("editor")}
+                className="duo-btn-primary inline-flex h-11 w-full items-center justify-center gap-2 text-sm"
+              >
+                <span>
+                  {wordCount > 0 ? "Continue Your Response" : "Write Your Response"}
+                </span>
+                <svg
+                  className="h-4 w-4 shrink-0"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2.2}
+                  aria-hidden="true"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                </svg>
+              </button>
+            </div>
           </div>
         </div>
 
           {/* RIGHT: EDITOR */}
-          <div className={`w-full lg:w-1/2 flex-1 lg:flex-none flex flex-col bg-white relative lg:border-l-2 border-[#E2E8F0] min-h-0 ${mobileTab === "editor" ? "flex" : "hidden lg:flex"}`}>
+          <div className={`w-full flex-1 lg:min-w-0 flex flex-col bg-white relative lg:border-l-2 border-[#E2E8F0] min-h-0 ${mobileTab === "editor" ? "flex" : "hidden lg:flex"}`}>
 
           {/* Editor header */}
-          <div className="shrink-0 h-14 border-b-2 border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between px-5">
-            <div className="flex items-center gap-3">
-              <span className="w-8 h-8 rounded-[10px] bg-[#EFF6FF] border-2 border-[#93C5FD] shadow-[0_2px_0_#BFDBFE] inline-flex items-center justify-center leading-none pt-[1px]">
+          <div className="shrink-0 min-h-14 border-b-2 border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between gap-2 px-4 xl:px-5 py-2">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <span
+                className={`w-8 h-8 shrink-0 rounded-[10px] bg-[#EFF6FF] border-2 border-[#93C5FD] shadow-[0_2px_0_#BFDBFE] inline-flex items-center justify-center leading-none pt-[1px] ${
+                  assistOpen ? "lg:hidden xl:inline-flex" : ""
+                }`}
+              >
                 <span className="text-[#2563EB] font-bold text-sm">W</span>
               </span>
-              <div>
-                <p className="text-sm font-bold text-[#0F172A] leading-tight">
-                  Your response
-                </p>
-                <p className="text-[11px] text-[#64748B] font-semibold leading-tight">
-                  {parentSubmissionId
-                    ? `Revision draft${revisionBaseWordCount != null ? ` (previous: ${revisionBaseWordCount} words)` : ""}`
-                    : draftSavedNotice || "Type directly in the box below"}
-                </p>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-x-2 gap-y-1 flex-wrap min-w-0">
+                  <p className="text-sm font-bold text-[#0F172A] leading-tight truncate">
+                    Your response
+                  </p>
+                  <span
+                    title={autosaveStatus.label}
+                    className={`inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-bold leading-none ${
+                      autosaveStatus.tone === "saved"
+                        ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
+                        : autosaveStatus.tone === "restored"
+                          ? "border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8]"
+                          : "border-[#E2E8F0] bg-white text-[#64748B]"
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                        autosaveStatus.tone === "saved"
+                          ? "bg-[#58CC02]"
+                          : autosaveStatus.tone === "restored"
+                            ? "bg-[#2563EB]"
+                            : "bg-[#94A3B8]"
+                      }`}
+                    />
+                    <span className="truncate">{autosaveStatus.label}</span>
+                  </span>
+                </div>
+                {parentSubmissionId && (
+                  <p className="mt-0.5 text-[11px] text-[#64748B] font-semibold leading-tight truncate">
+                    Revision draft
+                    {revisionBaseWordCount != null
+                      ? ` (previous: ${revisionBaseWordCount} words)`
+                      : ""}
+                  </p>
+                )}
               </div>
             </div>
 
-            {/* Word target ring + assist toggle */}
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setAssistMounted(true);
-                  setAssistOpen((v) => !v);
-                }}
-                title="Open dictionary & translate"
-                className={`h-9 px-3 rounded-[12px] font-bold text-xs border-2 transition-all active:translate-y-[2px] inline-flex items-center gap-1.5 ${
-                  assistOpen
-                    ? "border-[#1D4ED8] bg-[#2563EB] text-white shadow-[0_3px_0_#1D4ED8] active:shadow-[0_1px_0_#1D4ED8]"
-                    : "border-[#CBD5E1] bg-white text-[#1D4ED8] shadow-[0_3px_0_#CBD5E1] hover:border-[#38BDF8] hover:bg-[#F0F9FF] hover:shadow-[0_3px_0_#BAE6FD] active:shadow-[0_1px_0_#BAE6FD]"
-                }`}
+            {/* Desktop Dict & Translate toggle */}
+            <button
+              type="button"
+              onClick={() => {
+                setAssistMounted(true);
+                setAssistOpen((v) => !v);
+              }}
+              aria-expanded={assistOpen}
+              aria-label="Toggle dictionary and translate panel"
+              title="Open dictionary & translate"
+              className={`hidden lg:inline-flex shrink-0 h-9 px-2.5 xl:px-3 rounded-[12px] font-bold text-xs border-2 transition-all active:translate-y-[2px] items-center gap-1.5 whitespace-nowrap ${
+                assistOpen
+                  ? "border-[#1D4ED8] bg-[#2563EB] text-white shadow-[0_3px_0_#1D4ED8] active:shadow-[0_1px_0_#1D4ED8]"
+                  : "border-[#CBD5E1] bg-white text-[#1D4ED8] shadow-[0_3px_0_#CBD5E1] hover:border-[#38BDF8] hover:bg-[#F0F9FF] hover:shadow-[0_3px_0_#BAE6FD] active:shadow-[0_1px_0_#BAE6FD]"
+              }`}
+            >
+              <svg
+                className="h-3.5 w-3.5 shrink-0"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+                aria-hidden="true"
               >
-                <span
-                  className={`w-5 h-5 rounded-[6px] inline-flex items-center justify-center leading-none pt-[1px] text-[10px] font-bold ${
-                    assistOpen ? "bg-white/20 text-white" : "bg-[#EFF6FF] text-[#2563EB] border border-[#93C5FD]"
-                  }`}
-                >
-                  A
-                </span>
-                Assist
-              </button>
-              <div className="relative w-10 h-10">
-                <svg viewBox="0 0 36 36" className="w-10 h-10 -rotate-90">
-                  <circle
-                    cx="18"
-                    cy="18"
-                    r="15"
-                    fill="none"
-                    stroke="#E2E8F0"
-                    strokeWidth="3.5"
-                  />
-                  <motion.circle
-                    cx="18"
-                    cy="18"
-                    r="15"
-                    fill="none"
-                    stroke={reachedTarget ? "#58CC02" : "#2563EB"}
-                    strokeWidth="3.5"
-                    strokeLinecap="round"
-                    strokeDasharray="94.2"
-                    initial={{ strokeDashoffset: 94.2 }}
-                    animate={{ strokeDashoffset: 94.2 - (94.2 * wordProgress) / 100 }}
-                    transition={{ duration: 0.4, ease: "easeOut" }}
-                  />
-                </svg>
-                <span
-                  className={`absolute inset-0 flex items-center justify-center leading-none pt-[1px] text-[10px] font-bold tabular-nums ${reachedTarget ? "text-[#15803D]" : "text-[#64748B]"}`}
-                >
-                  {wordProgress}%
-                </span>
-              </div>
-            </div>
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25"
+                />
+              </svg>
+              <span>Dict &amp; Translate</span>
+            </button>
           </div>
 
           {/* Word count progress bar */}
-          <div className="shrink-0 px-5 pt-3 pb-1.5">
+          <div className="shrink-0 px-4 xl:px-5 pt-3 pb-1.5">
             <div className="flex items-center justify-between mb-1.5">
               <span
-                className={`text-xs font-bold ${reachedTarget ? "text-[#15803D]" : "text-[#64748B]"}`}
+                className={`inline-flex items-center gap-1 text-xs font-bold ${reachedTarget ? "text-[#15803D]" : "text-[#64748B]"}`}
               >
+                {reachedTarget && (
+                  <svg
+                    className="h-3.5 w-3.5 shrink-0 text-[#58CC02]"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={2.6}
+                    aria-hidden="true"
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                  </svg>
+                )}
                 {reachedTarget
                   ? "Target reached"
                   : `${wordTarget - wordCount} words to go`}
@@ -830,9 +1005,9 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
                 transition={{ duration: 0.3, ease: "easeOut" }}
               />
             </div>
-            {wordTarget === 150 && wordCount > 0 && wordCount < 150 && (
+            {wordCount > 0 && wordCount < wordTarget && (
               <p role="status" className="mt-1.5 text-xs font-bold text-[#B45309]">
-                Task 1 essays under 150 words receive a length penalty. Write {150 - wordCount} more words.
+                {isTask1 ? "Task 1" : "Task 2"} essays under {wordTarget} words may receive a length penalty. Write {wordTarget - wordCount} more {wordTarget - wordCount === 1 ? "word" : "words"}.
               </p>
             )}
           </div>
@@ -844,7 +1019,8 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
               value={answer}
               onChange={handleChange}
               onDoubleClick={handleTextareaDoubleClick}
-              className="w-full h-full p-5 sm:p-6 resize-none outline-none exam-scroll text-[15px] text-[#0F172A] leading-[1.75] selection:bg-[#EFF6FF] bg-white placeholder:text-[#94A3B8]"
+              aria-label="Your writing response"
+              className={`w-full h-full p-5 sm:p-6 resize-none outline-none exam-scroll ${fontClass} text-[#0F172A] leading-[1.75] selection:bg-[#EFF6FF] bg-white placeholder:text-[#94A3B8]`}
               placeholder="Start typing your answer here. Tip: outline 2 to 3 main ideas before you begin writing. Double-click a word to look it up."
               spellCheck={false}
               autoFocus
@@ -855,7 +1031,7 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
           {submitError && (
             <div
               role="alert"
-              className="shrink-0 mx-5 mb-2 flex items-center justify-between gap-3 rounded-[14px] border-2 border-[#FDA4AF] bg-[#FFF1F2] px-3.5 py-2.5 text-xs font-bold text-[#B91C1C] shadow-[0_2px_0_#FECDD3]"
+              className="shrink-0 mx-4 xl:mx-5 mb-2 flex items-center justify-between gap-3 rounded-[14px] border-2 border-[#FDA4AF] bg-[#FFF1F2] px-3.5 py-2.5 text-xs font-bold text-[#B91C1C] shadow-[0_2px_0_#FECDD3]"
             >
               <span>{submitError}</span>
               <div className="flex items-center gap-2 shrink-0">
@@ -883,10 +1059,10 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
           )}
 
           {/* Status bar */}
-          <div className="shrink-0 min-h-16 border-t-2 border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3 flex items-center justify-between gap-3 z-10">
+          <div className="shrink-0 min-h-16 border-t-2 border-[#E2E8F0] bg-[#F8FAFC] px-4 xl:px-5 py-3 flex items-center justify-between gap-3 z-10">
 
             {/* Stats */}
-            <div className="flex items-center gap-4 sm:gap-5">
+            <div className="flex items-center gap-3 xl:gap-5 min-w-0">
               <div className="flex flex-col">
                 <span className="text-[11px] font-bold text-[#64748B] tracking-wide">
                   Words
@@ -924,22 +1100,45 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
               type="button"
               onClick={handleOpenConfirmSubmit}
               disabled={grading || !hasPrompt}
-              className="duo-btn-primary inline-flex h-10 items-center justify-center px-5 text-sm"
+              className="duo-btn-primary inline-flex h-10 shrink-0 items-center justify-center px-4 xl:px-5 text-sm whitespace-nowrap"
             >
               {grading ? gradingStatusText || "Grading..." : parentSubmissionId ? "Submit Revision" : "Submit Answer"}
             </button>
           </div>
           </div>
+
+          {/* Assist rail (dictionary + translate) — docked inline on desktop (lg+), drawer on mobile/tablet */}
+          {assistMounted && (
+            <WritingAssistRail
+              open={assistOpen}
+              onClose={() => setAssistOpen(false)}
+              initialWord={assistWord}
+              dockedDesktop
+            />
+          )}
         </div>
       </div>
 
-      {/* Assist rail (dictionary + translate) — loaded on first open */}
-      {assistMounted && (
-        <WritingAssistRail
-          open={assistOpen}
-          onClose={() => setAssistOpen(false)}
-          initialWord={assistWord}
-        />
+      {/* Chart / Table Enlarge Modal */}
+      {taskImageUrl && (
+        <Modal
+          open={chartZoomOpen}
+          onClose={() => setChartZoomOpen(false)}
+          title={examTitle}
+          className="max-w-4xl sm:max-w-4xl max-w-4xl!"
+        >
+          <div className="overflow-x-auto max-h-[75vh]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={taskImageUrl}
+              alt={`${examTitle} chart enlarged`}
+              className="min-w-[640px] sm:min-w-0 w-full h-auto rounded-[12px] bg-white"
+            />
+          </div>
+          <p className="mt-2.5 text-center text-xs font-semibold text-[#64748B] sm:hidden">
+            Swipe sideways to view full table/chart
+          </p>
+        </Modal>
       )}
 
       {/* Confirmation Modal */}

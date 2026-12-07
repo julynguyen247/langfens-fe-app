@@ -54,12 +54,14 @@ interface WritingAssistRailProps {
   open: boolean;
   onClose: () => void;
   initialWord?: string;
+  dockedDesktop?: boolean;
 }
 
 export default function WritingAssistRail({
   open,
   onClose,
   initialWord = "",
+  dockedDesktop = false,
 }: WritingAssistRailProps) {
   const [tab, setTab] = useState<Tab>("dictionary");
   const [word, setWord] = useState(initialWord);
@@ -75,6 +77,18 @@ export default function WritingAssistRail({
   const [translateOut, setTranslateOut] = useState<string | null>(null);
   const [translateError, setTranslateError] = useState<string | null>(null);
   const [translateLoading, setTranslateLoading] = useState(false);
+
+  // Close on Escape unless a modal dialog is open above the rail
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (document.querySelector('[aria-modal="true"]')) return;
+      onClose();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
 
   // Sync initial word
   useEffect(() => {
@@ -224,23 +238,30 @@ export default function WritingAssistRail({
   return (
     <AnimatePresence>
       {open && (
-        <>
-          {/* Backdrop on small screens */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="fixed inset-0 bg-slate-900/20 z-40 lg:hidden"
-          />
-          <motion.aside
-            initial={{ x: "100%" }}
-            animate={{ x: 0 }}
-            exit={{ x: "100%" }}
-            transition={{ type: "spring", stiffness: 260, damping: 30 }}
-            className="fixed top-[56px] right-0 bottom-0 z-50 w-full sm:w-[360px] bg-white border-l-2 border-[#E2E8F0] shadow-[-6px_0_0_rgba(226,232,240,0.45)] flex flex-col"
-            aria-label="Writing assist tools"
-          >
+        <motion.div
+          key="writing-assist-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.16, ease: "easeOut" }}
+          onClick={onClose}
+          className="fixed inset-0 bg-slate-900/20 z-40 lg:hidden"
+        />
+      )}
+      {open && (
+        <motion.aside
+          key="writing-assist-rail"
+          initial={{ opacity: 0, x: 24 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: 24 }}
+          transition={{ duration: 0.16, ease: "easeOut" }}
+          className={`fixed top-[56px] right-0 bottom-0 z-50 w-full sm:w-[360px] bg-white border-l-2 border-[#E2E8F0] shadow-[-6px_0_0_rgba(226,232,240,0.45)] flex flex-col min-w-0 ${
+            dockedDesktop
+              ? "lg:static lg:top-auto lg:right-auto lg:bottom-auto lg:z-auto lg:h-full lg:w-[300px] xl:w-[340px] lg:shrink-0 lg:shadow-none"
+              : ""
+          }`}
+          aria-label="Writing assist tools"
+        >
             {/* Header */}
             <div className="shrink-0 h-14 border-b-2 border-[#E2E8F0] bg-[#EFF6FF] flex items-center justify-between px-4">
               <div className="flex items-center gap-2">
@@ -276,7 +297,8 @@ export default function WritingAssistRail({
               <button
                 type="button"
                 onClick={() => setTab("dictionary")}
-                className={`flex-1 py-2 rounded-[14px] text-sm font-bold border-2 transition-all active:translate-y-[1px] active:shadow-none ${
+                aria-pressed={tab === "dictionary"}
+                className={`flex-1 min-w-0 py-2 rounded-[14px] text-sm font-bold border-2 transition-all active:translate-y-[1px] active:shadow-none ${
                   tab === "dictionary"
                     ? "border-[#1D4ED8] bg-[#2563EB] text-white shadow-[0_3px_0_#1D4ED8]"
                     : "border-[#E2E8F0] bg-white text-[#334155] shadow-[0_3px_0_#E2E8F0] hover:border-[#38BDF8] hover:bg-[#F0F9FF] hover:text-[#1D4ED8]"
@@ -287,7 +309,8 @@ export default function WritingAssistRail({
               <button
                 type="button"
                 onClick={() => setTab("translate")}
-                className={`flex-1 py-2 rounded-[14px] text-sm font-bold border-2 transition-all active:translate-y-[1px] active:shadow-none ${
+                aria-pressed={tab === "translate"}
+                className={`flex-1 min-w-0 py-2 rounded-[14px] text-sm font-bold border-2 transition-all active:translate-y-[1px] active:shadow-none ${
                   tab === "translate"
                     ? "border-[#1D4ED8] bg-[#2563EB] text-white shadow-[0_3px_0_#1D4ED8]"
                     : "border-[#E2E8F0] bg-white text-[#334155] shadow-[0_3px_0_#E2E8F0] hover:border-[#38BDF8] hover:bg-[#F0F9FF] hover:text-[#1D4ED8]"
@@ -301,16 +324,17 @@ export default function WritingAssistRail({
             <div className="exam-scroll flex-1 min-h-0 overflow-y-auto p-4 space-y-4">
               {tab === "dictionary" && (
                 <>
-                  <form onSubmit={handleSearchSubmit} className="flex gap-2">
+                  <form onSubmit={handleSearchSubmit} className="flex gap-2 min-w-0">
                     <input
                       value={searchInput}
                       onChange={(e) => setSearchInput(e.target.value)}
                       placeholder="Type or double-click a word..."
-                      className="duo-input flex-1 h-10 px-3.5 text-sm text-[#0F172A] placeholder:text-[#64748B]"
+                      aria-label="Look up an English word"
+                      className="duo-input flex-1 min-w-0 w-full h-10 px-3 text-sm text-[#0F172A] placeholder:text-[#64748B]"
                     />
                     <button
                       type="submit"
-                      className="duo-btn-primary h-10 px-4 text-sm inline-flex items-center justify-center shrink-0"
+                      className="duo-btn-primary h-10 px-4 lg:px-3 xl:px-4 text-sm inline-flex items-center justify-center shrink-0 whitespace-nowrap"
                     >
                       Look up
                     </button>
@@ -342,10 +366,10 @@ export default function WritingAssistRail({
                             </span>
                           )}
                         </div>
-                        {entry.pronunciations?.[0]?.ipa && (
-                          <div className="flex items-center gap-2 mt-1">
+                        {entry.pronunciations?.[0]?.ipa?.trim() && (
+                          <div className="flex items-center gap-2 mt-1 flex-wrap">
                             <span className="text-sm text-[#64748B]">
-                              /{entry.pronunciations[0].ipa}/
+                              /{entry.pronunciations[0].ipa.trim().replace(/^\/+|\/+$/g, "")}/
                             </span>
                             <button
                               type="button"
@@ -457,19 +481,16 @@ export default function WritingAssistRail({
 
               {tab === "translate" && (
                 <>
-                  {/* Direction selector */}
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setTranslateDir("en-vi")}
-                      className={`flex-1 py-2 rounded-[12px] text-xs font-bold border-2 transition-all active:translate-y-[1px] active:shadow-none ${
-                        translateDir === "en-vi"
-                          ? "border-[#1D4ED8] bg-[#2563EB] text-white shadow-[0_2px_0_#1D4ED8]"
-                          : "border-[#E2E8F0] bg-white text-[#334155] shadow-[0_2px_0_#E2E8F0] hover:border-[#38BDF8] hover:text-[#1D4ED8]"
-                      }`}
-                    >
-                      English
-                    </button>
+                  {/* Explicit From -> To direction header */}
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <div className="flex-1 min-w-0 rounded-[12px] border-2 border-[#93C5FD] bg-[#EFF6FF] px-2.5 py-1.5 text-left">
+                      <span className="block text-[10px] font-bold uppercase tracking-wider text-[#1D4ED8] leading-none">
+                        From:
+                      </span>{" "}
+                      <span className="mt-0.5 block truncate text-xs font-bold text-[#0F172A] leading-tight">
+                        {translateDir === "en-vi" ? "English" : "Vietnamese"}
+                      </span>
+                    </div>
                     <button
                       type="button"
                       onClick={() => {
@@ -480,28 +501,30 @@ export default function WritingAssistRail({
                           setTranslateOut(null);
                         }
                       }}
-                      title="Swap direction"
+                      title="Swap translation direction"
                       className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[#93C5FD] bg-white text-[#2563EB] font-bold shadow-[0_2px_0_#BFDBFE] transition-all hover:bg-[#EFF6FF] active:translate-y-[1px] active:shadow-none"
                       aria-label="Swap translation direction"
                     >
                       &#8646;
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setTranslateDir("vi-en")}
-                      className={`flex-1 py-2 rounded-[12px] text-xs font-bold border-2 transition-all active:translate-y-[1px] active:shadow-none ${
-                        translateDir === "vi-en"
-                          ? "border-[#1D4ED8] bg-[#2563EB] text-white shadow-[0_2px_0_#1D4ED8]"
-                          : "border-[#E2E8F0] bg-white text-[#334155] shadow-[0_2px_0_#E2E8F0] hover:border-[#38BDF8] hover:text-[#1D4ED8]"
-                      }`}
-                    >
-                      Vietnamese
-                    </button>
+                    <div className="flex-1 min-w-0 rounded-[12px] border-2 border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5 text-left">
+                      <span className="block text-[10px] font-bold uppercase tracking-wider text-[#64748B] leading-none">
+                        To:
+                      </span>{" "}
+                      <span className="mt-0.5 block truncate text-xs font-bold text-[#0F172A] leading-tight">
+                        {translateDir === "en-vi" ? "Vietnamese" : "English"}
+                      </span>
+                    </div>
                   </div>
 
                   <textarea
                     value={translateInput}
                     onChange={(e) => setTranslateInput(e.target.value)}
+                    aria-label={
+                      translateDir === "en-vi"
+                        ? "English text to translate to Vietnamese"
+                        : "Vietnamese text to translate to English"
+                    }
                     placeholder={
                       translateDir === "en-vi"
                         ? "Enter an English sentence or phrase..."
@@ -547,7 +570,6 @@ export default function WritingAssistRail({
               )}
             </div>
           </motion.aside>
-        </>
       )}
     </AnimatePresence>
   );
