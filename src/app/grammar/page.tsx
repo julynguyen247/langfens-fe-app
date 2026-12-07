@@ -32,6 +32,24 @@ const TAB_LABELS: { id: StudioTab; label: string }[] = [
   { id: "courses", label: "Grammar courses" },
 ];
 
+const CEFR_RANK: Record<string, number> = {
+  A1: 1,
+  A2: 2,
+  B1: 3,
+  B2: 4,
+  C1: 5,
+  C2: 6,
+};
+
+const CEFR_LABELS: Record<Exclude<CefrLevelFilter, "ALL">, string> = {
+  A1: "Beginner",
+  A2: "Elementary",
+  B1: "Intermediate",
+  B2: "Upper-Intermediate",
+  C1: "Advanced",
+  C2: "Proficient",
+};
+
 export default function GrammarStudioPage() {
   const router = useRouter();
   const setAttempt = useAttemptStore((s) => s.setAttempt);
@@ -111,15 +129,26 @@ export default function GrammarStudioPage() {
 
   const normalizedQuery = query.trim().toLowerCase();
 
+  const sortedDrills = useMemo(() => {
+    return drills
+      .map((drill, idx) => ({
+        drill,
+        idx,
+        rank: drill.level ? (CEFR_RANK[drill.level.toUpperCase()] ?? 99) : 99,
+      }))
+      .sort((a, b) => a.rank - b.rank || a.idx - b.idx)
+      .map((entry) => entry.drill);
+  }, [drills]);
+
   const filteredDrills = useMemo(() => {
-    return drills.filter((d) => {
+    return sortedDrills.filter((d) => {
       if (level !== "ALL" && d.level?.toUpperCase() !== level) return false;
       if (!normalizedQuery) return true;
       return `${d.title} ${d.description} ${d.tags.join(" ")}`
         .toLowerCase()
         .includes(normalizedQuery);
     });
-  }, [drills, level, normalizedQuery]);
+  }, [sortedDrills, level, normalizedQuery]);
 
   const filteredTopics = useMemo(() => {
     return GRAMMAR_TOPICS.filter((t) => {
@@ -141,6 +170,87 @@ export default function GrammarStudioPage() {
         .includes(normalizedQuery);
     });
   }, [courses, level, normalizedQuery]);
+
+  const recommendedDrill = useMemo(() => {
+    const pool = filteredDrills.length > 0 ? filteredDrills : sortedDrills;
+    return pool.find((d) => !attemptsByExam[d.id]?.latestCompleted) ?? pool[0] ?? null;
+  }, [filteredDrills, sortedDrills, attemptsByExam]);
+
+  const levelCounts = useMemo(() => {
+    const counts: Record<CefrLevelFilter, number> = {
+      ALL: 0,
+      A1: 0,
+      A2: 0,
+      B1: 0,
+      B2: 0,
+      C1: 0,
+      C2: 0,
+    };
+
+    if (tab === "drills") {
+      const matchingQuery = sortedDrills.filter((d) => {
+        if (!normalizedQuery) return true;
+        return `${d.title} ${d.description} ${d.tags.join(" ")}`
+          .toLowerCase()
+          .includes(normalizedQuery);
+      });
+      counts.ALL = matchingQuery.length;
+      for (const d of matchingQuery) {
+        const key = d.level?.toUpperCase() as Exclude<CefrLevelFilter, "ALL"> | undefined;
+        if (key && key in counts) counts[key] += 1;
+      }
+      return counts;
+    }
+
+    if (tab === "topics") {
+      const matchingFilters = GRAMMAR_TOPICS.filter((t) => {
+        if (topicCategory !== "ALL" && t.category !== topicCategory) return false;
+        if (!normalizedQuery) return true;
+        return `${t.title} ${t.summary} ${t.category} ${t.formula}`
+          .toLowerCase()
+          .includes(normalizedQuery);
+      });
+      counts.ALL = matchingFilters.length;
+      for (const t of matchingFilters) {
+        counts[t.level] += 1;
+      }
+      return counts;
+    }
+
+    const matchingCourses = courses.filter((c) => {
+      if (!normalizedQuery) return true;
+      return `${c.title} ${c.description}`
+        .toLowerCase()
+        .includes(normalizedQuery);
+    });
+    counts.ALL = matchingCourses.length;
+    for (const c of matchingCourses) {
+      if (!c.level) {
+        for (const lvl of CEFR_LEVELS) {
+          if (lvl !== "ALL") counts[lvl] += 1;
+        }
+      } else {
+        const key = c.level.toUpperCase() as Exclude<CefrLevelFilter, "ALL">;
+        if (key in counts) counts[key] += 1;
+      }
+    }
+    return counts;
+  }, [tab, sortedDrills, courses, topicCategory, normalizedQuery]);
+
+  const switchTabSafely = (targetTab: StudioTab) => {
+    const destinationCount =
+      targetTab === "drills"
+        ? filteredDrills.length
+        : targetTab === "topics"
+          ? filteredTopics.length
+          : filteredCourses.length;
+    if (destinationCount === 0) {
+      setLevel("ALL");
+      setQuery("");
+      setTopicCategory("ALL");
+    }
+    setTab(targetTab);
+  };
 
   const handleStartDrill = async (drill: GrammarDrillItem) => {
     if (startingExamId) return;
@@ -184,12 +294,11 @@ export default function GrammarStudioPage() {
       router.push(`/grammar/practice/${progress.resumeDrill.attemptId}`);
       return;
     }
-    const first = filteredDrills[0] ?? drills[0];
-    if (first) {
-      void handleStartDrill(first);
+    if (recommendedDrill) {
+      void handleStartDrill(recommendedDrill);
       return;
     }
-    setTab("topics");
+    switchTabSafely("topics");
   };
 
   const handleOpenInExplainer = (sampleText: string) => {
@@ -213,16 +322,16 @@ export default function GrammarStudioPage() {
 
   return (
     <div className="academic-ui w-full">
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl px-4 pt-5 pb-24 sm:px-6 sm:pt-6 lg:px-8">
         {/* Duolingo 3D Grammar Studio Hero */}
         <motion.section
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.25, ease: "easeOut" }}
-          className="duo-card mb-6 bg-gradient-to-b from-[#EFF6FF] to-white p-5 sm:p-6"
+          className="duo-card mb-4 bg-gradient-to-b from-[#EFF6FF] to-white p-4 sm:mb-5 sm:p-5"
         >
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-            <div className="max-w-2xl">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="min-w-0 max-w-2xl">
               <span className="inline-flex h-8 items-center gap-2 rounded-full border-2 border-[#93C5FD] bg-white px-3.5 text-[12px] font-bold text-[#1D4ED8] shadow-[0_2px_0_#DBEAFE]">
                 <span className="h-2 w-2 rounded-full bg-[#1CB0F6]" aria-hidden="true" />
                 Grammar Studio
@@ -251,6 +360,15 @@ export default function GrammarStudioPage() {
                         : "Browse core rules"}
                 </button>
               </div>
+              {!progress.resumeDrill && recommendedDrill && (
+                <p className="mt-2 truncate text-[12.5px] font-semibold text-[#475569]">
+                  Up next:{" "}
+                  <span className="font-bold text-[#1D4ED8]">
+                    {recommendedDrill.level ? `${recommendedDrill.level} · ` : ""}
+                    {recommendedDrill.title}
+                  </span>
+                </p>
+              )}
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-3 lg:w-64 shrink-0">
@@ -272,7 +390,7 @@ export default function GrammarStudioPage() {
           {/* Quick Inline Sentence Check Bar */}
           <form
             onSubmit={handleQuickCheckSubmit}
-            className="mt-5 flex flex-col gap-2 rounded-[16px] border-2 border-[#93C5FD] bg-white p-1.5 shadow-[0_4px_0_#DBEAFE] transition-all focus-within:border-[#1CB0F6] focus-within:shadow-[0_4px_0_#BAE6FD] sm:flex-row sm:items-center"
+            className="mt-4 flex flex-col gap-2 rounded-[16px] border-2 border-[#93C5FD] bg-white p-1.5 shadow-[0_4px_0_#DBEAFE] transition-all focus-within:border-[#1CB0F6] focus-within:shadow-[0_4px_0_#BAE6FD] sm:flex-row sm:items-center"
           >
             <input
               type="text"
@@ -284,7 +402,7 @@ export default function GrammarStudioPage() {
             />
             <button
               type="submit"
-              className="duo-btn-primary inline-flex h-10 shrink-0 items-center justify-center px-5 text-[13.5px]"
+              className="duo-btn-secondary inline-flex h-10 shrink-0 items-center justify-center border-[#93C5FD] bg-[#EFF6FF] px-5 text-[13.5px] text-[#1D4ED8] shadow-[0_3px_0_#BFDBFE] hover:border-[#38BDF8] hover:bg-[#DBEAFE] active:shadow-[0_1px_0_#BFDBFE]"
             >
               Check with AI
             </button>
@@ -292,7 +410,7 @@ export default function GrammarStudioPage() {
         </motion.section>
 
         {/* Controls: Tabs + Search + Level Chips */}
-        <section className="duo-card mb-6 p-5 sm:p-6">
+        <section className="duo-card mb-5 p-4 sm:p-5">
           <div className="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-wrap gap-2">
               {TAB_LABELS.map((item) => {
@@ -341,39 +459,58 @@ export default function GrammarStudioPage() {
           </div>
 
           {/* CEFR Level Filter Chips */}
-          <div className="mt-4 grid grid-cols-[52px_1fr] items-start gap-2 border-t-2 border-[#F1F5F9] pt-4">
+          <div className="mt-3 grid grid-cols-[48px_minmax(0,1fr)] items-start gap-2 border-t-2 border-[#F1F5F9] pt-3">
             <span className="pt-[6px] text-[12px] font-bold text-[#64748B]">
               Level:
             </span>
-            <div className="flex flex-wrap gap-2">
-              {CEFR_LEVELS.map((lvl) => {
-                const active = level === lvl;
-                return (
-                  <button
-                    key={lvl}
-                    type="button"
-                    onClick={() => setLevel(lvl)}
-                    aria-pressed={active}
-                    className={`inline-flex h-8 items-center rounded-full border-2 px-3.5 text-[12px] font-bold transition-all active:translate-y-[1px] ${
-                      active
-                        ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#38BDF8]"
-                        : "border-[#E2E8F0] bg-white text-[#475569] shadow-[0_2px_0_#E2E8F0] hover:border-[#7DD3FC] hover:text-[#0F172A]"
-                    }`}
-                  >
-                    {lvl === "ALL" ? "All" : lvl}
-                  </button>
-                );
-              })}
+            <div className="min-w-0">
+              <div className="flex flex-nowrap items-center gap-2 overflow-x-auto pb-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:flex-wrap md:overflow-visible md:pb-0">
+                {CEFR_LEVELS.map((lvl) => {
+                  const active = level === lvl;
+                  const count = levelCounts[lvl];
+                  const isMuted = !active && lvl !== "ALL" && count === 0;
+                  const plainLabel = lvl === "ALL" ? null : CEFR_LABELS[lvl];
+                  const tooltip = plainLabel ? `${lvl} · ${plainLabel}` : "All CEFR levels";
+                  const ariaLabel = plainLabel
+                    ? `${lvl} ${plainLabel} (${count})`
+                    : `All CEFR levels (${count})`;
+                  return (
+                    <button
+                      key={lvl}
+                      type="button"
+                      onClick={() => setLevel(lvl)}
+                      aria-pressed={active}
+                      aria-label={ariaLabel}
+                      title={tooltip}
+                      className={`inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full border-2 px-3.5 text-[12px] font-bold tabular-nums transition-all active:translate-y-[1px] ${
+                        active
+                          ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#38BDF8]"
+                          : "border-[#E2E8F0] bg-white text-[#475569] shadow-[0_2px_0_#E2E8F0] hover:border-[#7DD3FC] hover:text-[#0F172A]"
+                      } ${isMuted ? "opacity-60" : ""}`}
+                    >
+                      {lvl === "ALL" ? `All (${count})` : `${lvl} (${count})`}
+                    </button>
+                  );
+                })}
+              </div>
+              {level !== "ALL" && (
+                <p className="mt-1.5 text-[12px] font-semibold text-[#475569]">
+                  Showing{" "}
+                  <span className="font-bold text-[#1D4ED8]">
+                    {level} · {CEFR_LABELS[level]}
+                  </span>
+                </p>
+              )}
             </div>
           </div>
 
           {/* Topic Category Filter Chips (when viewing Core rules) */}
           {tab === "topics" && (
-            <div className="mt-3.5 grid grid-cols-[52px_1fr] items-start gap-2 border-t-2 border-[#F1F5F9] pt-3.5">
+            <div className="mt-3 grid grid-cols-[48px_minmax(0,1fr)] items-start gap-2 border-t-2 border-[#F1F5F9] pt-3">
               <span className="pt-[6px] text-[12px] font-bold text-[#64748B]">
                 Topic:
               </span>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-nowrap items-center gap-2 overflow-x-auto pb-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:flex-wrap md:overflow-visible md:pb-0">
                 {GRAMMAR_CATEGORIES.map((cat) => {
                   const active = topicCategory === cat;
                   return (
@@ -382,7 +519,7 @@ export default function GrammarStudioPage() {
                       type="button"
                       onClick={() => setTopicCategory(cat)}
                       aria-pressed={active}
-                      className={`inline-flex h-8 items-center rounded-full border-2 px-3.5 text-[12px] font-bold transition-all active:translate-y-[1px] ${
+                      className={`inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full border-2 px-3.5 text-[12px] font-bold transition-all active:translate-y-[1px] ${
                         active
                           ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#38BDF8]"
                           : "border-[#E2E8F0] bg-white text-[#475569] shadow-[0_2px_0_#E2E8F0] hover:border-[#7DD3FC] hover:text-[#0F172A]"
@@ -585,7 +722,7 @@ export default function GrammarStudioPage() {
                   )}
                   <button
                     type="button"
-                    onClick={() => setTab("topics")}
+                    onClick={() => switchTabSafely("topics")}
                     className="duo-btn-primary inline-flex h-10 items-center justify-center px-4 text-[13.5px]"
                   >
                     Browse core rules
@@ -737,7 +874,7 @@ export default function GrammarStudioPage() {
                   {drills.length > 0 && (
                     <button
                       type="button"
-                      onClick={() => setTab("drills")}
+                      onClick={() => switchTabSafely("drills")}
                       className="duo-btn-primary inline-flex h-10 items-center justify-center px-4 text-[13.5px]"
                     >
                       Browse practice drills
@@ -745,7 +882,7 @@ export default function GrammarStudioPage() {
                   )}
                   <button
                     type="button"
-                    onClick={() => setTab("topics")}
+                    onClick={() => switchTabSafely("topics")}
                     className={`${drills.length > 0 ? "duo-btn-secondary" : "duo-btn-primary"} inline-flex h-10 items-center justify-center px-4 text-[13.5px]`}
                   >
                     Browse core rules
@@ -896,11 +1033,11 @@ function GrammarTopicCard({
         </p>
       </div>
 
-      <div className="mt-4 flex justify-end border-t-2 border-[#F1F5F9] pt-4">
+      <div className="mt-4 flex justify-start border-t-2 border-[#F1F5F9] pt-4 sm:justify-end">
         <button
           type="button"
           onClick={() => onOpenExplainer(topic.sampleCheckText)}
-          className="duo-btn-primary inline-flex h-10 items-center px-4 text-[13px]"
+          className="duo-btn-primary inline-flex h-10 w-full items-center justify-center px-4 text-[13px] sm:w-auto"
         >
           Check similar sentences with AI
         </button>

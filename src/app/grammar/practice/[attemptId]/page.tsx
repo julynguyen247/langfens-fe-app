@@ -534,26 +534,27 @@ export default function GrammarPracticePage() {
     ];
 
     return (
-      <div className="academic-ui pb-12">
+      <div className="academic-ui pb-24">
         <header className="sticky top-0 z-30 border-b-2 border-[#E2E8F0] bg-white">
-          <div className="mx-auto flex h-[64px] max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
-            <div className="flex min-w-0 items-center gap-3">
-              <Link
-                href="/grammar"
-                className="duo-btn-secondary inline-flex h-9 shrink-0 items-center px-4 text-[13.5px]"
-              >
-                &larr; Back to Grammar
-              </Link>
-              <h1 className="truncate text-base font-extrabold text-[#0F172A]">
-                {resultData.paper.title}
-              </h1>
-            </div>
+          <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5 sm:h-[64px] sm:flex-nowrap sm:px-6 sm:py-0">
+            <Link
+              href="/grammar"
+              className="duo-btn-secondary order-1 inline-flex h-9 shrink-0 items-center px-3 text-[13px] sm:px-4 sm:text-[13.5px]"
+            >
+              <span>
+                &larr; <span className="hidden sm:inline">Back to </span>Grammar
+              </span>
+            </Link>
+
+            <h1 className="order-3 w-full min-w-0 max-sm:line-clamp-2 text-[15px] font-extrabold leading-snug text-[#0F172A] sm:order-2 sm:w-auto sm:flex-1 sm:truncate sm:text-base">
+              {resultData.paper.title}
+            </h1>
 
             <button
               type="button"
               onClick={() => void handleRetake()}
               disabled={retaking}
-              className="duo-btn-primary inline-flex h-9 shrink-0 items-center px-4 text-[13.5px]"
+              className="duo-btn-primary order-2 inline-flex h-9 shrink-0 items-center px-3.5 text-[13px] sm:order-3 sm:px-4 sm:text-[13.5px]"
             >
               {retaking ? "Starting..." : "Practice again"}
             </button>
@@ -866,69 +867,66 @@ export default function GrammarPracticePage() {
     currentQ?.type === "SHORT_ANSWER";
 
   return (
-    <div className="academic-ui bg-[#F8FAFC] pb-14">
+    <div className="academic-ui bg-[#F8FAFC] pb-24">
       {/* Duolingo 3D Focused Grammar Lesson Top Bar */}
       <header className="sticky top-0 z-30 border-b-2 border-[#E2E8F0] bg-white">
-        <div className="mx-auto max-w-5xl px-4 py-3 sm:px-6">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <Link
-                href="/grammar"
-                className="duo-btn-secondary inline-flex h-9 shrink-0 items-center px-3.5 text-[13px]"
-              >
-                &larr; Back
-              </Link>
-              <div className="min-w-0">
-                <h1 className="truncate text-[15px] font-extrabold tracking-[-0.01em] text-[#0F172A] sm:text-[16px]">
-                  {paper?.title || "Grammar Practice"}
-                </h1>
-                <div className="flex items-center gap-2 text-[12px] font-bold text-[#64748B]">
-                  <span className="tabular-nums">
-                    {answeredCount} / {questions.length} answered
+        <div className="mx-auto max-w-5xl px-4 py-2.5 sm:px-6 sm:py-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-2 md:flex-nowrap md:gap-3">
+            <Link
+              href="/grammar"
+              className="duo-btn-secondary order-1 inline-flex h-9 shrink-0 items-center px-3 text-[13px] sm:px-3.5"
+            >
+              &larr; Back
+            </Link>
+
+            <div className="order-3 w-full min-w-0 md:order-2 md:w-auto md:flex-1">
+              <h1 className="max-md:line-clamp-2 text-[15px] font-extrabold leading-snug tracking-[-0.01em] text-[#0F172A] md:truncate md:text-[16px]">
+                {paper?.title || "Grammar Practice"}
+              </h1>
+              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[12px] font-bold text-[#64748B]">
+                <span className="tabular-nums">
+                  {answeredCount} / {questions.length} answered
+                </span>
+                {paper?.level && (
+                  <span className="inline-flex h-[20px] items-center rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] px-2 text-[10.5px] font-bold leading-none tabular-nums text-[#1D4ED8]">
+                    {paper.level}
                   </span>
-                  {paper?.level && (
-                    <span className="inline-flex h-[20px] items-center rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] px-2 text-[10.5px] font-bold leading-none tabular-nums text-[#1D4ED8]">
-                      {paper.level}
-                    </span>
-                  )}
-                </div>
+                )}
               </div>
             </div>
 
-            <div className="flex shrink-0 items-center gap-2">
-              {/* Focus vs List toggle */}
-              <div className="inline-flex items-center gap-1 rounded-[14px] border-2 border-[#E2E8F0] bg-[#F8FAFC] p-1">
-                {(
-                  [
-                    { id: "focus", label: "Focus" },
-                    { id: "all", label: "All questions" },
-                  ] as const
-                ).map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => setLayoutMode(m.id)}
-                    aria-pressed={layoutMode === m.id}
-                    className={`inline-flex h-7 items-center rounded-[10px] border-2 px-3 text-[12px] font-bold transition-all ${
-                      layoutMode === m.id
-                        ? "border-[#1D4ED8] bg-[#2563EB] text-white shadow-[0_2px_0_#1D4ED8]"
-                        : "border-transparent text-[#64748B] hover:text-[#0F172A]"
-                    }`}
-                  >
-                    {m.label}
-                  </button>
-                ))}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setConfirmOpen(true)}
-                disabled={!session.ready || submitting}
-                className="duo-btn-primary inline-flex h-9 items-center px-4 text-[13px]"
-              >
-                {submitting ? "Submitting..." : "Check & submit"}
-              </button>
+            {/* Focus vs List toggle */}
+            <div className="order-4 flex w-full items-center gap-1 rounded-[14px] border-2 border-[#E2E8F0] bg-[#F8FAFC] p-1 sm:inline-flex sm:w-auto md:order-3 md:shrink-0">
+              {(
+                [
+                  { id: "focus", label: "Focus" },
+                  { id: "all", label: "All questions" },
+                ] as const
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setLayoutMode(m.id)}
+                  aria-pressed={layoutMode === m.id}
+                  className={`inline-flex h-7 flex-1 items-center justify-center whitespace-nowrap rounded-[10px] border-2 px-3 text-[12px] font-bold transition-all sm:flex-initial ${
+                    layoutMode === m.id
+                      ? "border-[#1D4ED8] bg-[#2563EB] text-white shadow-[0_2px_0_#1D4ED8]"
+                      : "border-transparent text-[#64748B] hover:text-[#0F172A]"
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
             </div>
+
+            <button
+              type="button"
+              onClick={() => setConfirmOpen(true)}
+              disabled={!session.ready || submitting}
+              className="duo-btn-primary order-2 inline-flex h-9 shrink-0 items-center px-3.5 text-[13px] md:order-4 md:px-4"
+            >
+              {submitting ? "Submitting..." : "Check & submit"}
+            </button>
           </div>
 
           {/* Chunky Duolingo Lesson Progress Bar */}
@@ -1220,17 +1218,17 @@ export default function GrammarPracticePage() {
             </section>
 
             {/* Bottom Step Navigation */}
-            <div className="duo-card-sm grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 py-3">
+            <div className="duo-card-sm flex items-center justify-between gap-2 px-3 py-2.5 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:gap-3 sm:px-4 sm:py-3">
               <button
                 type="button"
                 onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
                 disabled={!canStepPrev}
-                className="duo-btn-secondary justify-self-start inline-flex h-10 items-center px-4 text-[13.5px]"
+                className="duo-btn-secondary inline-flex h-10 shrink-0 items-center whitespace-nowrap px-3 text-[13px] sm:justify-self-start sm:px-4 sm:text-[13.5px]"
               >
                 &larr; Previous
               </button>
 
-              <div className="text-center">
+              <div className="shrink-0 text-center">
                 <span className="block text-[13px] font-bold tabular-nums text-[#334155]">
                   {currentIndex + 1} / {questions.length}
                 </span>
@@ -1245,15 +1243,17 @@ export default function GrammarPracticePage() {
                   onClick={() =>
                     setCurrentIndex((i) => Math.min(questions.length - 1, i + 1))
                   }
-                  className="duo-btn-primary justify-self-end inline-flex h-10 items-center px-4 text-[13.5px]"
+                  className="duo-btn-primary inline-flex h-10 shrink-0 items-center whitespace-nowrap px-3 text-[13px] sm:justify-self-end sm:px-4 sm:text-[13.5px]"
                 >
-                  Next question &rarr;
+                  <span>
+                    Next<span className="hidden sm:inline"> question</span> &rarr;
+                  </span>
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={() => setConfirmOpen(true)}
-                  className="duo-btn-primary justify-self-end inline-flex h-10 items-center px-4 text-[13.5px]"
+                  className="duo-btn-primary inline-flex h-10 shrink-0 items-center whitespace-nowrap px-3 text-[13px] sm:justify-self-end sm:px-4 sm:text-[13.5px]"
                 >
                   Finish &amp; submit
                 </button>
