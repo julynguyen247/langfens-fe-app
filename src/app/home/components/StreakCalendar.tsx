@@ -99,7 +99,7 @@ export function StreakCalendar({ days, streak }: StreakCalendarProps) {
         </div>
       </div>
       <p className="mb-3 text-xs font-semibold text-[#64748B]">{monthLabel}</p>
-      <div className="w-full px-0.5 py-0.5">
+      <div className="mx-auto w-full max-w-[260px] px-0.5 py-0.5">
         <div className="mb-1 grid grid-cols-7 gap-1.5 text-center">
           {WEEKDAYS.map((label, idx) => (
             <span
@@ -112,14 +112,14 @@ export function StreakCalendar({ days, streak }: StreakCalendarProps) {
         </div>
         <div className="grid w-full grid-cols-7 gap-1.5">
           {Array.from({ length: leadingEmpty }).map((_, idx) => (
-            <div key={`pad-${idx}`} aria-hidden="true" className="aspect-square max-h-7 w-full" />
+            <div key={`pad-${idx}`} aria-hidden="true" className="aspect-square w-full" />
           ))}
           {cells.map((cell) => (
             <div
               key={cell.date}
               data-date={cell.date}
               title={`${cell.date}: ${cell.count} activities`}
-              className={`aspect-square max-h-7 w-full rounded-[8px] transition-colors ${cellFillClass(
+              className={`aspect-square w-full rounded-[8px] transition-colors ${cellFillClass(
                 cell.count,
                 maxCount
               )} ${cell.isToday ? 'ring-2 ring-[#FF9600] ring-offset-1' : ''}`}

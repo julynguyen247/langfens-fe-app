@@ -943,7 +943,7 @@ export default function Home() {
                     <p className="text-sm font-extrabold text-[#0F172A] group-hover:text-[#1D4ED8]">
                       Practice Bank
                     </p>
-                    <p className="mt-0.5 truncate text-xs font-medium text-[#64748B]">
+                    <p className="mt-0.5 line-clamp-2 leading-snug text-xs font-medium text-[#64748B]">
                       Timed IELTS skill tests
                     </p>
                   </Link>
@@ -962,7 +962,7 @@ export default function Home() {
                     <p className="text-sm font-extrabold text-[#0F172A] group-hover:text-[#B45309]">
                       Speaking Labs
                     </p>
-                    <p className="mt-0.5 truncate text-xs font-medium text-[#64748B]">
+                    <p className="mt-0.5 line-clamp-2 leading-snug text-xs font-medium text-[#64748B]">
                       Roleplay &amp; pronunciation
                     </p>
                   </Link>
@@ -979,7 +979,7 @@ export default function Home() {
                     <p className="text-sm font-extrabold text-[#0F172A] group-hover:text-[#7C3AED]">
                       AI Tutor
                     </p>
-                    <p className="mt-0.5 truncate text-xs font-medium text-[#64748B]">
+                    <p className="mt-0.5 line-clamp-2 leading-snug text-xs font-medium text-[#64748B]">
                       Instant IELTS coaching
                     </p>
                   </Link>
@@ -997,7 +997,7 @@ export default function Home() {
                     <p className="text-sm font-extrabold text-[#0F172A] group-hover:text-[#15803D]">
                       Learn &amp; Vocab
                     </p>
-                    <p className="mt-0.5 truncate text-xs font-medium text-[#64748B]">
+                    <p className="mt-0.5 line-clamp-2 leading-snug text-xs font-medium text-[#64748B]">
                       Courses &amp; flashcards
                     </p>
                   </Link>
@@ -1094,7 +1094,7 @@ export default function Home() {
           {/* =============================================
               SIDEBAR (1 col)
           ============================================= */}
-          <div className="min-w-0 space-y-4">
+          <div className="min-w-0 grid grid-cols-1 gap-4 md:grid-cols-2 md:items-start lg:block lg:space-y-4">
             {/* Streak Calendar */}
             <motion.div {...motionProps}>
               {loadingGamificationStats && loadingActivityDays ? (
@@ -1107,27 +1107,29 @@ export default function Home() {
               )}
             </motion.div>
 
-            {/* Leaderboard Mini */}
-            <motion.div {...motionProps}>
-              {loadingLeaderboard ? (
-                <SkeletonCard className="h-44" />
-              ) : (
-                <LeaderboardWidget
-                  topUsers={leaderboardUsers}
-                  currentUserId={userId}
-                  currentUserRank={currentUserRank}
-                />
-              )}
-            </motion.div>
+            <div className="min-w-0 space-y-4">
+              {/* Leaderboard Mini */}
+              <motion.div {...motionProps}>
+                {loadingLeaderboard ? (
+                  <SkeletonCard className="h-44" />
+                ) : (
+                  <LeaderboardWidget
+                    topUsers={leaderboardUsers}
+                    currentUserId={userId}
+                    currentUserRank={currentUserRank}
+                  />
+                )}
+              </motion.div>
 
-            {/* Achievement Teaser */}
-            <motion.div {...motionProps}>
-              {loadingAchievements ? (
-                <SkeletonCard className="h-36" />
-              ) : (
-                <AchievementsWidget achievements={achievementsList} />
-              )}
-            </motion.div>
+              {/* Achievement Teaser */}
+              <motion.div {...motionProps}>
+                {loadingAchievements ? (
+                  <SkeletonCard className="h-36" />
+                ) : (
+                  <AchievementsWidget achievements={achievementsList} />
+                )}
+              </motion.div>
+            </div>
           </div>
         </motion.div>
       </div>

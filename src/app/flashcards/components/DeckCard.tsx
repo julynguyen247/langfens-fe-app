@@ -111,20 +111,20 @@ export function DeckCard({
       </div>
 
       {/* Action Row */}
-      <div className="mt-auto pt-5 flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => router.push(`/flashcards/${deck.id}`)}
-          className="duo-btn-primary flex-1 min-w-[100px] h-10 text-[13.5px] inline-flex items-center justify-center"
-        >
-          Study Now
-        </button>
-        {type === "own" && (
-          <>
+      {type === "own" ? (
+        <div className="mt-auto pt-5 flex flex-col gap-2">
+          <button
+            type="button"
+            onClick={() => router.push(`/flashcards/${deck.id}`)}
+            className="duo-btn-primary w-full h-10 text-[13.5px] inline-flex items-center justify-center"
+          >
+            Study Now
+          </button>
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => router.push(`/flashcards/${deck.id}/edit`)}
-              className="duo-btn-secondary h-10 px-3.5 text-[13.5px] inline-flex items-center justify-center"
+              className="duo-btn-secondary flex-1 min-w-0 h-10 px-2.5 text-[13px] inline-flex items-center justify-center"
             >
               Edit
             </button>
@@ -133,7 +133,7 @@ export function DeckCard({
                 type="button"
                 onClick={() => onPublish(deck.id)}
                 disabled={isPublishing}
-                className="h-10 px-3.5 rounded-[14px] bg-[#F0FDF4] text-[#15803D] text-[13.5px] font-bold border-2 border-[#86EFAC] shadow-[0_3px_0_#BBF7D0] hover:bg-[#16A34A] hover:text-white hover:border-[#15803D] disabled:opacity-60 disabled:cursor-not-allowed transition-all inline-flex items-center justify-center"
+                className="flex-1 min-w-0 h-10 px-2.5 rounded-[14px] bg-[#F0FDF4] text-[#15803D] text-[13px] font-bold border-2 border-[#86EFAC] shadow-[0_3px_0_#BBF7D0] hover:bg-[#16A34A] hover:text-white hover:border-[#15803D] disabled:opacity-60 disabled:cursor-not-allowed transition-all inline-flex items-center justify-center"
               >
                 {isPublishing ? "..." : "Publish"}
               </button>
@@ -143,24 +143,34 @@ export function DeckCard({
                 type="button"
                 onClick={() => onDelete(deck.id)}
                 disabled={isDeleting}
-                className="h-10 px-3 rounded-[14px] bg-[#FFF1F2] text-[#B91C1C] text-[13.5px] font-bold border-2 border-[#FDA4AF] shadow-[0_3px_0_#FECDD3] hover:bg-[#DC2626] hover:text-white hover:border-[#B91C1C] disabled:opacity-60 disabled:cursor-not-allowed transition-all inline-flex items-center justify-center"
+                className="flex-1 min-w-0 h-10 px-2.5 rounded-[14px] bg-[#FFF1F2] text-[#B91C1C] text-[13px] font-bold border-2 border-[#FDA4AF] shadow-[0_3px_0_#FECDD3] hover:bg-[#DC2626] hover:text-white hover:border-[#B91C1C] disabled:opacity-60 disabled:cursor-not-allowed transition-all inline-flex items-center justify-center"
               >
                 {isDeleting ? "..." : "Delete"}
               </button>
             )}
-          </>
-        )}
-        {type === "subscribed" && onRemove && (
+          </div>
+        </div>
+      ) : (
+        <div className="mt-auto pt-5 flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => onRemove(deck.id)}
-            disabled={isRemoving}
-            className="h-10 px-3.5 rounded-[14px] bg-[#FFF1F2] text-[#B91C1C] text-[13.5px] font-bold border-2 border-[#FDA4AF] shadow-[0_3px_0_#FECDD3] hover:bg-[#DC2626] hover:text-white hover:border-[#B91C1C] hover:shadow-[0_3px_0_#B91C1C] active:translate-y-[2px] active:shadow-[0_1px_0_#B91C1C] disabled:translate-y-0 disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:border-[#E2E8F0] disabled:shadow-none disabled:opacity-100 disabled:cursor-not-allowed transition-all inline-flex items-center justify-center"
+            onClick={() => router.push(`/flashcards/${deck.id}`)}
+            className="duo-btn-primary flex-1 min-w-[100px] h-10 text-[13.5px] inline-flex items-center justify-center"
           >
-            {isRemoving ? "..." : "Remove"}
+            Study Now
           </button>
-        )}
-      </div>
+          {onRemove && (
+            <button
+              type="button"
+              onClick={() => onRemove(deck.id)}
+              disabled={isRemoving}
+              className="h-10 px-3.5 rounded-[14px] bg-[#FFF1F2] text-[#B91C1C] text-[13.5px] font-bold border-2 border-[#FDA4AF] shadow-[0_3px_0_#FECDD3] hover:bg-[#DC2626] hover:text-white hover:border-[#B91C1C] hover:shadow-[0_3px_0_#B91C1C] active:translate-y-[2px] active:shadow-[0_1px_0_#B91C1C] disabled:translate-y-0 disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:border-[#E2E8F0] disabled:shadow-none disabled:opacity-100 disabled:cursor-not-allowed transition-all inline-flex items-center justify-center"
+            >
+              {isRemoving ? "..." : "Remove"}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
