@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
@@ -29,7 +30,6 @@ import {
   normalizeAttemptItem,
   parseExplicitSkill,
 } from "./components/utils";
-import { EmptyState } from "@/components/ui/EmptyState";
 import { HeroDashboard } from "./components/HeroDashboard";
 import { SkillProgressGrid } from "./components/SkillProgressGrid";
 import { StatsRow } from "./components/StatsRow";
@@ -689,7 +689,7 @@ export default function Home() {
 
   return (
     <div className="w-full bg-[#F8FAFC]">
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
         {/* =============================================
             COMMAND CENTER GRID
         ============================================= */}
@@ -697,7 +697,7 @@ export default function Home() {
           variants={prefersReducedMotion ? undefined : staggerContainer}
           initial="hidden"
           animate="show"
-          className="grid grid-cols-1 lg:grid-cols-3 gap-8"
+          className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-7"
         >
           {/* =============================================
               MAIN COLUMN (2 cols)
@@ -733,8 +733,10 @@ export default function Home() {
               </div>
             )}
 
-            {/* Placement Test Alert */}
-            {!loadingPlacement &&
+            {/* Placement Test Alert (returning users who have not completed placement) */}
+            {!isNewUser &&
+              !fastAttemptsPending &&
+              !loadingPlacement &&
               !loadingPlacementExams &&
               !placementStatus?.completed &&
               placementTestId && (
@@ -754,18 +756,260 @@ export default function Home() {
                   <button
                     type="button"
                     onClick={handleStartPlacement}
-                    className="duo-btn-primary h-10 shrink-0 px-5 text-sm"
+                    className="duo-btn-primary h-10 shrink-0 px-5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
                   >
                     Start Now
                   </button>
                 </motion.section>
               )}
 
-            {/* Placement Complete Badge */}
+            {/* Unified 3-step onboarding card for new users */}
+            {isNewUser && (
+              <motion.section
+                {...motionProps}
+                aria-labelledby="start-ielts-prep-heading"
+                className="rounded-[20px] border-2 border-[#93C5FD] bg-white p-5 sm:p-6 shadow-[0_4px_0_#BFDBFE]"
+              >
+                <div className="mb-4">
+                  <span className="inline-flex items-center rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-[#1D4ED8]">
+                    Getting Started
+                  </span>
+                  <h2
+                    id="start-ielts-prep-heading"
+                    className="mt-2 text-lg font-extrabold text-[#0F172A]"
+                  >
+                    Start Your IELTS Prep
+                  </h2>
+                  <p className="mt-1 text-sm font-medium text-[#475569]">
+                    Follow three simple steps to find your band level and start
+                    building daily momentum.
+                  </p>
+                </div>
+
+                <ol className="space-y-3">
+                  <li className="flex flex-col gap-3 rounded-[16px] border-2 border-[#93C5FD] bg-[#EFF6FF] p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#2563EB] text-xs font-extrabold text-white">
+                        1
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-sm font-extrabold text-[#0F172A]">
+                          Find your starting band
+                        </p>
+                        <p className="mt-0.5 text-xs font-medium text-[#334155]">
+                          {placementTestId
+                            ? "Take a quick Placement Test so we can personalize your learning path."
+                            : "Take your first IELTS practice test so we can measure your starting band."}
+                        </p>
+                      </div>
+                    </div>
+                    {placementTestId ? (
+                      <button
+                        type="button"
+                        onClick={handleStartPlacement}
+                        className="duo-btn-primary h-10 shrink-0 px-4 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
+                      >
+                        Start Placement Test
+                      </button>
+                    ) : (
+                      <Link
+                        href="/practice"
+                        className="duo-btn-primary inline-flex h-10 shrink-0 items-center justify-center px-4 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
+                      >
+                        Start Practice
+                      </Link>
+                    )}
+                  </li>
+
+                  <li className="flex flex-col gap-3 rounded-[16px] border-2 border-[#E2E8F0] bg-[#F8FAFC] p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-[#CBD5E1] bg-white text-xs font-extrabold text-[#334155]">
+                        2
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-sm font-extrabold text-[#0F172A]">
+                          Practice core IELTS skills
+                        </p>
+                        <p className="mt-0.5 text-xs font-medium text-[#475569]">
+                          Try timed Reading, Listening &amp; Writing drills or AI
+                          Speaking labs.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <Link
+                        href="/practice"
+                        className="duo-btn-secondary inline-flex h-9 items-center justify-center px-3.5 text-xs font-extrabold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
+                      >
+                        Practice Bank
+                      </Link>
+                      <Link
+                        href="/speaking"
+                        className="duo-btn-secondary inline-flex h-9 items-center justify-center px-3.5 text-xs font-extrabold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
+                      >
+                        Speaking Labs
+                      </Link>
+                    </div>
+                  </li>
+
+                  <li className="flex flex-col gap-3 rounded-[16px] border-2 border-[#E2E8F0] bg-[#F8FAFC] p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-[#CBD5E1] bg-white text-xs font-extrabold text-[#334155]">
+                        3
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-sm font-extrabold text-[#0F172A]">
+                          Build lessons &amp; ask AI Tutor
+                        </p>
+                        <p className="mt-0.5 text-xs font-medium text-[#475569]">
+                          Study guided courses and flashcards, or get instant
+                          study help from AI Tutor.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <Link
+                        href="/courses"
+                        className="duo-btn-secondary inline-flex h-9 items-center justify-center px-3.5 text-xs font-extrabold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
+                      >
+                        Learn &amp; Vocab
+                      </Link>
+                      <Link
+                        href="/assistant"
+                        className="duo-btn-secondary inline-flex h-9 items-center justify-center px-3.5 text-xs font-extrabold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
+                      >
+                        AI Tutor
+                      </Link>
+                    </div>
+                  </li>
+                </ol>
+              </motion.section>
+            )}
+
+            {/* Continue Learning CTA (elevated directly below HeroDashboard for returning users) */}
+            {!isNewUser && !fastAttemptsPending && (
+              <motion.div {...motionProps}>
+                <ContinueLearning
+                  weakestSkill={weakestSkill}
+                  lastAttemptTitle={continueTask?.title}
+                  lastAttemptSkill={continueTask?.skill}
+                  lastAttemptHref={continueUrl}
+                />
+              </motion.div>
+            )}
+
+            {/* Skill Cards Grid */}
+            {!isNewUser && (
+              <motion.div {...motionProps}>
+                {loadingAnalytics && loadingPredicted && !analytics && !predictedBands ? (
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <SkeletonCard className="h-48" />
+                    <SkeletonCard className="h-48" />
+                    <SkeletonCard className="h-48" />
+                    <SkeletonCard className="h-48" />
+                  </div>
+                ) : (
+                  <SkillProgressGrid
+                    scores={skillScores}
+                    targetScore={targetBand}
+                  />
+                )}
+              </motion.div>
+            )}
+
+            {/* Study Hub Quick Start */}
+            {!isNewUser && (
+              <motion.section
+                {...motionProps}
+                aria-labelledby="study-hub-quick-start-heading"
+              >
+                <h2
+                  id="study-hub-quick-start-heading"
+                  className="mb-2.5 text-sm font-extrabold text-[#0F172A]"
+                >
+                  Study Hub Quick Start
+                </h2>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <Link
+                    href="/practice"
+                    className="group min-w-0 rounded-[16px] border-2 border-[#E2E8F0] bg-white p-3.5 shadow-[0_3px_0_#E2E8F0] transition-all hover:border-[#93C5FD] hover:bg-[#F8FBFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
+                  >
+                    <div className="mb-2 inline-flex h-8 w-8 items-center justify-center rounded-[10px] border border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8]">
+                      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+                      </svg>
+                    </div>
+                    <p className="text-sm font-extrabold text-[#0F172A] group-hover:text-[#1D4ED8]">
+                      Practice Bank
+                    </p>
+                    <p className="mt-0.5 truncate text-xs font-medium text-[#64748B]">
+                      Timed IELTS skill tests
+                    </p>
+                  </Link>
+
+                  <Link
+                    href="/speaking"
+                    className="group min-w-0 rounded-[16px] border-2 border-[#E2E8F0] bg-white p-3.5 shadow-[0_3px_0_#E2E8F0] transition-all hover:border-[#FCD34D] hover:bg-[#FFFBEB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
+                  >
+                    <div className="mb-2 inline-flex h-8 w-8 items-center justify-center rounded-[10px] border border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]">
+                      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                        <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                        <line x1="12" x2="12" y1="19" y2="22" />
+                      </svg>
+                    </div>
+                    <p className="text-sm font-extrabold text-[#0F172A] group-hover:text-[#B45309]">
+                      Speaking Labs
+                    </p>
+                    <p className="mt-0.5 truncate text-xs font-medium text-[#64748B]">
+                      Roleplay &amp; pronunciation
+                    </p>
+                  </Link>
+
+                  <Link
+                    href="/assistant"
+                    className="group min-w-0 rounded-[16px] border-2 border-[#E2E8F0] bg-white p-3.5 shadow-[0_3px_0_#E2E8F0] transition-all hover:border-[#C4B5FD] hover:bg-[#F5F3FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
+                  >
+                    <div className="mb-2 inline-flex h-8 w-8 items-center justify-center rounded-[10px] border border-[#DDD6FE] bg-[#F5F3FF] text-[#7C3AED]">
+                      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                      </svg>
+                    </div>
+                    <p className="text-sm font-extrabold text-[#0F172A] group-hover:text-[#7C3AED]">
+                      AI Tutor
+                    </p>
+                    <p className="mt-0.5 truncate text-xs font-medium text-[#64748B]">
+                      Instant IELTS coaching
+                    </p>
+                  </Link>
+
+                  <Link
+                    href="/courses"
+                    className="group min-w-0 rounded-[16px] border-2 border-[#E2E8F0] bg-white p-3.5 shadow-[0_3px_0_#E2E8F0] transition-all hover:border-[#86EFAC] hover:bg-[#F0FDF4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
+                  >
+                    <div className="mb-2 inline-flex h-8 w-8 items-center justify-center rounded-[10px] border border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]">
+                      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+                        <path d="M6 12v5c3 3 9 3 12 0v-5" />
+                      </svg>
+                    </div>
+                    <p className="text-sm font-extrabold text-[#0F172A] group-hover:text-[#15803D]">
+                      Learn &amp; Vocab
+                    </p>
+                    <p className="mt-0.5 truncate text-xs font-medium text-[#64748B]">
+                      Courses &amp; flashcards
+                    </p>
+                  </Link>
+                </div>
+              </motion.section>
+            )}
+
+            {/* Placement Complete Badge (below SkillProgressGrid & Study Hub Quick Start) */}
             {!loadingPlacement && placementStatus?.completed && (
               <motion.section
                 {...motionProps}
-                className="duo-card flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6"
+                className="duo-card flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 sm:p-5"
               >
                 <div>
                   <div className="flex items-center gap-2">
@@ -796,7 +1040,7 @@ export default function Home() {
                     <button
                       type="button"
                       onClick={handleStartPlacement}
-                      className="duo-btn-secondary h-10 px-4 text-[13.5px]"
+                      className="duo-btn-secondary h-10 px-4 text-[13.5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
                     >
                       Retake
                     </button>
@@ -808,57 +1052,12 @@ export default function Home() {
                         `/placement/${placementStatus.attemptId}/result`
                       )
                     }
-                    className="duo-btn-primary h-10 px-4 text-[13.5px]"
+                    className="duo-btn-primary h-10 px-4 text-[13.5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
                   >
                     View Report
                   </button>
                 </div>
               </motion.section>
-            )}
-
-            {/* Empty state for new users */}
-            {isNewUser && (
-              <motion.div {...motionProps}>
-                <div className="duo-card">
-                  <EmptyState
-                    title="Welcome to Langfens!"
-                    subtitle="Start your IELTS journey by taking your first practice test. We'll track your progress and help you improve."
-                    ctaText="Take your first test"
-                    ctaHref="/practice"
-                  />
-                </div>
-              </motion.div>
-            )}
-
-            {/* Skill Cards Grid */}
-            {!isNewUser && (
-              <motion.div {...motionProps}>
-                {loadingAnalytics && loadingPredicted && !analytics && !predictedBands ? (
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    <SkeletonCard className="h-48" />
-                    <SkeletonCard className="h-48" />
-                    <SkeletonCard className="h-48" />
-                    <SkeletonCard className="h-48" />
-                  </div>
-                ) : (
-                  <SkillProgressGrid
-                    scores={skillScores}
-                    targetScore={targetBand}
-                  />
-                )}
-              </motion.div>
-            )}
-
-            {/* Continue Learning CTA */}
-            {!isNewUser && !fastAttemptsPending && (
-              <motion.div {...motionProps}>
-                <ContinueLearning
-                  weakestSkill={weakestSkill}
-                  lastAttemptTitle={continueTask?.title}
-                  lastAttemptSkill={continueTask?.skill}
-                  lastAttemptHref={continueUrl}
-                />
-              </motion.div>
             )}
 
             {/* Stats Summary Row */}
@@ -895,7 +1094,7 @@ export default function Home() {
           {/* =============================================
               SIDEBAR (1 col)
           ============================================= */}
-          <div className="min-w-0 space-y-6">
+          <div className="min-w-0 space-y-4">
             {/* Streak Calendar */}
             <motion.div {...motionProps}>
               {loadingGamificationStats && loadingActivityDays ? (

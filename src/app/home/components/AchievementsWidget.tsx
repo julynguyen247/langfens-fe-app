@@ -27,9 +27,9 @@ export function AchievementsWidget({ achievements }: AchievementsWidgetProps) {
   const hasItems = displayInProgress.length + displayUnlocked.length > 0;
 
   return (
-    <section className="duo-card p-6">
+    <section className="duo-card p-5">
       {/* Header */}
-      <div className="mb-4 flex items-center justify-between">
+      <div className="mb-3 flex items-center justify-between">
         <h2 className="text-base font-extrabold text-[#0F172A]">Achievements</h2>
         <Link
           href="/achievements"
@@ -46,7 +46,7 @@ export function AchievementsWidget({ achievements }: AchievementsWidgetProps) {
           </p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {displayInProgress.map((achievement) => (
             <InProgressAchievement
               key={achievement.id}
