@@ -240,6 +240,10 @@ export default function CourseDetailPage() {
     progress?.completedLessonIds ??
       (isCompleted ? sortedLessons.map((l) => l.id) : [])
   );
+  const firstUncompletedLessonId =
+    enrolled && !isCompleted
+      ? sortedLessons.find((l) => !completedLessonIds.has(l.id))?.id ?? null
+      : null;
   const ctaLabel = enrolling
     ? "Enrolling..."
     : isCompleted
@@ -250,7 +254,7 @@ export default function CourseDetailPage() {
 
   return (
     <div className="w-full bg-[#F8FAFC]">
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl px-4 pt-8 pb-24 sm:px-6 sm:pb-8 lg:px-8">
         {/* Back link */}
         <div className="mb-6">
           <Link
@@ -380,10 +384,12 @@ export default function CourseDetailPage() {
           <div className="space-y-3">
             {sortedLessons.map((lesson, idx) => {
               const lessonDone = completedLessonIds.has(lesson.id);
+              const isUpNext = lesson.id === firstUncompletedLessonId;
               return (
-                <div
+                <Link
                   key={lesson.id}
-                  className="duo-card-sm flex items-center gap-4 p-5"
+                  href={`/courses/${slug}/learn?lesson=${encodeURIComponent(lesson.id)}`}
+                  className="duo-card-sm group flex items-center gap-4 p-5 transition-all hover:border-[#1CB0F6] hover:bg-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1CB0F6] focus-visible:ring-offset-2"
                 >
                   <span
                     className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 text-sm font-extrabold leading-none pt-[1px] tabular-nums ${
@@ -396,10 +402,10 @@ export default function CourseDetailPage() {
                   </span>
 
                   <div className="min-w-0 flex-1">
-                    <div className="text-sm font-extrabold text-[#0F172A]">
+                    <div className="text-sm font-extrabold text-[#0F172A] transition-colors group-hover:text-[#1D4ED8]">
                       {lesson.title}
                     </div>
-                    <div className="mt-1 flex items-center gap-3">
+                    <div className="mt-1 flex flex-wrap items-center gap-2.5">
                       {lesson.durationMin && (
                         <span className="text-xs font-semibold text-[#64748B] tabular-nums">
                           {lesson.durationMin} min
@@ -410,6 +416,11 @@ export default function CourseDetailPage() {
                           Completed
                         </span>
                       )}
+                      {isUpNext && (
+                        <span className="rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] px-2.5 py-0.5 text-xs font-extrabold text-[#1D4ED8]">
+                          Up next
+                        </span>
+                      )}
                       {lesson.quizExamId && (
                         <span className="rounded-full border-2 border-[#C4B5FD] bg-[#F5F3FF] px-2.5 py-0.5 text-xs font-extrabold text-[#7C3AED]">
                           Quiz
@@ -417,7 +428,20 @@ export default function CourseDetailPage() {
                       )}
                     </div>
                   </div>
-                </div>
+
+                  <svg
+                    className="h-5 w-5 shrink-0 text-[#94A3B8] transition-transform group-hover:translate-x-0.5 group-hover:text-[#1D4ED8]"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="m9 18 6-6-6-6" />
+                  </svg>
+                </Link>
               );
             })}
           </div>

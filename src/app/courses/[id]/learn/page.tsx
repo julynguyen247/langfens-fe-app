@@ -158,9 +158,12 @@ export default function CourseLearnPage() {
   const [enrolling, setEnrolling] = useState(false);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [showList, setShowList] = useState(true);
+  const [mobileCurriculumOpen, setMobileCurriculumOpen] = useState(false);
   const [note, setNote] = useState("");
   const lessonsRef = useRef<Lesson[]>([]);
   lessonsRef.current = lessons;
+  const userSelectedRef = useRef(false);
+  const appliedExplicitLessonRef = useRef(false);
 
   useEffect(() => {
     if (!slug) {
@@ -174,6 +177,9 @@ export default function CourseLearnPage() {
     async function hydrateCourse() {
       setLoading(true);
       setLoadError(false);
+      userSelectedRef.current = false;
+      appliedExplicitLessonRef.current = false;
+      setMobileCurriculumOpen(false);
       setCurrentIdx(0);
       setContentByLessonId({});
       setEnrolled(false);
@@ -287,6 +293,38 @@ export default function CourseLearnPage() {
     };
   }, [course?.id, course?.slug, slug, userId]);
 
+  // Honor ?lesson=<id> query param (without useSearchParams) or auto-resume at first uncompleted lesson
+  useEffect(() => {
+    if (lessons.length === 0) return;
+
+    if (!appliedExplicitLessonRef.current && typeof window !== "undefined") {
+      const lessonParam = new URLSearchParams(window.location.search).get("lesson");
+      appliedExplicitLessonRef.current = true;
+      if (lessonParam) {
+        const matchedIdx = lessons.findIndex((lesson) => lesson.id === lessonParam);
+        if (matchedIdx >= 0) {
+          userSelectedRef.current = true;
+          setCurrentIdx(matchedIdx);
+          return;
+        }
+      }
+    }
+
+    if (userSelectedRef.current) return;
+
+    const completedLookup = new Set(completed);
+    const firstUncompletedIdx = lessons.findIndex(
+      (lesson) => !completedLookup.has(lesson.id)
+    );
+    setCurrentIdx(firstUncompletedIdx >= 0 ? firstUncompletedIdx : 0);
+  }, [lessons, completed, slug]);
+
+  const selectLesson = (idx: number) => {
+    userSelectedRef.current = true;
+    setCurrentIdx(idx);
+    setMobileCurriculumOpen(false);
+  };
+
   const current = lessons[currentIdx] ?? null;
   const currentId = current?.id ?? null;
 
@@ -375,6 +413,7 @@ export default function CourseLearnPage() {
         setCompletionNotice("Saved locally on this device.");
       }
 
+      userSelectedRef.current = true;
       setCompleted((prev) => {
         if (prev.includes(current.id)) return prev;
         const next = [...prev, current.id];
@@ -461,7 +500,7 @@ export default function CourseLearnPage() {
 
   return (
     <div className="w-full bg-[#F8FAFC]">
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
+      <div className="mx-auto max-w-7xl px-4 pt-8 pb-24 sm:px-6 sm:pb-8 lg:px-8 space-y-6">
         {/* Top Course Bar */}
         <header className="duo-card p-5 sm:p-6">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -495,6 +534,89 @@ export default function CourseLearnPage() {
             </div>
           </div>
         </header>
+
+        {/* Mobile Collapsible Curriculum Toggle */}
+        <div className="lg:hidden duo-card overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setMobileCurriculumOpen((v) => !v)}
+            aria-expanded={mobileCurriculumOpen}
+            className="flex w-full items-center justify-between gap-3 bg-[#F8FAFC] px-4 py-3.5 text-left text-sm font-extrabold text-[#0F172A] transition-colors hover:bg-[#EFF6FF]"
+          >
+            <span className="truncate tabular-nums">
+              Lesson {currentIdx + 1} of {lessons.length} · Switch lesson
+            </span>
+            <svg
+              className={`h-4 w-4 shrink-0 text-[#475569] transition-transform ${
+                mobileCurriculumOpen ? "rotate-180" : ""
+              }`}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2.2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+
+          {mobileCurriculumOpen && (
+            <ul className="divide-y divide-[#E2E8F0] border-t-2 border-[#E2E8F0] max-h-80 overflow-y-auto">
+              {lessons.map((lesson, idx) => {
+                const active = idx === currentIdx;
+                const done = completedSet.has(lesson.id);
+                return (
+                  <li key={lesson.id}>
+                    <button
+                      type="button"
+                      onClick={() => selectLesson(idx)}
+                      aria-current={active ? "step" : undefined}
+                      className={`w-full p-3.5 text-left text-sm transition-colors ${
+                        active ? "bg-[#EFF6FF]" : "hover:bg-[#F8FAFC]"
+                      }`}
+                    >
+                      <div className="flex items-start gap-2.5">
+                        <span
+                          className={`mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 text-xs font-extrabold leading-none pt-[1px] tabular-nums ${
+                            done
+                              ? "border-[#58CC02] bg-[#F0FDF4] text-[#15803D]"
+                              : active
+                                ? "border-[#1D4ED8] bg-[#2563EB] text-white"
+                                : "border-[#CBD5E1] bg-[#F8FAFC] text-[#64748B]"
+                          }`}
+                        >
+                          {done ? <CheckIcon /> : lesson.idx}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <span
+                            className={`block font-bold leading-snug ${
+                              active ? "text-[#1D4ED8]" : "text-[#0F172A]"
+                            }`}
+                          >
+                            {lesson.title}
+                          </span>
+                          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs font-semibold text-[#64748B] tabular-nums">
+                            {typeof lesson.durationMin === "number" &&
+                              lesson.durationMin > 0 && (
+                                <span>{lesson.durationMin} min</span>
+                              )}
+                            {lesson.quizExamId && (
+                              <span className="rounded-full border border-[#C4B5FD] bg-[#F5F3FF] px-2 py-0.5 text-[10.5px] font-extrabold text-[#7C3AED]">
+                                Quiz
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
           {/* Main Lesson Reader */}
@@ -535,7 +657,7 @@ export default function CourseLearnPage() {
                     <div className="h-4 w-3/4 rounded-[8px] bg-slate-100" />
                   </div>
                 ) : currentMarkdown ? (
-                  <div className="prose prose-slate max-w-none leading-relaxed text-[#334155] prose-headings:font-extrabold prose-headings:text-[#0F172A] prose-strong:text-[#0F172A]">
+                  <div className="prose prose-slate max-w-none leading-relaxed text-[#334155] prose-headings:font-extrabold prose-headings:text-[#0F172A] prose-strong:text-[#0F172A] [&_ul.contains-task-list]:list-none [&_ul.contains-task-list]:pl-0 [&_li.task-list-item]:flex [&_li.task-list-item]:items-start [&_li.task-list-item]:gap-2 [&_li.task-list-item>input]:mt-1.5 [&_li.task-list-item>input]:shrink-0">
                     <ReactMarkdown remarkPlugins={[remarkGfm]}>
                       {currentMarkdown}
                     </ReactMarkdown>
@@ -635,7 +757,7 @@ export default function CourseLearnPage() {
                 <div className="flex items-center justify-between border-t-2 border-[#E2E8F0] pt-5">
                   <button
                     type="button"
-                    onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
+                    onClick={() => selectLesson(Math.max(0, currentIdx - 1))}
                     disabled={currentIdx === 0}
                     className="duo-btn-secondary h-10 px-4 text-[13.5px] disabled:translate-y-0 disabled:border-[#E2E8F0] disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:shadow-none disabled:opacity-100"
                   >
@@ -644,7 +766,7 @@ export default function CourseLearnPage() {
                   <button
                     type="button"
                     onClick={() =>
-                      setCurrentIdx((i) => Math.min(lessons.length - 1, i + 1))
+                      selectLesson(Math.min(lessons.length - 1, currentIdx + 1))
                     }
                     disabled={currentIdx === lessons.length - 1}
                     className="duo-btn-primary h-10 px-4 text-[13.5px] disabled:translate-y-0 disabled:border-[#E2E8F0] disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:shadow-none disabled:opacity-100"
@@ -657,7 +779,7 @@ export default function CourseLearnPage() {
           </section>
 
           {/* Right Sidebar: Lesson Curriculum */}
-          <aside className="min-w-0">
+          <aside className="hidden lg:block min-w-0">
             <div className="duo-card sticky top-24 overflow-hidden">
               <button
                 type="button"
@@ -680,7 +802,7 @@ export default function CourseLearnPage() {
                       <li key={lesson.id}>
                         <button
                           type="button"
-                          onClick={() => setCurrentIdx(idx)}
+                          onClick={() => selectLesson(idx)}
                           aria-current={active ? "step" : undefined}
                           className={`w-full p-4 text-left text-sm transition-colors ${
                             active ? "bg-[#EFF6FF]" : "hover:bg-[#F8FAFC]"

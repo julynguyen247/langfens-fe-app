@@ -68,6 +68,7 @@ export default function DictionaryDetailPage() {
   const [data, setData] = useState<DictionaryDetails | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string>("");
+  const [isNotFound, setIsNotFound] = useState(false);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [savingCard, setSavingCard] = useState(false);
   const [savedCard, setSavedCard] = useState(false);
@@ -84,9 +85,13 @@ export default function DictionaryDetailPage() {
       try {
         setLoading(true);
         setErr("");
+        setIsNotFound(false);
 
         if (!Number.isFinite(id)) {
-          if (alive) setErr("Invalid word ID.");
+          if (alive) {
+            setIsNotFound(true);
+            setErr("Invalid word ID.");
+          }
           return;
         }
 
@@ -95,6 +100,7 @@ export default function DictionaryDetailPage() {
       } catch (e: unknown) {
         if (alive) {
           const status = (e as { response?: { status?: number } })?.response?.status;
+          setIsNotFound(status === 404);
           setErr(
             status === 404
               ? "Word not found in our dictionary."
@@ -176,7 +182,7 @@ export default function DictionaryDetailPage() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-3xl px-4 pt-8 pb-24 sm:px-6 sm:pb-8 lg:px-8">
         <div className="duo-card p-6 sm:p-8">
           <div className="h-8 w-48 animate-pulse rounded-[8px] bg-[#E2E8F0]" />
           <div className="mt-4 h-4 w-72 animate-pulse rounded-[8px] bg-[#F1F5F9]" />
@@ -189,20 +195,22 @@ export default function DictionaryDetailPage() {
 
   if (err) {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-3xl px-4 pt-8 pb-24 sm:px-6 sm:pb-8 lg:px-8">
         <div className="mx-auto max-w-md rounded-[20px] border-2 border-[#FDA4AF] bg-[#FFF1F2] p-6 text-center shadow-[0_4px_0_#FECDD3]">
           <h2 className="text-base font-extrabold text-[#B91C1C] mb-1.5">
-            Something went wrong
+            {isNotFound ? "Word Not Found" : "Something went wrong"}
           </h2>
           <p className="text-sm font-medium text-[#7F1D1D] mb-4">{err}</p>
           <div className="flex flex-wrap justify-center gap-3">
-            <button
-              type="button"
-              onClick={() => setReloadNonce((n) => n + 1)}
-              className="duo-btn-primary h-10 px-5 text-[13.5px]"
-            >
-              Retry
-            </button>
+            {!isNotFound && (
+              <button
+                type="button"
+                onClick={() => setReloadNonce((n) => n + 1)}
+                className="duo-btn-primary h-10 px-5 text-[13.5px]"
+              >
+                Retry
+              </button>
+            )}
             <Link
               href="/dictionary"
               className="duo-btn-secondary inline-flex h-10 items-center justify-center px-5 text-[13.5px]"
@@ -220,7 +228,7 @@ export default function DictionaryDetailPage() {
   const resolvedPos = data.pos || (data as unknown as { partOfSpeech?: string }).partOfSpeech;
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-3xl px-4 pt-8 pb-24 sm:px-6 sm:pb-8 lg:px-8">
       <div className="mb-5">
         <Link
           href="/dictionary"
@@ -244,6 +252,7 @@ export default function DictionaryDetailPage() {
             </h1>
             <button
               type="button"
+              title="Add to your 'My Vocabulary' spaced-repetition deck"
               onClick={() => void handleSaveToFlashcard()}
               disabled={savingCard || savedCard}
               className={
@@ -259,13 +268,21 @@ export default function DictionaryDetailPage() {
           {cardNotice && (
             <div
               role={cardNotice.kind === "error" ? "alert" : "status"}
-              className={`mb-4 rounded-[14px] border-2 px-4 py-2.5 text-xs font-bold ${
+              className={`mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[14px] border-2 px-4 py-2.5 text-xs font-bold ${
                 cardNotice.kind === "error"
                   ? "border-[#FDA4AF] bg-[#FFF1F2] text-[#B91C1C]"
                   : "border-[#86EFAC] bg-[#F0FDF4] text-[#15803D]"
               }`}
             >
-              {cardNotice.text}
+              <span>{cardNotice.text}</span>
+              {cardNotice.kind === "success" && (
+                <Link
+                  href="/flashcards"
+                  className="shrink-0 font-extrabold text-[#15803D] underline hover:text-[#166534]"
+                >
+                  Study in Flashcards &rarr;
+                </Link>
+              )}
             </div>
           )}
 
