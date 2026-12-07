@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { bandDescriptor, formatBand } from "@/lib/attemptDisplay";
 import { formatProvenance } from "../_lib/utils";
 
@@ -67,7 +68,7 @@ export function SkillBandCard({
   const provenanceLabel = formatProvenance(provenance);
 
   return (
-    <div className={`min-w-0 rounded-[16px] border-2 p-4 ${palette.surface}`}>
+    <div className={`flex flex-col min-w-0 rounded-[16px] border-2 p-4 ${palette.surface}`}>
       <div className="flex items-baseline justify-between gap-2 mb-2">
         <p className={`text-sm font-bold ${palette.accentText}`}>
           {displaySkillName(skill)}
@@ -109,11 +110,14 @@ export function SkillBandCard({
         </p>
       )}
       {ewmaMastery != null && Number.isFinite(ewmaMastery) && (
-        <p className="text-xs text-[#64748B]">
+        <p
+          className="text-xs text-[#64748B]"
+          title="Weighted toward your most recent practice sessions"
+        >
           <span className={`font-bold tabular-nums ${palette.accentText}`}>
             {Math.round(ewmaMastery * 100)}%
           </span>{" "}
-          EWMA mastery
+          Recent mastery
         </p>
       )}
       {provenanceLabel && (
@@ -121,6 +125,14 @@ export function SkillBandCard({
           Source: {provenanceLabel}
         </p>
       )}
+      <div className="mt-auto pt-3">
+        <Link
+          href={`/practice/${skill.toLowerCase()}`}
+          className={`inline-flex items-center gap-1 text-xs font-bold hover:underline rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 ${palette.accentText}`}
+        >
+          Practice {displaySkillName(skill)} &rarr;
+        </Link>
+      </div>
     </div>
   );
 }

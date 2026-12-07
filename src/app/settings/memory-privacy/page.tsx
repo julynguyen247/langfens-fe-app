@@ -57,6 +57,15 @@ function formatMemoryStatus(status: string): string {
     .join(" ");
 }
 
+function formatMemoryTopic(topic: string): string {
+  if (!topic) return "";
+  return topic
+    .split(/[_\s-]+/)
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(" ");
+}
+
 export default function MemoryPrivacyPage() {
   const router = useRouter();
   const user = useUserStore((s) => s.user);
@@ -75,6 +84,7 @@ export default function MemoryPrivacyPage() {
   const [editSummary, setEditSummary] = useState("");
   const [editStatus, setEditStatus] = useState<LearnerMemoryFact["status"]>("OBSERVED");
   const [busyFactId, setBusyFactId] = useState<string | null>(null);
+  const [wipeModalOpen, setWipeModalOpen] = useState(false);
   const [wipingMemory, setWipingMemory] = useState(false);
 
   const [roleplaySessions, setRoleplaySessions] = useState<RoleplaySessionSummary[]>([]);
@@ -154,6 +164,21 @@ export default function MemoryPrivacyPage() {
     void loadAll();
   }, [loadAll]);
 
+  useEffect(() => {
+    if (!wipeModalOpen && !eraseModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (wipeModalOpen && !wipingMemory) {
+        setWipeModalOpen(false);
+      }
+      if (eraseModalOpen && !erasingAccount) {
+        setEraseModalOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [wipeModalOpen, wipingMemory, eraseModalOpen, erasingAccount]);
+
   const handleToggleConsent = async () => {
     if (consentSaving) return;
     setConsentSaving(true);
@@ -225,11 +250,13 @@ export default function MemoryPrivacyPage() {
     try {
       await wipeAssistantMemory();
       setFacts([]);
+      setWipeModalOpen(false);
       setFeedback({
         type: "success",
-        text: "All AI Tutor L1-L3 and vector speaking memories cleared.",
+        text: "All saved AI Tutor memories have been cleared.",
       });
     } catch (err) {
+      setWipeModalOpen(false);
       setFeedback({ type: "error", text: formatAssistantError(err) });
     } finally {
       setWipingMemory(false);
@@ -245,12 +272,12 @@ export default function MemoryPrivacyPage() {
       setRoleplaySessions((prev) => prev.filter((s) => s.id !== id));
       setFeedback({
         type: "success",
-        text: "Speaking session and associated Qdrant memory deleted.",
+        text: "Speaking session and its AI coaching memory deleted.",
       });
     } catch {
       setFeedback({
         type: "error",
-        text: "Could not delete speaking session (atomic memory cleanup failed). Please retry.",
+        text: "Could not delete speaking session and its AI memory. Please retry.",
       });
     } finally {
       setBusySessionId(null);
@@ -349,7 +376,7 @@ export default function MemoryPrivacyPage() {
             AI Memory &amp; Privacy
           </h1>
           <p className="mt-1 text-sm text-[var(--text-body)]">
-            Inspect, edit, or delete what the AI Tutor remembers about your IELTS skills, clear speaking memory vectors, or erase your account.
+            Inspect, edit, or delete what the AI Tutor remembers about your IELTS study habits, remove speaking session logs, or delete your account.
           </p>
         </div>
         <Link
@@ -402,22 +429,22 @@ export default function MemoryPrivacyPage() {
         </button>
       </section>
 
-      {/* L3 Epistemic Memory Facts */}
+      {/* AI Tutor Memory Facts */}
       <section className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white p-6 space-y-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-lg font-bold text-[var(--foreground)]">
-              Saved Learning Memory Facts (L3)
+              What the AI Tutor Remembers
             </h2>
             <p className="text-xs sm:text-sm text-[var(--text-muted)]">
-              Facts are promoted from observed to recurring only after at least 2 independent sessions.
+              Observed notes are seen once, Recurring appear across 2+ sessions, and Resolved are skills you&apos;ve mastered.
             </p>
           </div>
           <button
             type="button"
-            onClick={handleWipeAllAiMemory}
+            onClick={() => setWipeModalOpen(true)}
             disabled={wipingMemory || Boolean(aiDegraded)}
-            className="inline-flex h-9 shrink-0 items-center justify-center rounded-full border-2 border-[#FDA4AF] bg-[#FFF1F2] px-4 text-xs font-bold text-[#DC2626] hover:bg-[#FEE2E2] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            className="inline-flex h-9 shrink-0 items-center justify-center rounded-full border-2 border-[#FDA4AF] bg-[#FFF1F2] px-4 text-xs font-bold text-[#DC2626] hover:bg-[#FEE2E2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DC2626] focus-visible:ring-offset-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {wipingMemory ? "Clearing..." : "Clear All AI Memory"}
           </button>
@@ -531,14 +558,13 @@ export default function MemoryPrivacyPage() {
                         {formatMemoryStatus(fact.status)}
                       </span>
                       <span className="text-xs font-semibold text-[var(--text-muted)]">
-                        {fact.topic}
+                        {formatMemoryTopic(fact.topic)}
                       </span>
                     </div>
-                    <span
-                      className="text-xs font-bold text-[var(--text-muted)] tabular-nums"
-                      style={{ fontFamily: "var(--font-mono)" }}
-                    >
-                      {fact.observation_count} obs
+                    <span className="text-xs font-semibold text-[var(--text-muted)] tabular-nums">
+                      {fact.observation_count === 1
+                        ? "Seen once"
+                        : `Seen ${fact.observation_count} times`}
                     </span>
                   </div>
 
@@ -622,7 +648,7 @@ export default function MemoryPrivacyPage() {
             Speaking &amp; Roleplay Session Memories
           </h2>
           <p className="text-xs sm:text-sm text-[var(--text-muted)]">
-            Deleting a roleplay session atomically removes its stored transcript and Qdrant vector memory.
+            Deleting a speaking session permanently removes its saved transcript and AI coaching memory.
           </p>
         </div>
 
@@ -660,7 +686,8 @@ export default function MemoryPrivacyPage() {
                     {session.scenarioTitle || session.scenarioSlug}
                   </p>
                   <p className="text-xs text-[var(--text-muted)]">
-                    Roleplay session · {session.turnCount} turns · Updated{" "}
+                    Roleplay session · {session.turnCount}{" "}
+                    {session.turnCount === 1 ? "turn" : "turns"} · Updated{" "}
                     {new Date(session.updatedAt).toLocaleDateString()}
                   </p>
                 </div>
@@ -668,9 +695,9 @@ export default function MemoryPrivacyPage() {
                   type="button"
                   onClick={() => void handleDeleteRoleplaySession(session.id)}
                   disabled={busySessionId === session.id}
-                  className="inline-flex h-8 shrink-0 items-center justify-center rounded-full border-2 border-[#FDA4AF] bg-white px-3.5 text-xs font-bold text-[#DC2626] hover:bg-[#FFF1F2] cursor-pointer disabled:opacity-60"
+                  className="inline-flex h-8 shrink-0 items-center justify-center rounded-full border-2 border-[#FDA4AF] bg-white px-3.5 text-xs font-bold text-[#DC2626] hover:bg-[#FFF1F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DC2626] focus-visible:ring-offset-2 cursor-pointer disabled:opacity-60"
                 >
-                  {busySessionId === session.id ? "Deleting..." : "Delete Session & Vectors"}
+                  {busySessionId === session.id ? "Deleting..." : "Delete Session"}
                 </button>
               </div>
             ))}
@@ -687,7 +714,7 @@ export default function MemoryPrivacyPage() {
                       Read-Aloud Diagnostic ({item.accent?.toUpperCase() || "US"})
                     </p>
                     <p className="text-xs text-[var(--text-muted)]">
-                      {item.phonesAnalyzed}/{item.phonesTotal} phones analyzed ·{" "}
+                      {item.phonesAnalyzed}/{item.phonesTotal} speech sounds analyzed ·{" "}
                       {new Date(item.createdAt).toLocaleDateString()}
                     </p>
                   </div>
@@ -706,11 +733,11 @@ export default function MemoryPrivacyPage() {
         )}
       </section>
 
-      {/* Danger Zone: Right to Erasure */}
+      {/* Danger Zone: Delete Account */}
       <section className="rounded-[2rem] border-[3px] border-[#FDA4AF] bg-[#FFF1F2] p-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
           <h2 className="text-lg font-extrabold text-[#991B1B]">
-            Right to Erasure (Delete Account)
+            Delete Account
           </h2>
           <p className="text-sm text-[#7F1D1D]">
             Permanently delete your account, study history, writing/speaking submissions, XP, and all AI memory across every Langfens service. This action cannot be undone.
@@ -723,21 +750,70 @@ export default function MemoryPrivacyPage() {
             setEraseError(null);
             setEraseModalOpen(true);
           }}
-          className="inline-flex h-11 shrink-0 items-center justify-center rounded-full border-2 border-[#B91C1C] bg-[#DC2626] px-6 text-sm font-bold text-white hover:bg-[#B91C1C] cursor-pointer"
+          className="inline-flex h-11 shrink-0 items-center justify-center rounded-full border-2 border-[#B91C1C] bg-[#DC2626] px-6 text-sm font-bold text-white hover:bg-[#B91C1C] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DC2626] focus-visible:ring-offset-2 cursor-pointer"
         >
           Delete Account
         </button>
       </section>
 
-      {/* Confirmation Modal */}
+      {/* Clear All AI Memory Confirmation Modal */}
+      {wipeModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="wipe-modal-title"
+          onClick={() => {
+            if (!wipingMemory) setWipeModalOpen(false);
+          }}
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/45 px-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-[2rem] border-[3px] border-[#FDA4AF] bg-white p-6 sm:p-7 space-y-4"
+          >
+            <h3 id="wipe-modal-title" className="text-xl font-extrabold text-[#991B1B]">
+              Clear all AI Tutor memory?
+            </h3>
+            <p className="text-sm text-[var(--text-body)]">
+              This permanently removes all saved AI Tutor memory notes and speaking coaching memories. Your test history and scores will stay intact.
+            </p>
+            <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setWipeModalOpen(false)}
+                disabled={wipingMemory}
+                className="inline-flex h-10 items-center rounded-full border-2 border-[var(--border)] bg-white px-5 text-sm font-bold text-[#334155] hover:border-[var(--primary)] hover:text-[var(--primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleWipeAllAiMemory()}
+                disabled={wipingMemory}
+                className="inline-flex h-10 items-center rounded-full border-2 border-[#B91C1C] bg-[#DC2626] px-5 text-sm font-bold text-white hover:bg-[#B91C1C] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DC2626] focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              >
+                {wipingMemory ? "Clearing..." : "Clear All Memory"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Account Deletion Confirmation Modal */}
       {eraseModalOpen && (
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="erase-modal-title"
+          onClick={() => {
+            if (!erasingAccount) setEraseModalOpen(false);
+          }}
           className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/45 px-4"
         >
-          <div className="w-full max-w-md rounded-[2rem] border-[3px] border-[#FDA4AF] bg-white p-6 sm:p-7 space-y-4">
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-[2rem] border-[3px] border-[#FDA4AF] bg-white p-6 sm:p-7 space-y-4"
+          >
             <h3 id="erase-modal-title" className="text-xl font-extrabold text-[#991B1B]">
               Confirm permanent account deletion
             </h3>

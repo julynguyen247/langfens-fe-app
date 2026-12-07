@@ -53,6 +53,7 @@ export function ScoreTrendChart({
   const containerRef = useRef<HTMLDivElement>(null);
   const [chartWidth, setChartWidth] = useState(600);
   const [hover, setHover] = useState<HoverState | null>(null);
+  const [pinned, setPinned] = useState<HoverState | null>(null);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -76,6 +77,10 @@ export function ScoreTrendChart({
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
+
+  useEffect(() => {
+    setPinned(null);
+  }, [chartWidth]);
 
   const padTop = 14;
   const padBottom = 28;
@@ -147,27 +152,24 @@ export function ScoreTrendChart({
   }
   xTickIndices.sort((a, b) => a - b);
 
-  function handleMove(e: React.MouseEvent<SVGSVGElement>) {
-    const target = e.currentTarget;
-    const rect = target.getBoundingClientRect();
-    if (rect.width <= 0) return;
-    const svgX = ((e.clientX - rect.left) / rect.width) * chartWidth;
-    if (
-      svgX < padLeft ||
-      svgX > chartWidth - padRight ||
-      allDates.length === 0
-    ) {
-      setHover(null);
-      return;
+  function resolvePointFromClientX(
+    svgEl: SVGSVGElement,
+    clientX: number,
+  ): HoverState | null {
+    const rect = svgEl.getBoundingClientRect();
+    if (rect.width <= 0 || allDates.length === 0) return null;
+    const svgX = ((clientX - rect.left) / rect.width) * chartWidth;
+    if (svgX < padLeft || svgX > chartWidth - padRight) {
+      return null;
     }
     const ratio = (svgX - padLeft) / plotW;
-    const idx = Math.round(ratio * (allDates.length - 1));
+    const idx =
+      allDates.length === 1
+        ? 0
+        : Math.round(ratio * (allDates.length - 1));
     const clampedIdx = Math.max(0, Math.min(allDates.length - 1, idx));
     const date = allDates[clampedIdx];
-    if (!date) {
-      setHover(null);
-      return;
-    }
+    if (!date) return null;
     const xPx = xFor(date);
     const yPx = padTop + plotH / 2;
     const values: Record<TrendSkillKey, number | null> = {
@@ -181,8 +183,33 @@ export function ScoreTrendChart({
       const pt = s.points.find((p) => p.date === date);
       if (pt) values[s.skill] = pt.avgScore;
     }
-    setHover({ x: xPx, y: yPx, date, values });
+    return { x: xPx, y: yPx, date, values };
   }
+
+  function handleMove(e: React.MouseEvent<SVGSVGElement>) {
+    setHover(resolvePointFromClientX(e.currentTarget, e.clientX));
+  }
+
+  function handleClick(e: React.MouseEvent<SVGSVGElement>) {
+    const pt = resolvePointFromClientX(e.currentTarget, e.clientX);
+    if (!pt || pinned?.date === pt.date) {
+      setPinned(null);
+      setHover(null);
+      return;
+    }
+    setPinned(pt);
+  }
+
+  const validPinned =
+    pinned && allDates.includes(pinned.date) ? pinned : null;
+  const active = hover ?? validPinned;
+  const activeRatio = active && chartWidth > 0 ? active.x / chartWidth : 0.5;
+  const tooltipTransform =
+    activeRatio < 0.28
+      ? "translate(0%, calc(-100% - 10px))"
+      : activeRatio > 0.72
+        ? "translate(-100%, calc(-100% - 10px))"
+        : "translate(-50%, calc(-100% - 10px))";
 
   const formatValue = (v: number): string => {
     if (formatHoverValue) return formatHoverValue(v);
@@ -199,9 +226,10 @@ export function ScoreTrendChart({
           height={height}
           onMouseMove={handleMove}
           onMouseLeave={() => setHover(null)}
+          onClick={handleClick}
           aria-label="Score trend chart"
           role="img"
-          className="block overflow-visible"
+          className="block overflow-visible cursor-pointer"
         >
           {/* Y grid + labels */}
           {yTicks.map((tick) => {
@@ -275,12 +303,12 @@ export function ScoreTrendChart({
             );
           })}
 
-          {/* Hover crosshair */}
-          {hover && (
+          {/* Active crosshair */}
+          {active && (
             <g>
               <line
-                x1={hover.x}
-                x2={hover.x}
+                x1={active.x}
+                x2={active.x}
                 y1={padTop}
                 y2={height - padBottom}
                 stroke="#2563EB"
@@ -288,12 +316,12 @@ export function ScoreTrendChart({
                 strokeDasharray="3 3"
               />
               {renderedSeries.map((s) => {
-                const v = hover.values[s.skill];
+                const v = active.values[s.skill];
                 if (v == null) return null;
                 return (
                   <circle
                     key={`hover-${s.skill}`}
-                    cx={hover.x}
+                    cx={active.x}
                     cy={yFor(v)}
                     r={4.5}
                     fill="#FFFFFF"
@@ -306,21 +334,21 @@ export function ScoreTrendChart({
           )}
         </svg>
 
-        {hover && (
+        {active && (
           <div
             className="pointer-events-none absolute z-10"
             style={{
-              left: `${(hover.x / chartWidth) * 100}%`,
-              top: `${(hover.y / height) * 100}%`,
-              transform: "translate(-50%, calc(-100% - 10px))",
+              left: `${(active.x / chartWidth) * 100}%`,
+              top: `${(active.y / height) * 100}%`,
+              transform: tooltipTransform,
             }}
           >
             <div className="bg-white text-[#0F172A] border-2 border-[#CBD5E1] text-xs font-sans tabular-nums rounded-[12px] px-3 py-2 shadow-[0_3px_0_#CBD5E1] whitespace-nowrap">
               <div className="font-bold mb-1">
-                {formatShortDateLabel(hover.date)}
+                {formatShortDateLabel(active.date)}
               </div>
               {renderedSeries.map((s) => {
-                const v = hover.values[s.skill];
+                const v = active.values[s.skill];
                 if (v == null) return null;
                 return (
                   <div key={s.skill} className="flex items-center gap-2">

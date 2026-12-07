@@ -16,7 +16,7 @@ export function ScoreTrendSection({ trend }: { trend: TrendSeries[] }) {
           Score trend — last 30 days
         </h2>
         <p className="text-xs text-[#64748B]">
-          Hover for daily values (percent and band).
+          Hover or tap a point for daily values (percent and band).
         </p>
       </div>
       <ScoreTrendChart

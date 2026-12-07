@@ -32,6 +32,20 @@ import {
   SKILL_BADGE_STYLES,
 } from "./constants";
 
+const CORE_PRACTICE_SKILLS = new Set(["reading", "listening", "writing", "speaking"]);
+
+function getPracticeLinkTarget(skill?: string | null): { href: string; label: string } {
+  const slug = skill?.trim().toLowerCase() ?? "";
+  if (CORE_PRACTICE_SKILLS.has(slug)) {
+    const title = slug.charAt(0).toUpperCase() + slug.slice(1);
+    return { href: `/practice/${slug}`, label: `Practice ${title}` };
+  }
+  if (slug === "grammar") {
+    return { href: "/grammar", label: "Practice Grammar" };
+  }
+  return { href: "/practice", label: "Practice more" };
+}
+
 export default function ErrorReviewPage() {
   const [data, setData] = useState<WrongAnswersResult | null>(null);
   const [loading, setLoading] = useState(true);
@@ -43,8 +57,20 @@ export default function ErrorReviewPage() {
   const [typeFilter, setTypeFilter] = useState<string>("");
   const [dateRange, setDateRange] = useState(30);
   const [page, setPage] = useState(1);
+  const [showAllTypes, setShowAllTypes] = useState(false);
 
   const [selectedAnswer, setSelectedAnswer] = useState<WrongAnswer | null>(null);
+
+  useEffect(() => {
+    if (!selectedAnswer) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setSelectedAnswer(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedAnswer]);
 
   useEffect(() => {
     async function fetchTypes() {
@@ -124,8 +150,30 @@ export default function ErrorReviewPage() {
     return out;
   }, [questionTypes, data?.statsByType]);
 
+  const sortedStatsByType = useMemo(() => {
+    if (!data?.statsByType) return [];
+    return Object.entries(data.statsByType).sort(([typeA, countA], [typeB, countB]) => {
+      if (countB !== countA) return countB - countA;
+      const labelCmp = formatQuestionType(typeA).localeCompare(formatQuestionType(typeB));
+      return labelCmp !== 0 ? labelCmp : typeA.localeCompare(typeB);
+    });
+  }, [data?.statsByType]);
+
+  const hasExtraTypes = sortedStatsByType.length > 6;
+
+  const visibleStatsByType = useMemo(() => {
+    if (showAllTypes || !hasExtraTypes) return sortedStatsByType;
+    const topSix = sortedStatsByType.slice(0, 6);
+    if (!typeFilter) return topSix;
+    const normalized = typeFilter.toUpperCase();
+    if (topSix.some(([t]) => t.toUpperCase() === normalized)) return topSix;
+    const selectedEntry = sortedStatsByType.find(([t]) => t.toUpperCase() === normalized);
+    return selectedEntry ? [...topSix, selectedEntry] : topSix;
+  }, [sortedStatsByType, showAllTypes, hasExtraTypes, typeFilter]);
+
   const totalErrors = data?.total ?? 0;
   const maxPage = Math.ceil(totalErrors / 20) || 1;
+  const detailPracticeTarget = selectedAnswer ? getPracticeLinkTarget(selectedAnswer.skill) : null;
 
   return (
     <div className="min-h-screen w-full bg-[#F8FAFC]">
@@ -155,7 +203,7 @@ export default function ErrorReviewPage() {
         </motion.div>
 
         {/* STATS BY TYPE */}
-        {data?.statsByType && Object.keys(data.statsByType).length > 0 && (
+        {sortedStatsByType.length > 0 && (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -166,7 +214,7 @@ export default function ErrorReviewPage() {
               Errors by Type
             </span>
             <div className="flex flex-wrap gap-2">
-              {Object.entries(data.statsByType).map(([type, count]) => {
+              {visibleStatsByType.map(([type, count]) => {
                 const isSelected = typeFilter.toUpperCase() === type.toUpperCase();
                 return (
                   <button
@@ -177,7 +225,7 @@ export default function ErrorReviewPage() {
                       setTypeFilter(isSelected ? "" : type);
                       setPage(1);
                     }}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold border-2 transition-all cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold border-2 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 ${
                       isSelected
                         ? "bg-[#2563EB] text-white border-[#1D4ED8] shadow-[0_3px_0_#1D4ED8]"
                         : "bg-[#FFF1F2] text-[#B91C1C] border-[#FDA4AF] hover:border-[#FB7185] hover:bg-[#FFE4E6]"
@@ -196,6 +244,18 @@ export default function ErrorReviewPage() {
                   </button>
                 );
               })}
+              {hasExtraTypes && (
+                <button
+                  type="button"
+                  aria-expanded={showAllTypes}
+                  onClick={() => setShowAllTypes((prev) => !prev)}
+                  className="inline-flex items-center rounded-full px-3.5 py-1.5 text-xs font-bold border-2 border-[#E2E8F0] bg-white text-[#334155] hover:border-[#38BDF8] hover:text-[#1D4ED8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 transition-all cursor-pointer"
+                >
+                  {showAllTypes
+                    ? "Show fewer"
+                    : `Show all ${sortedStatsByType.length} types`}
+                </button>
+              )}
             </div>
           </motion.div>
         )}
@@ -301,6 +361,24 @@ export default function ErrorReviewPage() {
                 : "You haven't made any mistakes in this time period. Keep it up!"
               }
             </p>
+            <div className="mt-6 flex justify-center">
+              {skillFilter || typeFilter ? (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="duo-btn-secondary inline-flex items-center h-10 px-5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 cursor-pointer"
+                >
+                  Clear filters
+                </button>
+              ) : (
+                <Link
+                  href="/practice"
+                  className="duo-btn-primary inline-flex items-center h-10 px-6 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
+                >
+                  Start Practicing
+                </Link>
+              )}
+            </div>
           </motion.div>
         ) : (
           <>
@@ -310,12 +388,20 @@ export default function ErrorReviewPage() {
                 {data?.items.map((item, index) => (
                   <motion.article
                     key={item.answerId}
+                    role="button"
+                    tabIndex={0}
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, x: -50 }}
                     transition={{ delay: index * 0.03 }}
                     onClick={() => setSelectedAnswer(item)}
-                    className="duo-card-interactive p-5 cursor-pointer"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setSelectedAnswer(item);
+                      }
+                    }}
+                    className="duo-card-interactive p-5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
                   >
                     <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                       <div className="flex-1 min-w-0">
@@ -335,10 +421,13 @@ export default function ErrorReviewPage() {
                         </p>
 
                         {/* Meta */}
-                        <div className="flex items-center gap-4 text-xs font-bold text-[#64748B]">
-                          <span>{item.sectionTitle}</span>
-                          <span className="tabular-nums">
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-bold text-[#64748B]">
+                          <span className="min-w-0 break-words">{item.sectionTitle}</span>
+                          <span className="tabular-nums shrink-0 whitespace-nowrap">
                             {new Date(item.attemptDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                          </span>
+                          <span className="text-[#1D4ED8] shrink-0 whitespace-nowrap">
+                            View details &rarr;
                           </span>
                         </div>
                       </div>
@@ -437,6 +526,9 @@ export default function ErrorReviewPage() {
               onClick={() => setSelectedAnswer(null)}
             >
               <motion.div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="error-detail-modal-title"
                 initial={{ scale: 0.95, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.95, opacity: 0 }}
@@ -445,13 +537,13 @@ export default function ErrorReviewPage() {
               >
                 {/* Modal Header */}
                 <div className="sticky top-0 bg-white border-b-2 border-[#F1F5F9] p-5 flex items-center justify-between">
-                  <h3 className="text-lg font-extrabold text-[#0F172A]">
+                  <h3 id="error-detail-modal-title" className="text-lg font-extrabold text-[#0F172A]">
                     Question Details
                   </h3>
                   <button
                     type="button"
                     onClick={() => setSelectedAnswer(null)}
-                    className="duo-btn-secondary h-9 px-4 text-sm"
+                    className="duo-btn-secondary h-9 px-4 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
                   >
                     Close
                   </button>
@@ -469,12 +561,22 @@ export default function ErrorReviewPage() {
                         {formatQuestionType(selectedAnswer.questionType)}
                       </span>
                     </div>
-                    <Link
-                      href={`/attempts/${selectedAnswer.attemptId}`}
-                      className="duo-btn-primary inline-flex items-center h-9 px-4 text-xs"
-                    >
-                      View attempt &rarr;
-                    </Link>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {detailPracticeTarget && (
+                        <Link
+                          href={detailPracticeTarget.href}
+                          className="duo-btn-secondary inline-flex items-center h-9 px-4 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
+                        >
+                          {detailPracticeTarget.label}
+                        </Link>
+                      )}
+                      <Link
+                        href={`/attempts/${selectedAnswer.attemptId}`}
+                        className="duo-btn-primary inline-flex items-center h-9 px-4 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
+                      >
+                        View attempt &rarr;
+                      </Link>
+                    </div>
                   </div>
 
                   {/* Question Content */}
