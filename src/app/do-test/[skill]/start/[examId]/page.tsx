@@ -288,7 +288,7 @@ export default function StartAttemptPage() {
           <div className="mb-6 flex items-center justify-between gap-3">
             <SkillBadge skill={skill in SKILL_META ? skill : "reading"} size="lg" />
             <Link
-              href="/practice"
+              href={skill === "listening" ? "/practice/listening" : "/practice"}
               className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#64748B] hover:text-[#0F172A] transition-colors"
             >
               <svg
@@ -304,7 +304,9 @@ export default function StartAttemptPage() {
               >
                 <path d="m15 18-6-6 6-6" />
               </svg>
-              Back to Practice Hub
+              {skill === "listening"
+                ? "Back to Listening Practice"
+                : "Back to Practice Hub"}
             </Link>
           </div>
 
@@ -359,6 +361,12 @@ export default function StartAttemptPage() {
                   </p>
                 </div>
               )}
+            </div>
+          )}
+
+          {skill === "listening" && (
+            <div className="mb-4 rounded-xl border-2 border-[#BAE6FD] bg-[#F0F9FF] px-4 py-2.5 text-xs font-medium leading-relaxed text-[#0369A1]">
+              Tip: Check your volume or plug in headphones before starting. You can pause, seek, and replay recordings during practice.
             </div>
           )}
 

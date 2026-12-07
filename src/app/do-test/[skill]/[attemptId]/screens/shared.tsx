@@ -51,13 +51,19 @@ export function ExamScreenError({
   attemptId,
   skill,
   showReviewAction = false,
+  practiceHref,
+  practiceLabel = "Back to Practice",
 }: {
   message: string;
   attemptId?: string;
   skill?: string;
   showReviewAction?: boolean;
+  practiceHref?: string;
+  practiceLabel?: string;
 }) {
-  const practiceHref = skill ? `/practice/${skill}` : "/practice";
+  const resolvedPracticeHref =
+    practiceHref ?? (skill ? `/practice/${skill}` : "/practice");
+  const hasReviewAction = Boolean(showReviewAction && attemptId);
 
   return (
     <div className="flex h-full items-center justify-center bg-[#F8FAFC] p-6">
@@ -82,7 +88,7 @@ export function ExamScreenError({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5 pt-1">
-          {showReviewAction && attemptId && (
+          {hasReviewAction && (
             <Link
               href={`/attempts/${attemptId}`}
               className="duo-btn-primary inline-flex h-10 items-center justify-center px-4 text-xs font-bold"
@@ -91,16 +97,18 @@ export function ExamScreenError({
             </Link>
           )}
           <Link
-            href={practiceHref}
-            className="duo-btn-secondary inline-flex h-10 items-center justify-center px-4 text-xs font-bold"
+            href="/history"
+            className={`${
+              hasReviewAction ? "duo-btn-secondary" : "duo-btn-primary"
+            } inline-flex h-10 items-center justify-center px-4 text-xs font-bold`}
           >
-            Back to Practice
+            View Attempt History
           </Link>
           <Link
-            href="/history"
+            href={resolvedPracticeHref}
             className="duo-btn-secondary inline-flex h-10 items-center justify-center px-4 text-xs font-bold"
           >
-            Back to History
+            {practiceLabel}
           </Link>
         </div>
       </div>

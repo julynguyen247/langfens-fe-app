@@ -123,10 +123,16 @@ function DoTestAttemptShell({ children }: { children: React.ReactNode }) {
           answered: answeredSet.has(item.key),
         }))
       );
+      const partMatch =
+        skill === "listening"
+          ? sec.title?.match(/\b(?:section|part)\s*(\d+)\b/i)
+          : null;
       return {
         id: sec.id ?? String(idx),
         label:
-          skill === "listening" ? `Part ${idx + 1}` : `Passage ${idx + 1}`,
+          skill === "listening"
+            ? `Part ${partMatch ? partMatch[1] : idx + 1}`
+            : `Passage ${idx + 1}`,
         questions: items,
       };
     });
@@ -251,7 +257,7 @@ function DoTestAttemptShell({ children }: { children: React.ReactNode }) {
           }}
           aria-pressed={ui.notesOpen}
           aria-label="View notes"
-          title="View study notes"
+          title="View notes"
           className={`inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-[12px] border-2 px-2.5 text-[13px] font-bold leading-none transition-all active:translate-y-[1px] active:shadow-none sm:h-8 sm:min-w-0 sm:px-3 ${
             ui.notesOpen
               ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#38BDF8]"
@@ -277,7 +283,7 @@ function DoTestAttemptShell({ children }: { children: React.ReactNode }) {
           type="button"
           onClick={() => setSettingsOpen((v) => !v)}
           aria-expanded={settingsOpen}
-          aria-label="Settings"
+          aria-label="Test settings"
           title="Test settings"
           className={`inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-[12px] border-2 px-2.5 text-[13px] font-bold leading-none transition-all active:translate-y-[1px] active:shadow-none sm:h-8 sm:min-w-0 sm:px-3 ${
             settingsOpen
