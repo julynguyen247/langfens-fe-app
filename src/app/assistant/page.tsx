@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { FormEvent, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { FormEvent, KeyboardEvent, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
@@ -39,6 +39,7 @@ const MODES: {
   id: AssistantMode;
   label: string;
   short: string;
+  mobileHint: string;
   description: string;
   starterPrompts: string[];
 }[] = [
@@ -46,19 +47,21 @@ const MODES: {
     id: "tutor",
     label: "Free English Tutor",
     short: "Tutor",
+    mobileHint: "Study & writing coach",
     description:
       "Grammar, vocabulary, Band 7+ writing, and study-plan coaching.",
     starterPrompts: [
       "Review my recent weaknesses",
       "Give me a Band 7+ Task 2 outline",
       "Practice Part 2 cue card",
-      "Drill /θ/ vs /s/ sounds",
+      "Drill /θ/ vs /s/ sounds (e.g. 'think' vs 'sink')",
     ],
   },
   {
     id: "roleplay",
     label: "Dynamic Roleplay",
     short: "Roleplay",
+    mobileHint: "Real-life dialogue",
     description:
       "Spontaneous real-world and IELTS conversations with feedback.",
     starterPrompts: [
@@ -71,6 +74,7 @@ const MODES: {
     id: "ielts_mock",
     label: "IELTS Speaking Mock",
     short: "IELTS Mock",
+    mobileHint: "Parts 1–3 examiner",
     description:
       "Full IELTS Speaking Parts 1–3 mock with examiner prompts.",
     starterPrompts: [
@@ -82,7 +86,8 @@ const MODES: {
   {
     id: "pronunciation_bridge",
     label: "Pronunciation Bridge",
-    short: "Pronunciation Bridge",
+    short: "Pronunciation",
+    mobileHint: "Sound & shadow drills",
     description:
       "Create custom pronunciation drills and read-aloud shadowing passages.",
     starterPrompts: [
@@ -252,6 +257,7 @@ function AssistantPageInner() {
   const incomingTtsEngineRef = useRef<string>("pcm16_fallback");
   const lastReplyTextRef = useRef<string>("");
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
+  const modeTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   // Rehydrate persisted session from localStorage on mount / user switch
   useEffect(() => {
@@ -414,6 +420,26 @@ function AssistantPageInner() {
       return;
     }
     applyModeSwitch(next);
+  }
+
+  function handleModeTabKeyDown(
+    e: KeyboardEvent<HTMLButtonElement>,
+    idx: number
+  ) {
+    let nextIdx: number | null = null;
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+      nextIdx = (idx + 1) % MODES.length;
+    } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+      nextIdx = (idx - 1 + MODES.length) % MODES.length;
+    } else if (e.key === "Home") {
+      nextIdx = 0;
+    } else if (e.key === "End") {
+      nextIdx = MODES.length - 1;
+    }
+    if (nextIdx === null) return;
+    e.preventDefault();
+    modeTabRefs.current[nextIdx]?.focus();
+    selectMode(MODES[nextIdx].id);
   }
 
   function advanceIeltsStage(nextIdx?: number) {
@@ -820,6 +846,8 @@ function AssistantPageInner() {
           <button
             type="button"
             onClick={() => setShowMicCheck((v) => !v)}
+            aria-expanded={showMicCheck}
+            aria-controls={showMicCheck ? "assistant-mic-preflight" : undefined}
             className="duo-btn-secondary h-9 px-3.5 text-xs"
           >
             {showMicCheck ? "Hide Mic Check" : "Mic Check"}
@@ -847,6 +875,7 @@ function AssistantPageInner() {
 
       {showMicCheck && (
         <MicPreflightCheck
+          id="assistant-mic-preflight"
           selectedDeviceId={selectedDeviceId}
           onDeviceChange={setSelectedDeviceId}
           compact
@@ -859,17 +888,22 @@ function AssistantPageInner() {
         aria-label="Assistant modes"
         className="grid grid-cols-2 gap-2 sm:gap-2.5 lg:grid-cols-4"
       >
-        {MODES.map((m) => {
+        {MODES.map((m, idx) => {
           const active = mode === m.id;
           return (
             <button
               key={m.id}
+              ref={(el) => {
+                modeTabRefs.current[idx] = el;
+              }}
               id={`assistant-tab-${m.id}`}
               type="button"
               role="tab"
+              tabIndex={active ? 0 : -1}
               aria-selected={active}
               aria-controls="assistant-tabpanel"
               onClick={() => selectMode(m.id)}
+              onKeyDown={(e) => handleModeTabKeyDown(e, idx)}
               className={`flex flex-col rounded-[16px] border-2 p-2.5 sm:p-3.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 ${
                 active
                   ? "border-[#2563EB] bg-[#EFF6FF] shadow-[0_3px_0_#93C5FD]"
@@ -878,6 +912,9 @@ function AssistantPageInner() {
             >
               <p className="text-xs sm:text-sm font-extrabold text-[#0F172A]">
                 {m.label}
+              </p>
+              <p className="sm:hidden mt-0.5 text-[11px] font-medium text-[#64748B]">
+                {m.mobileHint}
               </p>
               <p className="hidden sm:block mt-1 text-xs font-medium leading-relaxed text-[#64748B]">
                 {m.description}
@@ -1101,7 +1138,7 @@ function AssistantPageInner() {
                       type="button"
                       disabled={loading}
                       onClick={() => void sendText(prompt)}
-                      className="rounded-full border border-[#CBD5E1] bg-white px-3.5 py-2 text-xs font-bold text-[#1E293B] shadow-[0_1px_0_#E2E8F0] transition-colors hover:border-[#2563EB] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
+                      className="inline-flex min-h-[40px] items-center rounded-full border border-[#CBD5E1] bg-white px-3.5 py-2 text-xs font-bold text-[#1E293B] shadow-[0_1px_0_#E2E8F0] transition-colors hover:border-[#2563EB] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
                     >
                       {prompt}
                     </button>

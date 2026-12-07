@@ -131,11 +131,25 @@ export default function DictionaryPage() {
 
   // Keyboard: '/' focus
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "/" && document.activeElement !== inputRef.current) {
-        e.preventDefault();
-        inputRef.current?.focus();
+    const isEditableElement = (el: EventTarget | null): boolean => {
+      if (!el || !(el instanceof Element)) return false;
+      const tag = el.tagName.toUpperCase();
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+        return true;
       }
+      return Boolean(
+        (el as HTMLElement).isContentEditable || el.closest('[contenteditable="true"]')
+      );
+    };
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "/") return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (document.activeElement === inputRef.current) return;
+      if (isEditableElement(e.target) || isEditableElement(document.activeElement)) return;
+      if (document.querySelector('[role="dialog"]')) return;
+      e.preventDefault();
+      inputRef.current?.focus();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -361,6 +375,7 @@ export default function DictionaryPage() {
   const usPronunciation = result?.pronunciations?.find((p) => p.region === "US");
   const extraPronunciation =
     !ukPronunciation && !usPronunciation ? result?.pronunciations?.[0] : undefined;
+  const suggestionsOpen = isFocused && suggestions.length > 0;
 
   return (
     <div className="mx-auto max-w-3xl px-4 pt-8 pb-24 sm:px-6 sm:pb-8 lg:px-8">
@@ -381,10 +396,22 @@ export default function DictionaryPage() {
           <input
             ref={inputRef}
             type="text"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={suggestionsOpen}
+            aria-controls={suggestionsOpen ? "dictionary-suggestions-listbox" : undefined}
+            aria-activedescendant={
+              suggestionsOpen && selectedIdx >= 0 && selectedIdx < suggestions.length
+                ? `dictionary-suggestion-${selectedIdx}`
+                : undefined
+            }
             className="flex-1 min-w-0 bg-transparent py-1.5 text-base font-semibold text-[#0F172A] placeholder:font-normal placeholder:text-[#64748B] outline-none"
             placeholder="Type a word (e.g., 'mitigate')..."
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setIsFocused(true);
+            }}
             onFocus={() => setIsFocused(true)}
             onBlur={() => setTimeout(() => setIsFocused(false), 200)}
             onKeyDown={handleKeyDown}
@@ -396,7 +423,7 @@ export default function DictionaryPage() {
               onClick={handleClearSearch}
               aria-label="Clear search"
               title="Clear search"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#64748B] transition-colors hover:bg-[#F1F5F9] hover:text-[#0F172A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1CB0F6]"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#64748B] transition-colors hover:bg-[#F1F5F9] hover:text-[#0F172A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1CB0F6]"
             >
               <CloseIcon className="h-4 w-4" />
             </button>
@@ -416,13 +443,21 @@ export default function DictionaryPage() {
         </div>
 
         {/* Suggestions Dropdown */}
-        {isFocused && suggestions.length > 0 && (
-          <div className="duo-card-sm absolute top-full mt-2.5 left-0 w-full overflow-hidden py-1.5 z-20 shadow-[0_6px_0_#E2E8F0]">
+        {suggestionsOpen && (
+          <div
+            id="dictionary-suggestions-listbox"
+            role="listbox"
+            className="duo-card-sm absolute top-full mt-2.5 left-0 w-full overflow-hidden py-1.5 z-20 shadow-[0_6px_0_#E2E8F0]"
+          >
             {suggestions.map((s, i) => (
               <button
                 key={s.id}
+                id={`dictionary-suggestion-${i}`}
                 type="button"
-                onMouseDown={() => doSearch(s.word)}
+                role="option"
+                aria-selected={i === selectedIdx}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => void doSearch(s.word)}
                 className={`w-full text-left px-4 py-2.5 flex items-center justify-between transition-colors ${
                   i === selectedIdx ? "bg-[#EFF6FF]" : "hover:bg-[#F8FAFC]"
                 }`}
@@ -451,7 +486,11 @@ export default function DictionaryPage() {
 
         {/* Error State */}
         {error && !loading && (
-          <div className="rounded-[20px] border-2 border-[#FDA4AF] bg-[#FFF1F2] p-8 text-center shadow-[0_4px_0_#FECDD3]">
+          <div
+            role={errorKind === "network" ? "alert" : "status"}
+            aria-live={errorKind === "network" ? "assertive" : "polite"}
+            className="rounded-[20px] border-2 border-[#FDA4AF] bg-[#FFF1F2] p-8 text-center shadow-[0_4px_0_#FECDD3]"
+          >
             <h2 className="text-base font-extrabold text-[#B91C1C] mb-1.5">
               {errorKind === "network" ? "Lookup Failed" : "Word Not Found"}
             </h2>

@@ -16,7 +16,7 @@ export interface PublicDeck {
   cardCount?: number;
 }
 
-const CATEGORY_ACRONYMS = new Set(["IELTS", "CEFR", "AI", "UK", "US"]);
+const CATEGORY_ACRONYMS = new Set(["IELTS", "TOEIC", "VSTEP", "CEFR", "AI", "UK", "US"]);
 
 function formatDeckCategory(raw?: string): string {
   if (!raw || !raw.trim()) return "Other";

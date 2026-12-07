@@ -5,12 +5,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 type MicPermissionState = "checking" | "granted" | "denied" | "prompt" | "unsupported";
 
 export type MicPreflightCheckProps = {
+  id?: string;
   selectedDeviceId?: string;
   onDeviceChange?: (deviceId: string) => void;
   compact?: boolean;
 };
 
 export function MicPreflightCheck({
+  id,
   selectedDeviceId,
   onDeviceChange,
   compact = false,
@@ -211,6 +213,7 @@ export function MicPreflightCheck({
 
   return (
     <section
+      id={id}
       aria-label="Microphone preflight check"
       className={`rounded-[16px] border-2 border-[#E2E8F0] bg-white ${
         compact ? "p-3.5" : "p-4 sm:p-5"
@@ -233,7 +236,7 @@ export function MicPreflightCheck({
             type="button"
             onClick={() => void startMeter()}
             disabled={permState === "unsupported"}
-            className={`inline-flex h-8 items-center rounded-[10px] border-2 px-3 text-xs font-bold transition-all disabled:cursor-not-allowed disabled:opacity-50 ${
+            className={`inline-flex h-10 min-h-[40px] items-center rounded-[10px] border-2 px-3 text-xs font-bold transition-all disabled:cursor-not-allowed disabled:opacity-50 ${
               testing
                 ? "border-[#B91C1C] bg-[#DC2626] text-white"
                 : "border-[#93C5FD] bg-[#EFF6FF] text-[#1D4ED8] hover:bg-[#DBEAFE]"
@@ -244,7 +247,7 @@ export function MicPreflightCheck({
           <button
             type="button"
             onClick={() => void checkPermission()}
-            className="inline-flex h-8 items-center rounded-[10px] border-2 border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-xs font-bold text-[#334155] hover:bg-[#F1F5F9]"
+            className="inline-flex h-10 min-h-[40px] items-center rounded-[10px] border-2 border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-xs font-bold text-[#334155] hover:bg-[#F1F5F9]"
           >
             Recheck
           </button>
