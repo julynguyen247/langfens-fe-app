@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -57,6 +57,8 @@ const SETTINGS_CONFIG = [
   },
 ];
 
+type SettingKey = (typeof SETTINGS_CONFIG)[number]["key"];
+
 const NOTIFICATION_TYPE_STYLES: Record<string, string> = {
   ACHIEVEMENT: "bg-[var(--skill-writing-light)] text-[var(--skill-writing)] border-[var(--skill-writing-border)]",
   STREAK: "bg-blue-50 text-blue-700 border-blue-200",
@@ -97,81 +99,115 @@ export default function NotificationsPage() {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [loadingNotifications, setLoadingNotifications] = useState(true);
   const [loadingSettings, setLoadingSettings] = useState(true);
-  const [settings, setSettings] = useState<NotificationSettings>({
-    dailyReminderTime: null,
-    enableStreak: true,
-    enableGoalProgress: true,
-    enableAchievement: true,
-    enableInactivity: true,
-  });
+  const [settings, setSettings] = useState<NotificationSettings | null>(null);
+  const [settingsError, setSettingsError] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const mountedRef = useRef(false);
+  const loadVersion = useRef(0);
+  const currentSettings = useRef<NotificationSettings | null>(null);
+  const savedSettings = useRef<NotificationSettings | null>(null);
+  const versions = useRef<Partial<Record<SettingKey, number>>>({});
+  const pendingCount = useRef(0);
+  const hadSaveFailure = useRef(false);
+  const writeQueue = useRef(Promise.resolve());
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const loadSettings = useCallback(async () => {
+    const version = ++loadVersion.current;
+    setLoadingSettings(true);
+    setSettingsError(false);
+    const isCurrent = () => mountedRef.current && version === loadVersion.current;
+    try {
+      const response = await getNotificationSettings();
+      const data = response.data?.data ?? response.data;
+      if (response.data?.isSuccess === false || !data ||
+          SETTINGS_CONFIG.some(({ key }) => typeof data[key] !== "boolean")) {
+        throw new Error("Invalid notification settings");
+      }
+      if (!isCurrent()) return;
+      const next = {
+        dailyReminderTime: data.dailyReminderTime ?? null,
+        enableStreak: data.enableStreak,
+        enableGoalProgress: data.enableGoalProgress,
+        enableAchievement: data.enableAchievement,
+        enableInactivity: data.enableInactivity,
+      };
+      savedSettings.current = next;
+      currentSettings.current = next;
+      setSettings(next);
+    } catch {
+      if (isCurrent()) setSettingsError(true);
+    } finally {
+      if (isCurrent()) setLoadingSettings(false);
+    }
+  }, []);
 
   useEffect(() => {
+    mountedRef.current = true;
     let cancelled = false;
 
     getNotifications(1, 50)
       .then((notifRes) => {
         if (cancelled) return;
         const notifData = (notifRes as any)?.data?.data ?? (notifRes as any)?.data;
-        if (notifData?.items) {
-          setNotifications(notifData.items);
-        }
+        if (notifData?.items) setNotifications(notifData.items);
       })
       .catch(() => {})
       .finally(() => {
         if (!cancelled) setLoadingNotifications(false);
       });
 
-    getNotificationSettings()
-      .then((settingsRes) => {
-        if (cancelled) return;
-        const settingsData = (settingsRes as any)?.data?.data ?? (settingsRes as any)?.data;
-        if (settingsData) {
-          setSettings({
-            dailyReminderTime: settingsData.dailyReminderTime ?? null,
-            enableStreak: settingsData.enableStreak ?? true,
-            enableGoalProgress: settingsData.enableGoalProgress ?? true,
-            enableAchievement: settingsData.enableAchievement ?? true,
-            enableInactivity: settingsData.enableInactivity ?? true,
-          });
-        }
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (!cancelled) setLoadingSettings(false);
-      });
-
+    void loadSettings();
     return () => {
       cancelled = true;
+      mountedRef.current = false;
+      ++loadVersion.current;
+      if (toastTimer.current) clearTimeout(toastTimer.current);
     };
-  }, []);
+  }, [loadSettings]);
 
   const loading = tab === "all" ? loadingNotifications : loadingSettings;
 
-  const saveSettings = useCallback(
-    async (
-      newSettings: NotificationSettings,
-      previousSettings: NotificationSettings
-    ) => {
-      try {
-        await updateNotificationSettings(newSettings);
-        setToast("Settings saved");
-        setTimeout(() => setToast(null), 2000);
-      } catch (e) {
-        console.error("Failed to save settings:", e);
-        setSettings(previousSettings);
-        setToast("Failed to save settings");
-        setTimeout(() => setToast(null), 2500);
-      }
-    },
-    []
-  );
+  const handleToggle = (key: SettingKey) => {
+    const current = currentSettings.current;
+    if (!current || !savedSettings.current) return;
+    const value = !current[key];
+    const version = (versions.current[key] ?? 0) + 1;
+    versions.current[key] = version;
+    const next = { ...current, [key]: value };
+    currentSettings.current = next;
+    setSettings(next);
+    if (pendingCount.current++ === 0) {
+      hadSaveFailure.current = false;
+      if (toastTimer.current) clearTimeout(toastTimer.current);
+      setToast(null);
+    }
 
-  const handleToggle = (key: keyof NotificationSettings) => {
-    const previousSettings = settings;
-    const newSettings = { ...settings, [key]: !settings[key] };
-    setSettings(newSettings);
-    void saveSettings(newSettings, previousSettings);
+    // The endpoint replaces every setting. Apply only this user's intent
+    // over the last acknowledged snapshot, and never overlap two writes.
+    writeQueue.current = writeQueue.current.then(async () => {
+      try {
+        const confirmed = savedSettings.current!;
+        const payload = { ...confirmed, [key]: value };
+        if (payload[key] !== confirmed[key]) {
+          const response = await updateNotificationSettings(payload);
+          if (response.data?.isSuccess === false) throw new Error("Settings update failed");
+          savedSettings.current = payload;
+        }
+      } catch {
+        hadSaveFailure.current = true;
+        if (versions.current[key] === version && currentSettings.current && savedSettings.current) {
+          const restored = { ...currentSettings.current, [key]: savedSettings.current[key] };
+          currentSettings.current = restored;
+          if (mountedRef.current) setSettings(restored);
+        }
+      } finally {
+        if (--pendingCount.current === 0 && mountedRef.current) {
+          setToast(hadSaveFailure.current ? "Some settings could not be saved" : "Settings saved");
+          toastTimer.current = setTimeout(() => setToast(null), 2500);
+        }
+      }
+    });
   };
 
   async function handleMarkAsRead(id: string) {
@@ -382,51 +418,64 @@ export default function NotificationsPage() {
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -20 }}
             >
-              {/* Settings Card */}
-              <div className="duo-card overflow-hidden divide-y-2 divide-[#F1F5F9]">
-                {SETTINGS_CONFIG.map((setting) => (
-                  <div
-                    key={setting.key}
-                    className="p-5 flex items-center justify-between gap-4 hover:bg-[#F8FAFC] transition-colors"
-                  >
-                    <div className="flex items-center gap-4 min-w-0">
-                      <span className={`px-3 py-1 text-xs font-bold rounded-full border-2 shrink-0 ${setting.badgeColor}`}>
-                        {setting.label.split(" ")[0]}
-                      </span>
-                      <div className="min-w-0">
-                        <h3 className="text-sm font-bold text-[#0F172A]">
-                          {setting.label}
-                        </h3>
-                        <p className="text-xs text-[#64748B] mt-0.5">{setting.description}</p>
+              {settingsError || !settings ? (
+                <div className="duo-card p-6">
+                  <p role="alert" className="text-sm font-bold text-[#0F172A]">
+                    Could not load notification settings.
+                  </p>
+                  <button type="button" className="duo-btn-primary mt-4" onClick={() => void loadSettings()}>
+                    Retry settings
+                  </button>
+                </div>
+              ) : (
+                <>
+                  {/* Settings Card */}
+                  <div className="duo-card overflow-hidden divide-y-2 divide-[#F1F5F9]">
+                    {SETTINGS_CONFIG.map((setting) => (
+                      <div
+                        key={setting.key}
+                        className="p-5 flex items-center justify-between gap-4 hover:bg-[#F8FAFC] transition-colors"
+                      >
+                        <div className="flex items-center gap-4 min-w-0">
+                          <span className={`px-3 py-1 text-xs font-bold rounded-full border-2 shrink-0 ${setting.badgeColor}`}>
+                            {setting.label.split(" ")[0]}
+                          </span>
+                          <div className="min-w-0">
+                            <h3 className="text-sm font-bold text-[#0F172A]">
+                              {setting.label}
+                            </h3>
+                            <p className="text-xs text-[#64748B] mt-0.5">{setting.description}</p>
+                          </div>
+                        </div>
+                        {/* Toggle Switch */}
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={Boolean(settings[setting.key])}
+                          aria-label={setting.label}
+                          onClick={() => handleToggle(setting.key)}
+                          className={`relative w-12 h-7 rounded-full transition-colors border-2 shrink-0 cursor-pointer ${
+                            settings[setting.key]
+                              ? "bg-[#58CC02] border-[#46A302]"
+                              : "bg-[#E2E8F0] border-[#CBD5E1]"
+                          }`}
+                        >
+                          <span
+                            className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-transform ${
+                              settings[setting.key] ? "translate-x-5" : ""
+                            }`}
+                          />
+                        </button>
                       </div>
-                    </div>
-                    {/* Toggle Switch */}
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={Boolean(settings[setting.key])}
-                      aria-label={setting.label}
-                      onClick={() => handleToggle(setting.key)}
-                      className={`relative w-12 h-7 rounded-full transition-colors border-2 shrink-0 cursor-pointer ${
-                        settings[setting.key]
-                          ? "bg-[#58CC02] border-[#46A302]"
-                          : "bg-[#E2E8F0] border-[#CBD5E1]"
-                      }`}
-                    >
-                      <span
-                        className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-transform ${
-                          settings[setting.key] ? "translate-x-5" : ""
-                        }`}
-                      />
-                    </button>
+                    ))}
                   </div>
-                ))}
-              </div>
 
-              {/* Footer Note */}
-              <p className="text-center text-xs font-semibold text-[#64748B] mt-6">
-                Changes are saved automatically.
-              </p>
+                  {/* Footer Note */}
+                  <p className="text-center text-xs font-semibold text-[#64748B] mt-6">
+                    Changes are saved automatically.
+                  </p>
+                </>
+              )}
             </motion.div>
           )}
         </AnimatePresence>

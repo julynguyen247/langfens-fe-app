@@ -15,7 +15,8 @@ import type { InternalDeliveryExam } from "@/features/exam/types";
 import QuestionPanel from "@/features/exam/components/QuestionPanel";
 import PassageView from "@/features/exam/components/PassageView";
 import YouTubePlayer from "@/features/exam/components/AudioPlayer";
-import { useReactMediaRecorder } from "react-media-recorder";
+import { useScopedAudioRecorder } from "@/app/speaking/roleplay/useScopedAudioRecorder";
+import { webmToWavFile } from "@/utils/audio";
 import { useLoadingStore } from "@/stores/loading";
 import { Group, Panel } from "react-resizable-panels";
 import { formatTestTime as formatTime } from "@/lib/time";
@@ -127,13 +128,15 @@ export default function MultiSkillAttemptPage() {
     : attempt?.durationSec ?? 3600;
   const [secondsLeft, setSecondsLeft] = useState(initialSecondsLeft);
 
-  const { status, startRecording, stopRecording, mediaBlobUrl, clearBlobUrl } =
-    useReactMediaRecorder({ audio: true });
+  const { status, startRecording, stopRecording, mediaBlobUrl, clearBlobUrl, recorderError } =
+    useScopedAudioRecorder(true, activeTab === "speaking");
 
   const [seconds, setSeconds] = useState(0);
   const [uploading, setUploading] = useState(false);
 
   const isRecording = status === "recording";
+  const recordDisabled = uploading || speakingSource === "upload" || status === "acquiring" || status === "stopping";
+  const uploadDisabled = uploading || (speakingSource === "record" && status !== "idle");
 
   const resetSpeaking = () => {
     clearBlobUrl();
@@ -456,11 +459,12 @@ export default function MultiSkillAttemptPage() {
   }
 
   const handleStartRecording = () => {
-    if (uploading || speakingSource === "upload") return;
+    if (recordDisabled) return;
     setNotice(null);
     setSeconds(0);
     setSpeakingSource("record");
-    startRecording();
+    clearBlobUrl();
+    void startRecording();
   };
 
   const handleStopRecording = () => {
@@ -487,8 +491,8 @@ export default function MultiSkillAttemptPage() {
       setUploading(true);
       setSpeakingSource("record");
 
-      const blob = await fetch(mediaBlobUrl).then((r) => r.blob());
-      const res = await uploadFile({ file: blob });
+      const file = await webmToWavFile(mediaBlobUrl);
+      const res = await uploadFile({ file });
       const serializedAnswer = res.data?.serializedResponse;
 
       if (!serializedAnswer) {
@@ -1385,9 +1389,15 @@ export default function MultiSkillAttemptPage() {
                           {status === "idle" && "Ready"}
                           {status === "recording" && "Recording..."}
                           {status === "stopped" && "Recorded"}
+                          {status === "acquiring" && "Requesting microphone…"}
+                          {status === "stopping" && "Preparing recording…"}
                         </span>
                       </div>
                     </div>
+
+                    {speakingSource === "record" && recorderError && (
+                      <p role="alert" className="text-sm text-red-700">{recorderError}</p>
+                    )}
 
                     {/* Microphone Button */}
                     <div className="flex justify-center">
@@ -1395,11 +1405,11 @@ export default function MultiSkillAttemptPage() {
                         type="button"
                         aria-label={isRecording ? "Stop voice recording" : "Start voice recording"}
                         onClick={isRecording ? handleStopRecording : handleStartRecording}
-                        disabled={uploading || speakingSource === "upload"}
+                        disabled={recordDisabled}
                         className={`w-24 h-24 sm:w-28 sm:h-28 rounded-full flex items-center justify-center transition-all font-extrabold text-2xl sm:text-3xl text-white border-[3px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 ${
                           isRecording
                             ? "bg-[var(--destructive)] border-red-700 animate-pulse"
-                            : uploading || speakingSource === "upload"
+                            : recordDisabled
                             ? "bg-[var(--border)] cursor-not-allowed border-[var(--border)] text-[var(--text-muted)]"
                             : "bg-[var(--primary)] border-[var(--primary-dark)] hover:bg-[var(--primary-hover)]"
                         }`}
@@ -1424,7 +1434,7 @@ export default function MultiSkillAttemptPage() {
                         accept="audio/mp3,audio/wav"
                         id="speaking-upload"
                         className="hidden"
-                        disabled={speakingSource === "record" || uploading}
+                        disabled={uploadDisabled}
                         onChange={(e) => {
                           const file = e.target.files?.[0];
                           if (file) handleUploadAudio(file);
@@ -1434,7 +1444,7 @@ export default function MultiSkillAttemptPage() {
                       <label
                         htmlFor="speaking-upload"
                         className={`w-full min-h-[44px] px-4 py-2.5 rounded-full font-bold text-sm text-center transition-all flex items-center justify-center gap-2 ${
-                          speakingSource === "record" || uploading
+                          uploadDisabled
                             ? "bg-[var(--background)] text-[var(--text-muted)] cursor-not-allowed border-[2px] border-[var(--border)]"
                             : "bg-white text-[var(--text-body)] border-[2px] border-[var(--border)] hover:border-[var(--primary)] cursor-pointer"
                         }`}

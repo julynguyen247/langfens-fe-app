@@ -36,6 +36,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   const hideCopilot =
     isLanding ||
+    pathname === "/flashcards/create" ||
     pathname.startsWith("/do-test") ||
     pathname.startsWith("/placement") ||
     pathname.startsWith("/auth") ||

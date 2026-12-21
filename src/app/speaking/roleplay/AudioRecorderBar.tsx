@@ -9,7 +9,7 @@ import {
 } from "@/utils/audio";
 import { isAxiosError } from "axios";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useReactMediaRecorder } from "react-media-recorder";
+import { useScopedAudioRecorder } from "./useScopedAudioRecorder";
 import VoiceWaveAnimation from "@/components/VoiceWaveAnimation";
 
 type AudioRecorderBarProps = {
@@ -84,7 +84,7 @@ export default function AudioRecorderBar({
   const [notice, setNotice] = useState("");
   const submittingRef = useRef(false);
 
-  const audioConstraint = useMemo(
+  const audioConstraint = useMemo<true | MediaTrackConstraints>(
     () => (deviceId ? { deviceId: { exact: deviceId } } : true),
     [deviceId]
   );
@@ -95,7 +95,8 @@ export default function AudioRecorderBar({
     stopRecording,
     mediaBlobUrl,
     clearBlobUrl,
-  } = useReactMediaRecorder({ audio: audioConstraint });
+    recorderError,
+  } = useScopedAudioRecorder(audioConstraint, !disabled);
 
   const isRecording = status === "recording";
   const canSubmitRecording =
@@ -103,6 +104,8 @@ export default function AudioRecorderBar({
   const statusText = useMemo(() => {
     if (submitting)
       return onSendAudio ? "Processing audio..." : "Transcribing...";
+    if (status === "acquiring") return "Requesting microphone…";
+    if (status === "stopping") return "Preparing recording…";
     if (isRecording) return "Recording";
     if (mediaBlobUrl) return "Recorded";
     if (disabled && disabledStatusText) return disabledStatusText;
@@ -113,6 +116,7 @@ export default function AudioRecorderBar({
     isRecording,
     mediaBlobUrl,
     onSendAudio,
+    status,
     submitting,
   ]);
 
@@ -145,7 +149,7 @@ export default function AudioRecorderBar({
       return;
     }
     clearBlobUrl();
-    startRecording();
+    void startRecording();
   };
 
   const handleSendRecording = async () => {
@@ -203,12 +207,14 @@ export default function AudioRecorderBar({
         />
       </div>
 
+      {recorderError && <p role="alert" className="mb-2 text-xs text-red-700">{recorderError}</p>}
+
       {/* Controls row */}
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={handleRecordToggle}
-          disabled={disabled || submitting}
+          disabled={disabled || submitting || status === "acquiring" || status === "stopping"}
           className={`inline-flex h-9 items-center gap-2 px-3.5 text-xs ${
             isRecording
               ? "rounded-[14px] border-2 border-[#B91C1C] bg-[#DC2626] font-bold text-white shadow-[0_4px_0_#B91C1C] transition-all hover:bg-[#EF4444] active:translate-y-[2px] active:shadow-[0_2px_0_#B91C1C]"

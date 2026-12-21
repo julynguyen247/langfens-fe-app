@@ -23,9 +23,10 @@ vi.mock("framer-motion", () => ({
   },
 }));
 
-vi.mock("react-media-recorder", () => ({
-  useReactMediaRecorder: () => ({
+vi.mock("@/app/speaking/roleplay/useScopedAudioRecorder", () => ({
+  useScopedAudioRecorder: () => ({
     status: "idle",
+    recorderError: "",
     startRecording: vi.fn(),
     stopRecording: vi.fn(),
     mediaBlobUrl: undefined,

@@ -32,6 +32,7 @@ type DrawerMessage = {
 
 export type CopilotDrawerProps = {
   defaultOpen?: boolean;
+  launcherLayout?: "floating" | "inline";
 };
 
 const HIDDEN_PREFIXES = ["/do-test", "/placement", "/auth", "/admin", "/assistant"];
@@ -115,7 +116,7 @@ function contextQuickPrompts(surface: string): string[] {
   }
 }
 
-function CopilotDrawerInner({ defaultOpen = false }: CopilotDrawerProps) {
+function CopilotDrawerInner({ defaultOpen = false, launcherLayout = "floating" }: CopilotDrawerProps) {
   const pathname = usePathname() || "/";
   const searchParams = useSearchParams();
 
@@ -295,14 +296,14 @@ function CopilotDrawerInner({ defaultOpen = false }: CopilotDrawerProps) {
 
   return (
     <>
-      {/* Floating launcher button — icon-only on <640px so it stays out of the way on mobile */}
+      {/* The launcher is inline on the deck editor and floating elsewhere. */}
       {!open && (
         <button
           ref={launcherBtnRef}
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Open AI Copilot Drawer"
-          className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-40 inline-flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-2 rounded-full border-2 border-[#1D4ED8] bg-[#2563EB] p-0 sm:px-4 sm:py-2.5 text-sm font-extrabold text-white shadow-[0_4px_0_#1E40AF] transition-all hover:bg-[#1D4ED8] active:translate-y-[2px] active:shadow-[0_2px_0_#1E40AF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
+          className={`${launcherLayout === "floating" ? "fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-40" : "shrink-0"} inline-flex h-11 w-11 sm:h-auto sm:w-auto items-center justify-center gap-2 rounded-full border-2 border-[#1D4ED8] bg-[#2563EB] p-0 sm:px-4 sm:py-2.5 text-sm font-extrabold text-white shadow-[0_4px_0_#1E40AF] transition-all hover:bg-[#1D4ED8] active:translate-y-[2px] active:shadow-[0_2px_0_#1E40AF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2`}
         >
           <svg
             className="h-5 w-5 sm:h-4 sm:w-4"

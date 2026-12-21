@@ -526,7 +526,17 @@ export default function PracticeSidebar({
 
                     {/* Question Type Row (Reading & Listening) */}
                     {meta.hasQuestionTypes && (
-                      <div>
+                      <div
+                        onKeyDown={(event) => {
+                          if (event.key !== "Escape" || openPicker !== "types") return;
+                          event.preventDefault();
+                          event.stopPropagation();
+                          event.currentTarget
+                            .querySelector<HTMLButtonElement>('button[aria-expanded="true"]')
+                            ?.focus();
+                          setOpenPicker(null);
+                        }}
+                      >
                         <button
                           type="button"
                           onClick={() =>

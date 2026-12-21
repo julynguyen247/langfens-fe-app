@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import CopilotDrawer from "@/components/copilot/CopilotDrawer";
 import { useRouter } from "next/navigation";
 import { createDeck, createDeckCard, publishDeck } from "@/services/vocabulary";
 import { useUserStore } from "@/stores/userStore";
@@ -148,6 +149,7 @@ export default function CreateDeckPage() {
         <span className="inline-flex items-center h-8 px-3.5 rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] text-xs font-bold tabular-nums text-[#1D4ED8] shadow-[0_2px_0_#DBEAFE]">
           Valid cards: {totalValidCards}/{cards.length}
         </span>
+        <CopilotDrawer launcherLayout="inline" />
       </div>
 
       {/* Deck Info */}

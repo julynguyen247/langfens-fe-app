@@ -57,6 +57,20 @@ function ToolIcon({ id }: { id: Exclude<ToolMode, null> }) {
   );
 }
 
+// Listen at document level for both layouts, but only a selection wholly
+// inside the same passage can start a note or a vocabulary lookup.
+function passageSelection(event: MouseEvent): Selection | null {
+  const target = event.target;
+  if (!(target instanceof Element) || target.closest("textarea, input, [contenteditable]")) return null;
+  const passage = target.closest("[data-reading-passage]");
+  const selection = window.getSelection();
+  if (!passage || !selection || selection.isCollapsed || selection.rangeCount === 0) return null;
+  const range = selection.getRangeAt(0);
+  return passage.contains(range.startContainer) && passage.contains(range.endContainer)
+    ? selection
+    : null;
+}
+
 export default function ReadingToolbar({
   onAddToFlashcard,
   onNoteSaved,
@@ -74,6 +88,8 @@ export default function ReadingToolbar({
   const [notePopup, setNotePopup] = useState<{
     visible: boolean;
     selectedText: string;
+    attemptId?: string;
+    sectionId?: string;
     position: { x: number; y: number };
   }>({ visible: false, selectedText: "", position: { x: 0, y: 0 } });
   const [noteContent, setNoteContent] = useState("");
@@ -120,8 +136,8 @@ export default function ReadingToolbar({
   useEffect(() => {
     if (activeMode !== "vocabulary") return;
 
-    const handleDoubleClick = () => {
-      const selection = window.getSelection();
+    const handleDoubleClick = (event: MouseEvent) => {
+      const selection = passageSelection(event);
       const text = selection?.toString().trim();
 
       if (text && text.length > 1 && text.length < 50 && /^[a-zA-Z\-']+$/.test(text)) {
@@ -145,8 +161,8 @@ export default function ReadingToolbar({
   useEffect(() => {
     if (activeMode !== "notes") return;
 
-    const handleMouseUp = () => {
-      const selection = window.getSelection();
+    const handleMouseUp = (event: MouseEvent) => {
+      const selection = passageSelection(event);
       const text = selection?.toString().trim();
 
       if (text && text.length > 0) {
@@ -157,6 +173,8 @@ export default function ReadingToolbar({
           setNotePopup({
             visible: true,
             selectedText: text,
+            attemptId,
+            sectionId,
             position: {
               x: rect.left + rect.width / 2,
               y: rect.bottom + 8,
@@ -169,7 +187,7 @@ export default function ReadingToolbar({
 
     document.addEventListener("mouseup", handleMouseUp);
     return () => document.removeEventListener("mouseup", handleMouseUp);
-  }, [activeMode]);
+  }, [activeMode, attemptId, sectionId]);
 
   useEffect(() => {
     if (!selectedWord) {
@@ -177,14 +195,17 @@ export default function ReadingToolbar({
       return;
     }
 
+    let current = true;
     const fetchDefinition = async () => {
       setLoading(true);
+      setEntry(null);
       setError(null);
 
       try {
         const data = await lookupDictionary(selectedWord);
-        setEntry(data);
+        if (current) setEntry(data);
       } catch (err: any) {
+        if (!current) return;
         if (err?.response?.status === 404) {
           setError("Word not found");
         } else {
@@ -192,11 +213,12 @@ export default function ReadingToolbar({
         }
         setEntry(null);
       } finally {
-        setLoading(false);
+        if (current) setLoading(false);
       }
     };
 
     void fetchDefinition();
+    return () => { current = false; };
   }, [selectedWord]);
 
   const handleToolClick = (toolId: Exclude<ToolMode, null>) => {
@@ -218,13 +240,13 @@ export default function ReadingToolbar({
   };
 
   const handleSaveNote = async () => {
-    if (!noteContent.trim()) return;
+    if (!notePopup.visible || !noteContent.trim()) return;
 
     try {
       setSavingNote(true);
       await createNote({
-        attemptId,
-        sectionId,
+        attemptId: notePopup.attemptId,
+        sectionId: notePopup.sectionId,
         selectedText: notePopup.selectedText,
         content: noteContent.trim(),
       });

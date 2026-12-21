@@ -547,7 +547,7 @@ const PassageView = memo(function PassageView({
               </figure>
             )}
 
-            <article className="prose-passage" onMouseUp={handleMouseUp}>
+            <article className="prose-passage" data-reading-passage onMouseUp={handleMouseUp}>
               <ReactMarkdown components={contentComponents} remarkPlugins={[remarkGfm]}>
                 {content}
               </ReactMarkdown>

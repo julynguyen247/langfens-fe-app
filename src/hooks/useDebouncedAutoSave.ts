@@ -14,13 +14,13 @@ export function useDebouncedAutoSave(_userId: string | undefined, attemptId: str
     timer.current = null;
   }, []);
   useEffect(() => cancel, [attemptId, cancel]);
-  const run = useCallback((answers: QA, section: SectionResolver, text?: TextResolver) => {
+  const run = useCallback((answers: QA, section: SectionResolver, text?: TextResolver, onSaved?: () => void) => {
     cancel();
     const payload = buildAnswerPayload({ ...answers }, section, text);
     timer.current = setTimeout(() => {
       timer.current = null;
-      // A final save always retries the complete state and propagates errors.
-      void autoSaveAttempt(attemptId, payload).catch(() => undefined);
+      // Final save can retry unacknowledged edits and propagates errors.
+      void autoSaveAttempt(attemptId, payload).then(() => onSaved?.()).catch(() => undefined);
     }, 2000);
   }, [attemptId, cancel]);
   const saveNow = useCallback(async (answers: QA, section: SectionResolver, text?: TextResolver) => {

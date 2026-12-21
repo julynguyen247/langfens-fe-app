@@ -26,7 +26,7 @@ describe("one exam answer session", () => {
     await React.act(async () => session.changeAnswers({ q2: '{"5":"latest"}' }));
     await session.submit();
     const [answers, resolveSection] = saveNow.mock.calls[0];
-    expect(answers).toEqual({ q1: '{"5":"saved"}', q2: '{"5":"latest"}' });
+    expect(answers).toEqual({ q2: '{"5":"latest"}' });
     expect(resolveSection("q1")).toBe("s1");
     expect(resolveSection("q2")).toBe("s2");
     expect(sessionStorage.getItem("attempt-answers:attempt")).toBeNull();
@@ -42,6 +42,53 @@ describe("one exam answer session", () => {
     expect(sessionStorage.getItem("attempt-answers:attempt")).toContain("new");
     await session.submit();
     expect(submitAttempt).toHaveBeenCalledTimes(1);
+  });
+  it("does not write unchanged answers, and accumulates edits including an explicit clear", async () => {
+    await mount();
+    await React.act(async () => session.changeAnswers({ q1: '{"5":"saved"}' }));
+    expect(run).not.toHaveBeenCalled();
+    await React.act(async () => session.changeAnswers({ q2: '{"5":"new"}' }));
+    expect(run.mock.calls.at(-1)?.[0]).toEqual({ q2: '{"5":"new"}' });
+    await React.act(async () => session.changeAnswers({ q1: '', q2: '{"5":"new"}' }));
+    expect(run.mock.calls.at(-1)?.[0]).toEqual({ q2: '{"5":"new"}', q1: '' });
+    await session.submit();
+    expect(saveNow.mock.calls[0][0]).toEqual({ q2: '{"5":"new"}', q1: '' });
+  });
+  it("does not let an older acknowledgement drop an ABA edit", async () => {
+    await mount();
+    for (const value of ['{"5":"first"}','{"5":"second"}','{"5":"first"}']) {
+      await React.act(async () => session.changeAnswers({ q1: value }));
+    }
+    run.mock.calls[0][3]();
+    run.mock.calls[1][3]();
+    expect(JSON.parse(sessionStorage.getItem("attempt-answers:attempt")!)).toEqual({ q1: '{"5":"first"}' });
+    run.mock.calls[2][3]();
+    expect(sessionStorage.getItem("attempt-answers:attempt")).toBeNull();
+    await session.submit();
+    expect(saveNow).not.toHaveBeenCalled();
+    expect(submitAttempt).toHaveBeenCalledWith("attempt");
+  });
+  it("keeps a pending edit across unmount and reschedules on reopen without the loaded snapshot", async () => {
+    await mount();
+    await React.act(async () => session.changeAnswers({ q1: '{"5":"saved"}', q2: '{"5":"unacked"}' }));
+    const late = run.mock.calls[0][3];
+    await React.act(async () => root.unmount());
+    late();
+    expect(JSON.parse(sessionStorage.getItem("attempt-answers:attempt")!)).toEqual({ q2: '{"5":"unacked"}' });
+    run.mockClear();
+    await mount();
+    expect(session.answers).toEqual({ q1: '{"5":"saved"}', q2: '{"5":"unacked"}' });
+    expect(run.mock.calls[0][0]).toEqual({ q2: '{"5":"unacked"}' });
+    run.mock.calls[0][3]();
+    expect(sessionStorage.getItem("attempt-answers:attempt")).toBeNull();
+  });
+  it("does not replay a restored draft that already matches the server", async () => {
+    sessionStorage.setItem("attempt-answers:attempt", JSON.stringify({ q1: '{"5":"saved"}' }));
+    await mount();
+    expect(run).not.toHaveBeenCalled();
+    await session.submit();
+    expect(saveNow).not.toHaveBeenCalled();
+    expect(submitAttempt).toHaveBeenCalledWith("attempt");
   });
   it("fails closed when restoring saved answers fails", async () => {
     detail.mockRejectedValue(new Error("offline"));
@@ -73,6 +120,7 @@ describe("one exam answer session", () => {
     const expiredError = Object.assign(new Error("Attempt is expired"), {
       response: { status: 409, data: { message: "Expired" } },
     });
+    await React.act(async () => session.changeAnswers({ q1: '{"5":"latest"}' }));
     saveNow.mockRejectedValueOnce(expiredError);
     await session.submit();
     expect(submitAttempt).toHaveBeenCalledWith("attempt");
