@@ -179,6 +179,9 @@ describe("Progress Hub P0/P1 Regressions", () => {
   it("Analytics: humanizes provenance labels and strips redundant skill prefixes", async () => {
     expect(formatProvenance("objective_grader:attempt-service.objective-grader")).toBe("Auto-graded");
     expect(formatProvenance("llm_rubric:gpt-4o")).toBe("AI Rubric");
+    expect(formatProvenance("p2b_e2e_u16")).toBe("Acoustic Analysis");
+    expect(formatProvenance("p2b_prod_conformer")).toBe("Acoustic Analysis");
+    expect(formatProvenance("asr_text_alignment")).toBe("Speech Alignment");
     expect(formatQuestionType("LISTENING: exam.listening")).toBe("Listening");
     expect(formatQuestionType("WRITING: skill.writing")).toBe("Writing");
     expect(formatQuestionType("Listening: Listening")).toBe("Listening");
