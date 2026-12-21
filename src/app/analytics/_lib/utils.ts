@@ -116,7 +116,7 @@ export function formatProvenance(raw: string | null | undefined): string {
   if (lower.includes("objective_grader") || lower.includes("objective-grader")) return "Auto-graded";
   if (lower.includes("llm_rubric") || lower.includes("llm rubric")) return "AI Rubric";
   if (lower.includes("llm_verified_span") || lower.includes("llm verified")) return "AI Verified";
-  if (lower.includes("ens3_acoustic") || lower.includes("acoustic")) return "Acoustic Analysis";
+  if (lower.includes("ens3_acoustic") || lower.includes("acoustic") || lower.startsWith("p2b_")) return "Acoustic Analysis";
   if (lower.includes("sm2_recall") || lower.includes("sm2")) return "Spaced Repetition";
   if (lower.includes("placement")) return "Placement Test";
   if (lower.includes("roleplay")) return "AI Roleplay";

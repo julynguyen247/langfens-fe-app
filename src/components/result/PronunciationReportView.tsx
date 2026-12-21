@@ -812,7 +812,7 @@ export function PronunciationReportView({
                 </div>
               </div>
 
-              {word && word.phones.length > 0 && issue.source === "ens3" && (
+              {word && word.phones.length > 0 && issue.source !== "asr_text_alignment" && (
                 <div className="flex flex-wrap items-center gap-1.5 text-xs">
                   <span className="font-bold text-[#64748B] mr-1">
                     Word IPA:

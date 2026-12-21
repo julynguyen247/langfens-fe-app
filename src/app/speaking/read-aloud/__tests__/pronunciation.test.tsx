@@ -114,6 +114,36 @@ describe("whole-recording findings", () => {
     expect(container.textContent).toContain("Practice tip");
     expect(container.textContent).toContain("Use a relaxed, short front vowel, as in sit.");
   });
+  it("renders Word IPA highlight for Wave P2-B acoustic sources and hides it for ASR alignment issues", async () => {
+    for (const source of ["p2b_prod_conformer", "p2b_e2e_u16"] as const) {
+      const data = report();
+      data.words[3].phones = [
+        { index: 1, phone: "S", ipa: "s", call: "C", status: "analyzed", reason: null, signal: 0.05 },
+        { index: 2, phone: "IH", ipa: "ɪ", call: "S", p_s: 0.81, p_o: 0.04, status: "analyzed", reason: null, signal: 0.85 },
+      ];
+      data.issues = [{
+        ...data.issues[0],
+        kind: "phone_substitution",
+        phone_index: 2,
+        expected_phone: "ɪ",
+        source,
+      }];
+      await render(<PronunciationReportView report={data} audioUrl="blob:recording" />);
+      expect(container.textContent).toContain("Word IPA:");
+    }
+    const asrData = report();
+    asrData.words[3].phones = [
+      { index: 1, phone: "S", ipa: "s", call: "C", status: "analyzed", reason: null, signal: 0.05 },
+    ];
+    asrData.issues = [{
+      ...asrData.issues[0],
+      kind: "word_omission",
+      source: "asr_text_alignment",
+      expected_phone: null,
+    }];
+    await render(<PronunciationReportView report={asrData} audioUrl="" />);
+    expect(container.textContent).not.toContain("Word IPA:");
+  });
 });
 
 describe("recording submission page", () => {

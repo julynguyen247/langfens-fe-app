@@ -19,6 +19,12 @@ export type FluencyMetrics = {
   duration_sec?: number;
 };
 
+export type PronunciationIssueSource =
+  | "ens3"
+  | "p2b_e2e_u16"
+  | "p2b_prod_conformer"
+  | "asr_text_alignment";
+
 export type PronunciationIssue = {
   id: string;
   kind: "phone_substitution" | "phone_omission" | "phone_insertion" | "word_substitution" | "word_omission" | "word_insertion";
@@ -29,7 +35,7 @@ export type PronunciationIssue = {
   heard_phone: string | null;
   heard_text: string | null;
   evidence: "suspected";
-  source: "ens3" | "asr_text_alignment";
+  source: PronunciationIssueSource;
   signal: number | null;
   p_s?: number | null;
   p_o?: number | null;
