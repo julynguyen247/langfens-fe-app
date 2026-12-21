@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   formatQuestionType,
   type QuestionTypeAccuracy,
@@ -74,9 +75,17 @@ export function StrengthsFocus({
 
           {topWeaknesses.length > 0 && (
             <div>
-              <p className="text-xs font-semibold text-[#64748B] mb-2">
-                Focus areas
-              </p>
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <p className="text-xs font-semibold text-[#64748B]">
+                  Focus areas
+                </p>
+                <Link
+                  href="/error-review"
+                  className="text-xs font-bold text-[#1D4ED8] hover:underline rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 shrink-0"
+                >
+                  Review mistakes &rarr;
+                </Link>
+              </div>
               <div className="flex flex-wrap gap-2">
                 {topWeaknesses.map((item, idx) => {
                   const base = formatQuestionType(item.type);
@@ -105,27 +114,40 @@ interface PillProps {
 }
 
 function Pill({ item, variant, label }: PillProps) {
-  const [show, setShow] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const show = hovered || pinned;
   const style = variant === "strength" ? STRENGTH_PILL : WEAKNESS_PILL;
   const accuracy = Math.round(item.accuracy);
 
   return (
     <div
       className="relative"
-      onMouseEnter={() => setShow(true)}
-      onMouseLeave={() => setShow(false)}
-      onFocus={() => setShow(true)}
-      onBlur={() => setShow(false)}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onBlur={() => {
+        setHovered(false);
+        setPinned(false);
+      }}
     >
       <button
         type="button"
-        className={`inline-flex items-center h-8 px-3 rounded-full text-xs font-bold border-2 cursor-default ${style}`}
+        aria-expanded={show}
+        onClick={() => {
+          setPinned((prev) => {
+            const next = !prev;
+            if (!next) setHovered(false);
+            return next;
+          });
+        }}
+        className={`inline-flex items-center gap-1.5 min-h-8 py-1 px-3 rounded-full text-xs font-bold border-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 ${style}`}
       >
-        {label}
+        <span>{label}</span>
+        <span className="tabular-nums opacity-85">{accuracy}%</span>
       </button>
 
       {show && (
-        <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 bg-white text-[#0F172A] border-2 border-[#CBD5E1] text-xs font-sans tabular-nums rounded-[12px] shadow-[0_3px_0_#CBD5E1] whitespace-nowrap z-10 pointer-events-none">
+        <div className="absolute bottom-full left-0 sm:left-1/2 sm:-translate-x-1/2 mb-2 px-3 py-2 bg-white text-[#0F172A] border-2 border-[#CBD5E1] text-xs font-sans tabular-nums rounded-[12px] shadow-[0_3px_0_#CBD5E1] whitespace-nowrap z-10 pointer-events-none">
           <div className="font-bold">{accuracy}% accuracy</div>
           <div className="text-[#64748B]">
             {item.correctAnswers}/{item.totalQuestions} correct

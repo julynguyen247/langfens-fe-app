@@ -640,9 +640,9 @@ export default function StudyPlanPage() {
         </div>
 
         {/* BODY CONTENT */}
-        <div className="p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="p-5 sm:p-6 grid grid-cols-1 md:grid-cols-12 gap-6">
           {/* LEFT: HEATMAP */}
-          <div>
+          <div className="md:col-span-5 lg:col-span-4 min-w-0">
             <h2 className="text-base font-extrabold text-[#0F172A] mb-4">
               Study Rhythm
             </h2>
@@ -660,7 +660,7 @@ export default function StudyPlanPage() {
                   </Link>
                 </div>
               ) : (
-                <>
+                <div className="mx-auto w-full max-w-[320px]">
                   <div className="grid grid-cols-7 gap-1.5">
                     {heatmap.days.map((day) => {
                       const intensity =
@@ -701,7 +701,7 @@ export default function StudyPlanPage() {
                       <span>More</span>
                     </div>
                   </div>
-                </>
+                </div>
               )}
             </div>
 
@@ -733,7 +733,7 @@ export default function StudyPlanPage() {
           </div>
 
           {/* RIGHT: FOCUS SKILLS */}
-          <div className="lg:col-span-2">
+          <div className="md:col-span-7 lg:col-span-8 min-w-0">
             <h2 className="text-base font-extrabold text-[#0F172A] mb-4">
               Focus Skills
             </h2>

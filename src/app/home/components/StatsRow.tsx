@@ -45,9 +45,9 @@ function StatTile({
       initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, delay: index * 0.06, ease: 'easeOut' }}
-      className="duo-card flex min-w-0 flex-col items-center justify-center p-5 sm:p-6 text-center"
+      className="duo-card flex min-w-0 flex-col items-center justify-center px-3 py-4 sm:px-3.5 sm:py-5 xl:px-4 xl:py-6 text-center"
     >
-      <span className={`text-2xl sm:text-3xl font-extrabold tabular-nums ${accentClass}`}>
+      <span className={`text-2xl lg:text-[22px] xl:text-3xl whitespace-nowrap font-extrabold tabular-nums ${accentClass}`}>
         {isTime ? formatTime(value) : value}
         {suffix && <span className="text-base font-bold">{suffix}</span>}
       </span>

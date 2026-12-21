@@ -93,15 +93,18 @@ export function QuestionTypeBars({ items }: QuestionTypeBarsProps) {
                 ? `${skillShort} · ${baseLabel}`
                 : baseLabel;
             return (
-              <div key={`${item.skill ?? "ALL"}-${item.type}-${idx}`} className="flex items-center gap-3">
+              <div
+                key={`${item.skill ?? "ALL"}-${item.type}-${idx}`}
+                className="grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[13.5rem_minmax(0,1fr)_2.75rem] items-center gap-x-3 gap-y-1.5"
+              >
                 <span
-                  className="w-40 text-sm font-medium text-[#334155] shrink-0 truncate"
+                  className="order-1 text-sm font-medium text-[#334155] leading-snug break-words sm:truncate"
                   title={displayLabel}
                 >
                   {displayLabel}
                 </span>
                 <div
-                  className="duo-progress-track flex-1"
+                  className="duo-progress-track order-3 col-span-2 w-full sm:order-2 sm:col-span-1"
                   role="progressbar"
                   aria-valuemin={0}
                   aria-valuemax={100}
@@ -119,7 +122,7 @@ export function QuestionTypeBars({ items }: QuestionTypeBarsProps) {
                   />
                 </div>
                 <span
-                  className={`w-11 text-sm font-bold tabular-nums text-right shrink-0 ${TIER_TEXT[tier]}`}
+                  className={`order-2 sm:order-3 text-sm font-bold tabular-nums text-right shrink-0 ${TIER_TEXT[tier]}`}
                 >
                   {pct}%
                 </span>

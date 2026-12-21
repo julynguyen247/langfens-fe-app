@@ -129,6 +129,19 @@ const MODE_HINTS: Record<Exclude<ToolMode, null>, string> = {
   vocabulary: "Lookup mode — double-click any word to see its definition",
 };
 
+function normalizeHeadingForCompare(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^\*+|\*+$/g, "")
+    .trim()
+    .replace(/^(?:Reading\s+)?(?:Passage|Part|Section)\s+\d+\s*[:–—-]\s*/i, "")
+    .replace(/\s*[–—-]\s*Transcript$/i, "")
+    .replace(/^\*+|\*+$/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
 const PassageView = memo(function PassageView({
   passage,
   imageUrl,
@@ -157,9 +170,12 @@ const PassageView = memo(function PassageView({
   const content = useMemo(() => {
     const markdown = passage.content.replace(/\\n/g, "\n").trim();
     const heading = markdown.match(/^#{1,6}\s+([^\n]+)\n+/);
-    const passageTitle = title.replace(/^Reading Passage \d+:\s*/i, "").trim();
+    const normalizedTitle = normalizeHeadingForCompare(title);
+    const normalizedHeading = heading ? normalizeHeadingForCompare(heading[1]) : "";
     const stripped =
-      heading?.[1].trim() === passageTitle ? markdown.slice(heading[0].length) : markdown;
+      heading && normalizedHeading && normalizedHeading === normalizedTitle
+        ? markdown.slice(heading[0].length)
+        : markdown;
     // Merge standalone "### Paragraph A\nText" / "### Paragraph 1\nText" / "### A\nText" into inline "[A] Text" / "[1] Text"
     return stripped.replace(
       /(^|\n)#{1,4}\s+(?:Paragraph\s+([A-Z]|\d+)|([A-Z]))\.?\s*\n+(?=\S)/gi,

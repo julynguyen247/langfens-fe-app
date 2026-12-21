@@ -70,7 +70,7 @@ export function StreakCalendar({ days, streak }: StreakCalendarProps) {
       initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, delay: 0.1 }}
-      className="duo-card p-6"
+      className="duo-card p-5"
     >
       <div className="mb-1 flex items-center justify-between">
         <h2 className="text-base font-extrabold text-[#0F172A]">Streak</h2>
@@ -98,9 +98,9 @@ export function StreakCalendar({ days, streak }: StreakCalendarProps) {
           </span>
         </div>
       </div>
-      <p className="mb-4 text-xs font-semibold text-[#64748B]">{monthLabel}</p>
-      <div className="w-full px-0.5 py-0.5">
-        <div className="mb-1.5 grid grid-cols-7 gap-2 text-center">
+      <p className="mb-3 text-xs font-semibold text-[#64748B]">{monthLabel}</p>
+      <div className="mx-auto w-full max-w-[260px] px-0.5 py-0.5">
+        <div className="mb-1 grid grid-cols-7 gap-1.5 text-center">
           {WEEKDAYS.map((label, idx) => (
             <span
               key={`${label}-${idx}`}
@@ -110,16 +110,16 @@ export function StreakCalendar({ days, streak }: StreakCalendarProps) {
             </span>
           ))}
         </div>
-        <div className="grid w-full grid-cols-7 gap-2">
+        <div className="grid w-full grid-cols-7 gap-1.5">
           {Array.from({ length: leadingEmpty }).map((_, idx) => (
-            <div key={`pad-${idx}`} aria-hidden="true" className="aspect-square max-h-8 w-full" />
+            <div key={`pad-${idx}`} aria-hidden="true" className="aspect-square w-full" />
           ))}
           {cells.map((cell) => (
             <div
               key={cell.date}
               data-date={cell.date}
               title={`${cell.date}: ${cell.count} activities`}
-              className={`aspect-square max-h-8 w-full rounded-[8px] transition-colors ${cellFillClass(
+              className={`aspect-square w-full rounded-[8px] transition-colors ${cellFillClass(
                 cell.count,
                 maxCount
               )} ${cell.isToday ? 'ring-2 ring-[#FF9600] ring-offset-1' : ''}`}

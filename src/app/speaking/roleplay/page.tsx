@@ -46,10 +46,37 @@ const ieltsPartLabel: Record<string, string> = {
   SITUATIONAL: "Situational",
 };
 
+const difficultyOrder: Record<string, number> = {
+  BEGINNER: 0,
+  INTERMEDIATE: 1,
+  ADVANCED: 2,
+};
+
+type DifficultyFilter = "ALL" | RoleplayScenario["difficulty"];
+
+const DIFFICULTY_FILTERS: { value: DifficultyFilter; label: string }[] = [
+  { value: "ALL", label: "All" },
+  { value: "BEGINNER", label: "Beginner" },
+  { value: "INTERMEDIATE", label: "Intermediate" },
+  { value: "ADVANCED", label: "Advanced" },
+];
+
 const MODE_LABELS: { value: RoleplayMode; label: string; hint: string }[] = [
-  { value: "roleplay", label: "Roleplay", hint: "Real-world dialogue" },
-  { value: "socratic", label: "Socratic Coach", hint: "3-tier hints & scaffolding" },
-  { value: "ielts_mock", label: "IELTS Mock", hint: "Part 1 -> Part 2 -> Part 3" },
+  {
+    value: "roleplay",
+    label: "Roleplay",
+    hint: "Real-world dialogue with instant grammar, vocabulary, and fluency coaching.",
+  },
+  {
+    value: "socratic",
+    label: "Socratic Coach",
+    hint: "Guided 3-tier hints and scaffolding to help you expand your answers.",
+  },
+  {
+    value: "ielts_mock",
+    label: "IELTS Mock",
+    hint: "Structured examiner flow moving from Part 1 to Part 2 and Part 3.",
+  },
 ];
 
 function formatDifficulty(value: string): string {
@@ -205,6 +232,8 @@ export default function SpeakingRoleplayPage() {
   const [scenarioReload, setScenarioReload] = useState(0);
   const [selectedScenario, setSelectedScenario] =
     useState<RoleplayScenario | null>(null);
+  const [difficultyFilter, setDifficultyFilter] =
+    useState<DifficultyFilter>("ALL");
   const [mode, setMode] = useState<RoleplayMode>("roleplay");
   const [fsmState, setFsmState] = useState<string | null>(null);
 
@@ -256,16 +285,21 @@ export default function SpeakingRoleplayPage() {
         const payload =
           (res.data?.scenarios ? res.data : res.data?.data) ?? {};
         const list: RoleplayScenario[] = Array.isArray(payload.scenarios) ? payload.scenarios : [];
+        const sorted = [...list].sort(
+          (a, b) =>
+            (difficultyOrder[a.difficulty?.toUpperCase() ?? ""] ?? 99) -
+            (difficultyOrder[b.difficulty?.toUpperCase() ?? ""] ?? 99)
+        );
         if (!mounted) return;
-        setScenarios(list);
+        setScenarios(sorted);
         const requestedScenario =
           typeof window !== "undefined"
             ? new URLSearchParams(window.location.search).get("scenario")?.trim() ?? ""
             : "";
         const matched = requestedScenario
-          ? list.find((s) => s.id === requestedScenario || s.slug === requestedScenario)
+          ? sorted.find((s) => s.id === requestedScenario || s.slug === requestedScenario)
           : undefined;
-        setSelectedScenario((prev) => prev ?? matched ?? list[0] ?? null);
+        setSelectedScenario((prev) => prev ?? matched ?? sorted[0] ?? null);
       } catch (err) {
         if (!mounted) return;
         setScenarioError(describeAiError(err, "Could not load roleplay scenarios.").msg);
@@ -569,16 +603,18 @@ export default function SpeakingRoleplayPage() {
           <div className="flex items-center justify-between border-b-2 border-[#E2E8F0] px-5 py-4">
             <h2 className="text-base font-extrabold text-[#0F172A]">Scenarios</h2>
             <span className="text-xs font-bold uppercase tracking-wide text-[#64748B] tabular-nums">
-              {scenarios.length} total
+              {difficultyFilter === "ALL"
+                ? `${scenarios.length} total`
+                : `${scenarios.filter((s) => s.difficulty === difficultyFilter).length} of ${scenarios.length}`}
             </span>
           </div>
 
           {/* Mode selector */}
-          <div className="border-b-2 border-[#E2E8F0] bg-[#F8FAFC] p-3 space-y-1.5">
+          <div className="border-b-2 border-[#E2E8F0] bg-[#F8FAFC] p-3 space-y-2">
             <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#64748B]">
               Coaching Mode
             </p>
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className="flex flex-wrap gap-1.5">
               {MODE_LABELS.map((m) => (
                 <button
                   key={m.value}
@@ -586,7 +622,7 @@ export default function SpeakingRoleplayPage() {
                   disabled={Boolean(session && !report)}
                   onClick={() => setMode(m.value)}
                   title={m.hint}
-                  className={`rounded-[10px] border-2 px-2 py-1.5 text-xs font-bold transition-colors disabled:opacity-60 ${
+                  className={`inline-flex min-h-9 items-center justify-center rounded-[10px] border-2 px-3 py-1.5 text-xs font-bold leading-tight whitespace-nowrap transition-colors disabled:opacity-60 ${
                     mode === m.value
                       ? "border-[#2563EB] bg-[#EFF6FF] text-[#1D4ED8]"
                       : "border-[#E2E8F0] bg-white text-[#475569] hover:bg-[#F1F5F9]"
@@ -596,7 +632,38 @@ export default function SpeakingRoleplayPage() {
                 </button>
               ))}
             </div>
+            <p className="text-xs font-medium leading-snug text-[#475569]">
+              {MODE_LABELS.find((m) => m.value === mode)?.hint}
+            </p>
           </div>
+
+          {scenarios.length > 0 && (
+            <div
+              role="tablist"
+              aria-label="Filter scenarios by difficulty"
+              className="flex flex-wrap gap-1.5 border-b-2 border-[#E2E8F0] bg-white px-4 py-2.5"
+            >
+              {DIFFICULTY_FILTERS.map((chip) => {
+                const selected = difficultyFilter === chip.value;
+                return (
+                  <button
+                    key={chip.value}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => setDifficultyFilter(chip.value)}
+                    className={`inline-flex min-h-8 min-w-9 items-center justify-center rounded-full border px-3 py-1.5 text-xs font-bold leading-none transition-colors ${
+                      selected
+                        ? "border-[#2563EB] bg-[#EFF6FF] text-[#1D4ED8]"
+                        : "border-[#CBD5E1] bg-[#F8FAFC] text-[#475569] hover:border-[#93C5FD] hover:text-[#1D4ED8]"
+                    }`}
+                  >
+                    {chip.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           <div className="flex flex-1 flex-col p-4">
             {loadingScenarios && (
@@ -632,43 +699,67 @@ export default function SpeakingRoleplayPage() {
               </div>
             )}
 
-            {scenarios.length > 0 && (
-              <div className="max-h-[460px] space-y-2.5 overflow-y-auto pr-1 pb-1">
-                {scenarios.map((scenario) => {
-                  const active = scenario.slug === selectedScenario?.slug;
-                  return (
+            {scenarios.length > 0 && (() => {
+              const filteredScenarios =
+                difficultyFilter === "ALL"
+                  ? scenarios
+                  : scenarios.filter((s) => s.difficulty === difficultyFilter);
+
+              if (filteredScenarios.length === 0) {
+                return (
+                  <div className="flex flex-1 flex-col items-center justify-center py-10 text-center space-y-2">
+                    <p className="text-xs font-semibold text-[#64748B]">
+                      No {formatDifficulty(difficultyFilter).toLowerCase()} scenarios found.
+                    </p>
                     <button
                       type="button"
-                      key={scenario.id}
-                      disabled={busy}
-                      aria-pressed={active}
-                      onClick={() => {
-                        if (active) return;
-                        resetSession();
-                        setSelectedScenario(scenario);
-                      }}
-                      className={`w-full px-4 py-3 text-left ${
-                        active ? "duo-choice-active" : "duo-choice"
-                      } disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60`}
+                      onClick={() => setDifficultyFilter("ALL")}
+                      className="inline-flex min-h-8 items-center justify-center rounded-lg border border-[#93C5FD] bg-[#EFF6FF] px-3 py-1.5 text-xs font-bold text-[#1D4ED8] hover:bg-[#DBEAFE]"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-sm font-bold text-[#0F172A]">
-                          {scenario.title}
-                        </p>
-                        <span
-                          className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${difficultyClass[scenario.difficulty]}`}
-                        >
-                          {formatDifficulty(scenario.difficulty)}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-xs font-semibold text-[#64748B]">
-                        {formatIeltsPart(scenario.ielts_part)}
-                      </p>
+                      Show all
                     </button>
-                  );
-                })}
-              </div>
-            )}
+                  </div>
+                );
+              }
+
+              return (
+                <div className="max-h-[460px] space-y-2.5 overflow-y-auto pr-1 pb-1">
+                  {filteredScenarios.map((scenario) => {
+                    const active = scenario.slug === selectedScenario?.slug;
+                    return (
+                      <button
+                        type="button"
+                        key={scenario.id}
+                        disabled={busy}
+                        aria-pressed={active}
+                        onClick={() => {
+                          if (active) return;
+                          resetSession();
+                          setSelectedScenario(scenario);
+                        }}
+                        className={`w-full px-4 py-3 text-left ${
+                          active ? "duo-choice-active" : "duo-choice"
+                        } disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-sm font-bold text-[#0F172A]">
+                            {scenario.title}
+                          </p>
+                          <span
+                            className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${difficultyClass[scenario.difficulty]}`}
+                          >
+                            {formatDifficulty(scenario.difficulty)}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs font-semibold text-[#64748B]">
+                          {formatIeltsPart(scenario.ielts_part)}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })()}
           </div>
         </aside>
 
@@ -685,6 +776,21 @@ export default function SpeakingRoleplayPage() {
                 </span>
               )}
             </div>
+            {selectedScenario && (
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <span className="text-sm font-extrabold text-[#0F172A]">
+                  {selectedScenario.title}
+                </span>
+                <span
+                  className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${difficultyClass[selectedScenario.difficulty]}`}
+                >
+                  {formatDifficulty(selectedScenario.difficulty)}
+                </span>
+                <span className="rounded-full border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 py-0.5 text-[11px] font-bold text-[#475569]">
+                  {formatIeltsPart(selectedScenario.ielts_part)}
+                </span>
+              </div>
+            )}
             <p className="mt-1 text-sm font-medium text-[#64748B]">
               {selectedScenario?.context ?? "Select a scenario to begin."}
             </p>
@@ -802,8 +908,8 @@ export default function SpeakingRoleplayPage() {
                   Ready to start speaking
                 </p>
                 <p className="mt-1 max-w-xs text-xs font-medium text-[#64748B]">
-                  Choose a scenario on the left and click Start session to begin
-                  your roleplay conversation.
+                  Choose a scenario from the Scenarios list and click Start
+                  session to begin your roleplay conversation.
                 </p>
               </div>
             ) : (
@@ -841,9 +947,22 @@ export default function SpeakingRoleplayPage() {
               </Link>
               .
             </p>
+            {!session && !report && (
+              <p className="rounded-[12px] border-2 border-[#93C5FD] bg-[#EFF6FF] px-3 py-2 text-xs font-bold text-[#1D4ED8]">
+                Click Start session above to unlock voice recording and text
+                replies.
+              </p>
+            )}
             <AudioRecorderBar
               key={session?.externalSessionId ?? "no-session"}
               disabled={!canSend}
+              disabledStatusText={
+                !session
+                  ? "Start session first"
+                  : report
+                  ? "Session ended"
+                  : undefined
+              }
               deviceId={selectedDeviceId || undefined}
               onTranscript={(transcript) => setDraft(transcript)}
               onSendAudio={handleSendAudio}
@@ -852,7 +971,7 @@ export default function SpeakingRoleplayPage() {
               <input
                 value={draft}
                 onChange={(event) => setDraft(event.target.value)}
-                placeholder="Type your response or send audio..."
+                placeholder="Type your reply..."
                 className="duo-input h-10 flex-1 px-3.5 text-sm font-normal text-[#0F172A] placeholder:text-[#64748B] disabled:border-[#E2E8F0] disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:opacity-100"
                 disabled={!canSend}
               />
@@ -909,6 +1028,10 @@ export default function SpeakingRoleplayPage() {
                 <p className="max-w-[220px] text-xs font-semibold leading-relaxed text-[#64748B]">
                   Send a message or audio recording to get detailed feedback and
                   score breakdown.
+                </p>
+                <p className="mt-2 max-w-[240px] text-[11px] font-medium leading-relaxed text-[#64748B]">
+                  Voice replies unlock pronunciation scoring, while text replies
+                  coach grammar, vocabulary, fluency, and relevance.
                 </p>
               </div>
             ) : (

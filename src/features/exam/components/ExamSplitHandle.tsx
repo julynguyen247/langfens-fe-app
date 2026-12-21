@@ -4,15 +4,19 @@ import { Separator } from "react-resizable-panels";
 
 interface ExamSplitHandleProps {
   orientation?: "horizontal" | "vertical";
+  label?: string;
 }
 
 export default function ExamSplitHandle({
   orientation = "horizontal",
+  label = "Resize panels",
 }: ExamSplitHandleProps) {
   const isHorizontal = orientation === "horizontal";
 
   return (
     <Separator
+      aria-label={label}
+      title="Drag to resize panels"
       className={
         isHorizontal
           ? "group relative flex h-full w-[15px] shrink-0 cursor-col-resize items-center justify-center bg-transparent transition-colors hover:bg-[#EFF6FF]/40 focus-visible:outline-none"

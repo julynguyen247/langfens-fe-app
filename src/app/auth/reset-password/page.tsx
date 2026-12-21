@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { FormEvent, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { forgotPassword } from "@/services/auth";
@@ -44,6 +44,11 @@ export default function ResetPassword() {
     }
   };
 
+  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    void submit();
+  };
+
   return (
     <div className="min-h-screen flex flex-col lg:flex-row">
       {/* Left Panel - Branding */}
@@ -62,49 +67,48 @@ export default function ResetPassword() {
               Reset Password
             </h1>
             <p className="text-sm font-normal text-[#64748B]">
-              Enter your email and we&apos;ll send you an OTP code to reset your password.
+              Enter your email and we&apos;ll send you a 6-digit reset code to reset your password.
             </p>
           </div>
 
-          <div className="space-y-1.5">
-            <label
-              htmlFor="email"
-              className="block text-sm font-bold text-[#334155]"
-            >
-              Email
-            </label>
-            <input
-              id="email"
-              type="email"
-              placeholder="name@email.com"
-              value={email}
-              onChange={(e) => {
-                setError("");
-                setEmail(e.target.value);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") submit();
-              }}
-              className="duo-input h-12 w-full px-3.5 text-sm font-medium text-[#0F172A] placeholder:text-[#64748B]"
-            />
-            {error && (
-              <div
-                role="alert"
-                className="mt-2 rounded-[14px] border-2 border-[#FDA4AF] bg-[#FFF1F2] px-4 py-2.5 text-sm font-bold text-[#B91C1C]"
+          <form onSubmit={handleSubmit} noValidate className="space-y-5">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="email"
+                className="block text-sm font-bold text-[#334155]"
               >
-                {error}
-              </div>
-            )}
-          </div>
+                Email
+              </label>
+              <input
+                id="email"
+                type="email"
+                autoComplete="email"
+                placeholder="name@email.com"
+                value={email}
+                onChange={(e) => {
+                  setError("");
+                  setEmail(e.target.value);
+                }}
+                className="duo-input h-12 w-full px-3.5 text-sm font-medium text-[#0F172A] placeholder:text-[#64748B]"
+              />
+              {error && (
+                <div
+                  role="alert"
+                  className="mt-2 rounded-[14px] border-2 border-[#FDA4AF] bg-[#FFF1F2] px-4 py-2.5 text-sm font-bold text-[#B91C1C]"
+                >
+                  {error}
+                </div>
+              )}
+            </div>
 
-          <button
-            type="button"
-            onClick={submit}
-            disabled={!canSubmit}
-            className="duo-btn-primary h-12 w-full px-5 text-sm cursor-pointer disabled:cursor-not-allowed"
-          >
-            {loading ? "Sending..." : "Send OTP Code"}
-          </button>
+            <button
+              type="submit"
+              disabled={!canSubmit}
+              className="duo-btn-primary h-12 w-full px-5 text-sm cursor-pointer disabled:cursor-not-allowed"
+            >
+              {loading ? "Sending..." : "Send Reset Code"}
+            </button>
+          </form>
 
           <div className="relative flex items-center justify-center">
             <div className="w-full border-t border-[#E2E8F0]" />
@@ -120,7 +124,7 @@ export default function ResetPassword() {
                 href="/auth/login"
                 className="text-[#2563EB] hover:text-[#1D4ED8] font-semibold hover:underline transition-colors"
               >
-                Back to login
+                Back to Sign in
               </Link>
             </p>
           </div>

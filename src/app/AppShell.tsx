@@ -81,7 +81,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         className={cn(
           hideHeader ? "min-h-screen" : "min-h-[calc(100vh-4rem)]",
           !isLanding && "bg-[var(--background)]",
-          !hideCopilot && "pb-20 sm:pb-0"
+          !hideCopilot && "pb-24 sm:pb-20"
         )}
       >
         {content}

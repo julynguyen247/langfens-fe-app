@@ -63,6 +63,34 @@ type PlacementAttemptResult = {
 const POLL_INTERVAL_MS = 3000;
 const MAX_POLL_ELAPSED_MS = 135_000;
 
+const CEFR_DESCRIPTIONS: Record<string, string> = {
+  A1: "Beginner — Building everyday basics",
+  A2: "Elementary — Handling simple topics",
+  B1: "Intermediate — Everyday independence",
+  B2: "Upper Intermediate — Strong general fluency",
+  C1: "Advanced — Academic & complex topics",
+  C2: "Proficient — Near-native mastery",
+};
+
+function countSkillQuestions(
+  data: PlacementAttemptResult,
+  skill: "READING" | "LISTENING"
+): number {
+  const sections = data.paperWithAnswers?.sections ?? [];
+  const skillQIds = new Set<string>();
+  for (const sec of sections) {
+    for (const q of sec.questions ?? []) {
+      if (q.id && String(q.skill).toUpperCase() === skill) skillQIds.add(q.id);
+    }
+    for (const g of sec.questionGroups ?? []) {
+      for (const q of g.questions ?? []) {
+        if (q.id && String(q.skill).toUpperCase() === skill) skillQIds.add(q.id);
+      }
+    }
+  }
+  return skillQIds.size;
+}
+
 function hasSubmittedSkill(data: PlacementAttemptResult, skill: "WRITING" | "SPEAKING"): boolean {
   const sections = data.paperWithAnswers?.sections ?? [];
   const skillQIds = new Set<string>();
@@ -202,9 +230,48 @@ export default function PlacementResultPage() {
   const speakingPending = isStillGrading && speakingSubmitted && data.speakingBand == null;
 
   const overallBand = data.placementBand ?? data.ieltsBand;
+  const formattedOverallBand = isStillGrading ? "—" : formatBand(overallBand);
+  const hasPositiveBand =
+    !isStillGrading &&
+    typeof overallBand === "number" &&
+    Number.isFinite(overallBand) &&
+    overallBand > 0;
+  const normalizedCefr = data.placementLevel?.trim().toUpperCase() ?? "";
+  const cefrDescription = !isStillGrading ? CEFR_DESCRIPTIONS[normalizedCefr] : undefined;
+  const readingTotal = countSkillQuestions(data, "READING");
+  const listeningTotal = countSkillQuestions(data, "LISTENING");
+  const writingSuggestions = (data.writingGrade?.suggestions ?? []).filter(
+    (item) => typeof item === "string" && item.trim().length > 0
+  );
+  const speakingSuggestions = (data.speakingGrade?.suggestions ?? []).filter(
+    (item) => typeof item === "string" && item.trim().length > 0
+  );
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
+      <nav
+        aria-label="Breadcrumb"
+        className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-sm font-bold text-[#64748B]"
+      >
+        <Link
+          href="/home"
+          className="inline-flex items-center min-h-[32px] text-[#2563EB] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded"
+        >
+          ← Dashboard
+        </Link>
+        <span aria-hidden="true" className="text-[#CBD5E1]">/</span>
+        <Link
+          href="/history"
+          className="inline-flex items-center min-h-[32px] text-[#475569] hover:text-[#2563EB] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded"
+        >
+          Attempt History
+        </Link>
+        <span aria-hidden="true" className="text-[#CBD5E1]">/</span>
+        <span aria-current="page" className="text-[#0F172A]">
+          Placement Result
+        </span>
+      </nav>
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A]">
@@ -272,25 +339,38 @@ export default function PlacementResultPage() {
 
       {/* Overall Placement Summary */}
       <section className="duo-card p-6 sm:p-8">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 text-center items-center">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 text-center items-start">
           <div>
             <p className="text-xs font-bold text-[#64748B]">Estimated CEFR Level</p>
             <p className="mt-1 text-3xl sm:text-4xl font-extrabold text-[#0F172A]">
               {isStillGrading ? "Pending" : data.placementLevel || "—"}
             </p>
+            {cefrDescription && (
+              <p className="mt-1.5 text-xs font-medium text-[#64748B]">
+                {cefrDescription}
+              </p>
+            )}
           </div>
           <div>
             <p className="text-xs font-bold text-[#64748B]">Overall Band</p>
             <p className="mt-1 text-4xl sm:text-5xl font-extrabold tabular-nums text-[#2563EB]">
-              {isStillGrading ? "—" : formatBand(overallBand)}
+              {formattedOverallBand}
             </p>
+            {!isStillGrading && (
+              <p className="mt-1.5 text-xs font-medium text-[#64748B]">
+                {hasPositiveBand ? "IELTS 1.0–9.0 scale" : "No scored answers yet"}
+              </p>
+            )}
           </div>
           <div>
-            <p className="text-xs font-bold text-[#64748B]">Objective Score</p>
+            <p className="text-xs font-bold text-[#64748B]">Reading &amp; Listening</p>
             <p className="mt-1 text-3xl font-extrabold tabular-nums text-[#15803D]">
               {typeof data.correct === "number" && typeof data.total === "number"
                 ? `${data.correct} / ${data.total}`
                 : "—"}
+            </p>
+            <p className="mt-1.5 text-xs font-medium text-[#64748B]">
+              Auto-graded questions
             </p>
           </div>
         </div>
@@ -301,17 +381,25 @@ export default function PlacementResultPage() {
         <div className="duo-card-sm p-5">
           <p className="text-xs font-bold text-[#64748B]">Reading</p>
           <p className="mt-1.5 text-2xl font-extrabold tabular-nums text-[#2563EB]">
-            {typeof data.readingCorrect === "number" ? `${data.readingCorrect} correct` : "—"}
+            {typeof data.readingCorrect === "number"
+              ? readingTotal > 0
+                ? `${data.readingCorrect} / ${readingTotal} correct`
+                : `${data.readingCorrect} correct`
+              : "—"}
           </p>
-          <p className="mt-1 text-xs font-semibold text-[#15803D]">Ready</p>
+          <p className="mt-1 text-xs font-semibold text-[#15803D]">Auto-graded</p>
         </div>
 
         <div className="duo-card-sm p-5">
           <p className="text-xs font-bold text-[#64748B]">Listening</p>
           <p className="mt-1.5 text-2xl font-extrabold tabular-nums text-[#1D4ED8]">
-            {typeof data.listeningCorrect === "number" ? `${data.listeningCorrect} correct` : "—"}
+            {typeof data.listeningCorrect === "number"
+              ? listeningTotal > 0
+                ? `${data.listeningCorrect} / ${listeningTotal} correct`
+                : `${data.listeningCorrect} correct`
+              : "—"}
           </p>
-          <p className="mt-1 text-xs font-semibold text-[#15803D]">Ready</p>
+          <p className="mt-1 text-xs font-semibold text-[#15803D]">Auto-graded</p>
         </div>
 
         <div className="duo-card-sm p-5">
@@ -321,12 +409,12 @@ export default function PlacementResultPage() {
           </p>
           <p className="mt-1 text-xs font-semibold text-[#64748B]">
             {writingPending
-              ? "Async AI grading"
+              ? "AI grading (~1–2 min)"
               : data.writingBand != null
                 ? "Graded"
                 : writingSubmitted
                   ? "Unavailable"
-                  : "Not submitted"}
+                  : "Skipped (optional)"}
           </p>
         </div>
 
@@ -337,12 +425,12 @@ export default function PlacementResultPage() {
           </p>
           <p className="mt-1 text-xs font-semibold text-[#64748B]">
             {speakingPending
-              ? "Async AI grading"
+              ? "AI grading (~1–2 min)"
               : data.speakingBand != null
                 ? "Graded"
                 : speakingSubmitted
                   ? "Unavailable"
-                  : "Not submitted"}
+                  : "Skipped (optional)"}
           </p>
         </div>
       </section>
@@ -375,6 +463,24 @@ export default function PlacementResultPage() {
                 )
             )}
           </div>
+          {writingSuggestions.length > 0 && (
+            <div className="duo-card-sm border-[#BFDBFE] bg-[#EFF6FF] p-4 space-y-2">
+              <p className="text-xs font-extrabold text-[#1D4ED8]">Key Suggestions</p>
+              <ul className="list-disc pl-5 space-y-1 text-xs sm:text-sm text-[#334155] leading-relaxed">
+                {writingSuggestions.map((suggestion, idx) => (
+                  <li key={idx}>{suggestion}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {data.writingGrade.improvedParagraph?.trim() && (
+            <div className="duo-card-sm border-[#BBF7D0] bg-[#F0FDF4] p-4 space-y-1.5">
+              <p className="text-xs font-extrabold text-[#15803D]">Improved Sample Paragraph</p>
+              <p className="text-xs sm:text-sm text-[#1E293B] leading-relaxed whitespace-pre-line">
+                {data.writingGrade.improvedParagraph}
+              </p>
+            </div>
+          )}
         </section>
       )}
 
@@ -411,17 +517,85 @@ export default function PlacementResultPage() {
                 )
             )}
           </div>
+          {speakingSuggestions.length > 0 && (
+            <div className="duo-card-sm border-[#BFDBFE] bg-[#EFF6FF] p-4 space-y-2">
+              <p className="text-xs font-extrabold text-[#1D4ED8]">Key Suggestions</p>
+              <ul className="list-disc pl-5 space-y-1 text-xs sm:text-sm text-[#334155] leading-relaxed">
+                {speakingSuggestions.map((suggestion, idx) => (
+                  <li key={idx}>{suggestion}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {data.speakingGrade.improvedAnswer?.trim() && (
+            <div className="duo-card-sm border-[#BBF7D0] bg-[#F0FDF4] p-4 space-y-1.5">
+              <p className="text-xs font-extrabold text-[#15803D]">Improved Sample Answer</p>
+              <p className="text-xs sm:text-sm text-[#1E293B] leading-relaxed whitespace-pre-line">
+                {data.speakingGrade.improvedAnswer}
+              </p>
+            </div>
+          )}
         </section>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-        <Link href={`/attempts/${attemptId}?view=objective`} className="duo-btn-secondary inline-flex items-center h-10 px-4 text-sm">
-          Review Reading &amp; Listening Answers
-        </Link>
-        <Link href="/history" className="text-sm font-bold text-[#2563EB] hover:underline">
-          View Attempt History
-        </Link>
-      </div>
+      {/* Recommended Next Steps */}
+      <section className="duo-card p-6 space-y-4">
+        <div>
+          <h2 className="text-lg font-extrabold text-[#0F172A]">Recommended Next Steps</h2>
+          <p className="mt-0.5 text-xs sm:text-sm font-medium text-[#64748B]">
+            Use your placement baseline to choose what to work on next.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Link
+            href="/study-plan"
+            className="duo-card-sm flex flex-col justify-between gap-2 border-[#93C5FD] bg-[#EFF6FF] p-4 transition-colors hover:border-[#2563EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+          >
+            <div>
+              <p className="text-sm font-extrabold text-[#1D4ED8]">Build Study Plan →</p>
+              <p className="mt-1 text-xs font-medium text-[#334155]">
+                Turn your placement level into a personalized daily IELTS study schedule.
+              </p>
+            </div>
+          </Link>
+
+          <Link
+            href={`/attempts/${attemptId}?view=objective`}
+            className="duo-card-sm flex flex-col justify-between gap-2 bg-white p-4 transition-colors hover:border-[#2563EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+          >
+            <div>
+              <p className="text-sm font-extrabold text-[#0F172A]">Review Reading &amp; Listening Answers →</p>
+              <p className="mt-1 text-xs font-medium text-[#64748B]">
+                Check each auto-graded question, see correct answers, and spot patterns.
+              </p>
+            </div>
+          </Link>
+
+          <Link
+            href="/practice"
+            className="duo-card-sm flex flex-col justify-between gap-2 bg-white p-4 transition-colors hover:border-[#2563EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+          >
+            <div>
+              <p className="text-sm font-extrabold text-[#0F172A]">Practice Individual Skills →</p>
+              <p className="mt-1 text-xs font-medium text-[#64748B]">
+                Target Reading, Listening, Writing, or Speaking with focused practice sets.
+              </p>
+            </div>
+          </Link>
+
+          <Link
+            href="/history"
+            className="duo-card-sm flex flex-col justify-between gap-2 bg-white p-4 transition-colors hover:border-[#2563EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+          >
+            <div>
+              <p className="text-sm font-extrabold text-[#0F172A]">View Attempt History →</p>
+              <p className="mt-1 text-xs font-medium text-[#64748B]">
+                Revisit past tests, track score progress, and resume unfinished attempts.
+              </p>
+            </div>
+          </Link>
+        </div>
+      </section>
     </div>
   );
 }

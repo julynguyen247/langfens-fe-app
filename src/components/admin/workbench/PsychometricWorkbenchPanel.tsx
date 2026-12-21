@@ -333,14 +333,14 @@ export function PsychometricWorkbenchPanel({
           </details>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
           {evaluation.gates.map((g) => (
             <div
               key={g.id}
-              className="rounded-[14px] border-2 border-[#E2E8F0] bg-[#F8FAFC] p-3.5 flex flex-col justify-between gap-2"
+              className="min-w-0 rounded-[14px] border-2 border-[#E2E8F0] bg-[#F8FAFC] p-3.5 flex flex-col justify-between gap-2"
             >
-              <div className="flex items-start justify-between gap-2">
-                <span className="text-xs font-bold text-[#0F172A]">{g.name}</span>
+              <div className="flex flex-wrap items-start justify-between gap-2 min-w-0">
+                <span className="text-xs font-bold text-[#0F172A] min-w-0 break-words">{g.name}</span>
                 <span
                   className={`px-2 py-0.5 rounded-full text-[10px] font-bold border-2 shrink-0 ${
                     GATE_PILL_STYLE[g.status] || GATE_PILL_STYLE.UNVERIFIED
@@ -391,22 +391,22 @@ export function PsychometricWorkbenchPanel({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
           {armSummaries.map((arm) => (
             <button
               key={arm.arm}
               type="button"
               onClick={() => setSelectedArm(arm.arm)}
-              className={`text-left rounded-[14px] border-2 p-3.5 transition-all cursor-pointer space-y-1.5 ${
+              className={`min-w-0 text-left rounded-[14px] border-2 p-3.5 transition-all cursor-pointer space-y-1.5 ${
                 selectedArm === arm.arm
                   ? "bg-[#EFF6FF] border-[#2563EB]"
                   : "bg-[#F8FAFC] border-[#E2E8F0] hover:border-[#93C5FD]"
               }`}
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-[#0F172A]">{arm.label}</span>
+              <div className="flex flex-wrap items-start justify-between gap-2 min-w-0">
+                <span className="text-xs font-bold text-[#0F172A] min-w-0 break-words">{arm.label}</span>
                 <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${
                     GATE_PILL_STYLE[arm.status]
                   }`}
                 >
@@ -430,7 +430,7 @@ export function PsychometricWorkbenchPanel({
       </div>
 
       {/* UTF-16 Passage Evidence Highlighter + Blind Solver Diff Flags */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
         <div className="duo-card p-5 space-y-3">
           <h2 className="text-base font-bold text-[#0F172A]">
             UTF-16 Evidence Span Highlighter
@@ -444,7 +444,7 @@ export function PsychometricWorkbenchPanel({
         </div>
 
         <div className="duo-card p-5 space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-bold text-[#0F172A]">
               Blind Solver Diff Flags ({evaluation.blindFlags.length})
             </h2>

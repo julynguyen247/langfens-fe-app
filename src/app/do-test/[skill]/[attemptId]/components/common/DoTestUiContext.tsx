@@ -21,6 +21,8 @@ interface DoTestUiContextValue {
   bumpNotesVersion: () => void;
   activeQuestionNum: number | null;
   setActiveQuestionNum: (num: number | null) => void;
+  headerTitle: string | null;
+  setHeaderTitle: (title: string | null) => void;
   pendingJump: PendingQuestionJump | null;
   requestJump: (num: number, sectionId?: string) => void;
   clearPendingJump: () => void;
@@ -41,6 +43,7 @@ export function DoTestUiProvider({ children }: { children: React.ReactNode }) {
   const [notesOpen, setNotesOpen] = useState(false);
   const [notesVersion, setNotesVersion] = useState(0);
   const [activeQuestionNum, setActiveQuestionNum] = useState<number | null>(null);
+  const [headerTitle, setHeaderTitle] = useState<string | null>(null);
   const [pendingJump, setPendingJump] = useState<PendingQuestionJump | null>(null);
 
   const bumpNotesVersion = useCallback(() => {
@@ -68,6 +71,8 @@ export function DoTestUiProvider({ children }: { children: React.ReactNode }) {
       bumpNotesVersion,
       activeQuestionNum,
       setActiveQuestionNum,
+      headerTitle,
+      setHeaderTitle,
       pendingJump,
       requestJump,
       clearPendingJump,
@@ -79,6 +84,7 @@ export function DoTestUiProvider({ children }: { children: React.ReactNode }) {
       notesVersion,
       bumpNotesVersion,
       activeQuestionNum,
+      headerTitle,
       pendingJump,
       requestJump,
       clearPendingJump,

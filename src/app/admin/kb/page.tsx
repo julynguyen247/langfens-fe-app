@@ -130,29 +130,34 @@ export default function AdminKbPage() {
         />
       ) : (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="duo-card p-4">
-              <div className="text-xs font-bold text-[#64748B]">Qdrant Status</div>
-              <div className={`mt-1 text-xl font-bold ${status.qdrant_available ? "text-[#15803D]" : "text-[#B91C1C]"}`}>
-                {status.qdrant_available ? "Online" : "Unavailable"}
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="duo-card p-4">
+                <div className="text-xs font-bold text-[#64748B]">Qdrant Status</div>
+                <div className={`mt-1 text-xl font-bold ${status.qdrant_available ? "text-[#15803D]" : "text-[#B91C1C]"}`}>
+                  {status.qdrant_available ? "Online" : "Unavailable"}
+                </div>
+              </div>
+              <div className="duo-card p-4">
+                <div className="text-xs font-bold text-[#64748B]">Manifest Version</div>
+                <div className="mt-1 text-xl font-bold text-[#0F172A] font-mono">
+                  {status.manifest.version}
+                </div>
               </div>
             </div>
-            <div className="duo-card p-4">
-              <div className="text-xs font-bold text-[#64748B]">Manifest Version</div>
-              <div className="mt-1 text-xl font-bold text-[#0F172A] font-mono">
-                {status.manifest.version}
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              <div className="duo-card p-4 lg:col-span-2">
+                <div className="text-xs font-bold text-[#64748B]">Provenance</div>
+                <p className="mt-1 text-xs font-medium text-[#334155] leading-relaxed break-words">
+                  {status.manifest.provenance}
+                </p>
               </div>
-            </div>
-            <div className="duo-card p-4">
-              <div className="text-xs font-bold text-[#64748B]">Provenance</div>
-              <div className="mt-1 text-sm font-bold text-[#334155] truncate" title={status.manifest.provenance}>
-                {status.manifest.provenance}
-              </div>
-            </div>
-            <div className="duo-card p-4">
-              <div className="text-xs font-bold text-[#64748B]">License</div>
-              <div className="mt-1 text-sm font-bold text-[#334155] truncate" title={status.manifest.license}>
-                {status.manifest.license}
+              <div className="duo-card p-4">
+                <div className="text-xs font-bold text-[#64748B]">License</div>
+                <p className="mt-1 text-xs font-medium text-[#334155] leading-relaxed break-words">
+                  {status.manifest.license}
+                </p>
               </div>
             </div>
           </div>
@@ -168,51 +173,63 @@ export default function AdminKbPage() {
             </div>
           )}
 
-          <div className="duo-card overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-[#F8FAFC] border-b-2 border-[#E2E8F0] text-[11px] font-bold uppercase text-[#64748B]">
-                <tr>
-                  <th className="px-5 py-3">Collection Stem</th>
-                  <th className="px-5 py-3">Corpus File</th>
-                  <th className="px-5 py-3">Manifest Records</th>
-                  <th className="px-5 py-3">Live Qdrant Chunks</th>
-                  <th className="px-5 py-3">Parity</th>
-                  <th className="px-5 py-3">SHA-256</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#F1F5F9]">
-                {collections.map(([stem, entry]) => {
-                  const live = status.counts?.[stem] ?? 0;
-                  const matched = status.qdrant_available && live >= entry.record_count;
-                  return (
-                    <tr key={stem} className="hover:bg-[#F8FAFC]">
-                      <td className="px-5 py-3.5 font-bold text-[#0F172A]">{stem}</td>
-                      <td className="px-5 py-3.5 font-mono text-[#334155]">{entry.file}</td>
-                      <td className="px-5 py-3.5 font-bold tabular-nums">{entry.record_count}</td>
-                      <td className="px-5 py-3.5 font-bold tabular-nums text-[#1D4ED8]">
-                        {status.qdrant_available ? live : "—"}
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                            !status.qdrant_available
-                              ? "bg-[#FFFBEB] text-[#B45309] border-[#FCD34D]"
-                              : matched
-                              ? "bg-[#F0FDF4] text-[#15803D] border-[#58CC02]"
-                              : "bg-[#FFF1F2] text-[#B91C1C] border-[#FDA4AF]"
-                          }`}
+          <div className="duo-card overflow-hidden">
+            <div className="md:hidden px-4 py-2 text-[11px] font-semibold text-[#64748B] bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
+              <span>Swipe horizontally to inspect all columns →</span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-[#F8FAFC] border-b-2 border-[#E2E8F0] text-[11px] font-bold uppercase text-[#64748B]">
+                  <tr>
+                    <th className="px-3 xl:px-5 py-3">Collection Stem</th>
+                    <th className="hidden xl:table-cell px-3 xl:px-5 py-3">Corpus File</th>
+                    <th className="px-3 xl:px-5 py-3">Manifest Records</th>
+                    <th className="px-3 xl:px-5 py-3">Live Qdrant Chunks</th>
+                    <th className="px-3 xl:px-5 py-3">Parity</th>
+                    <th className="px-3 xl:px-5 py-3">SHA-256</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F1F5F9]">
+                  {collections.map(([stem, entry]) => {
+                    const live = status.counts?.[stem] ?? 0;
+                    const matched = status.qdrant_available && live >= entry.record_count;
+                    return (
+                      <tr key={stem} className="hover:bg-[#F8FAFC]">
+                        <td className="px-3 xl:px-5 py-3.5">
+                          <div className="font-bold text-[#0F172A]">{stem}</div>
+                          <div className="xl:hidden font-mono text-[11px] text-[#64748B] mt-0.5">{entry.file}</div>
+                        </td>
+                        <td className="hidden xl:table-cell px-3 xl:px-5 py-3.5 font-mono text-[#334155]">{entry.file}</td>
+                        <td className="px-3 xl:px-5 py-3.5 font-bold tabular-nums">{entry.record_count}</td>
+                        <td className="px-3 xl:px-5 py-3.5 font-bold tabular-nums text-[#1D4ED8]">
+                          {status.qdrant_available ? live : "—"}
+                        </td>
+                        <td className="px-3 xl:px-5 py-3.5">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                              !status.qdrant_available
+                                ? "bg-[#FFFBEB] text-[#B45309] border-[#FCD34D]"
+                                : matched
+                                ? "bg-[#F0FDF4] text-[#15803D] border-[#58CC02]"
+                                : "bg-[#FFF1F2] text-[#B91C1C] border-[#FDA4AF]"
+                            }`}
+                          >
+                            {!status.qdrant_available ? "OFFLINE" : matched ? "SYNCED" : "DRIFT"}
+                          </span>
+                        </td>
+                        <td
+                          className="px-3 xl:px-5 py-3.5 font-mono text-[11px] text-[#64748B] whitespace-nowrap"
+                          title={entry.sha256}
                         >
-                          {!status.qdrant_available ? "OFFLINE" : matched ? "SYNCED" : "DRIFT"}
-                        </span>
-                      </td>
-                      <td className="px-5 py-3.5 font-mono text-[11px] text-[#64748B]">
-                        {entry.sha256.slice(0, 16)}…
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                          <span className="xl:hidden">{entry.sha256.slice(0, 10)}…</span>
+                          <span className="hidden xl:inline">{entry.sha256.slice(0, 16)}…</span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
         </>
       )}

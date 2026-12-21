@@ -17,10 +17,10 @@ export function AdminPageHeader({
   return (
     <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b-2 border-[#E2E8F0]">
       <div className="min-w-0">
-        <p className="text-xs font-bold uppercase tracking-widest text-[#2563EB] mb-1 truncate">
+        <p className="text-xs font-bold uppercase tracking-widest text-[#2563EB] mb-1 break-words">
           {eyebrow}
         </p>
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A] truncate">
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A] leading-tight break-words">
           {title}
         </h1>
         {description && (

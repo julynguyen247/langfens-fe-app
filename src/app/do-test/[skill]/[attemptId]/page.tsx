@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { getAttemptDetail } from "@/services/attempts";
 import { useAttemptStore } from "@/stores/useAttemptStore";
+import { ExamScreenError } from "./screens/shared";
 
 function ScreenLoading() {
   return (
@@ -88,16 +89,7 @@ export default function DoTestAttemptPage() {
   }
 
   if (error) {
-    return (
-      <div className="flex h-full items-center justify-center bg-[#F8FAFC] p-6">
-        <div
-          role="alert"
-          className="flex w-full max-w-md items-start gap-3 rounded-[14px] border border-[#E2E8F0] bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
-        >
-          <p className="text-sm font-medium text-[#DC2626]">{error}</p>
-        </div>
-      </div>
-    );
+    return <ExamScreenError message={error} skill={skill} />;
   }
   if (!attempt) {
     return <ScreenLoading />;

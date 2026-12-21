@@ -55,7 +55,7 @@ function FlameIcon() {
   );
 }
 
-function BouncingPenguin() {
+function BouncingPenguin({ className }: { className?: string }) {
   const [isBouncing, setIsBouncing] = useState(false);
   const prefersReducedMotion = useReducedMotion();
 
@@ -76,7 +76,7 @@ function BouncingPenguin() {
       transition={{ duration: 0.6, ease: 'easeOut' }}
       className="relative"
     >
-      <PenguinLottie />
+      <PenguinLottie className={className} />
     </motion.div>
   );
 }
@@ -106,9 +106,9 @@ export function HeroDashboard({
       initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.45, ease: 'easeOut' }}
-      className="duo-card relative overflow-hidden rounded-[22px] border-2 border-[#BFDBFE] bg-gradient-to-br from-white via-[#F8FBFF] to-[#EFF6FF] p-6 shadow-[0_5px_0_#DBEAFE]"
+      className="duo-card relative overflow-hidden rounded-[22px] border-2 border-[#BFDBFE] bg-gradient-to-br from-white via-[#F8FBFF] to-[#EFF6FF] p-4 sm:p-6 shadow-[0_5px_0_#DBEAFE]"
     >
-      <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
+      <div className="relative z-10 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
         {/* Left: Greeting + Info */}
         <div className="flex-1 min-w-0">
           <p className="text-xs font-extrabold uppercase tracking-wide text-[#2563EB] mb-1">
@@ -123,7 +123,7 @@ export function HeroDashboard({
           </p>
 
           {/* Badges row */}
-          <div className="mt-4 flex flex-wrap items-center gap-2.5">
+          <div className="mt-3 sm:mt-4 flex flex-wrap items-center gap-2.5">
             {streak > 0 && (
               <div className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#FCD34D] bg-[#FFFBEB] px-3 py-1 shadow-[0_2px_0_#FDE68A]">
                 <FlameIcon />
@@ -156,7 +156,7 @@ export function HeroDashboard({
           </div>
 
           {/* Daily progress text */}
-          <p className="mt-4 text-sm text-[#475569]">
+          <p className="mt-3 sm:mt-4 text-sm text-[#475569]">
             {isGoalMet ? (
               <span className="font-bold text-[#15803D]">
                 Target reached! Great work!
@@ -173,7 +173,7 @@ export function HeroDashboard({
         </div>
 
         {/* Right: XP Ring + Penguin */}
-        <div className="flex flex-wrap sm:flex-nowrap items-center justify-center gap-5 sm:gap-6 shrink-0">
+        <div className="flex flex-nowrap items-center justify-center gap-3 sm:gap-6 shrink-0">
           <motion.div
             initial={
               prefersReducedMotion ? { scale: 1 } : { scale: 0.9, opacity: 0 }
@@ -184,8 +184,8 @@ export function HeroDashboard({
           >
             <ProgressRing
               progress={xpProgress}
-              size={148}
-              strokeWidth={11}
+              size={120}
+              strokeWidth={10}
               color={isGoalMet ? '#58CC02' : '#FF9600'}
             >
               <div className="flex flex-col items-center">
@@ -222,8 +222,8 @@ export function HeroDashboard({
             transition={{ duration: 0.4, delay: 0.25, ease: 'easeOut' }}
             className="flex flex-col items-center gap-2"
           >
-            <BouncingPenguin />
-            <div className="max-w-[136px] rounded-[14px] border-2 border-[#E2E8F0] bg-white px-3 py-1.5 shadow-[0_3px_0_#E2E8F0]">
+            <BouncingPenguin className="w-20 h-20 sm:w-24 sm:h-24" />
+            <div className="max-w-[132px] rounded-[14px] border-2 border-[#E2E8F0] bg-white px-2.5 py-1 shadow-[0_3px_0_#E2E8F0]">
               <p className="text-[11px] font-bold text-center text-[#334155] leading-snug">
                 {getPenguinMessage(xpProgress)}
               </p>

@@ -26,9 +26,9 @@ export function LeaderboardWidget({
   );
 
   return (
-    <section className="duo-card p-6">
+    <section className="duo-card p-5">
       {/* Header */}
-      <div className="mb-4 flex items-center justify-between">
+      <div className="mb-3 flex items-center justify-between">
         <h2 className="text-base font-extrabold text-[#0F172A]">Leaderboard</h2>
         <Link
           href="/leaderboard"
@@ -47,7 +47,7 @@ export function LeaderboardWidget({
       ) : (
         <>
           {/* Top 3 List */}
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             {topThree.map((user) => (
               <LeaderboardRow
                 key={user.userId}

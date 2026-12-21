@@ -315,7 +315,14 @@ export function ReadingScreen({ attemptId }: { attemptId: string }) {
   }, [attemptId, session.ready, session.error, doSubmit, setSubmitHandler]);
 
   if (session.error) {
-    return <ExamScreenError message={session.error} />;
+    return (
+      <ExamScreenError
+        message={session.error}
+        attemptId={attemptId}
+        skill="reading"
+        showReviewAction={session.error.toLowerCase().includes("already been submitted")}
+      />
+    );
   }
   if (!paper || !activeSection || !session.ready) {
     return <ExamScreenLoading message="Loading test and saved answers..." />;
@@ -392,7 +399,7 @@ export function ReadingScreen({ attemptId }: { attemptId: string }) {
 
           <div className="flex-1 min-w-0 min-h-0 overflow-hidden">
             <Group orientation="horizontal" className="h-full">
-              <Panel defaultSize={50} minSize={30}>
+              <Panel defaultSize="50%" minSize="30%">
                 <div className="h-full min-h-0 overflow-hidden bg-white">
                   <PassageView
                     passage={{
@@ -413,9 +420,12 @@ export function ReadingScreen({ attemptId }: { attemptId: string }) {
                 </div>
               </Panel>
 
-              <ExamSplitHandle orientation="horizontal" />
+              <ExamSplitHandle
+                orientation="horizontal"
+                label="Resize passage and questions panels"
+              />
 
-              <Panel defaultSize={50} minSize={30}>
+              <Panel defaultSize="50%" minSize="30%">
                 {questionColumn}
               </Panel>
             </Group>

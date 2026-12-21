@@ -9,21 +9,25 @@ import { useGrammarAnalysis, type GrammarAnalysisRow } from "@/hooks/useGrammarA
 import type { GrammarExplainResponse } from "@/types/writing";
 import { GRAMMAR_EXPLAIN_SEED_KEY } from "../_lib/grammarData";
 
-const SAMPLE_PROMPTS: Array<{ label: string; text: string }> = [
+const SAMPLE_PROMPTS: Array<{ label: string; hint: string; text: string }> = [
   {
     label: "Subject-verb & tense",
+    hint: "Spot singular/plural verb agreement and present perfect tense mistakes",
     text: "The number of students who chooses remote courses have grown rapidly since last year.",
   },
   {
     label: "Stative verb & articles",
+    hint: "Fix 'am agree' and missing or incorrect articles before nouns",
     text: "I am strongly agree that governments should provide a free public transport in big city.",
   },
   {
     label: "Prepositions & collocations",
+    hint: "Check natural preposition pairings like 'effect on' and 'depend on'",
     text: "Traffic congestion has a serious effect to residents who depend of underground trains.",
   },
   {
     label: "Conditionals & passive",
+    hint: "Fix if-clause verb forms and passive voice constructions",
     text: "If authorities invest more in solar panels, electricity bills would be reduce significantly.",
   },
 ];
@@ -208,22 +212,27 @@ function ExplainerRuleCard({
             <WordDiff original={errorText} improved={data.correct_form} side="inline" />
           </p>
         </div>
-        <span
-          aria-hidden="true"
-          className={`mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] text-[#64748B] transition-transform duration-200 ${
-            expanded ? "rotate-180" : "rotate-0"
-          }`}
-        >
-          <svg
-            className="h-4 w-4"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={1.9}
+        <span className="mt-0.5 inline-flex shrink-0 items-center gap-1.5 text-[#64748B]">
+          <span className="hidden text-[12px] font-bold text-[#475569] sm:inline">
+            {expanded ? "Hide rule" : "Show rule"}
+          </span>
+          <span
             aria-hidden="true"
+            className={`inline-flex h-7 w-7 items-center justify-center rounded-[8px] transition-transform duration-200 ${
+              expanded ? "rotate-180" : "rotate-0"
+            }`}
           >
-            <path strokeLinecap="round" strokeLinejoin="round" d="M6 9l6 6 6-6" />
-          </svg>
+            <svg
+              className="h-4 w-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.9}
+              aria-hidden="true"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" d="M6 9l6 6 6-6" />
+            </svg>
+          </span>
         </span>
       </button>
 
@@ -413,6 +422,7 @@ export default function GrammarExplainerPage() {
   const [showExamples, setShowExamples] = useState(false);
   const [previewMode, setPreviewMode] = useState<"highlighted" | "corrected">("highlighted");
   const [copiedCorrected, setCopiedCorrected] = useState(false);
+  const [seededFromStudio, setSeededFromStudio] = useState(false);
 
   const { analysis, refetch } = useGrammarAnalysis(
     submittedText ?? "",
@@ -428,6 +438,7 @@ export default function GrammarExplainerPage() {
       const seeded = sessionStorage.getItem(GRAMMAR_EXPLAIN_SEED_KEY);
       if (seeded) {
         setText(seeded);
+        setSeededFromStudio(true);
         sessionStorage.removeItem(GRAMMAR_EXPLAIN_SEED_KEY);
       }
     } catch {
@@ -456,6 +467,7 @@ export default function GrammarExplainerPage() {
     setText(value);
     setSubmittedText(null);
     setCopiedCorrected(false);
+    setSeededFromStudio(false);
   };
 
   const runCheck = () => {
@@ -465,6 +477,7 @@ export default function GrammarExplainerPage() {
     setSelectedCategory("all");
     setPreviewMode("highlighted");
     setCopiedCorrected(false);
+    setSeededFromStudio(false);
     refetch();
   };
 
@@ -491,61 +504,95 @@ export default function GrammarExplainerPage() {
 
   return (
     <div className="academic-ui w-full">
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div className="mx-auto max-w-7xl px-4 pt-5 pb-24 sm:px-6 sm:pt-8 lg:px-8">
+        <div className="mb-4 flex items-center justify-between gap-3 sm:mb-6">
           <Link
             href="/grammar"
-            className="duo-btn-secondary inline-flex h-10 items-center px-4 text-[13.5px]"
+            className="duo-btn-secondary inline-flex h-10 shrink-0 items-center px-4 text-[13.5px]"
           >
             &larr; Back to Grammar Studio
           </Link>
 
-          <span className="inline-flex h-8 items-center gap-2 rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] px-3.5 text-[12px] font-bold text-[#1D4ED8] shadow-[0_2px_0_#DBEAFE]">
+          <span className="hidden h-8 items-center gap-2 rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] px-3.5 text-[12px] font-bold text-[#1D4ED8] shadow-[0_2px_0_#DBEAFE] sm:inline-flex">
             <span className="h-2 w-2 rounded-full bg-[#1CB0F6]" aria-hidden="true" />
             Live AI grammar explainer
           </span>
         </div>
 
         {/* Input Studio */}
-        <section className="duo-card p-5 sm:p-6">
+        <section className="duo-card p-4 sm:p-6">
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A]">
             AI Grammar Checker &amp; Explainer
           </h1>
-          <p className="mt-1.5 max-w-2xl text-sm font-medium leading-relaxed text-[#475569]">
-            Paste your English sentences or paragraph below. Our grammar engine highlights mistakes inline, builds a corrected version, and breaks down every rule.
+          <p className="mt-1 max-w-2xl text-sm font-medium leading-relaxed text-[#475569]">
+            Paste your English sentences to spot mistakes inline, see a corrected version, and learn each rule.
+          </p>
+          <p className="mt-2 hidden text-[12.5px] font-bold text-[#1D4ED8] sm:block">
+            1. Write or pick a sample &rarr; 2. Check grammar &rarr; 3. Expand cards for rules
           </p>
 
           {/* Sample Sentence Chips */}
-          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-start">
-            <span className="shrink-0 pt-1.5 text-[12px] font-bold text-[#64748B]">
+          <div className="mt-3.5 flex flex-col gap-2 sm:mt-4 sm:flex-row sm:items-start">
+            <span className="shrink-0 text-[12px] font-bold text-[#64748B] sm:pt-1.5">
               Try sample:
             </span>
-            <div className="flex flex-wrap gap-2">
-              {SAMPLE_PROMPTS.map((sample) => (
-                <button
-                  key={sample.label}
-                  type="button"
-                  onClick={() => updateText(sample.text)}
-                  className="duo-chip inline-flex h-8 items-center px-3 text-[12px] font-bold text-[#334155]"
-                >
-                  {sample.label}
-                </button>
-              ))}
+            <div className="min-w-0 flex flex-nowrap items-center gap-2 overflow-x-auto pb-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible sm:pb-0">
+              {SAMPLE_PROMPTS.map((sample) => {
+                const isSelected = text.trim() === sample.text;
+                return (
+                  <button
+                    key={sample.label}
+                    type="button"
+                    onClick={() => updateText(sample.text)}
+                    title={sample.hint}
+                    aria-pressed={isSelected}
+                    className={`inline-flex h-8 shrink-0 items-center whitespace-nowrap px-3 text-[12px] font-bold ${
+                      isSelected ? "duo-chip-active" : "duo-chip text-[#334155]"
+                    }`}
+                  >
+                    {sample.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
+
+          {seededFromStudio && (
+            <div
+              role="status"
+              className="mt-3 flex items-center justify-between gap-2 rounded-[12px] border-2 border-[#93C5FD] bg-[#EFF6FF] px-3.5 py-2 text-[12.5px] font-semibold text-[#1D4ED8]"
+            >
+              <span>Loaded from Grammar Studio — click Check grammar to analyze.</span>
+              <button
+                type="button"
+                onClick={() => setSeededFromStudio(false)}
+                aria-label="Dismiss notice"
+                className="shrink-0 rounded-[8px] px-2 py-0.5 text-[12px] font-bold text-[#1D4ED8] hover:bg-[#DBEAFE]"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
 
           <textarea
             value={text}
             onChange={(e) => updateText(e.target.value)}
             placeholder="Write or paste English sentences here to detect grammar issues and generate rule cards..."
             aria-label="English sentences to check"
-            className="duo-input mt-4 min-h-[150px] w-full resize-none px-4 py-3 text-[15px] leading-[1.65] text-[#0F172A] placeholder:text-[#64748B]"
+            className="duo-input mt-3.5 min-h-[120px] w-full resize-none px-4 py-3 text-[15px] leading-[1.65] text-[#0F172A] placeholder:text-[#64748B] sm:mt-4 sm:min-h-[150px]"
           />
 
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-            <span className="text-[12.5px] font-bold tabular-nums text-[#64748B]">
-              {wordCount} words
-            </span>
+          <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 sm:mt-4">
+            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+              <span className="text-[12.5px] font-bold tabular-nums text-[#64748B]">
+                {wordCount} words
+              </span>
+              {!text.trim() && (
+                <span className="text-[12px] font-medium text-[#64748B]">
+                  Type a sentence or tap a sample above to start
+                </span>
+              )}
+            </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
               {text && (
@@ -691,9 +738,21 @@ export default function GrammarExplainerPage() {
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-base font-extrabold tabular-nums text-[#0F172A]">
-                {analysis.rows.length} grammar {analysis.rows.length === 1 ? "issue" : "issues"} found
-              </h2>
+              <div>
+                <h2 className="text-base font-extrabold tabular-nums text-[#0F172A]">
+                  {analysis.rows.length} grammar {analysis.rows.length === 1 ? "issue" : "issues"} found
+                </h2>
+                <p className="mt-0.5 text-[12px] font-medium text-[#64748B]">
+                  <span className="font-semibold text-[#DC2626] line-through decoration-[#DC2626]/80 decoration-2">
+                    Red strikethrough
+                  </span>{" "}
+                  = mistake &middot;{" "}
+                  <span className="font-semibold text-emerald-700 underline decoration-emerald-600/80 decoration-2 underline-offset-2">
+                    Green underline
+                  </span>{" "}
+                  = fix
+                </p>
+              </div>
 
               <div className="flex flex-wrap gap-2">
                 <button
@@ -778,9 +837,21 @@ export default function GrammarExplainerPage() {
         {(phase === "idle" || showExamples) && (
           <section className="mt-8 space-y-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-base font-bold text-[#0F172A]">
-                Example grammar breakdowns
-              </h2>
+              <div>
+                <h2 className="text-base font-bold text-[#0F172A]">
+                  Example grammar breakdowns
+                </h2>
+                <p className="mt-0.5 text-[12px] font-medium text-[#64748B]">
+                  <span className="font-semibold text-[#DC2626] line-through decoration-[#DC2626]/80 decoration-2">
+                    Red strikethrough
+                  </span>{" "}
+                  = mistake &middot;{" "}
+                  <span className="font-semibold text-emerald-700 underline decoration-emerald-600/80 decoration-2 underline-offset-2">
+                    Green underline
+                  </span>{" "}
+                  = fix
+                </p>
+              </div>
               <span className="text-[12.5px] font-medium text-[#64748B]">
                 Click any card to expand
               </span>

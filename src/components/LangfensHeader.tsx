@@ -15,6 +15,8 @@ type SubTab = {
   label: string;
   href: string;
   exact?: boolean;
+  matchPrefixes?: string[];
+  excludePrefixes?: string[];
 };
 
 type HubTab = {
@@ -38,8 +40,8 @@ const HEADER_TABS: HubTab[] = [
     href: "/practice",
     matchPrefixes: ["/practice", "/writing", "/grammar", "/error-review"],
     subTabs: [
-      { label: "Practice Bank", href: "/practice" },
-      { label: "Writing Lab", href: "/writing" },
+      { label: "Practice Bank", href: "/practice", excludePrefixes: ["/practice/writing"] },
+      { label: "Writing Lab", href: "/writing", matchPrefixes: ["/writing", "/practice/writing"] },
       { label: "Grammar", href: "/grammar" },
       { label: "Error Review", href: "/error-review" },
     ],
@@ -92,8 +94,12 @@ function isHubActive(pathname: string, hub: HubTab): boolean {
 }
 
 function isSubTabActive(pathname: string, tab: SubTab): boolean {
+  if (tab.excludePrefixes?.some((p) => pathname === p || pathname.startsWith(p + "/"))) {
+    return false;
+  }
   if (tab.exact) return pathname === tab.href;
-  return pathname === tab.href || pathname.startsWith(tab.href + "/");
+  const prefixes = tab.matchPrefixes ?? [tab.href];
+  return prefixes.some((p) => pathname === p || pathname.startsWith(p + "/"));
 }
 
 export default function LangfensHeader() {
@@ -105,6 +111,10 @@ export default function LangfensHeader() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [routeLoading, setRouteLoading] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const subNavRef = useRef<HTMLElement>(null);
+  const mobileToggleBtnRef = useRef<HTMLButtonElement>(null);
+  const accountBtnRef = useRef<HTMLButtonElement>(null);
+  const mobileNavRef = useRef<HTMLElement>(null);
 
   const user = useUserStore((s) => s.user);
   const fetchUser = useUserStore((s) => s.fetchUser);
@@ -132,25 +142,50 @@ export default function LangfensHeader() {
   }, [pathname]);
 
   useEffect(() => {
+    const activeEl = subNavRef.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    activeEl?.scrollIntoView?.({ inline: "nearest", block: "nearest" });
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const focusTarget =
+      mobileNavRef.current?.querySelector<HTMLElement>('[aria-current="page"]') ??
+      mobileNavRef.current?.querySelector<HTMLElement>("a, button");
+    focusTarget?.focus();
+  }, [mobileNavOpen]);
+
+  useEffect(() => {
     if (!userOpen) return;
     function handleClickOutside(event: MouseEvent) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setUserOpen(false);
       }
     }
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setUserOpen(false);
-        setMobileNavOpen(false);
-      }
-    }
     document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("keydown", handleKeyDown);
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("keydown", handleKeyDown);
     };
   }, [userOpen]);
+
+  useEffect(() => {
+    if (!userOpen && !mobileNavOpen) return;
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        if (mobileNavOpen) {
+          setMobileNavOpen(false);
+          mobileToggleBtnRef.current?.focus();
+        }
+        if (userOpen) {
+          setUserOpen(false);
+          accountBtnRef.current?.focus();
+        }
+      }
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [userOpen, mobileNavOpen]);
 
   const displayName =
     user?.displayName ||
@@ -187,7 +222,7 @@ export default function LangfensHeader() {
             <Link
               href="/home"
               onClick={() => pathname !== "/home" && setRouteLoading(true)}
-              className="flex items-center shrink-0"
+              className="flex items-center shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
             >
               <span className="text-xl font-extrabold tracking-wide text-[#2563EB]">
                 LANGFENS
@@ -207,7 +242,7 @@ export default function LangfensHeader() {
                     href={hub.href}
                     aria-current={isActive ? "page" : undefined}
                     onClick={() => pathname !== hub.href && setRouteLoading(true)}
-                    className={`inline-flex h-9 items-center px-4 rounded-[12px] text-sm font-bold whitespace-nowrap transition-all duration-100 border-2 ${
+                    className={`inline-flex h-9 items-center px-4 rounded-[12px] text-sm font-bold whitespace-nowrap transition-all duration-100 border-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 ${
                       isActive
                         ? "bg-white text-[#1D4ED8] border-[#1CB0F6] shadow-[0_2px_0_#38BDF8]"
                         : "border-transparent text-[#475569] hover:text-[#0F172A] hover:bg-white/70"
@@ -222,7 +257,7 @@ export default function LangfensHeader() {
                 <Link
                   href={staffHref}
                   onClick={() => !pathname.startsWith("/admin") && setRouteLoading(true)}
-                  className={`inline-flex h-9 items-center px-3.5 rounded-[12px] text-sm font-bold whitespace-nowrap transition-all duration-100 border-2 ${
+                  className={`inline-flex h-9 items-center px-3.5 rounded-[12px] text-sm font-bold whitespace-nowrap transition-all duration-100 border-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 ${
                     pathname.startsWith("/admin")
                       ? "bg-[#EFF6FF] text-[#1D4ED8] border-[#1CB0F6] shadow-[0_2px_0_#38BDF8]"
                       : "border-[#BFDBFE] bg-[#EFF6FF]/70 text-[#1D4ED8] hover:bg-[#EFF6FF]"
@@ -248,6 +283,7 @@ export default function LangfensHeader() {
 
               <div className="relative" ref={dropdownRef}>
                 <button
+                  ref={accountBtnRef}
                   type="button"
                   onClick={() => {
                     setUserOpen((v) => {
@@ -262,7 +298,7 @@ export default function LangfensHeader() {
                   aria-expanded={userOpen}
                   aria-haspopup="menu"
                   aria-label="Account menu"
-                  className="inline-flex items-center justify-center w-10 h-10 rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] shadow-[0_2px_0_#BFDBFE] hover:border-[#1CB0F6] active:translate-y-[1px] active:shadow-none overflow-hidden transition-all duration-100 cursor-pointer"
+                  className="inline-flex items-center justify-center w-10 h-10 rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] shadow-[0_2px_0_#BFDBFE] hover:border-[#1CB0F6] active:translate-y-[1px] active:shadow-none overflow-hidden transition-all duration-100 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
                 >
                   {avatarUrl ? (
                     <img src={avatarUrl} className="w-full h-full object-cover" alt="Avatar" />
@@ -298,7 +334,7 @@ export default function LangfensHeader() {
                           setUserOpen(false);
                           if (!pathname.startsWith("/profile")) setRouteLoading(true);
                         }}
-                        className="block w-full text-left px-4 py-2.5 text-sm font-semibold text-[#334155] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] transition-colors"
+                        className="block w-full text-left px-4 py-2.5 text-sm font-semibold text-[#334155] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2563EB]"
                       >
                         My Profile
                       </Link>
@@ -309,7 +345,7 @@ export default function LangfensHeader() {
                           setUserOpen(false);
                           if (!pathname.startsWith("/onboarding")) setRouteLoading(true);
                         }}
-                        className="block w-full text-left px-4 py-2.5 text-sm font-semibold text-[#334155] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] transition-colors"
+                        className="block w-full text-left px-4 py-2.5 text-sm font-semibold text-[#334155] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2563EB]"
                       >
                         Study Goal Setup
                       </Link>
@@ -320,7 +356,7 @@ export default function LangfensHeader() {
                           setUserOpen(false);
                           if (!pathname.startsWith("/settings")) setRouteLoading(true);
                         }}
-                        className="block w-full text-left px-4 py-2.5 text-sm font-semibold text-[#334155] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] transition-colors"
+                        className="block w-full text-left px-4 py-2.5 text-sm font-semibold text-[#334155] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2563EB]"
                       >
                         Memory &amp; Privacy
                       </Link>
@@ -328,7 +364,7 @@ export default function LangfensHeader() {
                         href="/bookmarks"
                         role="menuitem"
                         onClick={() => setUserOpen(false)}
-                        className="block w-full text-left px-4 py-2.5 text-sm font-semibold text-[#334155] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] transition-colors"
+                        className="block w-full text-left px-4 py-2.5 text-sm font-semibold text-[#334155] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2563EB]"
                       >
                         Bookmarks
                       </Link>
@@ -336,7 +372,7 @@ export default function LangfensHeader() {
                         href="/notes"
                         role="menuitem"
                         onClick={() => setUserOpen(false)}
-                        className="block w-full text-left px-4 py-2.5 text-sm font-semibold text-[#334155] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] transition-colors"
+                        className="block w-full text-left px-4 py-2.5 text-sm font-semibold text-[#334155] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2563EB]"
                       >
                         My Notes
                       </Link>
@@ -345,7 +381,7 @@ export default function LangfensHeader() {
                           href={staffHref}
                           role="menuitem"
                           onClick={() => setUserOpen(false)}
-                          className="block w-full text-left px-4 py-2.5 text-sm font-bold text-[#1D4ED8] hover:bg-[#EFF6FF] transition-colors"
+                          className="block w-full text-left px-4 py-2.5 text-sm font-bold text-[#1D4ED8] hover:bg-[#EFF6FF] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2563EB]"
                         >
                           {isAdmin ? "Admin Workspace" : "Reviewer Workbench"}
                         </Link>
@@ -355,8 +391,9 @@ export default function LangfensHeader() {
                     <div className="border-t border-[#E2E8F0] py-1.5">
                       <button
                         type="button"
+                        role="menuitem"
                         onClick={handleLogout}
-                        className="w-full text-left px-4 py-2.5 text-sm font-semibold text-[#DC2626] hover:bg-red-50 transition-colors cursor-pointer"
+                        className="w-full text-left px-4 py-2.5 text-sm font-semibold text-[#DC2626] hover:bg-red-50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2563EB]"
                       >
                         Sign Out
                       </button>
@@ -366,6 +403,7 @@ export default function LangfensHeader() {
               </div>
 
               <button
+                ref={mobileToggleBtnRef}
                 type="button"
                 onClick={() => {
                   setMobileNavOpen((v) => {
@@ -379,7 +417,7 @@ export default function LangfensHeader() {
                 }}
                 aria-expanded={mobileNavOpen}
                 aria-label="Toggle navigation menu"
-                className="lg:hidden inline-flex items-center justify-center w-10 h-10 rounded-full border border-[#E2E8F0] bg-white text-[#0F172A] hover:border-[#2563EB] transition-colors duration-150 cursor-pointer"
+                className="lg:hidden inline-flex items-center justify-center w-10 h-10 rounded-full border border-[#E2E8F0] bg-white text-[#0F172A] hover:border-[#2563EB] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
               >
                 <span className="text-base font-bold leading-none" aria-hidden="true">
                   {mobileNavOpen ? "×" : "≡"}
@@ -391,10 +429,11 @@ export default function LangfensHeader() {
 
         {/* Row 2: Contextual grouped sub-tabs (always visible when inside a multi-tab hub — zero dropdowns) */}
         {hasSubBar && (
-          <div className="border-t border-[#E2E8F0] bg-[#F8FAFC]/95">
+          <div className={`border-t border-[#E2E8F0] bg-[#F8FAFC]/95 ${mobileNavOpen ? "hidden lg:block" : ""}`}>
             <nav
+              ref={subNavRef}
               aria-label={`${activeHub?.label ?? "Section"} tabs`}
-              className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 h-11 flex items-center gap-1.5 overflow-x-auto"
+              className="mx-auto max-w-7xl px-2.5 sm:px-6 lg:px-8 h-11 flex items-center gap-1 sm:gap-1.5 overflow-x-auto"
             >
               {subTabs.map((tab) => {
                 const active = isSubTabActive(pathname, tab);
@@ -404,7 +443,7 @@ export default function LangfensHeader() {
                     href={tab.href}
                     aria-current={active ? "page" : undefined}
                     onClick={() => pathname !== tab.href && setRouteLoading(true)}
-                    className={`inline-flex h-8 items-center px-3.5 rounded-[10px] text-xs font-bold whitespace-nowrap transition-colors border ${
+                    className={`inline-flex h-8 items-center px-2 sm:px-3.5 rounded-[10px] text-xs font-bold whitespace-nowrap transition-colors border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 ${
                       active
                         ? "bg-[#EFF6FF] text-[#1D4ED8] border-[#93C5FD]"
                         : "border-transparent text-[#475569] hover:text-[#0F172A] hover:bg-white"
@@ -421,52 +460,58 @@ export default function LangfensHeader() {
         {/* Mobile / Tablet Navigation Drawer */}
         {mobileNavOpen && (
           <nav
+            ref={mobileNavRef}
             aria-label="Mobile navigation"
-            className="lg:hidden max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-[#E2E8F0] bg-white px-4 py-4 shadow-md"
+            className="lg:hidden max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-[#E2E8F0] bg-white px-4 pt-4 pb-8 shadow-md"
           >
             <div className="mx-auto max-w-7xl space-y-4">
-              {HEADER_TABS.map((hub) => (
-                <div key={hub.key} className="space-y-1.5">
-                  <Link
-                    href={hub.href}
-                    onClick={() => {
-                      setMobileNavOpen(false);
-                      if (pathname !== hub.href) setRouteLoading(true);
-                    }}
-                    className={`block rounded-xl border-2 px-3.5 py-2 text-sm font-bold ${
-                      isHubActive(pathname, hub)
-                        ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8]"
-                        : "border-[#E2E8F0] bg-[#F8FAFC] text-[#0F172A]"
-                    }`}
-                  >
-                    {hub.label}
-                  </Link>
-                  {hub.subTabs && (
-                    <div className="grid grid-cols-2 gap-1.5 pl-2">
-                      {hub.subTabs.map((tab) => {
-                        const active = isSubTabActive(pathname, tab);
-                        return (
-                          <Link
-                            key={tab.href}
-                            href={tab.href}
-                            onClick={() => {
-                              setMobileNavOpen(false);
-                              if (!active) setRouteLoading(true);
-                            }}
-                            className={`rounded-lg border px-3 py-2 text-xs font-semibold ${
-                              active
-                                ? "border-[#93C5FD] bg-[#EFF6FF] text-[#1D4ED8]"
-                                : "border-[#E2E8F0] bg-white text-[#334155]"
-                            }`}
-                          >
-                            {tab.label}
-                          </Link>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              ))}
+              {HEADER_TABS.map((hub) => {
+                const hubActive = isHubActive(pathname, hub);
+                return (
+                  <div key={hub.key} className="space-y-1.5">
+                    <Link
+                      href={hub.href}
+                      aria-current={hubActive ? "page" : undefined}
+                      onClick={() => {
+                        setMobileNavOpen(false);
+                        if (pathname !== hub.href) setRouteLoading(true);
+                      }}
+                      className={`flex min-h-[44px] items-center rounded-xl border-2 px-3.5 py-2 text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 ${
+                        hubActive
+                          ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8]"
+                          : "border-[#E2E8F0] bg-[#F8FAFC] text-[#0F172A]"
+                      }`}
+                    >
+                      {hub.label}
+                    </Link>
+                    {hub.subTabs && (
+                      <div className="grid grid-cols-2 gap-1.5 pl-2">
+                        {hub.subTabs.map((tab) => {
+                          const active = isSubTabActive(pathname, tab);
+                          return (
+                            <Link
+                              key={tab.href}
+                              href={tab.href}
+                              aria-current={active ? "page" : undefined}
+                              onClick={() => {
+                                setMobileNavOpen(false);
+                                if (!active) setRouteLoading(true);
+                              }}
+                              className={`flex min-h-[44px] items-center rounded-lg border px-3 py-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 ${
+                                active
+                                  ? "border-[#93C5FD] bg-[#EFF6FF] text-[#1D4ED8]"
+                                  : "border-[#E2E8F0] bg-white text-[#334155]"
+                              }`}
+                            >
+                              {tab.label}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
 
               <div className="space-y-1.5 pt-2 border-t border-[#E2E8F0]">
                 <p className="text-xs font-bold text-[#64748B] px-1">Account</p>
@@ -474,29 +519,43 @@ export default function LangfensHeader() {
                   <Link
                     href="/profile"
                     onClick={() => setMobileNavOpen(false)}
-                    className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#334155]"
+                    className="flex min-h-[44px] items-center rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#334155] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
                   >
                     My Profile
                   </Link>
                   <Link
+                    href="/onboarding"
+                    onClick={() => setMobileNavOpen(false)}
+                    className="flex min-h-[44px] items-center rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#334155] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
+                  >
+                    Study Goal Setup
+                  </Link>
+                  <Link
                     href="/settings/memory-privacy"
                     onClick={() => setMobileNavOpen(false)}
-                    className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#334155]"
+                    className="flex min-h-[44px] items-center rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#334155] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
                   >
                     Memory &amp; Privacy
                   </Link>
                   <Link
-                    href="/onboarding"
+                    href="/bookmarks"
                     onClick={() => setMobileNavOpen(false)}
-                    className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#334155]"
+                    className="flex min-h-[44px] items-center rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#334155] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
                   >
-                    Goal Setup
+                    Bookmarks
+                  </Link>
+                  <Link
+                    href="/notes"
+                    onClick={() => setMobileNavOpen(false)}
+                    className="flex min-h-[44px] items-center rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#334155] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
+                  >
+                    My Notes
                   </Link>
                   {showStaffLink && (
                     <Link
                       href={staffHref}
                       onClick={() => setMobileNavOpen(false)}
-                      className="rounded-lg border border-[#93C5FD] bg-[#EFF6FF] px-3 py-2 text-xs font-bold text-[#1D4ED8]"
+                      className="flex min-h-[44px] items-center rounded-lg border border-[#93C5FD] bg-[#EFF6FF] px-3 py-2 text-xs font-bold text-[#1D4ED8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
                     >
                       {staffLabel}
                     </Link>
@@ -505,7 +564,7 @@ export default function LangfensHeader() {
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="w-full rounded-xl border-2 border-[#FECACA] bg-[#FFF1F2] px-3.5 py-2 text-sm font-bold text-[#DC2626] cursor-pointer"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl border-2 border-[#FECACA] bg-[#FFF1F2] px-3.5 py-2 text-sm font-bold text-[#DC2626] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
                 >
                   Sign Out
                 </button>
@@ -514,6 +573,14 @@ export default function LangfensHeader() {
           </nav>
         )}
       </header>
+
+      {mobileNavOpen && (
+        <div
+          aria-hidden="true"
+          onClick={() => setMobileNavOpen(false)}
+          className="fixed inset-0 top-16 z-40 bg-slate-900/25 lg:hidden"
+        />
+      )}
 
       <div className={hasSubBar ? "h-[108px]" : "h-16"} />
     </>

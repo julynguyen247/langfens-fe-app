@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -162,8 +162,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const pathname = usePathname();
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const desktopNavScrollRef = useRef<HTMLElement | null>(null);
   const isLoginPage = pathname === "/admin/login";
   const { user, isLoading, isAuthorized } = useRequireAdmin("/admin/login", !isLoginPage);
+
+  useEffect(() => {
+    const activeEl = desktopNavScrollRef.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    activeEl?.scrollIntoView?.({ block: "nearest" });
+  }, [pathname, isAuthorized]);
 
   if (isLoginPage) {
     return <>{children}</>;
@@ -205,14 +211,18 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     }
   };
 
-  const renderNavLink = (item: NavItem) => {
+  const renderNavLink = (item: NavItem, isDesktop: boolean) => {
     const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
     return (
       <Link
         key={item.href}
         href={item.href}
+        title={item.description}
+        aria-current={isActive ? "page" : undefined}
         onClick={() => setMobileMenuOpen(false)}
-        className={`flex items-center gap-3 px-3 py-2 rounded-[14px] text-sm transition-all border-2 ${
+        className={`flex items-center gap-2.5 px-2.5 ${
+          isDesktop ? "py-1 [@media(min-height:840px)]:py-1.5" : "py-1.5"
+        } rounded-[14px] text-sm transition-all border-2 ${
           isActive
             ? "bg-[#EFF6FF] text-[#1D4ED8] border-[#1CB0F6] font-bold shadow-[0_3px_0_#38BDF8]"
             : "text-[#334155] border-transparent hover:text-[#0F172A] hover:bg-[#F8FAFC]"
@@ -222,7 +232,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <span className="flex flex-col min-w-0">
           <span className="truncate leading-snug">{item.name}</span>
           <span
-            className={`text-[11px] font-medium truncate ${
+            className={`hidden [@media(min-height:960px)]:block text-[11px] font-medium truncate ${
               isActive ? "text-[#1D4ED8]" : "text-[#64748B]"
             }`}
           >
@@ -233,9 +243,18 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     );
   };
 
-  const sidebarContent = (
+  const renderSidebarContent = (isDesktop: boolean) => (
     <div className="flex h-full flex-col justify-between bg-white">
-      <div className="flex-1 overflow-y-auto">
+      <div
+        ref={
+          isDesktop
+            ? (el) => {
+                desktopNavScrollRef.current = el;
+              }
+            : undefined
+        }
+        className="flex-1 overflow-y-auto"
+      >
         <div className="h-14 flex items-center justify-between px-5 border-b-2 border-[#E2E8F0] sticky top-0 bg-white z-10">
           <Link href="/admin/dashboard" className="flex items-center gap-3 group">
             <div className="w-9 h-9 rounded-[12px] border-2 border-[#1D4ED8] bg-[#2563EB] shadow-[0_3px_0_#1D4ED8] inline-flex items-center justify-center font-bold text-xs text-white leading-none pt-[1px] tracking-tight">
@@ -262,32 +281,43 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </button>
         </div>
 
-        <nav className="py-4 px-3 space-y-4" aria-label="Admin navigation">
-          <div className="space-y-1">
-            <p className="px-2.5 pt-1 pb-1 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+        <nav
+          className={
+            isDesktop
+              ? "py-2 px-2.5 space-y-1.5 [@media(min-height:840px)]:py-2.5 [@media(min-height:840px)]:space-y-2.5"
+              : "py-2.5 px-2.5 space-y-2.5"
+          }
+          aria-label="Admin navigation"
+        >
+          <div className="space-y-0.5">
+            <p className="px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
               Editorial Workbench
             </p>
-            {editorialItems.map(renderNavLink)}
+            {editorialItems.map((item) => renderNavLink(item, isDesktop))}
           </div>
 
           {adminItems.length > 0 && (
-            <div className="space-y-1 pt-2 border-t-2 border-[#F1F5F9]">
-              <p className="px-2.5 pt-1 pb-1 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+            <div
+              className={`space-y-0.5 ${
+                isDesktop ? "pt-1.5 [@media(min-height:840px)]:pt-2" : "pt-2"
+              } border-t-2 border-[#F1F5F9]`}
+            >
+              <p className="px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
                 Platform Admin
               </p>
-              {adminItems.map(renderNavLink)}
+              {adminItems.map((item) => renderNavLink(item, isDesktop))}
             </div>
           )}
         </nav>
       </div>
 
-      <div className="py-3.5 border-t-2 border-[#E2E8F0] bg-[#F8FAFC] space-y-2.5 shrink-0">
-        <div className="px-4">
-          <div className="duo-card-sm px-3.5 py-2.5">
+      <div className="py-2.5 border-t-2 border-[#E2E8F0] bg-[#F8FAFC] space-y-1.5 shrink-0">
+        <div className="px-3">
+          <div className="duo-card-sm px-3 py-2">
             <div className="text-xs font-bold text-[#0F172A] truncate" title={user?.email}>
               {user?.email || "Staff User"}
             </div>
-            <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+            <div className="flex items-center gap-2 mt-1 flex-wrap">
               <span className="inline-flex items-center px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase rounded-full bg-[#EFF6FF] text-[#1D4ED8] border-2 border-[#93C5FD]">
                 {isAdmin ? "ADMIN" : "CONTENT REVIEWER"}
               </span>
@@ -302,7 +332,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <div className="flex flex-col gap-0.5">
           <Link
             href="/home"
-            className="flex items-center gap-2.5 px-5 py-1.5 text-xs font-semibold text-[#334155] hover:text-[#0F172A] hover:bg-white transition-colors"
+            className="flex items-center gap-2.5 px-5 min-h-9 py-2 text-xs font-semibold text-[#334155] hover:text-[#0F172A] hover:bg-white transition-colors"
           >
             <svg className="w-4 h-4 text-[#64748B]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9" />
@@ -313,7 +343,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <button
             type="button"
             onClick={handleLogout}
-            className="flex items-center gap-2.5 px-5 py-1.5 text-xs font-semibold text-[#DC2626] hover:bg-rose-50 transition-colors text-left w-full cursor-pointer"
+            className="flex items-center gap-2.5 px-5 min-h-9 py-2 text-xs font-semibold text-[#DC2626] hover:bg-rose-50 transition-colors text-left w-full cursor-pointer"
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" d="M5.636 5.636a9 9 0 1012.728 0M12 3v9" />
@@ -329,7 +359,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     <div className="fixed inset-0 z-[100] flex bg-[#F8FAFC] text-[#0F172A] font-sans antialiased select-text">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex w-64 border-r-2 border-[#E2E8F0] flex-col shrink-0">
-        {sidebarContent}
+        {renderSidebarContent(true)}
       </aside>
 
       {/* Mobile Drawer */}
@@ -337,7 +367,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs" onClick={() => setMobileMenuOpen(false)} />
           <aside className="relative w-64 max-w-[85vw] h-full border-r-2 border-[#E2E8F0] shadow-xl z-10">
-            {sidebarContent}
+            {renderSidebarContent(false)}
           </aside>
         </div>
       )}

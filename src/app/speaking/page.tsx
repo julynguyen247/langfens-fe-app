@@ -34,9 +34,63 @@ type SpeakingExamItem = {
   title: string;
   description?: string;
   taskText?: string;
-  examType?: string;
+  examType?: string | number;
   level?: string;
 };
+
+const DIFFICULTY_ORDER: Record<string, number> = {
+  BEGINNER: 0,
+  INTERMEDIATE: 1,
+  ADVANCED: 2,
+};
+
+const DIFFICULTY_BADGE_CLASS: Record<string, string> = {
+  BEGINNER: "border-2 border-[#58CC02] bg-[#F0FDF4] text-[#15803D]",
+  INTERMEDIATE: "border-2 border-[#93C5FD] bg-[#EFF6FF] text-[#1D4ED8]",
+  ADVANCED: "border-2 border-[#C4B5FD] bg-[#F5F3FF] text-[#7C3AED]",
+};
+
+const DIFFICULTY_LABEL: Record<string, string> = {
+  BEGINNER: "Beginner",
+  INTERMEDIATE: "Intermediate",
+  ADVANCED: "Advanced",
+};
+
+function formatDifficulty(value?: string): string {
+  if (!value) return "General";
+  const upper = value.toUpperCase();
+  return (
+    DIFFICULTY_LABEL[upper] ??
+    value
+      .replace(/[_-]+/g, " ")
+      .toLowerCase()
+      .replace(/\b\w/g, (c) => c.toUpperCase())
+  );
+}
+
+function sortScenariosByDifficulty(items: RoleplayScenario[]): RoleplayScenario[] {
+  return [...items].sort(
+    (a, b) =>
+      (DIFFICULTY_ORDER[a.difficulty?.toUpperCase() ?? ""] ?? 99) -
+      (DIFFICULTY_ORDER[b.difficulty?.toUpperCase() ?? ""] ?? 99)
+  );
+}
+
+function formatSpeakingExamOptionLabel(ex: SpeakingExamItem): string {
+  const title = ex.title?.trim() || "Speaking Prompt";
+  const rawType = ex.examType != null ? String(ex.examType).trim() : "";
+  if (!rawType) return title;
+  const partMatch = rawType.match(/^(?:part[\s_-]*)?([123])$/i);
+  if (partMatch) {
+    const partNum = partMatch[1];
+    const alreadyHasPart = new RegExp(`\\bpart\\s*${partNum}\\b`, "i").test(title);
+    return alreadyHasPart ? title : `${title} (Part ${partNum})`;
+  }
+  if (title.toLowerCase().includes(rawType.toLowerCase())) {
+    return title;
+  }
+  return `${title} (${rawType})`;
+}
 
 function describeError(err: unknown, fallback: string): { msg: string; degraded: boolean } {
   if (isAxiosError(err)) {
@@ -290,37 +344,81 @@ export default function SpeakingHubPage() {
         />
       )}
 
-      {/* 3-Tab Navigation */}
-      <div
-        role="tablist"
-        aria-label="Speaking Studio modes"
-        className="flex flex-wrap gap-2 border-b-2 border-[#E2E8F0] pb-3"
-      >
-        {(
-          [
-            { id: "roleplay", label: "1. Roleplay & History" },
-            { id: "read_aloud", label: "2. Read-Aloud & Phonemes" },
-            { id: "ielts_mock", label: "3. IELTS Mock & Grading" },
-          ] as const
-        ).map((tab) => {
-          const active = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setActiveTab(tab.id)}
-              className={`rounded-[14px] border-2 px-4 py-2 text-sm font-extrabold transition-all ${
-                active
-                  ? "border-[#2563EB] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#93C5FD]"
-                  : "border-[#E2E8F0] bg-white text-[#475569] hover:bg-[#F8FAFC]"
-              }`}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
+      {/* 3-Tab Mode Cards */}
+      <div className="space-y-2.5 border-b-2 border-[#E2E8F0] pb-4">
+        <div
+          role="tablist"
+          aria-label="Speaking Studio modes"
+          className="grid gap-2.5 sm:grid-cols-3"
+        >
+          {(
+            [
+              {
+                id: "roleplay",
+                label: "1. Roleplay & History",
+                badge: "Start here",
+                description:
+                  "Interactive voice or text conversations with instant coaching.",
+              },
+              {
+                id: "read_aloud",
+                label: "2. Read-Aloud & Phonemes",
+                badge: null,
+                description:
+                  "Sound-by-sound pronunciation check (practice tool, not an IELTS band).",
+              },
+              {
+                id: "ielts_mock",
+                label: "3. IELTS Mock & Grading",
+                badge: null,
+                description:
+                  "Record or upload an answer for an estimated IELTS band score.",
+              },
+            ] as const
+          ).map((tab) => {
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex flex-col items-start gap-1 rounded-[16px] border-2 px-4 py-3 text-left transition-all ${
+                  active
+                    ? "border-[#2563EB] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_3px_0_#93C5FD]"
+                    : "border-[#E2E8F0] bg-white text-[#334155] shadow-[0_2px_0_#E2E8F0] hover:border-[#93C5FD] hover:bg-[#F8FAFC]"
+                }`}
+              >
+                <div className="flex w-full flex-wrap items-center justify-between gap-1.5">
+                  <span className="text-sm font-extrabold">{tab.label}</span>
+                  {tab.badge && (
+                    <span className="rounded-full border border-[#86EFAC] bg-[#F0FDF4] px-2 py-0.5 text-[10px] font-extrabold text-[#15803D]">
+                      {tab.badge}
+                    </span>
+                  )}
+                </div>
+                <span
+                  className={`text-xs font-medium leading-snug ${
+                    active ? "text-[#1E40AF]" : "text-[#64748B]"
+                  }`}
+                >
+                  {tab.description}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <p className="text-xs font-medium text-[#64748B]">
+          Looking for the full timed prompt catalog?{" "}
+          <Link
+            href="/practice/speaking"
+            className="font-bold text-[#2563EB] hover:text-[#1D4ED8] hover:underline"
+          >
+            Browse Speaking Exam Bank →
+          </Link>
+        </p>
       </div>
 
       {/* TAB 1: ROLEPLAY */}
@@ -334,7 +432,7 @@ export default function SpeakingHubPage() {
                 </h2>
                 <p className="text-xs font-medium text-[#64748B]">
                   Practice realistic spoken conversations with instant grammar,
-                  vocabulary, and fluency coaching.
+                  vocabulary, and fluency coaching. Beginner scenarios appear first.
                 </p>
               </div>
               <Link
@@ -372,7 +470,7 @@ export default function SpeakingHubPage() {
 
             {scenarios.length > 0 && (
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {scenarios.slice(0, 6).map((s) => (
+                {sortScenariosByDifficulty(scenarios).slice(0, 6).map((s) => (
                   <Link
                     key={s.id}
                     href={`/speaking/roleplay?scenario=${encodeURIComponent(s.id)}`}
@@ -382,8 +480,13 @@ export default function SpeakingHubPage() {
                       <h3 className="text-sm font-extrabold text-[#0F172A]">
                         {s.title}
                       </h3>
-                      <span className="rounded-full border border-[#CBD5E1] bg-white px-2 py-0.5 text-[10px] font-bold text-[#475569]">
-                        {s.difficulty}
+                      <span
+                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                          DIFFICULTY_BADGE_CLASS[s.difficulty?.toUpperCase() ?? ""] ??
+                          "border border-[#CBD5E1] bg-white text-[#475569]"
+                        }`}
+                      >
+                        {formatDifficulty(s.difficulty)}
                       </span>
                     </div>
                     <p className="line-clamp-2 text-xs text-[#64748B]">
@@ -422,9 +525,14 @@ export default function SpeakingHubPage() {
           </section>
 
           <section className="duo-card p-5 sm:p-6 space-y-3">
-            <h3 className="text-base font-extrabold text-[#0F172A]">
-              Long-Term Diagnostic History
-            </h3>
+            <div className="space-y-0.5">
+              <h3 className="text-base font-extrabold text-[#0F172A]">
+                Long-Term Diagnostic History
+              </h3>
+              <p className="text-xs font-medium text-[#64748B]">
+                Click any card below to open the detailed sound report.
+              </p>
+            </div>
             {loadingSummaries && (
               <p role="status" className="text-sm text-[#64748B]">
                 Loading diagnostic summaries…
@@ -449,7 +557,7 @@ export default function SpeakingHubPage() {
                     href={`/speaking/read-aloud?analysisId=${encodeURIComponent(
                       sum.analysisId
                     )}`}
-                    className="rounded-[14px] border-2 border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-1.5 hover:border-[#93C5FD]"
+                    className="group rounded-[14px] border-2 border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-1.5 transition-colors hover:border-[#93C5FD] hover:bg-white"
                   >
                     <div className="flex items-center justify-between gap-2 text-xs font-extrabold">
                       <span className="text-[#0F172A]">
@@ -460,14 +568,19 @@ export default function SpeakingHubPage() {
                         {new Date(sum.createdAt).toLocaleDateString("en-US")}
                       </span>
                     </div>
-                    <p className="text-xs font-semibold text-[#334155] tabular-nums">
-                      Phones: {sum.phonesAnalyzed}/{sum.phonesTotal} · S:{" "}
-                      {sum.substitutionsCount} · O: {sum.omissionsCount} · I:{" "}
-                      {sum.insertionsCount}
-                      {sum.fluencyMetrics
-                        ? ` · ${sum.fluencyMetrics.wpm.toFixed(0)} WPM`
-                        : ""}
-                    </p>
+                    <div className="flex flex-wrap items-end justify-between gap-2">
+                      <p className="text-xs font-semibold text-[#334155] tabular-nums">
+                        Sounds checked: {sum.phonesAnalyzed}/{sum.phonesTotal} ·{" "}
+                        {sum.substitutionsCount} substituted · {sum.omissionsCount} missed ·{" "}
+                        {sum.insertionsCount} extra
+                        {sum.fluencyMetrics
+                          ? ` · ${sum.fluencyMetrics.wpm.toFixed(0)} words/min`
+                          : ""}
+                      </p>
+                      <span className="shrink-0 text-xs font-extrabold text-[#2563EB] group-hover:underline">
+                        View →
+                      </span>
+                    </div>
                   </Link>
                 ))}
               </div>
@@ -513,7 +626,7 @@ export default function SpeakingHubPage() {
                 >
                   {exams.map((ex) => (
                     <option key={ex.id} value={ex.id}>
-                      {ex.title} {ex.examType ? `(${ex.examType})` : ""}
+                      {formatSpeakingExamOptionLabel(ex)}
                     </option>
                   ))}
                 </select>
@@ -551,8 +664,15 @@ export default function SpeakingHubPage() {
             <AudioRecorderBar
               disabled={submittingJob}
               deviceId={selectedDeviceId || undefined}
+              submitLabel="Grade Recording"
               onSendAudio={submitAsyncSpeaking}
             />
+
+            <div className="flex items-center gap-3 text-[11px] font-extrabold uppercase tracking-wider text-[#64748B]">
+              <span className="h-px flex-1 bg-[#E2E8F0]" aria-hidden="true" />
+              <span>OR upload an audio file</span>
+              <span className="h-px flex-1 bg-[#E2E8F0]" aria-hidden="true" />
+            </div>
 
             <form
               className="flex flex-col gap-3 sm:flex-row sm:items-end"
@@ -562,7 +682,7 @@ export default function SpeakingHubPage() {
               }}
             >
               <label className="block w-full min-w-0 sm:flex-1 space-y-1 text-xs font-bold text-[#0F172A]">
-                Or upload audio (WAV/WebM/MP3, max 25 MiB)
+                Audio file (WAV/WebM/MP3, max 25 MiB)
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -571,13 +691,13 @@ export default function SpeakingHubPage() {
                   onChange={(e) =>
                     setUploadedFile(e.currentTarget.files?.[0] ?? null)
                   }
-                  className="duo-input block w-full px-3 py-2 text-xs"
+                  className="duo-input block w-full px-3 py-2 text-xs font-normal text-[#334155] file:mr-3 file:rounded-[10px] file:border-2 file:border-[#93C5FD] file:bg-[#EFF6FF] file:px-3 file:py-1 file:text-xs file:font-bold file:text-[#1D4ED8]"
                 />
               </label>
               <button
                 type="submit"
                 disabled={submittingJob || !uploadedFile}
-                className="duo-btn-primary h-10 w-full sm:w-auto shrink-0 px-4 text-xs disabled:opacity-50"
+                className="duo-btn-primary h-10 w-full sm:w-auto shrink-0 px-4 text-xs"
               >
                 {submittingJob ? "Submitting…" : "Submit for Grading"}
               </button>
@@ -598,8 +718,8 @@ export default function SpeakingHubPage() {
 
             {!activeJob ? (
               <p className="text-sm text-[#64748B]">
-                Submit a recording to queue an asynchronous speaking &amp;
-                pronunciation grading job.
+                Record or upload your answer on the left to get an estimated
+                IELTS band score, transcript, and pronunciation report.
               </p>
             ) : (
               <div className="rounded-[14px] border-2 border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-2.5 text-sm">
@@ -685,22 +805,34 @@ export default function SpeakingHubPage() {
                 <p className="text-xs text-[#64748B]">No recent jobs.</p>
               ) : (
                 <ul className="space-y-1.5">
-                  {recentJobs.slice(0, 6).map((j) => (
-                    <li key={j.id}>
-                      <button
-                        type="button"
-                        onClick={() => void getSpeakingJob(j.id).then(setActiveJob)}
-                        className="flex w-full items-center justify-between rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-left text-xs font-semibold hover:bg-[#F8FAFC]"
-                      >
-                        <span className="tabular-nums">
-                          {new Date(j.createdAt).toLocaleString("en-US")}
-                        </span>
-                        <span className="uppercase font-extrabold text-[#2563EB]">
-                          {j.status}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
+                  {recentJobs.slice(0, 6).map((j) => {
+                    const isActive = activeJob?.id === j.id;
+                    return (
+                      <li key={j.id}>
+                        <button
+                          type="button"
+                          onClick={() => void getSpeakingJob(j.id).then(setActiveJob)}
+                          className={`flex w-full items-center justify-between gap-2 rounded-lg border-2 px-3 py-2 text-left text-xs font-semibold transition-colors ${
+                            isActive
+                              ? "border-[#2563EB] bg-[#EFF6FF] text-[#0F172A]"
+                              : "border-[#E2E8F0] bg-white text-[#334155] hover:border-[#93C5FD] hover:bg-[#F8FAFC]"
+                          }`}
+                        >
+                          <span className="tabular-nums">
+                            {new Date(j.createdAt).toLocaleString("en-US")}
+                          </span>
+                          <span className="flex shrink-0 items-center gap-2">
+                            <span className="uppercase font-extrabold text-[#2563EB]">
+                              {j.status}
+                            </span>
+                            <span className="font-bold text-[#475569]">
+                              View →
+                            </span>
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>

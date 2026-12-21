@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useParams } from "next/navigation";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
 import StudyHeader from "../components/study/StudyHeader";
 import ProgressBar from "../components/study/ProgressBar";
 import Flashcard from "../components/study/Flashcard";
@@ -55,6 +56,7 @@ function normaliseCards(payload: unknown): ApiCard[] {
 
 export default function StudyPage() {
   const { deckId } = useParams<{ deckId: string }>();
+  const router = useRouter();
   const { user } = useUserStore();
 
   const [deckTitle, setDeckTitle] = useState("Flashcard Study");
@@ -252,6 +254,10 @@ export default function StudyPage() {
 
   const study = useDeckStudy(transformed);
 
+  const handleSafeExit = useCallback(() => {
+    router.push("/flashcards");
+  }, [router]);
+
   const handleGrade = useCallback(
     async (g: "again" | "hard" | "good" | "easy") => {
       if (!study?.card || gradingCard) return;
@@ -417,7 +423,7 @@ export default function StudyPage() {
 
   if (loading) {
     return (
-      <div className="mx-auto w-full max-w-2xl px-4 py-8 sm:px-6">
+      <div className="mx-auto w-full max-w-2xl px-4 pt-8 pb-24 sm:px-6 sm:pb-6">
         <div className="duo-card p-8 text-center">
           <p className="text-sm font-bold text-[#64748B]">Loading cards...</p>
         </div>
@@ -427,7 +433,7 @@ export default function StudyPage() {
 
   if (error) {
     return (
-      <div className="mx-auto w-full max-w-2xl px-4 py-8 sm:px-6">
+      <div className="mx-auto w-full max-w-2xl px-4 pt-8 pb-24 sm:px-6 sm:pb-6">
         <div role="alert" className="rounded-[20px] border-2 border-[#FDA4AF] bg-[#FFF1F2] p-8 text-center shadow-[0_4px_0_#FECDD3] space-y-4">
           <p className="text-sm font-bold text-[#B91C1C]">{error}</p>
           <button
@@ -444,30 +450,38 @@ export default function StudyPage() {
 
   if (!cards.length && !finished) {
     return (
-      <div className="mx-auto w-full max-w-2xl px-4 py-8 sm:px-6">
-        <div className="duo-card p-8 text-center">
+      <div className="mx-auto w-full max-w-2xl px-4 pt-8 pb-24 sm:px-6 sm:pb-6">
+        <div className="duo-card p-8 text-center space-y-4">
           <p className="text-sm font-bold text-[#64748B]">
             No cards due for review (or this deck has no cards yet).
           </p>
+          <div>
+            <Link
+              href="/flashcards"
+              className="duo-btn-primary inline-flex h-10 items-center justify-center px-5 text-sm"
+            >
+              Back to Decks
+            </Link>
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 py-6 sm:px-6">
+    <div className="mx-auto w-full max-w-2xl px-4 pt-6 pb-24 sm:px-6 sm:pb-6">
       <StudyHeader
         deckTitle={deckTitle}
         current={currentCardNumber}
         total={totalForProgress}
-        onExit={study.handleExit}
+        onExit={handleSafeExit}
       />
 
       <div className="mt-4">
         <div className="flex items-center justify-between text-xs font-bold text-[#64748B] mb-2">
           <span>Progress</span>
           <span className="tabular-nums text-[#15803D]">
-            {currentCardNumber} / {totalForProgress}
+            {completed} reviewed · {remaining} left
           </span>
         </div>
         <ProgressBar value={Math.min(progressPct, 100)} />
@@ -535,7 +549,7 @@ export default function StudyPage() {
               </button>
               <button
                 type="button"
-                onClick={study.handleExit}
+                onClick={handleSafeExit}
                 className="duo-btn-primary h-10 px-5 text-[13.5px]"
               >
                 Exit

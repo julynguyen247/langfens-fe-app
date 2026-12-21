@@ -63,6 +63,17 @@ export default function VerifyForgotPasswordPage() {
       setDigits((prev) => prev.map((d, i) => (i === idx ? "" : d)));
       return;
     }
+    if (clean.length === 2 && digits[idx] && clean.includes(digits[idx])) {
+      const replacement = clean[0] === digits[idx] ? clean[1] : clean[0];
+      setDigits((prev) => prev.map((d, i) => (i === idx ? replacement : d)));
+      if (idx < 5) inputsRef.current[idx + 1]?.focus();
+      return;
+    }
+    if (clean.length >= 6) {
+      setDigits(clean.slice(0, 6).split(""));
+      inputsRef.current[5]?.focus();
+      return;
+    }
     const chars = clean.split("").slice(0, 6 - idx);
     setDigits((prev) => {
       const next = [...prev];
@@ -71,6 +82,24 @@ export default function VerifyForgotPasswordPage() {
     });
     const nextIndex = Math.min(idx + chars.length, 5);
     inputsRef.current[nextIndex]?.focus();
+  };
+
+  const handlePaste = (idx: number, e: React.ClipboardEvent<HTMLInputElement>) => {
+    e.preventDefault();
+    if (!hasEmail) return;
+    const pasted = e.clipboardData.getData("text").replace(/\D/g, "");
+    if (!pasted) return;
+    setError("");
+    setInfo("");
+    const startIdx = pasted.length >= 6 ? 0 : idx;
+    const chars = pasted.slice(0, 6 - startIdx).split("");
+    setDigits((prev) => {
+      const next = [...prev];
+      for (let i = 0; i < chars.length; i++) next[startIdx + i] = chars[i];
+      return next;
+    });
+    const nextFocus = Math.min(startIdx + chars.length, 5);
+    inputsRef.current[nextFocus]?.focus();
   };
 
   const handleKeyDown = (idx: number, e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -154,10 +183,15 @@ export default function VerifyForgotPasswordPage() {
           </h1>
 
           {hasEmail ? (
-            <p className="text-sm font-normal text-[#64748B] mt-2 text-center">
-              OTP sent to:{" "}
-              <span className="font-semibold text-[#334155]">{email}</span>
-            </p>
+            <>
+              <p className="text-sm font-normal text-[#64748B] mt-2 text-center">
+                6-digit reset code sent to:{" "}
+                <span className="font-semibold text-[#334155]">{email}</span>
+              </p>
+              <p className="text-xs text-[#64748B] mt-1 text-center">
+                Check your inbox or spam folder for the 6-digit code.
+              </p>
+            </>
           ) : (
             <div
               role="alert"
@@ -175,7 +209,7 @@ export default function VerifyForgotPasswordPage() {
                   href="/auth/login"
                   className="duo-btn-secondary inline-flex h-9 items-center px-4 text-xs"
                 >
-                  Back to Login
+                  Back to Sign in
                 </Link>
               </div>
             </div>
@@ -187,14 +221,14 @@ export default function VerifyForgotPasswordPage() {
                 <input
                   key={i}
                   ref={(el) => { inputsRef.current[i] = el; }}
-                  aria-label={`OTP digit ${i + 1}`}
+                  aria-label={`Reset code digit ${i + 1}`}
                   inputMode="numeric"
                   autoComplete={i === 0 ? "one-time-code" : "off"}
                   pattern="\d*"
-                  maxLength={1}
                   disabled={!hasEmail}
                   value={d}
                   onChange={(e) => handleChange(i, e.target.value)}
+                  onPaste={(e) => handlePaste(i, e)}
                   onKeyDown={(e) => handleKeyDown(i, e)}
                   className="duo-input h-12 w-full text-center text-lg font-bold tabular-nums text-[#0F172A] disabled:bg-[#F1F5F9] disabled:cursor-not-allowed disabled:opacity-60"
                 />
@@ -228,6 +262,7 @@ export default function VerifyForgotPasswordPage() {
                     type="button"
                     disabled={!hasEmail}
                     aria-label={showNewPassword ? "Hide new password" : "Show new password"}
+                    aria-pressed={showNewPassword}
                     onClick={() => setShowNewPassword((v) => !v)}
                     className="absolute right-2 top-1/2 -translate-y-1/2 h-8 px-2.5 rounded-[8px] text-xs font-bold text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
                   >
@@ -263,6 +298,7 @@ export default function VerifyForgotPasswordPage() {
                     type="button"
                     disabled={!hasEmail}
                     aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
+                    aria-pressed={showConfirmPassword}
                     onClick={() => setShowConfirmPassword((v) => !v)}
                     className="absolute right-2 top-1/2 -translate-y-1/2 h-8 px-2.5 rounded-[8px] text-xs font-bold text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
                   >
@@ -300,13 +336,13 @@ export default function VerifyForgotPasswordPage() {
             </button>
           </form>
 
-          <div className="mt-5 text-center text-sm text-[#334155]">
-            Did not receive the code?{" "}
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-1 text-center text-sm text-[#334155]">
+            <span>Did not receive the code?</span>
             <button
               type="button"
               disabled={!hasEmail || resendCooldown > 0 || resendLoading}
               onClick={handleResend}
-              className="font-semibold text-[#2563EB] hover:text-[#1D4ED8] hover:underline tabular-nums disabled:text-[#475569] disabled:cursor-not-allowed disabled:no-underline cursor-pointer transition-colors"
+              className="inline-flex min-h-[36px] items-center rounded-md px-2 font-semibold text-[#2563EB] hover:text-[#1D4ED8] hover:underline tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1CB0F6]/50 disabled:text-[#475569] disabled:cursor-not-allowed disabled:no-underline cursor-pointer transition-colors"
             >
               {resendLoading
                 ? "Sending..."
@@ -314,18 +350,18 @@ export default function VerifyForgotPasswordPage() {
             </button>
           </div>
 
-          <div className="mt-4 flex items-center justify-center gap-4 text-sm">
+          <div className="mt-3 flex items-center justify-center gap-4 text-sm">
             <Link
               href="/auth/reset-password"
-              className="font-semibold text-[#2563EB] hover:text-[#1D4ED8] hover:underline transition-colors"
+              className="inline-flex min-h-[36px] items-center font-semibold text-[#2563EB] hover:text-[#1D4ED8] hover:underline transition-colors"
             >
               Request Reset Code
             </Link>
             <Link
               href="/auth/login"
-              className="font-semibold text-[#475569] hover:text-[#0F172A] hover:underline transition-colors"
+              className="inline-flex min-h-[36px] items-center font-semibold text-[#475569] hover:text-[#0F172A] hover:underline transition-colors"
             >
-              Back to Login
+              Back to Sign in
             </Link>
           </div>
         </motion.div>

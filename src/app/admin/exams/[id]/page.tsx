@@ -712,17 +712,18 @@ export default function AdminExamEditorPage({
     <div className="p-6 lg:p-8 max-w-7xl mx-auto space-y-6 pb-24">
       {/* Top Breadcrumb & Actions Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b-2 border-[#E2E8F0]">
-        <div className="flex items-center gap-3">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
           <Link
             href="/admin/exams"
             aria-label="Back to Exams"
-            className="duo-btn-secondary h-10 w-10 inline-flex items-center justify-center"
+            title="Back to Exams"
+            className="duo-btn-secondary h-10 w-10 shrink-0 inline-flex items-center justify-center"
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
             </svg>
           </Link>
-          <div>
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-bold text-[#0F172A] tracking-tight">
                 {exam.title || "Untitled Exam"}
@@ -774,6 +775,7 @@ export default function AdminExamEditorPage({
           <button
             type="button"
             disabled={approvingRevision}
+            title="Direct revision approval: approve the current saved exam revision hash immediately for publication"
             onClick={async () => {
               setApprovingRevision(true);
               setPublish409Message(null);
@@ -797,6 +799,7 @@ export default function AdminExamEditorPage({
 
           <button
             type="button"
+            title="Accept and approve this revision with an editorial curation note and feedback taxonomy"
             onClick={() =>
               setCurationModalConfig({
                 isOpen: true,
@@ -816,6 +819,7 @@ export default function AdminExamEditorPage({
           {isAdminUser && (
             <button
               type="button"
+              title="Reject and archive this exam with a structured reason taxonomy (Admin only)"
               onClick={() =>
                 setCurationModalConfig({
                   isOpen: true,
@@ -837,6 +841,7 @@ export default function AdminExamEditorPage({
             <button
               type="button"
               disabled={publishing}
+              title="Publish the approved exam live to learners (Admin only)"
               onClick={async () => {
                 setPublishing(true);
                 setPublish409Message(null);
@@ -873,6 +878,7 @@ export default function AdminExamEditorPage({
 
           <button
             type="button"
+            title="Add a new section to this exam paper"
             onClick={() => setIsAddSectionOpen(true)}
             className="duo-btn-secondary h-9 px-3.5 inline-flex items-center justify-center gap-1.5 text-xs cursor-pointer"
           >
@@ -882,6 +888,20 @@ export default function AdminExamEditorPage({
             <span>Add Section</span>
           </button>
         </div>
+      </div>
+
+      {/* Review & Publication Flow Hint Strip */}
+      <div className="rounded-[12px] border border-[#E2E8F0] bg-white px-3.5 py-2 text-xs text-[#475569] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5">
+        <p className="leading-snug">
+          <strong className="font-bold text-[#0F172A]">Review flow:</strong>{" "}
+          1. Edit &amp; save questions &rarr; 2. Approve Revision (quick) or Accept (with curation note) &rarr; 3. Publish live
+        </p>
+        {!reviewInfo?.isApproved && (
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#B45309] shrink-0">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B] shrink-0" aria-hidden="true" />
+            Any edits require fresh revision approval before publishing.
+          </span>
+        )}
       </div>
 
       {publish409Message && (

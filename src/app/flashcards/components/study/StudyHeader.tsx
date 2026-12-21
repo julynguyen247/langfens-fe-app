@@ -16,7 +16,7 @@ export default function StudyHeader({
           {deckTitle || "Flashcard Study"}
         </h1>
         <p className="text-xs font-bold tabular-nums text-[#2563EB] mt-0.5">
-          Card {current}/{total}
+          Card {current} of {total}
         </p>
       </div>
       <button

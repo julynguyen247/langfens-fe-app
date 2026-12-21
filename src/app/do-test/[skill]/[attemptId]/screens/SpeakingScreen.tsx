@@ -9,8 +9,13 @@ import { useAttemptStore } from "@/stores/useAttemptStore";
 import Modal from "@/components/Modal";
 import { Button } from "@/components/ui/button";
 import { PronunciationAnalysisPanel } from "@/components/result/PronunciationAnalysisPanel";
+import { MicPreflightCheck } from "@/components/roleplay/MicPreflightCheck";
 import { useReactMediaRecorder } from "react-media-recorder";
 import { getSpeakingExamsById, gradeSpeaking } from "@/services/speaking";
+import {
+  FONT_SIZE_CLASS_MAP,
+  useDoTestUi,
+} from "../components/common/DoTestUiContext";
 
 import { formatTime, Icon } from "./shared";
 
@@ -71,6 +76,10 @@ export function SpeakingScreen({ attemptId }: { attemptId: string }) {
   });
   const [gradeError, setGradeError] = useState("");
   const [audioError, setAudioError] = useState("");
+  const [micCheckOpen, setMicCheckOpen] = useState(false);
+
+  const ui = useDoTestUi();
+  const fontClass = ui ? FONT_SIZE_CLASS_MAP[ui.fontSize] : "text-[15px]";
 
   const isRecording = status === "recording";
   const hasAudio = Boolean(uploadedFile || mediaBlobUrl);
@@ -282,14 +291,16 @@ export function SpeakingScreen({ attemptId }: { attemptId: string }) {
                 <p className="text-xs text-[#7C3AED] font-bold uppercase tracking-wide">
                   IELTS Speaking
                 </p>
-                <p className="mt-1 max-w-xl text-xs text-[#64748B]">Submit your recording once to see pronunciation findings here, without leaving the test. Up to 3 minutes / 25 MiB. Private audio expires after 24 hours and can be deleted here. The band grader remains transcript-based.</p>
                 <h2 className="text-lg sm:text-xl font-bold text-[#0F172A] mt-1">
                   {title}
                 </h2>
+                <p className="mt-1 max-w-xl text-xs text-[#64748B]">
+                  Submit your recording once to see pronunciation findings here, without leaving the test. Up to 3 minutes / 25 MiB. Private audio expires after 24 hours and can be deleted here. The band grader remains transcript-based.
+                </p>
               </div>
 
               <div className="flex items-center gap-4 sm:gap-5 text-sm">
-                <div className="flex flex-col items-end">
+                <div className="flex flex-col items-start sm:items-end">
                   <span className="text-[11px] text-[#64748B] font-bold">Timer</span>
                   <span className="font-bold tabular-nums text-lg text-[#0F172A]">
                     {formatTime(seconds)}
@@ -327,7 +338,7 @@ export function SpeakingScreen({ attemptId }: { attemptId: string }) {
                   <h3 className="text-base font-bold text-[#0F172A]">
                     Task question
                   </h3>
-                  <p className="text-[15px] text-[#1E293B] leading-relaxed whitespace-pre-line mt-2">
+                  <p className={`${fontClass} text-[#1E293B] leading-relaxed whitespace-pre-line mt-2`}>
                     {description}
                   </p>
                 </div>
@@ -353,11 +364,27 @@ export function SpeakingScreen({ attemptId }: { attemptId: string }) {
               {/* Recording panel */}
               <section className="w-full lg:max-w-md flex flex-col gap-4">
                 <div className="duo-card p-5 sm:p-6 flex flex-col gap-4">
-                  <h3 className="text-sm font-bold text-[#0F172A]">
-                    Recording panel
-                  </h3>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-[#0F172A]">
+                      Recording panel
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setMicCheckOpen((v) => !v)}
+                      aria-expanded={micCheckOpen}
+                      className="inline-flex h-8 items-center rounded-[10px] border-2 border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-xs font-bold text-[#334155] transition-colors hover:border-[#93C5FD] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
+                    >
+                      {micCheckOpen ? "Hide Mic Check" : "Check Microphone"}
+                    </button>
+                  </div>
 
-                  <div className="flex justify-center my-3 sm:my-4">
+                  <p className="rounded-[12px] border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs font-semibold text-[#475569]">
+                    1. Record or upload (max 3 min) → 2. Preview audio → 3. Submit recording
+                  </p>
+
+                  {micCheckOpen && <MicPreflightCheck compact />}
+
+                  <div className="flex justify-center my-2 sm:my-3">
                     <div className="relative flex items-center justify-center w-full max-w-[16rem] h-24 bg-[#F8FAFC] rounded-[16px] border-2 border-[#E2E8F0] overflow-hidden">
                       {isRecording ? (
                         <VoiceWaveAnimation
@@ -370,13 +397,15 @@ export function SpeakingScreen({ attemptId }: { attemptId: string }) {
                       ) : (
                         <div className="flex flex-col items-center justify-center text-[#64748B]">
                           <Icon name="mic" className="text-3xl" />
-                          <span className="text-xs font-bold mt-1">Ready</span>
+                          <span className="text-xs font-bold mt-1">
+                            {hasAudio
+                              ? audioSource === "upload"
+                                ? "Audio uploaded"
+                                : "Recording ready"
+                              : "Press Start to record"}
+                          </span>
                         </div>
                       )}
-
-                      <div className="absolute top-2 right-2.5 text-[11px] font-bold tabular-nums text-[#475569] bg-white px-2.5 py-0.5 rounded-full border-2 border-[#E2E8F0] shadow-[0_2px_0_#E2E8F0]">
-                        {formatTime(seconds)}
-                      </div>
                     </div>
                   </div>
 

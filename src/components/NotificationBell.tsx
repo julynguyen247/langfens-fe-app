@@ -188,7 +188,7 @@ export function NotificationBell({ open, onOpenChange }: NotificationBellProps =
         type="button"
         onClick={handleToggle}
         aria-expanded={isOpen}
-        className="relative inline-flex items-center justify-center w-10 h-10 rounded-full border-2 border-[#E2E8F0] bg-white text-[#64748B] shadow-[0_2px_0_#E2E8F0] hover:border-[#38BDF8] hover:text-[#1D4ED8] hover:bg-[#F0F9FF] active:translate-y-[1px] active:shadow-none transition-all duration-100"
+        className="relative inline-flex items-center justify-center w-10 h-10 rounded-full border-2 border-[#E2E8F0] bg-white text-[#64748B] shadow-[0_2px_0_#E2E8F0] hover:border-[#38BDF8] hover:text-[#1D4ED8] hover:bg-[#F0F9FF] active:translate-y-[1px] active:shadow-none transition-all duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
         aria-label="Notifications"
       >
         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
@@ -222,14 +222,14 @@ export function NotificationBell({ open, onOpenChange }: NotificationBellProps =
                   <button
                     type="button"
                     onClick={handleMarkAllAsRead}
-                    className="text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] flex items-center gap-1"
+                    className="rounded-md text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
                   >
                     Mark all as read
                   </button>
                 )}
                 <a
                   href="/notifications?tab=settings"
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9] transition-colors"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
                   title="Notification settings"
                   aria-label="Notification settings"
                   onClick={(e) => e.stopPropagation()}
@@ -309,7 +309,7 @@ export function NotificationBell({ open, onOpenChange }: NotificationBellProps =
               <div className="px-4 py-2.5 border-t border-[#E2E8F0] text-center">
                 <a
                   href="/notifications"
-                  className="text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8]"
+                  className="rounded-md text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
                 >
                   View all notifications
                 </a>

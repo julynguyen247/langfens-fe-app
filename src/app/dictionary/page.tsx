@@ -62,15 +62,33 @@ function BookmarkIcon({ filled, className }: { filled?: boolean; className?: str
   );
 }
 
+function CloseIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M18 6 6 18" />
+      <path d="m6 6 12 12" />
+    </svg>
+  );
+}
+
 const POPULAR_IELTS_WORDS = [
   "Ubiquitous",
   "Mitigate",
-  "Pragmatic",
   "Exacerbate",
-  "Corroborate",
-  "Substantial",
-  "Ephemeral",
-  "Unprecedented",
+  "Resilient",
+  "Sustainable",
+  "Consensus",
+  "Phenomenon",
+  "Significant",
 ] as const;
 
 export default function DictionaryPage() {
@@ -82,6 +100,8 @@ export default function DictionaryPage() {
   const [result, setResult] = useState<DictionaryEntry | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorKind, setErrorKind] = useState<"not_found" | "network" | null>(null);
+  const [didYouMean, setDidYouMean] = useState<Suggestion[]>([]);
 
   const { user } = useUserStore();
   const [history, setHistory] = useState<string[]>([]);
@@ -111,11 +131,25 @@ export default function DictionaryPage() {
 
   // Keyboard: '/' focus
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "/" && document.activeElement !== inputRef.current) {
-        e.preventDefault();
-        inputRef.current?.focus();
+    const isEditableElement = (el: EventTarget | null): boolean => {
+      if (!el || !(el instanceof Element)) return false;
+      const tag = el.tagName.toUpperCase();
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+        return true;
       }
+      return Boolean(
+        (el as HTMLElement).isContentEditable || el.closest('[contenteditable="true"]')
+      );
+    };
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "/") return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (document.activeElement === inputRef.current) return;
+      if (isEditableElement(e.target) || isEditableElement(document.activeElement)) return;
+      if (document.querySelector('[role="dialog"]')) return;
+      e.preventDefault();
+      inputRef.current?.focus();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -146,12 +180,59 @@ export default function DictionaryPage() {
     };
   }, [query]);
 
+  const fetchDidYouMean = async (term: string) => {
+    const cleaned = term.trim();
+    if (cleaned.length < 2) {
+      setDidYouMean([]);
+      return;
+    }
+    const prefix = cleaned.slice(0, Math.min(3, cleaned.length));
+    try {
+      const data = await suggestDictionary(prefix);
+      if (Array.isArray(data)) {
+        const lowerTerm = cleaned.toLowerCase();
+        const seen = new Set<string>();
+        const deduped: Suggestion[] = [];
+        for (const item of data) {
+          if (!item || typeof item.word !== "string") continue;
+          const normalized = item.word.trim().toLowerCase();
+          if (!normalized || normalized === lowerTerm || seen.has(normalized)) {
+            continue;
+          }
+          seen.add(normalized);
+          deduped.push(item);
+          if (deduped.length >= 5) break;
+        }
+        setDidYouMean(deduped);
+      } else {
+        setDidYouMean([]);
+      }
+    } catch {
+      setDidYouMean([]);
+    }
+  };
+
+  const handleClearSearch = () => {
+    setQuery("");
+    setResult(null);
+    setError(null);
+    setErrorKind(null);
+    setDidYouMean([]);
+    setSuggestions([]);
+    setSelectedIdx(-1);
+    setFlashcardNotice(null);
+    setAudioNotice(null);
+    inputRef.current?.focus();
+  };
+
   // Search word
   const doSearch = async (term: string) => {
     const t = (term ?? "").trim();
     if (!t) return;
 
     setError(null);
+    setErrorKind(null);
+    setDidYouMean([]);
     setFlashcardNotice(null);
     setAudioNotice(null);
     setLastSearchedTerm(t);
@@ -163,7 +244,9 @@ export default function DictionaryPage() {
       const data = await lookupDictionary(t);
       if (!data || typeof data.word !== "string" || !data.word.trim()) {
         setError("Word not found in our dictionary.");
+        setErrorKind("not_found");
         setResult(null);
+        await fetchDidYouMean(t);
         return;
       }
       setResult(data);
@@ -180,10 +263,15 @@ export default function DictionaryPage() {
       const status = (err as { response?: { status?: number } })?.response?.status;
       if (status === 404) {
         setError("Word not found in our dictionary.");
+        setErrorKind("not_found");
+        setResult(null);
+        await fetchDidYouMean(t);
       } else {
         setError("Failed to look up word. Please try again.");
+        setErrorKind("network");
+        setResult(null);
+        setDidYouMean([]);
       }
-      setResult(null);
     } finally {
       setLoading(false);
     }
@@ -287,9 +375,10 @@ export default function DictionaryPage() {
   const usPronunciation = result?.pronunciations?.find((p) => p.region === "US");
   const extraPronunciation =
     !ukPronunciation && !usPronunciation ? result?.pronunciations?.[0] : undefined;
+  const suggestionsOpen = isFocused && suggestions.length > 0;
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-3xl px-4 pt-8 pb-24 sm:px-6 sm:pb-8 lg:px-8">
       {/* Page Header */}
       <div className="mb-6">
         <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A]">
@@ -307,15 +396,38 @@ export default function DictionaryPage() {
           <input
             ref={inputRef}
             type="text"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={suggestionsOpen}
+            aria-controls={suggestionsOpen ? "dictionary-suggestions-listbox" : undefined}
+            aria-activedescendant={
+              suggestionsOpen && selectedIdx >= 0 && selectedIdx < suggestions.length
+                ? `dictionary-suggestion-${selectedIdx}`
+                : undefined
+            }
             className="flex-1 min-w-0 bg-transparent py-1.5 text-base font-semibold text-[#0F172A] placeholder:font-normal placeholder:text-[#64748B] outline-none"
             placeholder="Type a word (e.g., 'mitigate')..."
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setIsFocused(true);
+            }}
             onFocus={() => setIsFocused(true)}
             onBlur={() => setTimeout(() => setIsFocused(false), 200)}
             onKeyDown={handleKeyDown}
             aria-label="Search dictionary word"
           />
+          {Boolean(query || result || error) && (
+            <button
+              type="button"
+              onClick={handleClearSearch}
+              aria-label="Clear search"
+              title="Clear search"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#64748B] transition-colors hover:bg-[#F1F5F9] hover:text-[#0F172A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1CB0F6]"
+            >
+              <CloseIcon className="h-4 w-4" />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => doSearch(query)}
@@ -331,13 +443,21 @@ export default function DictionaryPage() {
         </div>
 
         {/* Suggestions Dropdown */}
-        {isFocused && suggestions.length > 0 && (
-          <div className="duo-card-sm absolute top-full mt-2.5 left-0 w-full overflow-hidden py-1.5 z-20 shadow-[0_6px_0_#E2E8F0]">
+        {suggestionsOpen && (
+          <div
+            id="dictionary-suggestions-listbox"
+            role="listbox"
+            className="duo-card-sm absolute top-full mt-2.5 left-0 w-full overflow-hidden py-1.5 z-20 shadow-[0_6px_0_#E2E8F0]"
+          >
             {suggestions.map((s, i) => (
               <button
                 key={s.id}
+                id={`dictionary-suggestion-${i}`}
                 type="button"
-                onMouseDown={() => doSearch(s.word)}
+                role="option"
+                aria-selected={i === selectedIdx}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => void doSearch(s.word)}
                 className={`w-full text-left px-4 py-2.5 flex items-center justify-between transition-colors ${
                   i === selectedIdx ? "bg-[#EFF6FF]" : "hover:bg-[#F8FAFC]"
                 }`}
@@ -366,13 +486,39 @@ export default function DictionaryPage() {
 
         {/* Error State */}
         {error && !loading && (
-          <div className="rounded-[20px] border-2 border-[#FDA4AF] bg-[#FFF1F2] p-8 text-center shadow-[0_4px_0_#FECDD3]">
+          <div
+            role={errorKind === "network" ? "alert" : "status"}
+            aria-live={errorKind === "network" ? "assertive" : "polite"}
+            className="rounded-[20px] border-2 border-[#FDA4AF] bg-[#FFF1F2] p-8 text-center shadow-[0_4px_0_#FECDD3]"
+          >
             <h2 className="text-base font-extrabold text-[#B91C1C] mb-1.5">
-              Word Not Found
+              {errorKind === "network" ? "Lookup Failed" : "Word Not Found"}
             </h2>
             <p className="text-sm font-medium text-[#7F1D1D] mb-5">{error}</p>
+            {errorKind === "not_found" && didYouMean.length > 0 && (
+              <div className="mb-5">
+                <p className="text-xs font-extrabold uppercase tracking-wide text-[#991B1B] mb-2.5">
+                  Did you mean:
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {didYouMean.map((item) => (
+                    <button
+                      key={item.id ?? item.word}
+                      type="button"
+                      onClick={() => {
+                        setQuery(item.word);
+                        void doSearch(item.word);
+                      }}
+                      className="duo-chip bg-white px-3.5 py-1.5 text-xs font-bold text-[#1E293B] hover:border-[#1CB0F6] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] transition-all cursor-pointer"
+                    >
+                      {item.word}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             <div className="flex flex-wrap items-center justify-center gap-3">
-              {lastSearchedTerm && (
+              {errorKind === "network" && lastSearchedTerm && (
                 <button
                   type="button"
                   onClick={() => void doSearch(lastSearchedTerm)}
@@ -383,11 +529,7 @@ export default function DictionaryPage() {
               )}
               <button
                 type="button"
-                onClick={() => {
-                  setQuery("");
-                  setError(null);
-                  inputRef.current?.focus();
-                }}
+                onClick={handleClearSearch}
                 className="duo-btn-secondary h-10 px-5 text-[13.5px] text-[#1D4ED8]"
               >
                 Try another word
@@ -397,7 +539,7 @@ export default function DictionaryPage() {
         )}
 
         {/* Empty State: Popular IELTS Academic Words */}
-        {!result && !loading && !error && (
+        {!result && !loading && (!error || errorKind === "not_found") && (
           <div className="duo-card p-6 sm:p-8">
             <div className="inline-flex items-center rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] px-3.5 py-1 mb-3 shadow-[0_2px_0_#DBEAFE]">
               <span className="text-xs font-extrabold text-[#1D4ED8]">IELTS Academic</span>
@@ -537,6 +679,7 @@ export default function DictionaryPage() {
               <div className="flex flex-wrap items-center gap-2 self-start sm:self-end">
                 <button
                   type="button"
+                  title="Add to your 'My Vocabulary' spaced-repetition deck"
                   onClick={() => void handleSaveToFlashcard()}
                   disabled={savingFlashcard || isSavedToFlashcard}
                   className={
@@ -553,6 +696,7 @@ export default function DictionaryPage() {
                 </button>
                 <button
                   type="button"
+                  title="Pin to Saved Words on this device"
                   onClick={toggleSave}
                   className={
                     isSaved
@@ -585,13 +729,21 @@ export default function DictionaryPage() {
             {flashcardNotice && (
               <div
                 role={flashcardNotice.kind === "error" ? "alert" : "status"}
-                className={`mb-5 rounded-[14px] border-2 px-4 py-2.5 text-xs font-bold ${
+                className={`mb-5 flex flex-wrap items-center justify-between gap-2 rounded-[14px] border-2 px-4 py-2.5 text-xs font-bold ${
                   flashcardNotice.kind === "error"
                     ? "border-[#FDA4AF] bg-[#FFF1F2] text-[#B91C1C]"
                     : "border-[#86EFAC] bg-[#F0FDF4] text-[#15803D]"
                 }`}
               >
-                {flashcardNotice.text}
+                <span>{flashcardNotice.text}</span>
+                {flashcardNotice.kind === "success" && (
+                  <Link
+                    href="/flashcards"
+                    className="shrink-0 font-extrabold text-[#15803D] underline hover:text-[#166534]"
+                  >
+                    Study in Flashcards &rarr;
+                  </Link>
+                )}
               </div>
             )}
 

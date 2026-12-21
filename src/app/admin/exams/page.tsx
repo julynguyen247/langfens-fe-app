@@ -230,7 +230,7 @@ export default function AdminExamsPage() {
       </div>
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
         {[
           { label: "Total Exams", tag: "Bank", value: stats.total, accent: "text-[#0F172A]", chip: "bg-[#F1F5F9] text-[#334155] border-[#CBD5E1] shadow-[0_2px_0_#E2E8F0]" },
           { label: "Published", tag: "Live", value: stats.published, accent: "text-[#15803D]", chip: "bg-[#F0FDF4] text-[#15803D] border-[#58CC02] shadow-[0_2px_0_#BBF7D0]" },
@@ -238,9 +238,9 @@ export default function AdminExamsPage() {
           { label: "Grammar Sets", tag: "Grammar", value: stats.grammar, accent: "text-[#1D4ED8]", chip: "bg-[#EFF6FF] text-[#1D4ED8] border-[#93C5FD] shadow-[0_2px_0_#BFDBFE]" },
         ].map((card) => (
           <div key={card.label} className="duo-card p-4 sm:p-5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-[#64748B]">{card.label}</span>
-              <span className={`text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full border-2 ${card.chip}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-[#64748B] min-w-0">{card.label}</span>
+              <span className={`text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full border-2 shrink-0 ${card.chip}`}>
                 {card.tag}
               </span>
             </div>
@@ -253,8 +253,8 @@ export default function AdminExamsPage() {
 
       {/* Search & Filters Card */}
       <div className="duo-card p-4 sm:p-5 space-y-3">
-        <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
-          <div className="relative w-full md:w-96">
+        <div className="flex flex-col xl:flex-row gap-3 items-stretch xl:items-center justify-between">
+          <div className="relative w-full xl:w-96">
             <svg
               className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64748B]"
               fill="none"
@@ -274,7 +274,7 @@ export default function AdminExamsPage() {
             />
           </div>
 
-          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          <div className="flex flex-wrap items-center gap-2">
             {STATUS_FILTERS.map((st) => (
               <button
                 key={st}
@@ -292,7 +292,7 @@ export default function AdminExamsPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto pt-3 pb-0.5 border-t-2 border-[#F1F5F9]">
+        <div className="flex flex-wrap items-center gap-2 pt-3 border-t-2 border-[#F1F5F9]">
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] mr-1 shrink-0">
             Category:
           </span>
@@ -312,7 +312,7 @@ export default function AdminExamsPage() {
           ))}
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto pt-2 pb-0.5">
+        <div className="flex flex-wrap items-center gap-2 pt-2">
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] mr-1 shrink-0">
             Visibility:
           </span>
@@ -378,52 +378,140 @@ export default function AdminExamsPage() {
             </Link>
           </div>
         ) : (
-          <div className="duo-card overflow-x-auto">
-            <table className="w-full text-left text-sm text-[#334155]">
-              <thead className="bg-[#F8FAFC] border-b-2 border-[#E2E8F0] text-[11px] font-bold uppercase text-[#64748B] tracking-wider">
-                <tr>
-                  <th className="px-6 py-3.5">Title &amp; Slug</th>
-                  <th className="px-5 py-3.5">Category</th>
-                  <th className="px-5 py-3.5">Level</th>
-                  <th className="px-5 py-3.5">Duration</th>
-                  <th className="px-5 py-3.5">Status</th>
-                  <th className="px-5 py-3.5">Scope</th>
-                  <th className="px-5 py-3.5">Updated</th>
-                  <th className="px-6 py-3.5 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y-2 divide-[#F1F5F9]">
-                {filteredExams.map((exam) => {
-                  const st = (exam.status || "DRAFT").toUpperCase();
-                  return (
-                    <tr key={exam.id} className="hover:bg-[#F8FAFC] transition-colors">
-                      <td className="px-6 py-4">
+          <>
+            <div className="hidden xl:block duo-card overflow-x-auto">
+              <table className="w-full text-left text-sm text-[#334155]">
+                <thead className="bg-[#F8FAFC] border-b-2 border-[#E2E8F0] text-[11px] font-bold uppercase text-[#64748B] tracking-wider">
+                  <tr>
+                    <th className="px-4 py-3">Title &amp; Slug</th>
+                    <th className="px-3 py-3 whitespace-nowrap">Category</th>
+                    <th className="px-3 py-3 whitespace-nowrap">Level &amp; Time</th>
+                    <th className="px-3 py-3 whitespace-nowrap">Status &amp; Scope</th>
+                    <th className="px-3 py-3 whitespace-nowrap">Updated</th>
+                    <th className="px-4 py-3 text-right whitespace-nowrap">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y-2 divide-[#F1F5F9]">
+                  {filteredExams.map((exam) => {
+                    const st = (exam.status || "DRAFT").toUpperCase();
+                    const scopeLabel = exam.visibilityScope || "PUBLIC";
+                    return (
+                      <tr key={exam.id} className="hover:bg-[#F8FAFC] transition-colors">
+                        <td className="px-4 py-3 max-w-[260px]">
+                          <Link
+                            href={`/admin/exams/${exam.id}`}
+                            className="block font-bold text-[#0F172A] hover:text-[#2563EB] transition-colors leading-snug break-words"
+                          >
+                            {exam.title}
+                          </Link>
+                          {exam.slug?.trim() && (
+                            <div className="text-xs text-[#64748B] mt-0.5 truncate" title={exam.slug}>
+                              {exam.slug}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-3 py-3 whitespace-nowrap">
+                          <span className="inline-block px-2.5 py-0.5 text-xs font-bold rounded-full bg-[#F1F5F9] text-[#334155] border-2 border-[#E2E8F0]">
+                            {exam.category}
+                          </span>
+                        </td>
+                        <td className="px-3 py-3 whitespace-nowrap">
+                          <div className="flex flex-col items-start gap-1">
+                            <span className="inline-block px-2.5 py-0.5 text-xs font-bold rounded-full bg-[#EFF6FF] text-[#1D4ED8] border-2 border-[#93C5FD]">
+                              {exam.level}
+                            </span>
+                            <span className="text-xs text-[#64748B] font-semibold tabular-nums">
+                              {exam.durationMin} min
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-3 py-3">
+                          <div className="flex flex-col items-start gap-1">
+                            <span
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-bold tracking-wide rounded-full border-2 whitespace-nowrap ${
+                                st === "PUBLISHED"
+                                  ? "bg-[#F0FDF4] text-[#15803D] border-[#58CC02]"
+                                  : st === "ARCHIVED"
+                                  ? "bg-[#FFF1F2] text-[#B91C1C] border-[#FDA4AF]"
+                                  : "bg-[#FFFBEB] text-[#B45309] border-[#FCD34D]"
+                              }`}
+                            >
+                              <span
+                                className={`w-2 h-2 rounded-full ${
+                                  st === "PUBLISHED" ? "bg-[#58CC02]" : st === "ARCHIVED" ? "bg-[#FF4B4B]" : "bg-[#FF9600]"
+                                }`}
+                              />
+                              {st}
+                            </span>
+                            <span
+                              className="inline-block max-w-[155px] truncate px-2 py-0.5 text-[10px] font-bold rounded-full bg-[#F8FAFC] text-[#475569] border border-[#CBD5E1]"
+                              title={scopeLabel}
+                            >
+                              {scopeLabel}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-3 py-3 whitespace-nowrap text-xs text-[#64748B] font-semibold tabular-nums">
+                          {formatExamDate(exam.updatedAt, exam.createdAt)}
+                        </td>
+                        <td className="px-4 py-3 text-right whitespace-nowrap">
+                          <div className="flex items-center justify-end gap-2">
+                            <Link
+                              href={`/admin/exams/${exam.id}`}
+                              className="duo-btn-secondary h-8 px-3 inline-flex items-center justify-center text-xs"
+                            >
+                              Edit
+                            </Link>
+                            {isAdminUser && (
+                              <button
+                                type="button"
+                                onClick={() => handleDelete(exam.id, exam.title)}
+                                disabled={deletingId === exam.id}
+                                className="h-8 px-3 inline-flex items-center justify-center text-xs font-bold rounded-[12px] bg-[#FFF1F2] text-[#B91C1C] hover:bg-[#FFE4E6] border-2 border-[#FDA4AF] shadow-[0_2px_0_#FECDD3] active:translate-y-[1px] active:shadow-none transition-all disabled:translate-y-0 disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:border-[#E2E8F0] disabled:shadow-none disabled:opacity-100 cursor-pointer disabled:cursor-not-allowed"
+                              >
+                                {deletingId === exam.id ? "..." : "Delete"}
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="xl:hidden grid grid-cols-1 md:grid-cols-2 gap-3">
+              {filteredExams.map((exam) => {
+                const st = (exam.status || "DRAFT").toUpperCase();
+                const scopeLabel = exam.visibilityScope || "PUBLIC";
+                return (
+                  <div key={exam.id} className="duo-card p-4 flex flex-col justify-between gap-3">
+                    <div className="space-y-3 min-w-0">
+                      <div className="space-y-1 min-w-0">
                         <Link
                           href={`/admin/exams/${exam.id}`}
-                          className="font-bold text-[#0F172A] hover:text-[#2563EB] transition-colors"
+                          className="block font-bold text-sm text-[#0F172A] hover:text-[#2563EB] transition-colors leading-snug break-words"
                         >
                           {exam.title}
                         </Link>
                         {exam.slug?.trim() && (
-                          <div className="text-xs text-[#64748B] mt-0.5">
+                          <div className="text-xs text-[#64748B] break-all">
                             {exam.slug}
                           </div>
                         )}
-                      </td>
-                      <td className="px-5 py-4">
-                        <span className="inline-block px-2.5 py-0.5 text-xs font-bold rounded-full bg-[#F1F5F9] text-[#334155] border-2 border-[#E2E8F0]">
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="inline-block px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-[#F1F5F9] text-[#334155] border-2 border-[#E2E8F0]">
                           {exam.category}
                         </span>
-                      </td>
-                      <td className="px-5 py-4">
-                        <span className="inline-block px-2.5 py-0.5 text-xs font-bold rounded-full bg-[#EFF6FF] text-[#1D4ED8] border-2 border-[#93C5FD]">
+                        <span className="inline-block px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-[#EFF6FF] text-[#1D4ED8] border-2 border-[#93C5FD]">
                           {exam.level}
                         </span>
-                      </td>
-                      <td className="px-5 py-4 text-[#64748B] font-semibold tabular-nums">
-                        {exam.durationMin} min
-                      </td>
-                      <td className="px-5 py-4">
+                        <span className="inline-block px-2.5 py-0.5 text-[11px] font-semibold rounded-full bg-[#F8FAFC] text-[#475569] border border-[#CBD5E1] tabular-nums">
+                          {exam.durationMin} min
+                        </span>
                         <span
                           className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-bold tracking-wide rounded-full border-2 ${
                             st === "PUBLISHED"
@@ -440,41 +528,43 @@ export default function AdminExamsPage() {
                           />
                           {st}
                         </span>
-                      </td>
-                      <td className="px-5 py-4">
-                        <span className="inline-block px-2 py-0.5 text-[10px] font-bold rounded-full bg-[#F8FAFC] text-[#475569] border border-[#CBD5E1]">
-                          {exam.visibilityScope || "PUBLIC"}
+                        <span
+                          className="inline-block max-w-full truncate px-2 py-0.5 text-[10px] font-bold rounded-full bg-[#F8FAFC] text-[#475569] border border-[#CBD5E1]"
+                          title={scopeLabel}
+                        >
+                          {scopeLabel}
                         </span>
-                      </td>
-                      <td className="px-5 py-4 text-xs text-[#64748B] font-semibold tabular-nums">
-                        {formatExamDate(exam.updatedAt, exam.createdAt)}
-                      </td>
-                      <td className="px-6 py-4 text-right">
-                        <div className="flex items-center justify-end gap-2">
-                          <Link
-                            href={`/admin/exams/${exam.id}`}
-                            className="duo-btn-secondary h-8 px-3 inline-flex items-center justify-center text-xs"
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#E2E8F0]">
+                      <span className="text-xs text-[#64748B] font-semibold tabular-nums">
+                        Updated {formatExamDate(exam.updatedAt, exam.createdAt)}
+                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Link
+                          href={`/admin/exams/${exam.id}`}
+                          className="duo-btn-secondary min-h-9 px-3.5 inline-flex items-center justify-center text-xs"
+                        >
+                          Edit
+                        </Link>
+                        {isAdminUser && (
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(exam.id, exam.title)}
+                            disabled={deletingId === exam.id}
+                            className="min-h-9 px-3.5 inline-flex items-center justify-center text-xs font-bold rounded-[12px] bg-[#FFF1F2] text-[#B91C1C] hover:bg-[#FFE4E6] border-2 border-[#FDA4AF] shadow-[0_2px_0_#FECDD3] active:translate-y-[1px] active:shadow-none transition-all disabled:translate-y-0 disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:border-[#E2E8F0] disabled:shadow-none disabled:opacity-100 cursor-pointer disabled:cursor-not-allowed"
                           >
-                            Edit
-                          </Link>
-                          {isAdminUser && (
-                            <button
-                              type="button"
-                              onClick={() => handleDelete(exam.id, exam.title)}
-                              disabled={deletingId === exam.id}
-                              className="h-8 px-3 inline-flex items-center justify-center text-xs font-bold rounded-[12px] bg-[#FFF1F2] text-[#B91C1C] hover:bg-[#FFE4E6] border-2 border-[#FDA4AF] shadow-[0_2px_0_#FECDD3] active:translate-y-[1px] active:shadow-none transition-all disabled:translate-y-0 disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:border-[#E2E8F0] disabled:shadow-none disabled:opacity-100 cursor-pointer disabled:cursor-not-allowed"
-                            >
-                              {deletingId === exam.id ? "..." : "Delete"}
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                            {deletingId === exam.id ? "..." : "Delete"}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </>
         )}
       </div>
 

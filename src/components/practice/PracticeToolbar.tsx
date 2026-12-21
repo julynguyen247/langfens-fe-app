@@ -118,7 +118,7 @@ export function PracticeToolbar({
   return (
     <div className="mb-5 space-y-3">
       {/* Main Status Tabs + Search Strip (matches reference container) */}
-      <div className="flex flex-col justify-between gap-3 rounded-[18px] border-2 border-[#E2E8F0] bg-white px-3.5 py-2.5 shadow-[0_3px_0_#E2E8F0] md:flex-row md:items-center">
+      <div className="flex flex-col justify-between gap-3 rounded-[18px] border-2 border-[#E2E8F0] bg-white px-3.5 py-2.5 shadow-[0_3px_0_#E2E8F0] xl:flex-row xl:items-center">
         {/* Left Status Tabs */}
         <div
           role="tablist"
@@ -134,7 +134,7 @@ export function PracticeToolbar({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => onStatusFilterChange(tab.id)}
-                className={`inline-flex items-center gap-1.5 rounded-full border-2 px-3.5 py-1.5 text-[13px] font-extrabold transition-all ${
+                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border-2 px-3.5 py-1.5 text-[13px] font-extrabold transition-all ${
                   isActive
                     ? `${theme.pillActiveBorder} ${theme.pillActiveBg} ${theme.pillActiveText} shadow-[0_2px_0_rgba(15,23,42,0.08)]`
                     : "border-transparent text-[#64748B] hover:bg-[#F8FAFC] hover:text-[#0F172A]"
@@ -161,7 +161,7 @@ export function PracticeToolbar({
             e.preventDefault();
             inputRef.current?.focus();
           }}
-          className="relative flex w-full items-center md:w-[340px] lg:w-[380px]"
+          className="relative flex w-full items-center xl:w-[380px] xl:shrink-0"
         >
           <span className="pointer-events-none absolute left-3.5 text-[#64748B]">
             <svg
