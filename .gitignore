@@ -52,3 +52,10 @@ coverage/
 playwright-report/
 test-results/
 tests/e2e/screenshots/
+.agents/
+.commandcode/
+.factory/
+
+# Generation harness artifacts
+.generation/
+**/.generation/

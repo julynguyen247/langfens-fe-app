@@ -1,10 +1,9 @@
 import { getToken } from "@/utils/cookie";
-export type AiProvider = "server-proxy" | "anthropic" | "openai" | "google";
+
+export type AiProvider = "server-proxy";
 
 export interface AiConfig {
   provider: AiProvider;
-  apiKey: string;
-  model: string;
   endpoint: string;
   maxTokens: number;
 }
@@ -19,125 +18,92 @@ export interface AutogenContext {
 }
 
 export const DEFAULT_AI_CONFIG: AiConfig = {
-  provider: (process.env.NEXT_PUBLIC_AI_PROVIDER as AiProvider) || "server-proxy",
-  apiKey: process.env.NEXT_PUBLIC_AI_API_KEY || "",
-  model:
-    process.env.NEXT_PUBLIC_AI_MODEL ||
-    (process.env.NEXT_PUBLIC_AI_PROVIDER === "openai"
-      ? "gpt-4o-mini"
-      : process.env.NEXT_PUBLIC_AI_PROVIDER === "anthropic"
-      ? "claude-3-5-sonnet-20241022"
-      : ""),
+  provider: "server-proxy",
   endpoint:
     process.env.NEXT_PUBLIC_AI_SERVICE_URL ||
-    process.env.NEXT_PUBLIC_AI_ENDPOINT ||
     (process.env.NEXT_PUBLIC_GATEWAY_URL
       ? `${process.env.NEXT_PUBLIC_GATEWAY_URL}/api-ai`
-      : "http://localhost:5000/api-ai"),
+      : "/api-ai"),
   maxTokens: 4096,
 };
 
 export function isAiConfigured(cfg: AiConfig): boolean {
-  if (cfg.provider === "server-proxy") return Boolean(cfg.endpoint);
-  return Boolean(cfg.apiKey);
+  return Boolean(cfg.endpoint.trim());
 }
 
+/**
+ * Calls the real ai-service assistant endpoint (/v1/assistant/chat) instead of the
+ * retired /v1/autogen/questions route (avoiding 404s). Supports structured JSON replies
+ * for single-question drafting and degrades gracefully when AI is unavailable.
+ */
 export async function callAi(
   cfg: AiConfig,
   systemPrompt: string,
   userPrompt: string,
   context?: AutogenContext
 ): Promise<string> {
-  if (cfg.provider === "server-proxy") {
-    if (!cfg.endpoint) {
-      throw new Error("Server-proxy endpoint not configured. Set NEXT_PUBLIC_AI_SERVICE_URL or NEXT_PUBLIC_GATEWAY_URL.");
-    }
-    const base = cfg.endpoint.replace(/\/+$/, "");
-    const url = base.endsWith("/api-ai") || base.endsWith("/api")
-      ? `${base}/v1/autogen/questions`
-      : `${base}/api/v1/autogen/questions`;
-
-    const token = typeof window !== "undefined" ? getToken() : null;
-    const headers: Record<string, string> = { "Content-Type": "application/json" };
-    if (token) {
-      headers["Authorization"] = `Bearer ${token}`;
-    }
-
-    const res = await fetch(url, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        type: context?.type ?? "MULTIPLE_CHOICE_SINGLE",
-        skill: context?.skill ?? "READING",
-        passage: context?.passage ?? userPrompt,
-        count: context?.count ?? 1,
-        difficulty: context?.difficulty ?? 3,
-        extra_context: context?.extraContext ?? "",
-      }),
-    });
-    if (!res.ok) {
-      const err = await res.text();
-      throw new Error(`ai-service ${res.status}: ${err}`);
-    }
-    const data = await res.json();
-    return JSON.stringify(data.questions ?? []);
+  if (!cfg.endpoint.trim()) {
+    throw new Error("AI authoring service is not configured.");
   }
 
-  if (cfg.provider === "anthropic") {
-    if (!cfg.apiKey) {
-      throw new Error("AI API key not configured. Set NEXT_PUBLIC_AI_API_KEY in .env.local");
-    }
-    const res = await fetch(cfg.endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": cfg.apiKey,
-        "anthropic-version": "2023-06-01",
-        "anthropic-dangerous-direct-browser-access": "true",
+  const base = cfg.endpoint.replace(/\/+$/, "");
+  const url =
+    base.endsWith("/api-ai") || base.endsWith("/api")
+      ? `${base}/v1/assistant/chat`
+      : `${base}/api/v1/assistant/chat`;
+
+  const token = typeof window !== "undefined" ? getToken() : null;
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+
+  const promptEnvelope = [
+    systemPrompt ? `Instructions:\n${systemPrompt}` : "",
+    context
+      ? `Target Type: ${context.type} | Skill: ${context.skill} | Count: ${context.count} | Difficulty: ${context.difficulty}`
+      : "",
+    userPrompt,
+    "Return ONLY valid JSON matching the requested schema.",
+  ]
+    .filter(Boolean)
+    .join("\n\n")
+    .slice(0, 1950);
+
+  const res = await fetch(url, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      message: promptEnvelope,
+      mode: "tutor",
+      page_context: {
+        surface: "admin_author",
+        entityId: context?.type,
       },
-      body: JSON.stringify({
-        model: cfg.model,
-        max_tokens: cfg.maxTokens,
-        system: systemPrompt,
-        messages: [{ role: "user", content: userPrompt }],
-      }),
-    });
-    if (!res.ok) {
-      const err = await res.text();
-      throw new Error(`Anthropic API ${res.status}: ${err}`);
+    }),
+  });
+
+  if (!res.ok) {
+    if (res.status === 401 || res.status === 403) {
+      throw new Error("Your administrator session does not have permission to invoke AI authoring.");
     }
-    const data = await res.json();
-    return data?.content?.[0]?.text || "";
+    if (res.status === 429) {
+      throw new Error("Too many AI requests. Please wait a moment and try again.");
+    }
+    if (res.status === 502 || res.status === 503 || res.status === 504) {
+      throw new Error("AI service is currently degraded or offline. You can author manually or use AI Workbench.");
+    }
+    throw new Error(`AI request failed (HTTP ${res.status}). Use AI Workbench for full paper generation.`);
   }
 
-  if (cfg.provider === "openai") {
-    if (!cfg.apiKey) {
-      throw new Error("AI API key not configured. Set NEXT_PUBLIC_AI_API_KEY in .env.local");
-    }
-    const res = await fetch(cfg.endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${cfg.apiKey}`,
-      },
-      body: JSON.stringify({
-        model: cfg.model,
-        max_tokens: cfg.maxTokens,
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userPrompt },
-        ],
-      }),
-    });
-    if (!res.ok) {
-      const err = await res.text();
-      throw new Error(`OpenAI API ${res.status}: ${err}`);
-    }
-    const data = await res.json();
-    return data?.choices?.[0]?.message?.content || "";
+  const data = await res.json();
+  if (Array.isArray(data?.questions)) {
+    return JSON.stringify(data.questions);
   }
-
-  throw new Error(`Unsupported AI provider: ${cfg.provider}`);
+  if (typeof data?.reply === "string") {
+    return data.reply;
+  }
+  return JSON.stringify(data);
 }
 
 export function tryParseLlmJson(text: string): unknown[] | null {

@@ -1,27 +1,110 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { PronunciationAnalysisPanel } from "@/components/result/PronunciationAnalysisPanel";
 import { ScoreCounter } from "@/components/ui/ScoreCounter";
-import { SkillProgressBar } from "@/components/ui/SkillProgressBar";
 import { ConfettiTrigger } from "./ConfettiTrigger";
-import { CriterionCard } from "./CriterionCard";
-import type { AttemptResult, SpeakingDetail } from "../types";
+import type { AttemptResult, SpeakingCriterion, SpeakingDetail } from "../types";
 
 type Props = {
-  attemptData: AttemptResult;
+  attemptData?: AttemptResult;
   speakingDetail: SpeakingDetail | null;
   overallBand: number | undefined;
   headerTitle: string;
 };
 
+const BAR_COLORS: Record<string, string> = {
+  READING: "bg-[var(--skill-reading)]",
+  LISTENING: "bg-[var(--skill-listening)]",
+  WRITING: "bg-[var(--skill-writing)]",
+  SPEAKING: "bg-[var(--skill-speaking)]",
+};
+
+function bandPillClass(band: number | undefined): string {
+  if (typeof band !== "number" || !Number.isFinite(band)) {
+    return "border-[#CBD5E1] bg-[#F8FAFC] text-[#475569] shadow-[0_2px_0_#E2E8F0]";
+  }
+  if (band < 3.5) {
+    return "border-[#FDA4AF] bg-[#FFF1F2] text-[#B91C1C] shadow-[0_2px_0_#FECDD3]";
+  }
+  if (band < 4.5) {
+    return "border-[#FCD34D] bg-[#FFFBEB] text-[#92400E] shadow-[0_2px_0_#FDE68A]";
+  }
+  if (band < 6.0) {
+    return "border-[#93C5FD] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#BFDBFE]";
+  }
+  return "border-[#58CC02] bg-[#F0FDF4] text-[#15803D] shadow-[0_2px_0_#BBF7D0]";
+}
+
+function overallBandColorClass(band: number | undefined): string {
+  if (typeof band !== "number" || !Number.isFinite(band)) return "text-[#2563EB]";
+  if (band < 3.5) return "text-[#DC2626]";
+  if (band < 4.5) return "text-[#D97706]";
+  return "text-[#2563EB]";
+}
+
+function humanizeFeedback(text: string): string {
+  return text
+    .replace(/\bENS3\s+diagnostic\s+evidence\b/gi, "Audio pronunciation analysis")
+    .replace(/\bENS3\b/gi, "audio pronunciation");
+}
+
+function SpeakingCriterionCard({
+  title,
+  criterion,
+}: {
+  title: string;
+  criterion: SpeakingCriterion;
+}) {
+  const hasBand = typeof criterion?.band === "number" && Number.isFinite(criterion.band);
+  const bandText = hasBand ? criterion.band.toFixed(1) : "—";
+  const comment =
+    typeof criterion?.comment === "string"
+      ? humanizeFeedback(criterion.comment.trim())
+      : "";
+
+  return (
+    <div className="duo-card-sm p-5">
+      <div className={`flex items-center justify-between gap-3 ${comment ? "mb-2.5" : ""}`}>
+        <h3 className="text-sm font-bold text-[#0F172A]">{title}</h3>
+        <span
+          className={`inline-flex items-center h-6 px-2.5 rounded-full border-2 text-xs font-bold tabular-nums shrink-0 ${bandPillClass(
+            hasBand ? criterion.band : undefined
+          )}`}
+        >
+          Band {bandText}
+        </span>
+      </div>
+      {comment && (
+        <p className="text-sm text-[#334155] leading-relaxed whitespace-pre-wrap break-words">
+          {comment}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function SpeakingResultView({
-  attemptData,
   speakingDetail,
   overallBand,
   headerTitle,
 }: Props) {
-  const router = useRouter();
+  const searchParams = useSearchParams();
+  const pronunciationId =
+    speakingDetail?.pronunciationAnalysisId ??
+    searchParams.get("pronunciationId");
+  const activePronunciationId =
+    pronunciationId && pronunciationId !== "unavailable"
+      ? pronunciationId
+      : null;
+  const hasAudioAnalysis = Boolean(activePronunciationId);
+  const hasCriterionCards = Boolean(
+    speakingDetail?.fluencyAndCoherence ||
+      speakingDetail?.lexicalResource ||
+      speakingDetail?.grammaticalRangeAndAccuracy ||
+      speakingDetail?.pronunciation
+  );
 
   const speakingBandBreakdowns = [
     speakingDetail?.fluencyAndCoherence && {
@@ -30,12 +113,12 @@ export function SpeakingResultView({
       score: speakingDetail.fluencyAndCoherence.band,
     },
     speakingDetail?.pronunciation && {
-      skill: "Pronunciation",
+      skill: hasAudioAnalysis ? "Pronunciation" : "Pronunciation (Est.)",
       colorKey: "LISTENING",
       score: speakingDetail.pronunciation.band,
     },
     speakingDetail?.lexicalResource && {
-      skill: "Vocabulary",
+      skill: "Lexical Resource",
       colorKey: "WRITING",
       score: speakingDetail.lexicalResource.band,
     },
@@ -46,248 +129,288 @@ export function SpeakingResultView({
     },
   ].filter(Boolean) as { skill: string; colorKey: string; score: number }[];
 
+  const gradedDate = speakingDetail?.gradedAt
+    ? new Date(speakingDetail.gradedAt)
+    : null;
+  const formattedDate =
+    gradedDate && !Number.isNaN(gradedDate.getTime())
+      ? gradedDate.toLocaleString("en-US", {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        })
+      : "—";
+
+  const transcriptText =
+    speakingDetail?.transcriptNormalized?.trim() ||
+    speakingDetail?.transcriptRaw?.trim() ||
+    speakingDetail?.transcript?.trim() ||
+    "";
+
+  const safeOverallBand =
+    typeof overallBand === "number" && Number.isFinite(overallBand)
+      ? overallBand
+      : undefined;
+
   return (
-    <div className="min-h-[100dvh] bg-[var(--background)] py-10 px-4">
-      <div className="max-w-3xl mx-auto space-y-8">
-        {/* Confetti */}
-        <ConfettiTrigger
-          score={typeof overallBand === "number" ? overallBand : 0}
-          targetScore={6}
-        />
+    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
+      <ConfettiTrigger
+        score={safeOverallBand ?? 0}
+        targetScore={6}
+      />
 
-        {/* Score Reveal Hero */}
-        <motion.div
-          className="flex flex-col items-center py-10"
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, ease: "easeOut" }}
+      {/* Top Back Navigation */}
+      <div>
+        <Link
+          href="/history"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#64748B] hover:text-[#0F172A] transition-colors"
         >
-          <h2
-            className="text-sm font-bold text-[var(--text-muted)] mb-1"
-            style={{ fontFamily: "var(--font-heading)" }}
+          <svg
+            width={16}
+            height={16}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.9}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
           >
-            {headerTitle}
-          </h2>
-          <p className="text-xs text-[var(--text-muted)] mb-6">
-            {speakingDetail?.gradedAt
-              ? new Date(speakingDetail.gradedAt).toLocaleString("vi-VN")
-              : new Date().toLocaleString("vi-VN")}
-          </p>
+            <path d="m15 18-6-6 6-6" />
+          </svg>
+          Back to History
+        </Link>
+      </div>
 
-          {typeof overallBand === "number" ? (
-            <ScoreCounter
-              value={overallBand}
-              duration={1.5}
-              decimals={1}
-              className="text-6xl font-bold text-[var(--primary)]"
-            />
-          ) : (
-            <span
-              className="text-6xl font-bold text-[var(--primary)]"
-              style={{ fontFamily: "var(--font-mono)" }}
-            >
-              --
-            </span>
-          )}
-          <p
-            className="text-sm font-semibold text-[var(--text-muted)] mt-3"
-            style={{ fontFamily: "var(--font-heading)" }}
-          >
-            Overall Band Score
-          </p>
-          {typeof speakingDetail?.wordCount === "number" && (
-            <p className="text-sm text-[var(--text-muted)] mt-2">
-              {speakingDetail.wordCount} words spoken
-            </p>
-          )}
-        </motion.div>
+      {/* Score Reveal Hero */}
+      <div className="duo-card p-6 sm:p-8 text-center">
+        <p className="text-xs font-bold uppercase tracking-wide text-[#64748B] mb-1">
+          {headerTitle}
+        </p>
+        <p className="text-xs font-semibold tabular-nums text-[#64748B] mb-4">
+          {formattedDate}
+        </p>
 
-        {/* Band Breakdown Bars */}
-        <div className="max-w-md mx-auto space-y-3">
-          {speakingBandBreakdowns.map((b, idx) => (
-            <motion.div
-              key={b.skill}
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{
-                duration: 0.4,
-                delay: 0.2 * idx,
-                ease: "easeOut",
-              }}
-            >
-              <SkillProgressBar
-                skill={b.skill}
-                colorKey={b.colorKey}
-                score={b.score}
-                delay={0.2 * idx}
-              />
-            </motion.div>
-          ))}
-        </div>
-
-        {/* Summary Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {speakingBandBreakdowns.map((b, idx) => (
-            <motion.div
-              key={`card-${b.skill}`}
-              className="p-4 rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white text-center hover:-translate-y-[3px] hover:border-[var(--primary)] hover:shadow-[0_6px_0_rgba(0,0,0,0.08)] transition-all duration-150"
-              initial={{ opacity: 0, y: 15 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{
-                duration: 0.4,
-                delay: 0.6 + idx * 0.1,
-                ease: "easeOut",
-              }}
-            >
-              <span
-                className="text-3xl font-bold text-[var(--primary)]"
-                style={{ fontFamily: "var(--font-mono)" }}
-              >
-                {b.score?.toFixed(1) ?? "--"}
-              </span>
-              <p className="text-xs font-bold text-[var(--text-muted)] mt-2">
-                {b.skill}
-              </p>
-            </motion.div>
-          ))}
-        </div>
-
-        {/* Transcript */}
-        {(speakingDetail?.transcriptNormalized ?? speakingDetail?.transcriptRaw) && (
-          <motion.div
-            className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white overflow-hidden"
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, delay: 0.8, ease: "easeOut" }}
-          >
-            <div className="bg-[var(--background)] px-6 py-4 border-b-[2px] border-[var(--border)]">
-              <h2
-                className="text-sm font-bold text-[var(--text-muted)]"
-                style={{ fontFamily: "var(--font-heading)" }}
-              >
-                Interview Transcript
-              </h2>
-            </div>
-            <div className="p-6">
-              {speakingDetail?.taskText && (
-                <div className="mb-6">
-                  <p className="text-[var(--text-muted)] italic text-sm mb-2">
-                    Examiner asks:
-                  </p>
-                  <p className="text-[var(--text-body)] text-sm leading-relaxed">
-                    &ldquo;{speakingDetail.taskText}&rdquo;
-                  </p>
-                </div>
-              )}
-
-              <div className="pl-4 border-l-[3px] border-[var(--primary)]">
-                <p className="text-[var(--text-muted)] text-xs font-bold mb-2">
-                  Your Response:
-                </p>
-                <p className="text-[var(--foreground)] font-medium text-lg leading-relaxed whitespace-pre-wrap">
-                  {speakingDetail.transcriptNormalized ?? speakingDetail.transcriptRaw}
-                </p>
-              </div>
-            </div>
-          </motion.div>
+        {safeOverallBand !== undefined ? (
+          <ScoreCounter
+            value={safeOverallBand}
+            duration={1.2}
+            decimals={1}
+            className={`text-5xl sm:text-6xl font-bold tabular-nums ${overallBandColorClass(
+              safeOverallBand
+            )}`}
+          />
+        ) : (
+          <span className="text-5xl sm:text-6xl font-bold tabular-nums text-[#2563EB]">
+            —
+          </span>
         )}
+        <p className="text-sm font-bold text-[#334155] mt-2">
+          Overall Band Score
+        </p>
+        {typeof speakingDetail?.wordCount === "number" && (
+          <p className="text-xs font-semibold tabular-nums text-[#64748B] mt-1">
+            {speakingDetail.wordCount} words spoken
+          </p>
+        )}
+      </div>
 
-        {/* Detailed Feedback Cards */}
+      {/* Consolidated 4-col Criterion Summary Strip */}
+      {speakingBandBreakdowns.length > 0 && (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          {speakingBandBreakdowns.map((b) => {
+            const hasScore = typeof b.score === "number" && Number.isFinite(b.score);
+            const pct = hasScore ? Math.max(0, Math.min(100, (b.score / 9) * 100)) : 0;
+            return (
+              <div
+                key={`summary-${b.skill}`}
+                className="duo-card-sm p-4"
+              >
+                <div className="flex items-baseline justify-between gap-2 mb-2.5">
+                  <span className="text-xs font-bold text-[#64748B] truncate">
+                    {b.skill}
+                  </span>
+                  <span className="text-2xl font-bold tabular-nums text-[#0F172A]">
+                    {hasScore ? b.score.toFixed(1) : "—"}
+                  </span>
+                </div>
+                <div className="duo-progress-track w-full">
+                  <div
+                    className={`h-full rounded-full transition-all duration-500 duo-progress-shine ${
+                      hasScore && b.score < 3.5
+                        ? "bg-[#DC2626]"
+                        : hasScore && b.score < 4.5
+                        ? "bg-[#F59E0B]"
+                        : BAR_COLORS[b.colorKey] ?? "bg-[#2563EB]"
+                    }`}
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Detailed Feedback Cards */}
+      {hasCriterionCards && (
         <div className="grid md:grid-cols-2 gap-4">
           {speakingDetail?.fluencyAndCoherence && (
-            <CriterionCard
+            <SpeakingCriterionCard
               title="Fluency & Coherence"
               criterion={speakingDetail.fluencyAndCoherence}
             />
           )}
           {speakingDetail?.lexicalResource && (
-            <CriterionCard
+            <SpeakingCriterionCard
               title="Lexical Resource"
               criterion={speakingDetail.lexicalResource}
             />
           )}
           {speakingDetail?.grammaticalRangeAndAccuracy && (
-            <CriterionCard
+            <SpeakingCriterionCard
               title="Grammatical Range & Accuracy"
               criterion={speakingDetail.grammaticalRangeAndAccuracy}
             />
           )}
           {speakingDetail?.pronunciation && (
-            <CriterionCard
-              title="Pronunciation"
+            <SpeakingCriterionCard
+              title={
+                hasAudioAnalysis
+                  ? "Pronunciation (Audio-Assisted)"
+                  : "Pronunciation (Transcript Estimate)"
+              }
               criterion={speakingDetail.pronunciation}
             />
           )}
         </div>
+      )}
 
-        {/* Suggestions */}
-        {speakingDetail?.suggestions &&
-          speakingDetail.suggestions.length > 0 && (
-            <motion.div
-              className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white overflow-hidden"
-              initial={{ opacity: 0, y: 15 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4, delay: 1.0, ease: "easeOut" }}
-            >
-              <div className="bg-[var(--background)] px-6 py-4 border-b-[2px] border-[var(--border)]">
-                <h2
-                  className="text-sm font-bold text-[var(--text-muted)]"
-                  style={{ fontFamily: "var(--font-heading)" }}
+      {/* Suggestions */}
+      {speakingDetail?.suggestions && speakingDetail.suggestions.length > 0 && (
+        <div className="duo-card overflow-hidden">
+          <div className="bg-[#F8FAFC] px-5 sm:px-6 py-3.5 border-b-2 border-[#E2E8F0]">
+            <h2 className="text-base font-bold text-[#0F172A]">
+              Improvement Suggestions
+            </h2>
+          </div>
+          <div className="p-5 sm:p-6">
+            <ul className="space-y-2.5">
+              {speakingDetail.suggestions.map((s, i) => (
+                <li
+                  key={i}
+                  className="flex items-start gap-2.5 text-sm text-[#334155] leading-relaxed"
                 >
-                  Improvement Suggestions
-                </h2>
-              </div>
-              <div className="p-6">
-                <ul className="space-y-2">
-                  {speakingDetail.suggestions.map((s, i) => (
-                    <li
-                      key={i}
-                      className="flex items-start gap-2 text-sm text-[var(--text-body)]"
-                    >
-                      <span className="text-[var(--primary)] shrink-0 font-bold">
-                        {i + 1}.
-                      </span>
-                      {s}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </motion.div>
-          )}
+                  <span className="text-[#2563EB] shrink-0 font-bold tabular-nums">
+                    {i + 1}.
+                  </span>
+                  <span>{humanizeFeedback(s)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
 
-        {/* Model Answer */}
-        {speakingDetail?.improvedAnswer && (
-          <motion.div
-            className="rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] bg-white overflow-hidden"
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, delay: 1.1, ease: "easeOut" }}
-          >
-            <div className="bg-[var(--background)] px-6 py-4 border-b-[2px] border-[var(--border)]">
-              <h2
-                className="text-sm font-bold text-[var(--text-muted)]"
-                style={{ fontFamily: "var(--font-heading)" }}
-              >
-                Model Answer
-              </h2>
-            </div>
-            <div className="p-6">
-              <p className="text-[var(--text-body)] text-sm leading-relaxed whitespace-pre-wrap">
-                {speakingDetail.improvedAnswer}
+      {/* Transcript */}
+      {transcriptText && (
+        <div className="duo-card overflow-hidden">
+          <div className="bg-[#F8FAFC] px-5 sm:px-6 py-3.5 border-b-2 border-[#E2E8F0]">
+            <h2 className="text-base font-bold text-[#0F172A]">
+              Interview Transcript
+            </h2>
+          </div>
+          <div className="p-5 sm:p-6">
+            {speakingDetail?.taskText && (
+              <div className="mb-5">
+                <p className="text-xs font-semibold text-[#64748B] mb-1">
+                  Examiner asks:
+                </p>
+                <p className="text-sm italic text-[#334155] leading-relaxed">
+                  &ldquo;{speakingDetail.taskText}&rdquo;
+                </p>
+              </div>
+            )}
+
+            <div className="pl-4 border-l-2 border-[#2563EB]">
+              <p className="text-xs font-semibold text-[#64748B] mb-1.5">
+                Your Response:
+              </p>
+              <p className="text-base font-normal text-[#0F172A] leading-relaxed whitespace-pre-wrap">
+                {transcriptText}
               </p>
             </div>
-          </motion.div>
-        )}
-
-        <div className="flex justify-center gap-4 pb-10">
-          <button
-            onClick={() => router.push("/home")}
-            className="px-8 py-3 rounded-full bg-[var(--primary)] text-white font-bold border-b-[4px] border-[var(--primary-dark)] hover:-translate-y-0.5 hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px] transition-all duration-150"
-            style={{ fontFamily: "var(--font-heading)" }}
-          >
-            Back to Home
-          </button>
+          </div>
         </div>
+      )}
+
+      {/* Model Answer */}
+      {speakingDetail?.improvedAnswer && (
+        <div className="duo-card overflow-hidden">
+          <div className="bg-[#F8FAFC] px-5 sm:px-6 py-3.5 border-b-2 border-[#E2E8F0]">
+            <h2 className="text-base font-bold text-[#0F172A]">
+              Model Answer
+            </h2>
+          </div>
+          <div className="p-5 sm:p-6">
+            <p className="text-sm text-[#334155] leading-relaxed whitespace-pre-wrap">
+              {speakingDetail.improvedAnswer}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Detailed Audio Pronunciation Diagnostics */}
+      {activePronunciationId ? (
+        <PronunciationAnalysisPanel
+          key={activePronunciationId}
+          analysisId={activePronunciationId}
+          heading="Detailed Audio Pronunciation Diagnostics"
+        />
+      ) : (
+        <section
+          aria-label="Audio pronunciation analysis"
+          className="duo-card p-5 sm:p-6 space-y-2"
+        >
+          <h2 className="text-base font-bold text-[#0F172A]">
+            Pronunciation on your recording
+          </h2>
+          {pronunciationId === "unavailable" ? (
+            <>
+              <p className="text-sm text-[#64748B] leading-relaxed">
+                Audio pronunciation analysis was unavailable for this recording,
+                so the pronunciation estimate above is based on the transcript
+                only.
+              </p>
+              <PronunciationAnalysisPanel
+                key={pronunciationId}
+                analysisId={pronunciationId}
+              />
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-[#64748B] leading-relaxed">
+                The estimated pronunciation score is based on the transcript
+                because sound-by-sound audio diagnostics are not attached to
+                this submission.
+              </p>
+              <p className="text-sm text-[#334155]">
+                No audio analysis is linked to this older result.
+              </p>
+            </>
+          )}
+        </section>
+      )}
+
+      <div className="flex justify-center pt-2 pb-6">
+        <Link
+          href="/history"
+          className="duo-btn-primary inline-flex items-center justify-center h-10 px-5 text-sm"
+        >
+          Back to History
+        </Link>
       </div>
     </div>
   );

@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" width="800" height="520" font-family="Arial, Helvetica, sans-serif">
+  <title>Harbourside Maritime Museum - ground floor plan</title>
+  <rect width="800" height="520" fill="#ffffff"/>
+  <text x="40" y="28" font-size="18" font-weight="bold" fill="#0f172a">Harbourside Maritime Museum - Ground floor</text>
+  <!-- harbour -->
+  <rect x="640" y="40" width="160" height="480" fill="#cfe8f7"/>
+  <text x="765" y="290" font-size="20" fill="#2b6a94" letter-spacing="6" transform="rotate(-90 765 290)">HARBOUR</text>
+  <!-- terrace -->
+  <rect x="640" y="190" width="70" height="130" fill="#e8dcc3" stroke="#6b5b3a" stroke-width="2"/>
+  <!-- building -->
+  <rect x="40" y="40" width="600" height="400" fill="#fafafa"/>
+  <rect x="260" y="40" width="160" height="400" fill="#eef2f7"/>
+  <rect x="260" y="40" width="160" height="80" fill="#dde6f0" stroke="#334155" stroke-width="2"/>
+  <g fill="#f8fafc" stroke="#334155" stroke-width="2">
+    <rect x="40" y="40" width="220" height="140"/>
+    <rect x="40" y="180" width="220" height="140"/>
+    <rect x="40" y="320" width="220" height="120"/>
+    <rect x="420" y="40" width="220" height="140"/>
+    <rect x="420" y="180" width="220" height="140"/>
+    <rect x="420" y="320" width="220" height="120"/>
+  </g>
+  <!-- outer walls: north, west, east drawn above; south wall has an entrance gap -->
+  <g stroke="#0f172a" stroke-width="5" fill="none" stroke-linecap="square">
+    <path d="M40 440 V40 H640 V440"/>
+    <path d="M40 440 H300"/>
+    <path d="M380 440 H640"/>
+  </g>
+  <!-- door gaps between hall and rooms -->
+  <g stroke="#eef2f7" stroke-width="6">
+    <line x1="260" y1="365" x2="260" y2="395"/>
+    <line x1="260" y1="235" x2="260" y2="265"/>
+    <line x1="260" y1="95" x2="260" y2="125"/>
+    <line x1="420" y1="365" x2="420" y2="395"/>
+    <line x1="420" y1="235" x2="420" y2="265"/>
+    <line x1="420" y1="95" x2="420" y2="125"/>
+  </g>
+  <!-- fixed features -->
+  <rect x="300" y="215" width="80" height="50" fill="#cbd5e1" stroke="#475569" stroke-width="2"/>
+  <g stroke="#475569" stroke-width="1.5"><line x1="300" y1="227" x2="380" y2="227"/><line x1="300" y1="239" x2="380" y2="239"/><line x1="300" y1="251" x2="380" y2="251"/></g>
+  <text x="340" y="283" font-size="13" text-anchor="middle" fill="#334155">Stairs</text>
+  <rect x="300" y="350" width="80" height="36" fill="#fde68a" stroke="#92400e" stroke-width="2"/>
+  <text x="340" y="373" font-size="13" text-anchor="middle" fill="#451a03">Reception</text>
+  <path d="M340 488 V450" stroke="#16a34a" stroke-width="4" fill="none"/>
+  <path d="M330 462 L340 446 L350 462 Z" fill="#16a34a"/>
+  <text x="340" y="508" font-size="15" font-weight="bold" text-anchor="middle" fill="#15803d">ENTRANCE / EXIT</text>
+  <!-- room letters -->
+  <g font-size="30" font-weight="bold" text-anchor="middle" fill="#0f172a">
+    <circle cx="150" cy="380" r="24" fill="#fff" stroke="#0f172a" stroke-width="2"/><text x="150" y="391">A</text>
+    <circle cx="150" cy="250" r="24" fill="#fff" stroke="#0f172a" stroke-width="2"/><text x="150" y="261">B</text>
+    <circle cx="150" cy="110" r="24" fill="#fff" stroke="#0f172a" stroke-width="2"/><text x="150" y="121">C</text>
+    <circle cx="530" cy="380" r="24" fill="#fff" stroke="#0f172a" stroke-width="2"/><text x="530" y="391">D</text>
+    <circle cx="530" cy="250" r="24" fill="#fff" stroke="#0f172a" stroke-width="2"/><text x="530" y="261">E</text>
+    <circle cx="530" cy="110" r="24" fill="#fff" stroke="#0f172a" stroke-width="2"/><text x="530" y="121">F</text>
+    <circle cx="340" cy="80" r="24" fill="#fff" stroke="#0f172a" stroke-width="2"/><text x="340" y="91">G</text>
+    <circle cx="675" cy="255" r="22" fill="#fff" stroke="#0f172a" stroke-width="2"/><text x="675" y="266" font-size="26">H</text>
+  </g>
+  <!-- compass -->
+  <g transform="translate(700 90)" fill="#0f172a"><path d="M0 -30 L10 0 L0 -8 L-10 0 Z"/><text x="0" y="22" font-size="16" font-weight="bold" text-anchor="middle">N</text></g>
+</svg>

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect } from "react";
-import confetti from "canvas-confetti";
 
 export function ConfettiTrigger({
   score,
@@ -18,10 +17,20 @@ export function ConfettiTrigger({
       ) {
         return;
       }
+      let cancelled = false;
       const timer = setTimeout(() => {
-        confetti({ particleCount: 100, spread: 70 });
+        void import("canvas-confetti")
+          .then((mod) => {
+            if (!cancelled) {
+              mod.default({ particleCount: 100, spread: 70 });
+            }
+          })
+          .catch(() => {});
       }, 1600);
-      return () => clearTimeout(timer);
+      return () => {
+        cancelled = true;
+        clearTimeout(timer);
+      };
     }
   }, [score, targetScore]);
   return null;

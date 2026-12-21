@@ -1,15 +1,15 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { useMemo } from "react";
 import { ActivityCalendar } from "@/components/ui/ActivityCalendar";
 import { QuestionTypeBars } from "./QuestionTypeBars";
-import { type ActivityDay, type StrengthsWeaknesses } from "../_lib/utils";
-
+import {
+  isoToLocalDateKey,
+  type ActivityDay,
+  type QuestionTypeAccuracy,
+  type StrengthsWeaknesses,
+} from "../_lib/utils";
 import { CARD_CLASS } from "../_lib/presentation";
-
-// ---------------------------------------------------------------------------
-// 5. Two-column row: question-type bars + activity heatmap.
-// ---------------------------------------------------------------------------
 
 export function TwoColPerformance({
   strengths,
@@ -18,70 +18,73 @@ export function TwoColPerformance({
   strengths: StrengthsWeaknesses;
   activity: ActivityDay[];
 }) {
-  const items = [...strengths.strengths, ...strengths.weaknesses];
+  const items = useMemo(() => {
+    const seen = new Set<string>();
+    const combined: QuestionTypeAccuracy[] = [];
+    for (const item of [...strengths.strengths, ...strengths.weaknesses]) {
+      const key = `${(item.skill ?? "").toUpperCase()}|${item.type.toUpperCase()}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      combined.push(item);
+    }
+    return combined;
+  }, [strengths]);
+
+  // Group any ISO timestamps by local calendar date so Activity Heatmap matches StreakCalendar & History.
+  const localActivity = useMemo(() => {
+    const byLocalDate = new Map<string, number>();
+    for (const day of activity) {
+      const key = isoToLocalDateKey(day.date);
+      if (!key) continue;
+      byLocalDate.set(key, (byLocalDate.get(key) ?? 0) + day.count);
+    }
+    return Array.from(byLocalDate.entries())
+      .map(([date, count]) => ({ date, count }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }, [activity]);
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <motion.section
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, ease: "easeOut", delay: 0.1 }}
-        className={CARD_CLASS}
-      >
+      <section className={CARD_CLASS}>
         <div className="mb-4">
-          <h2
-            className="text-xl font-bold text-[var(--foreground)]"
-            style={{ fontFamily: "var(--font-heading)" }}
-          >
+          <h2 className="text-base font-bold text-[#0F172A]">
             Question type performance
           </h2>
-          <p
-            className="text-xs text-[var(--text-muted)] mt-0.5"
-            style={{ fontFamily: "var(--font-heading)" }}
-          >
+          <p className="text-xs text-[#64748B] mt-0.5">
             Accuracy by question type, grouped by skill.
           </p>
         </div>
         <QuestionTypeBars items={items} />
-      </motion.section>
+      </section>
 
-      <motion.section
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, ease: "easeOut", delay: 0.15 }}
-        className={CARD_CLASS}
-      >
+      <section className={CARD_CLASS}>
         <div className="mb-4">
-          <h2
-            className="text-xl font-bold text-[var(--foreground)]"
-            style={{ fontFamily: "var(--font-heading)" }}
-          >
+          <h2 className="text-base font-bold text-[#0F172A]">
             Activity heatmap
           </h2>
-          <p
-            className="text-xs text-[var(--text-muted)] mt-0.5"
-            style={{ fontFamily: "var(--font-heading)" }}
-          >
+          <p className="text-xs text-[#64748B] mt-0.5">
             Your daily practice activity.
           </p>
         </div>
-        <ActivityCalendar compact={false} days={activity} />
-        <div className="flex items-center gap-2 mt-4 text-xs text-[var(--text-muted)]">
-          <span style={{ fontFamily: "var(--font-heading)" }}>Less</span>
-          {[0, 0.2, 0.4, 0.6, 0.8, 1].map((opacity) => (
+        <ActivityCalendar compact={false} days={localActivity} />
+        <div className="flex items-center gap-2 mt-4 text-xs font-semibold text-[#64748B]">
+          <span>Less</span>
+          {[
+            "bg-[#E2E8F0]",
+            "bg-[#DCFCE7]",
+            "bg-[#BBF7D0]",
+            "bg-[#86EFAC]",
+            "bg-[#4ADE80]",
+            "bg-[#58CC02]",
+          ].map((swatch) => (
             <span
-              key={opacity}
-              className="w-3 h-3 rounded-full"
-              style={{
-                backgroundColor:
-                  opacity === 0
-                    ? "var(--border)"
-                    : `color-mix(in srgb, var(--primary) ${opacity * 100}%, transparent)`,
-              }}
+              key={swatch}
+              className={`w-3.5 h-3.5 rounded-[4px] ${swatch}`}
             />
           ))}
-          <span style={{ fontFamily: "var(--font-heading)" }}>More</span>
+          <span>More</span>
         </div>
-      </motion.section>
+      </section>
     </div>
   );
 }

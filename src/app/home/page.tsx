@@ -1,299 +1,652 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
 import { getAttempt, startAttempt, getPlacementStatus } from "@/services/attempts";
-import { getMe } from "@/services/auth";
 import { getPublicExams } from "@/services/exams";
 import { getWritingHistory } from "@/services/writing";
 import { getSpeakingHistory } from "@/services/speaking";
-import { getAnalyticsSummary } from "@/services/analytics";
-import { getGamificationStats, getLeaderboard, getAchievements } from "@/services/gamification";
+import {
+  getAnalyticsSummary,
+  getPredictedBand,
+  getRecentAnalyticsActivity,
+} from "@/services/analytics";
+import {
+  getGamificationStats,
+  getLeaderboard,
+  getAchievements,
+  getProgressRing,
+} from "@/services/gamification";
+import { getActiveStudyGoal } from "@/services/studyPlan";
 import { useAttemptStore } from "@/stores/useAttemptStore";
 import { useLoadingStore } from "@/stores/loading";
+import { useUserStore } from "@/stores/userStore";
 import {
   mapSpeakingHistoryToAttempt,
   mapWritingHistoryToAttempt,
   normalizeAttemptItem,
+  parseExplicitSkill,
 } from "./components/utils";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { HeroDashboard } from "./components/HeroDashboard";
 import { SkillProgressGrid } from "./components/SkillProgressGrid";
 import { StatsRow } from "./components/StatsRow";
-import { TodayGoal } from "./components/TodayGoal";
-import { StreakCalendar } from "./components/StreakCalendar";
-import { LeaderboardWidget } from "./components/LeaderboardWidget";
-import { AchievementsWidget } from "./components/AchievementsWidget";
 import { ContinueLearning } from "./components/ContinueLearning";
 import { RecentActivityTimeline } from "./components/RecentActivityTimeline";
 // ====================================
 // TYPES
 // ====================================
-import type { Attempt, PlacementStatus } from "./types";
+import type { Attempt, PlacementStatus, Skill } from "./types";
 
-import { buildAttemptUrl } from "./attemptNavigation";
+import {
+  buildAttemptUrl,
+  isInProgressObjectiveAttempt,
+  type AttemptWithStatus,
+} from "./attemptNavigation";
 import { fadeInUp, staggerContainer } from "./dashboardVariants";
 import { SkeletonCard } from "./components/SkeletonCard";
+
+const StreakCalendar = dynamic(
+  () => import("./components/StreakCalendar").then((m) => m.StreakCalendar),
+  { ssr: false, loading: () => <SkeletonCard className="h-48" /> }
+);
+const LeaderboardWidget = dynamic(
+  () => import("./components/LeaderboardWidget").then((m) => m.LeaderboardWidget),
+  { ssr: false, loading: () => <SkeletonCard className="h-44" /> }
+);
+const AchievementsWidget = dynamic(
+  () => import("./components/AchievementsWidget").then((m) => m.AchievementsWidget),
+  { ssr: false, loading: () => <SkeletonCard className="h-36" /> }
+);
 
 // ====================================
 // MAIN PAGE COMPONENT
 // ====================================
+
+interface GamificationUserStats {
+  level: number;
+  currentStreak: number;
+  totalTestsCompleted: number;
+  totalCardsReviewed: number;
+  totalLessonsCompleted: number;
+}
+
+interface RawAchievement {
+  id: string;
+  title: string;
+  description?: string;
+  category: string;
+  requiredValue: number;
+  progress: number;
+  unlocked: boolean;
+}
+
+interface PredictedSkillBands {
+  readingBand: number | null;
+  listeningBand: number | null;
+  writingBand: number | null;
+  speakingBand: number | null;
+}
+
+function toLocalDateKey(d: Date): string {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function isoToLocalDateKey(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) return "";
+  return toLocalDateKey(parsed);
+}
+
+function aggregateRecentActivityDays(res: unknown): { date: string; count: number }[] {
+  const outer = res && typeof res === "object" ? (res as Record<string, unknown>) : null;
+  const data = outer?.data && typeof outer.data === "object" ? (outer.data as Record<string, unknown>) : null;
+  const inner = data?.data && typeof data.data === "object" ? (data.data as Record<string, unknown>) : data;
+
+  const daysList = (inner?.days ?? data?.days) as unknown;
+  if (Array.isArray(daysList)) {
+    const counts = new Map<string, number>();
+    for (const d of daysList) {
+      if (!d || typeof d !== "object" || typeof (d as Record<string, unknown>).date !== "string") continue;
+      const dayKey = isoToLocalDateKey(String((d as Record<string, unknown>).date));
+      if (!dayKey) continue;
+      counts.set(dayKey, (counts.get(dayKey) ?? 0) + (Number((d as Record<string, unknown>).count) || 0));
+    }
+    return Array.from(counts.entries())
+      .map(([date, count]) => ({ date, count }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  const activities = (inner?.activities ?? data?.activities ?? (Array.isArray(inner) ? inner : null)) as unknown;
+  if (!Array.isArray(activities)) return [];
+
+  const counts = new Map<string, number>();
+  for (const item of activities) {
+    if (!item || typeof item !== "object") continue;
+    const rawDate = (item as Record<string, unknown>).date;
+    if (typeof rawDate !== "string" || !rawDate) continue;
+    const dayKey = isoToLocalDateKey(rawDate);
+    if (dayKey) {
+      counts.set(dayKey, (counts.get(dayKey) ?? 0) + 1);
+    }
+  }
+
+  return Array.from(counts.entries())
+    .map(([date, count]) => ({ date, count }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function finitePositiveNumber(value: unknown): number | null {
+  const n = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
 
 export default function Home() {
   const router = useRouter();
   const prefersReducedMotion = useReducedMotion();
   const { setAttempt } = useAttemptStore();
   const { setLoading } = useLoadingStore();
+  const user = useUserStore((s) => s.user);
+  const fetchUser = useUserStore((s) => s.fetchUser);
 
-  // Existing state
-  const [userName, setUserName] = useState("there");
-  const [userId, setUserId] = useState("");
-  const [attempts, setAttempts] = useState<Attempt[]>([]);
-  const [loadingAttempts, setLoadingAttempts] = useState(true);
+  // Independent attempt sources so a slow/hung microservice never blocks fast ones
+  const [coreAttempts, setCoreAttempts] = useState<AttemptWithStatus[]>([]);
+  const [writingAttempts, setWritingAttempts] = useState<Attempt[]>([]);
+  const [speakingAttempts, setSpeakingAttempts] = useState<Attempt[]>([]);
+  const [examSkillById, setExamSkillById] = useState<Record<string, Skill>>({});
+  const [loadingCoreAttempts, setLoadingCoreAttempts] = useState(true);
+  const [loadingWritingAttempts, setLoadingWritingAttempts] = useState(true);
+  const [loadingSpeakingAttempts, setLoadingSpeakingAttempts] = useState(true);
+
+  // Placement state
   const [placementTestId, setPlacementTestId] = useState("");
   const [placementStatus, setPlacementStatus] =
     useState<PlacementStatus | null>(null);
-  const [loadingPlacement, setLoadingPlacement] = useState(true);
+  const [placementError, setPlacementError] = useState<string | null>(null);
+  const [loadingPlacementExams, setLoadingPlacementExams] = useState(true);
+  const [loadingPlacementStatus, setLoadingPlacementStatus] = useState(true);
+
+  // Analytics & target band state
   const [analytics, setAnalytics] = useState<{
     totalAttempts: number;
     totalStudyTimeMin: number;
     avgScore: number;
     skillScores?: Record<string, number>;
   } | null>(null);
-  const [streak, setStreak] = useState(0);
+  const [predictedBands, setPredictedBands] = useState<PredictedSkillBands | null>(null);
+  const [targetBand, setTargetBand] = useState(7.0);
+  const [loadingAnalytics, setLoadingAnalytics] = useState(true);
+  const [loadingPredicted, setLoadingPredicted] = useState(true);
 
-  // New gamification state
-  const [gamification, setGamification] = useState<{
-    currentXP: number;
-    dailyTarget: number;
-    level: number;
-    activityDays: { date: string; count: number }[];
+  // Gamification & activity calendar states (each loaded independently)
+  const [userStats, setUserStats] = useState<GamificationUserStats | null>(null);
+  const [progressRing, setProgressRing] = useState<{
+    todayXp: number;
+    dailyGoal: number;
+    totalXp: number;
+    nextLevelXp: number;
+    level?: number;
+    streak?: number;
   } | null>(null);
-  const [leaderboardUsers, setLeaderboardUsers] = useState<
+  const [activityDays, setActivityDays] = useState<{ date: string; count: number }[]>([]);
+  const [loadingGamificationStats, setLoadingGamificationStats] = useState(true);
+  const [loadingActivityDays, setLoadingActivityDays] = useState(true);
+
+  const [leaderboardRaw, setLeaderboardRaw] = useState<
     { userId: string; name: string; xp: number; rank: number }[]
   >([]);
-  const [currentUserRank, setCurrentUserRank] = useState<number | undefined>();
-  const [achievementsList, setAchievementsList] = useState<
-    {
-      id: string;
-      title: string;
-      description?: string;
-      progress: number;
-      unlocked: boolean;
-    }[]
-  >([]);
-  const [loadingGamification, setLoadingGamification] = useState(true);
+  const [loadingLeaderboard, setLoadingLeaderboard] = useState(true);
 
-  // Fetch user
+  const [rawAchievements, setRawAchievements] = useState<RawAchievement[]>([]);
+  const [loadingAchievements, setLoadingAchievements] = useState(true);
+
+  // Reuse shared user store (deduplicated with LangfensHeader)
   useEffect(() => {
-    getMe()
-      .then((res: any) => {
-        const data = res?.data?.data ?? res?.data;
-        const name = data?.name || "there";
-        setUserName(name.split(" ")[0]);
-        if (data?.id) setUserId(String(data.id));
-      })
-      .catch((err) => {
-        console.error("Error fetching user:", err);
-      });
-  }, []);
+    if (!user) {
+      void fetchUser();
+    }
+  }, [user, fetchUser]);
 
-  // Fetch attempts and analytics (existing logic preserved)
+  const userId = user?.id ? String(user.id) : "";
+
+  const userName = useMemo(() => {
+    const emailLower = (user?.email ?? "").trim().toLowerCase();
+    const isFriendly = (v: unknown): v is string => {
+      if (typeof v !== "string") return false;
+      const trimmed = v.trim();
+      return Boolean(trimmed) && !trimmed.includes("@") && trimmed.toLowerCase() !== emailLower;
+    };
+
+    const userRecord = user as (typeof user & { fullName?: string }) | null;
+    const directCandidate = [
+      userRecord?.fullName,
+      userRecord?.displayName,
+      userRecord?.name,
+      userRecord?.username,
+    ].find(isFriendly);
+    if (directCandidate) {
+      return directCandidate.trim().split(/\s+/)[0] || "there";
+    }
+
+    const leaderboardName = userId
+      ? leaderboardRaw.find((u) => u.userId === userId)?.name
+      : undefined;
+    if (isFriendly(leaderboardName) && leaderboardName !== "IELTS Learner") {
+      return leaderboardName.trim().split(/\s+/)[0] || "there";
+    }
+
+    const rawEmail =
+      user?.email ||
+      userRecord?.displayName ||
+      userRecord?.username ||
+      "";
+    if (rawEmail.includes("@")) {
+      const localPart = rawEmail.split("@")[0].trim();
+      const firstToken = localPart.split(/[._+-]+/).find(Boolean) || localPart;
+      if (firstToken) {
+        return firstToken.charAt(0).toUpperCase() + firstToken.slice(1);
+      }
+    }
+    return "there";
+  }, [user, userId, leaderboardRaw]);
+
+  // Progressive independent fetches — each section updates immediately as its service responds
   useEffect(() => {
-    (async () => {
-      setLoadingAttempts(true);
-      try {
-        const [res, wres, sres, analyticsRes, gamificationRes] =
-          await Promise.all([
-            getAttempt(1, 10).catch(() => null),
-            getWritingHistory().catch(() => null),
-            getSpeakingHistory().catch(() => null),
-            getAnalyticsSummary().catch(() => null),
-            getGamificationStats().catch(() => null),
-          ]);
+    let cancelled = false;
 
+    // 1. Core attempts (Reading / Listening)
+    getAttempt(1, 10)
+      .then((res) => {
+        if (cancelled) return;
         const raw =
-          (res as any)?.data?.data?.items ?? (res as any)?.data?.items ?? (res as any)?.data?.data ?? [];
-        const list: Attempt[] = Array.isArray(raw)
-          ? raw.map(normalizeAttemptItem)
-          : [];
-        const wraw = (wres as any)?.data?.data ?? [];
-        const writingList: Attempt[] = Array.isArray(wraw)
-          ? wraw.map(mapWritingHistoryToAttempt)
-          : [];
-        const sraw = (sres as any)?.data?.data ?? [];
-        const speakingList: Attempt[] = Array.isArray(sraw)
-          ? sraw.map(mapSpeakingHistoryToAttempt)
-          : [];
-        const merged = [...list, ...writingList, ...speakingList];
-        merged.sort(
-          (a, b) =>
-            new Date(b.dateISO).getTime() - new Date(a.dateISO).getTime()
+          (res as any)?.data?.data?.items ??
+          (res as any)?.data?.items ??
+          (res as any)?.data?.data ??
+          [];
+        setCoreAttempts(
+          Array.isArray(raw)
+            ? raw.map((item: any) => ({
+                ...normalizeAttemptItem(item),
+                status: typeof item?.status === "string" ? item.status : undefined,
+              }))
+            : []
         );
-        setAttempts(merged);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingCoreAttempts(false);
+      });
 
+    // 2. Writing history
+    getWritingHistory()
+      .then((wres) => {
+        if (cancelled) return;
+        const wraw = (wres as any)?.data?.data ?? [];
+        setWritingAttempts(
+          Array.isArray(wraw) ? wraw.map(mapWritingHistoryToAttempt) : []
+        );
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingWritingAttempts(false);
+      });
+
+    // 3. Speaking history (isolated — timeout/failure never blocks other cards)
+    getSpeakingHistory()
+      .then((sres) => {
+        if (cancelled) return;
+        const sraw = (sres as any)?.data?.data ?? [];
+        setSpeakingAttempts(
+          Array.isArray(sraw) ? sraw.map(mapSpeakingHistoryToAttempt) : []
+        );
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingSpeakingAttempts(false);
+      });
+
+    // 4. Analytics summary
+    getAnalyticsSummary()
+      .then((analyticsRes) => {
+        if (cancelled) return;
         const summaryData =
           (analyticsRes as any)?.data?.data ?? (analyticsRes as any)?.data;
-        if (summaryData) setAnalytics(summaryData);
+        if (
+          summaryData &&
+          !Array.isArray(summaryData) &&
+          typeof summaryData === "object"
+        ) {
+          setAnalytics(summaryData);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingAnalytics(false);
+      });
 
+    // 4b. Predicted per-skill IELTS bands
+    getPredictedBand()
+      .then((predRes) => {
+        if (cancelled) return;
+        const outer = (predRes as any)?.data;
+        const raw =
+          outer?.isSuccess === true && outer?.data
+            ? outer.data
+            : (outer?.data ?? outer);
+        if (raw && typeof raw === "object") {
+          setPredictedBands({
+            readingBand: finitePositiveNumber(raw.readingBand),
+            listeningBand: finitePositiveNumber(raw.listeningBand),
+            writingBand: finitePositiveNumber(raw.writingBand),
+            speakingBand: finitePositiveNumber(raw.speakingBand),
+          });
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingPredicted(false);
+      });
+
+    // 4c. Active study goal target band (falls back to 7.0 if no goal exists)
+    getActiveStudyGoal()
+      .then((goalRes) => {
+        if (cancelled) return;
+        const goalData = (goalRes as any)?.data?.data ?? (goalRes as any)?.data;
+        const goalBand = finitePositiveNumber(goalData?.targetBandScore);
+        if (goalBand != null && goalBand >= 1 && goalBand <= 9) {
+          setTargetBand(goalBand);
+        }
+      })
+      .catch(() => {});
+
+    // 4d. Recent activity days for StreakCalendar
+    getRecentAnalyticsActivity(50)
+      .then((actRes) => {
+        if (cancelled) return;
+        setActivityDays(aggregateRecentActivityDays(actRes));
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingActivityDays(false);
+      });
+
+    // 5. Gamification stats (streak, level, counts for achievement progress)
+    getGamificationStats()
+      .then((gamificationRes) => {
+        if (cancelled) return;
         const gamificationData =
           (gamificationRes as any)?.data?.data ??
           (gamificationRes as any)?.data;
-        if (gamificationData?.currentStreak !== undefined) {
-          setStreak(gamificationData.currentStreak);
-        }
-        if (gamificationData) {
-          setGamification({
-            currentXP: gamificationData.todayXP ?? gamificationData.xp ?? 0,
-            dailyTarget: gamificationData.dailyTarget ?? 50,
-            level: gamificationData.level ?? 1,
-            activityDays: gamificationData.activityDays ?? [],
+        if (gamificationData && typeof gamificationData === "object") {
+          setUserStats({
+            level: Number(gamificationData.level ?? 1),
+            currentStreak: Number(gamificationData.currentStreak ?? 0),
+            totalTestsCompleted: Number(gamificationData.totalTestsCompleted ?? 0),
+            totalCardsReviewed: Number(gamificationData.totalCardsReviewed ?? 0),
+            totalLessonsCompleted: Number(gamificationData.totalLessonsCompleted ?? 0),
           });
         }
-      } catch (e) {
-        console.error("Error loading data:", e);
-      } finally {
-        setLoadingAttempts(false);
-      }
-    })();
-  }, []);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingGamificationStats(false);
+      });
 
-  // Fetch gamification extras (leaderboard, achievements)
-  useEffect(() => {
-    (async () => {
-      setLoadingGamification(true);
-      try {
-        const [lbRes, achRes] = await Promise.allSettled([
-          getLeaderboard(3),
-          getAchievements(),
-        ]);
+    // 5b. Daily progress ring (real todayXp & dailyGoal vs next-level XP)
+    getProgressRing()
+      .then((ring) => {
+        if (cancelled || !ring) return;
+        const parsedTodayXp = Number(ring.todayXp ?? 0);
+        const rawDailyGoal = Number(
+          (ring as any).dailyGoal ??
+            (ring as any).dailyTarget ??
+            50
+        );
+        const parsedTotalXp = Number(ring.currentXp ?? 0);
+        const parsedNextLevelXp = Number(ring.targetXp ?? 0);
+        const rawLevel = Number((ring as any).level);
+        const rawStreak = Number((ring as any).streak ?? (ring as any).currentStreak);
+        setProgressRing({
+          todayXp: Number.isFinite(parsedTodayXp) ? Math.max(0, parsedTodayXp) : 0,
+          dailyGoal: Number.isFinite(rawDailyGoal) && rawDailyGoal > 0 ? rawDailyGoal : 50,
+          totalXp: Number.isFinite(parsedTotalXp) ? Math.max(0, parsedTotalXp) : 0,
+          nextLevelXp: Number.isFinite(parsedNextLevelXp) && parsedNextLevelXp > 0 ? parsedNextLevelXp : 0,
+          level: Number.isFinite(rawLevel) && rawLevel > 0 ? rawLevel : undefined,
+          streak: Number.isFinite(rawStreak) && rawStreak >= 0 ? rawStreak : undefined,
+        });
+      })
+      .catch(() => {});
 
-        if (lbRes.status === "fulfilled") {
-          const lbData =
-            (lbRes.value as any)?.data?.data ?? (lbRes.value as any)?.data;
-          if (Array.isArray(lbData)) {
-            setLeaderboardUsers(
-              lbData.slice(0, 3).map((u: any, i: number) => ({
-                userId: String(u.userId ?? u.id ?? i),
-                name: String(u.name ?? u.username ?? "User"),
-                xp: Number(u.xp ?? u.totalXP ?? 0),
-                rank: i + 1,
-              }))
-            );
-          }
-          // Try to find current user rank
-          if (Array.isArray(lbData)) {
-            const userIndex = lbData.findIndex(
-              (u: any) => String(u.userId ?? u.id) === userId
-            );
-            if (userIndex !== -1) {
-              setCurrentUserRank(userIndex + 1);
+    // 6. Leaderboard (fetched once; currentUserRank derived via useMemo)
+    getLeaderboard(50)
+      .then((lbRes) => {
+        if (cancelled) return;
+        const lbData = (lbRes as any)?.data?.data ?? (lbRes as any)?.data;
+        if (Array.isArray(lbData)) {
+          setLeaderboardRaw(
+            lbData.map((u: any, i: number) => ({
+              userId: String(u.userId ?? u.id ?? i),
+              name:
+                String(u.displayName ?? u.name ?? u.username ?? "").trim() ||
+                "IELTS Learner",
+              xp: Number(u.totalXp ?? u.xp ?? u.totalXP ?? 0),
+              rank: Number(u.rank) > 0 ? Number(u.rank) : i + 1,
+            }))
+          );
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingLeaderboard(false);
+      });
+
+    // 7. Achievements
+    getAchievements()
+      .then((achRes) => {
+        if (cancelled) return;
+        const achData = (achRes as any)?.data?.data ?? (achRes as any)?.data;
+        if (Array.isArray(achData)) {
+          setRawAchievements(
+            achData.map((a: any) => ({
+              id: String(a.id ?? a.achievementId ?? ""),
+              title: String(a.title ?? a.name ?? "Achievement"),
+              description: a.description,
+              category: String(a.category ?? ""),
+              requiredValue: Number(a.requiredValue ?? 0),
+              progress: Number(a.progress ?? 0),
+              unlocked: Boolean(a.isUnlocked ?? a.unlocked),
+            }))
+          );
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingAchievements(false);
+      });
+
+    // 8. Placement exam lookup & exam-id -> skill map for accurate attempt labeling
+    getPublicExams(1, 100)
+      .then((testsRes) => {
+        if (cancelled) return;
+        const data =
+          (testsRes as any)?.data?.data ?? (testsRes as any)?.data ?? [];
+        if (Array.isArray(data)) {
+          const skillMap: Record<string, Skill> = {};
+          for (const item of data) {
+            if (!item?.id) continue;
+            const parsedSkill =
+              parseExplicitSkill(item.skill) ??
+              parseExplicitSkill(item.category) ??
+              (String(item.title || "").toLowerCase().includes("placement")
+                ? "Placement"
+                : null);
+            if (parsedSkill) {
+              skillMap[String(item.id)] = parsedSkill;
             }
           }
+          setExamSkillById(skillMap);
+          const placement = data.find(
+            (item: any) =>
+              String(item.category || "").toUpperCase() === "PLACEMENT" ||
+              String(item.title || "").toLowerCase().includes("placement")
+          );
+          if (placement?.id) setPlacementTestId(String(placement.id));
         }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingPlacementExams(false);
+      });
 
-        if (achRes.status === "fulfilled") {
-          const achData =
-            (achRes.value as any)?.data?.data ?? (achRes.value as any)?.data;
-          if (Array.isArray(achData)) {
-            setAchievementsList(
-              achData.map((a: any) => ({
-                id: String(a.id ?? a.achievementId ?? ""),
-                title: String(a.title ?? a.name ?? "Achievement"),
-                description: a.description,
-                progress: Number(a.progress ?? 0),
-                unlocked: !!a.unlocked,
-              }))
+    getPlacementStatus()
+      .then((statusRes) => {
+        if (cancelled) return;
+        const raw =
+          (statusRes as any)?.data?.data ?? (statusRes as any)?.data ?? null;
+        if (raw) {
+          setPlacementStatus({
+            completed: !!raw.completed,
+            attemptId: String(raw.attemptId ?? ""),
+            examId: raw.examId ? String(raw.examId) : undefined,
+            level: String(raw.level ?? ""),
+            band: Number(raw.band ?? 0),
+          });
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingPlacementStatus(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const attempts = useMemo(() => {
+    const resolvedCore = coreAttempts.map((a) => {
+      if (!a.hasExplicitSkill && a.examId && examSkillById[a.examId]) {
+        return { ...a, skill: examSkillById[a.examId] };
+      }
+      return a;
+    });
+    const merged = [...resolvedCore, ...writingAttempts, ...speakingAttempts];
+    merged.sort(
+      (a, b) => new Date(b.dateISO).getTime() - new Date(a.dateISO).getTime()
+    );
+    return merged;
+  }, [coreAttempts, writingAttempts, speakingAttempts, examSkillById]);
+
+  const leaderboardUsers = useMemo(
+    () => leaderboardRaw.slice(0, 3),
+    [leaderboardRaw]
+  );
+
+  const currentUserRank = useMemo(() => {
+    if (!userId || leaderboardRaw.length === 0) return undefined;
+    const match = leaderboardRaw.find((u) => u.userId === userId);
+    return match ? match.rank : undefined;
+  }, [leaderboardRaw, userId]);
+
+  const streak = userStats?.currentStreak ?? progressRing?.streak ?? 0;
+  const level = userStats?.level ?? progressRing?.level ?? 0;
+  const todayXp = progressRing?.todayXp ?? 0;
+  const dailyTarget = progressRing?.dailyGoal ?? 50;
+  const totalXp = progressRing?.totalXp ?? 0;
+  const nextLevelXp = progressRing?.nextLevelXp ?? 0;
+
+  const achievementsList = useMemo(
+    () =>
+      rawAchievements.map((a) => {
+        let progress = a.unlocked ? 100 : a.progress;
+        if (!a.unlocked && a.requiredValue > 0 && userStats) {
+          const cat = a.category.toUpperCase();
+          let current: number | null = null;
+          if (cat === "STREAK") current = userStats.currentStreak;
+          else if (cat === "TEST") current = userStats.totalTestsCompleted;
+          else if (cat === "VOCABULARY") current = userStats.totalCardsReviewed;
+          else if (cat === "COURSE") current = userStats.totalLessonsCompleted;
+          if (current !== null) {
+            progress = Math.min(
+              100,
+              Math.max(0, Math.round((current / a.requiredValue) * 100))
             );
           }
         }
-      } catch {
-        // Silently fail for gamification extras
-      } finally {
-        setLoadingGamification(false);
-      }
-    })();
-  }, [userId]);
+        return {
+          id: a.id,
+          title: a.title,
+          description: a.description,
+          progress: Math.min(100, Math.max(0, Math.round(progress))),
+          unlocked: a.unlocked,
+        };
+      }),
+    [rawAchievements, userStats]
+  );
 
-  // Fetch placement status (existing logic preserved)
-  useEffect(() => {
-    (async () => {
-      setLoadingPlacement(true);
-      try {
-        const [testsRes, statusRes] = await Promise.allSettled([
-          getPublicExams(1, 100),
-          getPlacementStatus(),
-        ]);
-
-        if (testsRes.status === "fulfilled") {
-          const data =
-            (testsRes.value as any)?.data?.data ??
-            (testsRes.value as any)?.data ??
-            [];
-          const placement = Array.isArray(data)
-            ? data.find((item: any) =>
-                String(item.title || "").includes("English Placement")
-              )
-            : null;
-          if (placement?.id) setPlacementTestId(String(placement.id));
-        }
-
-        if (statusRes.status === "fulfilled") {
-          const raw =
-            (statusRes.value as any)?.data?.data ??
-            (statusRes.value as any)?.data ??
-            null;
-          if (raw) {
-            setPlacementStatus({
-              completed: !!raw.completed,
-              attemptId: String(raw.attemptId ?? ""),
-              level: String(raw.level ?? ""),
-              band: Number(raw.band ?? 0),
-            });
-          }
-        }
-      } finally {
-        setLoadingPlacement(false);
-      }
-    })();
-  }, []);
+  const placementExamIdForStart = placementStatus?.examId || placementTestId;
 
   // Handlers
   async function handleStartPlacement() {
-    if (!placementTestId) return;
+    if (!placementExamIdForStart) return;
+    setPlacementError(null);
     try {
       setLoading(true);
-      const res = await startAttempt(placementTestId);
+      const res = await startAttempt(placementExamIdForStart);
       const payload =
         (res as any)?.data?.data ?? (res as any)?.data ?? res;
       const attemptId = payload?.attemptId ?? payload?.id;
       if (!attemptId) throw new Error("Missing attemptId");
       setAttempt(payload);
       router.push(`/placement/${attemptId}`);
-    } catch (err) {
-      console.error(err);
-      alert("Unable to start test. Please try again!");
+    } catch {
+      setPlacementError("Unable to start the placement test right now. Please try again.");
     } finally {
       setLoading(false);
     }
   }
 
-  // Compute weakest skill from analytics
+  // Skill bands for progress rings (predicted bands primary, analytics.skillScores fallback)
+  const skillScores = useMemo(() => {
+    const normalized = { Reading: 0, Listening: 0, Writing: 0, Speaking: 0 };
+    if (analytics?.skillScores) {
+      const keyMap: Record<string, keyof typeof normalized> = {
+        reading: "Reading",
+        listening: "Listening",
+        writing: "Writing",
+        speaking: "Speaking",
+      };
+      for (const [rawKey, val] of Object.entries(analytics.skillScores)) {
+        const target = keyMap[rawKey.toLowerCase()];
+        if (target && typeof val === "number" && Number.isFinite(val)) {
+          normalized[target] = val;
+        }
+      }
+    }
+    if (predictedBands) {
+      if (predictedBands.readingBand != null) normalized.Reading = predictedBands.readingBand;
+      if (predictedBands.listeningBand != null) normalized.Listening = predictedBands.listeningBand;
+      if (predictedBands.writingBand != null) normalized.Writing = predictedBands.writingBand;
+      if (predictedBands.speakingBand != null) normalized.Speaking = predictedBands.speakingBand;
+    }
+    return normalized;
+  }, [analytics, predictedBands]);
+
+  // Compute weakest skill from normalized skill scores (Title Case for human copy)
   const weakestSkill = useMemo(() => {
-    if (!analytics?.skillScores) return undefined;
-    const entries = Object.entries(analytics.skillScores);
+    const entries = Object.entries(skillScores).filter(([, score]) => score > 0);
     if (entries.length === 0) return undefined;
     entries.sort((a, b) => a[1] - b[1]);
     return entries[0][0];
-  }, [analytics]);
-
-  // Skill scores for progress bars
-  const skillScores = useMemo(() => {
-    const defaults = { Reading: 0, Listening: 0, Writing: 0, Speaking: 0 };
-    if (!analytics?.skillScores) return defaults;
-    return { ...defaults, ...analytics.skillScores };
-  }, [analytics]);
+  }, [skillScores]);
 
   // Convert attempts for RecentActivityTimeline
   const recentActivityAttempts = useMemo(
@@ -304,21 +657,39 @@ export default function Home() {
         skill: a.skill,
         dateISO: a.dateISO,
         score: a.score,
+        band: a.band,
+        scoreUnit: a.scoreUnit,
         href: buildAttemptUrl(a),
       })),
     [attempts]
   );
 
-  const isNewUser = !loadingAttempts && attempts.length === 0;
-  const isLoading = loadingAttempts;
+  const fastAttemptsPending =
+    attempts.length === 0 && (loadingCoreAttempts || loadingWritingAttempts);
+  const isNewUser =
+    !loadingCoreAttempts &&
+    !loadingWritingAttempts &&
+    !loadingAnalytics &&
+    attempts.length === 0 &&
+    (!analytics || analytics.totalAttempts === 0);
+  const loadingPlacement = loadingPlacementStatus;
+
+  const continueTask =
+    attempts.find((a) => isInProgressObjectiveAttempt(a)) ??
+    (attempts[0] && attempts[0].score === undefined && !("status" in attempts[0] && attempts[0].status)
+      ? attempts[0]
+      : undefined);
+  const continueUrl = continueTask
+    ? buildAttemptUrl(continueTask)
+    : undefined;
 
   const motionProps = prefersReducedMotion
     ? {}
-    : { variants: fadeInUp };
+    : { variants: fadeInUp, initial: "hidden" as const, animate: "show" as const };
 
   return (
-    <div className="min-h-screen w-full bg-[var(--background)]">
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div className="w-full bg-[#F8FAFC]">
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         {/* =============================================
             COMMAND CENTER GRID
         ============================================= */}
@@ -326,43 +697,64 @@ export default function Home() {
           variants={prefersReducedMotion ? undefined : staggerContainer}
           initial="hidden"
           animate="show"
-          className="grid lg:grid-cols-3 gap-8"
+          className="grid grid-cols-1 lg:grid-cols-3 gap-8"
         >
           {/* =============================================
               MAIN COLUMN (2 cols)
           ============================================= */}
-          <div className="lg:col-span-2 space-y-6">
+          <div className="lg:col-span-2 min-w-0 space-y-6">
             {/* Welcome Banner */}
             <motion.div {...motionProps}>
               <HeroDashboard
                 userName={userName}
                 streak={streak}
-                level={gamification?.level ?? 0}
-                currentXP={gamification?.currentXP ?? 0}
-                dailyTarget={gamification?.dailyTarget ?? 50}
+                level={level}
+                currentXP={todayXp}
+                dailyTarget={dailyTarget}
+                totalXP={totalXp}
+                nextLevelXP={nextLevelXp}
               />
             </motion.div>
 
+            {/* Inline Placement Error Banner */}
+            {placementError && (
+              <div
+                role="alert"
+                className="flex items-center justify-between gap-3 rounded-[16px] border-2 border-[#FDA4AF] bg-[#FFF1F2] px-4 py-3 text-sm font-bold text-[#B91C1C] shadow-[0_3px_0_#FECDD3]"
+              >
+                <span>{placementError}</span>
+                <button
+                  type="button"
+                  onClick={() => setPlacementError(null)}
+                  className="shrink-0 rounded-full border-2 border-[#FDA4AF] bg-white px-3 py-1 text-xs font-extrabold text-[#B91C1C] hover:bg-[#FFE4E6] cursor-pointer"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+
             {/* Placement Test Alert */}
             {!loadingPlacement &&
+              !loadingPlacementExams &&
               !placementStatus?.completed &&
               placementTestId && (
                 <motion.section
                   {...motionProps}
-                  className="flex items-center justify-between p-5 bg-[var(--primary-light)] border-[3px] border-[var(--border)] rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)]"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-[20px] border-2 border-[#93C5FD] bg-[#EFF6FF] p-5 sm:p-6 shadow-[0_4px_0_#BFDBFE]"
                 >
                   <div>
-                    <p className="font-bold text-[var(--foreground)]">
+                    <h2 className="text-base font-extrabold text-[#0F172A]">
                       Take Your Placement Test
-                    </p>
-                    <p className="text-sm text-[var(--text-muted)]">
+                    </h2>
+                    <p className="mt-1 text-sm font-medium text-[#334155]">
                       Let us assess your level to personalize your learning
                       path.
                     </p>
                   </div>
                   <button
+                    type="button"
                     onClick={handleStartPlacement}
-                    className="px-6 py-2.5 bg-[var(--primary)] text-white font-bold rounded-full border-b-[4px] border-[var(--primary-dark)] transition-all duration-150 hover:bg-[var(--primary-hover)] hover:-translate-y-0.5 active:translate-y-[2px] active:border-b-[2px] active:duration-[50ms]"
+                    className="duo-btn-primary h-10 shrink-0 px-5 text-sm"
                   >
                     Start Now
                   </button>
@@ -373,37 +765,50 @@ export default function Home() {
             {!loadingPlacement && placementStatus?.completed && (
               <motion.section
                 {...motionProps}
-                className="flex items-center justify-between p-5 bg-[var(--skill-speaking-light)] border-[3px] border-[var(--skill-speaking-border)] rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)]"
+                className="duo-card flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6"
               >
                 <div>
-                  <p className="font-bold text-[var(--foreground)]">
-                    Placement Complete
-                  </p>
-                  <p className="text-sm text-[var(--text-muted)]">
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center rounded-full border-2 border-[#58CC02] bg-[#F0FDF4] px-2.5 py-0.5 text-[11px] font-extrabold text-[#15803D] shadow-[0_2px_0_#86EFAC]">
+                      Completed
+                    </span>
+                    <h2 className="text-base font-extrabold text-[#0F172A]">
+                      Placement Complete
+                    </h2>
+                  </div>
+                  <p className="mt-1.5 text-sm font-medium text-[#475569]">
                     Level:{" "}
-                    <strong>{placementStatus.level || "N/A"}</strong>
+                    <strong className="font-extrabold text-[#0F172A]">
+                      {placementStatus.level || "N/A"}
+                    </strong>
                     {placementStatus.band > 0 && (
                       <span className="ml-2">
                         Band{" "}
-                        <strong>{placementStatus.band.toFixed(1)}</strong>
+                        <strong className="font-extrabold text-[#2563EB] tabular-nums">
+                          {placementStatus.band.toFixed(1)}
+                        </strong>
                       </span>
                     )}
                   </p>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2.5 shrink-0">
+                  {placementExamIdForStart && (
+                    <button
+                      type="button"
+                      onClick={handleStartPlacement}
+                      className="duo-btn-secondary h-10 px-4 text-[13.5px]"
+                    >
+                      Retake
+                    </button>
+                  )}
                   <button
-                    onClick={handleStartPlacement}
-                    className="text-sm text-[var(--text-muted)] hover:text-[var(--foreground)] font-bold transition-colors"
-                  >
-                    Retake
-                  </button>
-                  <button
+                    type="button"
                     onClick={() =>
                       router.push(
-                        `/attempts/${placementStatus.attemptId}?source=attempt`
+                        `/placement/${placementStatus.attemptId}/result`
                       )
                     }
-                    className="text-sm text-[var(--skill-speaking)] hover:text-[var(--foreground)] font-bold transition-colors"
+                    className="duo-btn-primary h-10 px-4 text-[13.5px]"
                   >
                     View Report
                   </button>
@@ -414,7 +819,7 @@ export default function Home() {
             {/* Empty state for new users */}
             {isNewUser && (
               <motion.div {...motionProps}>
-                <div className="rounded-[2rem] border-[3px] border-[var(--border)] bg-white shadow-[0_4px_0_rgba(0,0,0,0.08)]">
+                <div className="duo-card">
                   <EmptyState
                     title="Welcome to Langfens!"
                     subtitle="Start your IELTS journey by taking your first practice test. We'll track your progress and help you improve."
@@ -428,39 +833,30 @@ export default function Home() {
             {/* Skill Cards Grid */}
             {!isNewUser && (
               <motion.div {...motionProps}>
-                {isLoading ? (
-                  <div className="grid grid-cols-2 gap-4">
-                    <SkeletonCard className="h-40" />
-                    <SkeletonCard className="h-40" />
-                    <SkeletonCard className="h-40" />
-                    <SkeletonCard className="h-40" />
+                {loadingAnalytics && loadingPredicted && !analytics && !predictedBands ? (
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <SkeletonCard className="h-48" />
+                    <SkeletonCard className="h-48" />
+                    <SkeletonCard className="h-48" />
+                    <SkeletonCard className="h-48" />
                   </div>
                 ) : (
-                  <SkillProgressGrid scores={skillScores} />
+                  <SkillProgressGrid
+                    scores={skillScores}
+                    targetScore={targetBand}
+                  />
                 )}
               </motion.div>
             )}
 
             {/* Continue Learning CTA */}
-            {!isNewUser && !isLoading && (
+            {!isNewUser && !fastAttemptsPending && (
               <motion.div {...motionProps}>
                 <ContinueLearning
                   weakestSkill={weakestSkill}
-                  lastAttemptTitle={
-                    attempts[0]?.score === undefined
-                      ? attempts[0]?.title
-                      : undefined
-                  }
-                  lastAttemptSkill={
-                    attempts[0]?.score === undefined
-                      ? attempts[0]?.skill
-                      : undefined
-                  }
-                  lastAttemptHref={
-                    attempts[0]?.score === undefined
-                      ? buildAttemptUrl(attempts[0])
-                      : undefined
-                  }
+                  lastAttemptTitle={continueTask?.title}
+                  lastAttemptSkill={continueTask?.skill}
+                  lastAttemptHref={continueUrl}
                 />
               </motion.div>
             )}
@@ -477,20 +873,21 @@ export default function Home() {
               </motion.div>
             )}
 
-            {/* Today Goal */}
-            {!isNewUser && gamification && (
-              <motion.div {...motionProps}>
-                <TodayGoal
-                  currentXP={gamification.currentXP}
-                  dailyTarget={gamification.dailyTarget}
-                />
-              </motion.div>
-            )}
-
             {/* Recent Activity */}
-            {!isNewUser && !isLoading && (
-              <motion.div {...motionProps}>
-                <RecentActivityTimeline attempts={recentActivityAttempts} />
+            {!isNewUser && (
+              <motion.div {...motionProps} className="space-y-2">
+                {fastAttemptsPending ? (
+                  <SkeletonCard className="h-48" />
+                ) : (
+                  <>
+                    <RecentActivityTimeline attempts={recentActivityAttempts} />
+                    {loadingSpeakingAttempts && (
+                      <p className="px-2 text-xs font-medium text-[#64748B]">
+                        Syncing speaking history...
+                      </p>
+                    )}
+                  </>
+                )}
               </motion.div>
             )}
           </div>
@@ -498,14 +895,14 @@ export default function Home() {
           {/* =============================================
               SIDEBAR (1 col)
           ============================================= */}
-          <div className="space-y-6">
+          <div className="min-w-0 space-y-6">
             {/* Streak Calendar */}
             <motion.div {...motionProps}>
-              {loadingGamification ? (
+              {loadingGamificationStats && loadingActivityDays ? (
                 <SkeletonCard className="h-48" />
               ) : (
                 <StreakCalendar
-                  days={gamification?.activityDays ?? []}
+                  days={activityDays}
                   streak={streak}
                 />
               )}
@@ -513,28 +910,28 @@ export default function Home() {
 
             {/* Leaderboard Mini */}
             <motion.div {...motionProps}>
-              {loadingGamification ? (
+              {loadingLeaderboard ? (
                 <SkeletonCard className="h-44" />
-              ) : leaderboardUsers.length > 0 ? (
+              ) : (
                 <LeaderboardWidget
                   topUsers={leaderboardUsers}
                   currentUserId={userId}
                   currentUserRank={currentUserRank}
                 />
-              ) : null}
+              )}
             </motion.div>
 
             {/* Achievement Teaser */}
             <motion.div {...motionProps}>
-              {loadingGamification ? (
+              {loadingAchievements ? (
                 <SkeletonCard className="h-36" />
-              ) : achievementsList.length > 0 ? (
+              ) : (
                 <AchievementsWidget achievements={achievementsList} />
-              ) : null}
+              )}
             </motion.div>
           </div>
         </motion.div>
-      </main>
+      </div>
     </div>
   );
 }

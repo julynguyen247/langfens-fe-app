@@ -77,18 +77,14 @@ export async function generateQuestionsFromPassage(
 
   const prompt = getLlmPrompt(params.type);
   if (!prompt) {
-    throw new Error(`No LLM prompt template for type ${params.type}. Add one in llmPrompts.ts.`);
+    throw new Error(`No LLM prompt template for type ${params.type}.`);
   }
 
   const typeMeta = QUESTION_TYPE_REGISTRY[params.type];
   const config = params.config || DEFAULT_AI_CONFIG;
 
   if (!isAiConfigured(config)) {
-    throw new Error(
-      config.provider === "server-proxy"
-        ? "AI endpoint not configured. Set NEXT_PUBLIC_AI_SERVICE_URL or NEXT_PUBLIC_GATEWAY_URL."
-        : "AI not configured. Set NEXT_PUBLIC_AI_API_KEY in .env.local"
-    );
+    throw new Error("AI authoring service is not configured.");
   }
 
   const count = params.count ?? 1;

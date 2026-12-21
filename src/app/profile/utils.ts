@@ -1,3 +1,4 @@
+import { scaledPercentToIeltsBand } from "@/lib/attemptDisplay";
 import type { AnalyticsSummary, UserStats } from "./types";
 
 // ====================================
@@ -19,7 +20,13 @@ export function formatXpSource(source: string): string {
     STREAK_BONUS: "Streak Bonus",
     DAILY_CHECKIN: "Daily Check-in",
   };
-  return sourceMap[source] || source.split("_").map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(" ");
+  if (sourceMap[source]) return sourceMap[source];
+  const spaced = source.replace(/([a-z])([A-Z])/g, "$1 $2");
+  return spaced
+    .split(/[_\s-]+/)
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(" ");
 }
 
 export function formatDate(iso: string): string {
@@ -68,13 +75,55 @@ export function normaliseAnalyticsSummary(value: unknown): AnalyticsSummary {
     ? (rawSkills as Record<string, unknown>)
     : {};
 
+  const directBand = finiteNumber(summary.averageBandScore);
+  const avgPct = finiteNumber(summary.avgScore);
+  const averageBandScore =
+    directBand > 0
+      ? directBand
+      : avgPct > 0
+        ? scaledPercentToIeltsBand(avgPct)
+        : 0;
+
   return {
-    averageBandScore: finiteNumber(summary.averageBandScore),
+    averageBandScore,
     skillScores: {
       reading: finiteNumber(skills.reading),
       listening: finiteNumber(skills.listening),
       writing: finiteNumber(skills.writing),
       speaking: finiteNumber(skills.speaking),
+    },
+  };
+}
+
+export function normalisePredictedBand(res: unknown): AnalyticsSummary | null {
+  if (!res || typeof res !== "object") return null;
+  const outer = res as Record<string, unknown>;
+  const top =
+    outer.data && typeof outer.data === "object"
+      ? (outer.data as Record<string, unknown>)
+      : outer;
+  const raw =
+    top.isSuccess === true && top.data && typeof top.data === "object"
+      ? (top.data as Record<string, unknown>)
+      : top.data && typeof top.data === "object"
+        ? (top.data as Record<string, unknown>)
+        : top;
+
+  const overall = finiteNumber(raw.overallBand);
+  const reading = finiteNumber(raw.readingBand);
+  const listening = finiteNumber(raw.listeningBand);
+  const writing = finiteNumber(raw.writingBand);
+  const speaking = finiteNumber(raw.speakingBand);
+
+  if (!overall && !reading && !listening && !writing && !speaking) return null;
+
+  return {
+    averageBandScore: overall,
+    skillScores: {
+      reading,
+      listening,
+      writing,
+      speaking,
     },
   };
 }

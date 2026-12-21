@@ -1,4 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
   isAdminRole,
   getStoredAdminUser,
@@ -6,11 +8,16 @@ import {
   clearStoredAdminUser,
   loginAdmin,
   fetchCurrentAdminUser,
+  useRequireAdmin,
   ADMIN_AUTH_KEY,
   type AdminUser,
 } from "../adminAuth";
 import { apisAuth } from "@/utils/api.customize";
 import type { AxiosResponse } from "axios";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+}));
 
 vi.mock("@/utils/api.customize", () => ({
   apisAuth: {
@@ -155,6 +162,30 @@ describe("adminAuth", () => {
       const user = await fetchCurrentAdminUser();
       expect(user).toEqual(TEST_ADMIN);
       expect(getStoredAdminUser()).toEqual(TEST_ADMIN);
+    });
+  });
+
+  describe("useRequireAdmin SSR/hydration parity", () => {
+    it("renders identical initial loading state regardless of cached browser storage", () => {
+      function Probe({ enabled }: { enabled: boolean }) {
+        const { user, isLoading, isAuthorized } = useRequireAdmin("/admin/login", enabled);
+        return React.createElement(
+          "div",
+          null,
+          `${user ? user.email : "none"}|${isLoading}|${isAuthorized}`
+        );
+      }
+
+      const emptyMarkup = renderToStaticMarkup(React.createElement(Probe, { enabled: true }));
+      document.cookie = "access_token=cached-jwt; path=/;";
+      setStoredAdminUser(TEST_ADMIN);
+      const cachedMarkup = renderToStaticMarkup(React.createElement(Probe, { enabled: true }));
+
+      expect(emptyMarkup).toBe("<div>none|true|false</div>");
+      expect(cachedMarkup).toBe(emptyMarkup);
+      expect(renderToStaticMarkup(React.createElement(Probe, { enabled: false }))).toBe(
+        "<div>none|false|false</div>"
+      );
     });
   });
 });

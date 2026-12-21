@@ -1,17 +1,35 @@
 import { apisExam } from "../utils/api.customize";
 
+export type PublicExamQueryOptions = {
+  category?: string;
+  skill?: string;
+  level?: string;
+  questionTypes?: string;
+  examMode?: string;
+  partNumber?: number;
+  track?: string;
+  source?: string;
+  search?: string;
+};
+
 export async function getPublicExams(
   page: number,
   pageSize: number,
-  opts?: { category?: string; level?: string; questionTypes?: string }
+  opts?: PublicExamQueryOptions
 ) {
   const res = await apisExam.get("/public/exam/getall", {
     params: {
       page,
       pageSize,
       category: opts?.category,
+      skill: opts?.skill,
       level: opts?.level,
       questionTypes: opts?.questionTypes,
+      examMode: opts?.examMode,
+      partNumber: opts?.partNumber,
+      track: opts?.track,
+      source: opts?.source,
+      search: opts?.search,
     },
   });
   return res;
@@ -24,25 +42,14 @@ export async function getQuestionTypes(skill?: string) {
   return res;
 }
 
-export async function getQuestionsByType(
-  type: string,
-  skill?: string,
-  page: number = 1,
-  pageSize: number = 20
-) {
-  const res = await apisExam.get("/question-bank/questions", {
-    params: { type, skill, page, pageSize },
-  });
-  return res;
-}
-
 export async function getExamsByQuestionType(
   type?: string,
   page: number = 1,
-  pageSize: number = 50
+  pageSize: number = 50,
+  skill?: string
 ) {
   const res = await apisExam.get("/question-bank/exams", {
-    params: { type, page, pageSize },
+    params: { type, page, pageSize, ...(skill ? { skill } : {}) },
   });
   return res;
 }

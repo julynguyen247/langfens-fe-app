@@ -40,12 +40,12 @@ export function diffWords(original: string, improved: string): DiffToken[] {
       backtrack.push({ type: 'equal', text: a[i - 1] });
       i--;
       j--;
-    } else if (dp[i - 1][j] >= dp[i][j - 1]) {
-      backtrack.push({ type: 'removed', text: a[i - 1] });
-      i--;
-    } else {
+    } else if (dp[i][j - 1] >= dp[i - 1][j]) {
       backtrack.push({ type: 'added', text: b[j - 1] });
       j--;
+    } else {
+      backtrack.push({ type: 'removed', text: a[i - 1] });
+      i--;
     }
   }
   while (i > 0) {

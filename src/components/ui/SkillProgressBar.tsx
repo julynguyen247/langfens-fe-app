@@ -33,27 +33,29 @@ export function SkillProgressBar({
   const shouldSkipAnimation = prefersReducedMotion || !shouldAnimate;
   const percentage = Math.min((score / maxScore) * 100, 100);
 
+  const formattedLabel = skill
+    ? skill.charAt(0).toUpperCase() +
+      (skill === skill.toUpperCase() ? skill.slice(1).toLowerCase() : skill.slice(1))
+    : '';
+
   return (
     <div className="flex items-center gap-3">
       <span
-        className="w-20 text-sm font-semibold shrink-0"
+        className="w-28 text-sm font-semibold shrink-0 truncate"
         style={{ color }}
       >
-        {skill.charAt(0) + skill.slice(1).toLowerCase()}
+        {formattedLabel}
       </span>
-      <div className="flex-1 h-3 rounded-full bg-[var(--border)] overflow-hidden">
+      <div className="flex-1 h-3.5 rounded-full border border-[#E2E8F0] bg-[#E2E8F0]/80 overflow-hidden">
         <motion.div
-          className="h-full rounded-full"
+          className="h-full rounded-full duo-progress-shine"
           style={{ backgroundColor: color }}
           initial={shouldSkipAnimation ? { width: `${percentage}%` } : { width: 0 }}
           animate={{ width: `${percentage}%` }}
           transition={shouldSkipAnimation ? { duration: 0 } : { duration: 0.8, ease: 'easeOut', delay }}
         />
       </div>
-      <span
-        className="w-10 text-sm font-bold text-right shrink-0"
-        style={{ fontFamily: 'var(--font-mono)' }}
-      >
+      <span className="w-10 text-sm font-bold text-right shrink-0 font-sans tabular-nums text-[#0F172A]">
         {score.toFixed(1)}
       </span>
     </div>

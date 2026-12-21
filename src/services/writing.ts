@@ -20,14 +20,94 @@ export async function createExam(
 export async function gradeWriting(
   examId: string,
   answer: string,
-  timeSpentSeconds: number
+  timeSpentSeconds: number,
+  opts?: { taskType?: string; parentSubmissionId?: string }
 ) {
   const res = await apisWriting.post(`/writing/grade`, {
     examId,
     answer,
     timeSpentSeconds,
+    taskType: opts?.taskType,
+    parentSubmissionId: opts?.parentSubmissionId,
   });
 
+  return res;
+}
+
+export interface WritingGradingJobAccepted {
+  jobId: string;
+  status: string;
+  pollUrl: string;
+  createdAt: string;
+}
+
+export interface WritingGradingJobStatus {
+  jobId: string;
+  status: "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED" | string;
+  examId?: string;
+  parentSubmissionId?: string | null;
+  submissionId?: string | null;
+  taskType?: string;
+  error?: string | null;
+  createdAt: string;
+  startedAt?: string | null;
+  completedAt?: string | null;
+  result?: {
+    submissionId?: string;
+    parentSubmissionId?: string | null;
+    revisionNumber?: number;
+    overallBand?: number;
+  } | null;
+}
+
+export interface WritingRevisionDiff {
+  parentSubmissionId: string;
+  previousRevisionNumber: number;
+  currentRevisionNumber: number;
+  wordCountDelta: number;
+  overallBandDelta?: number | null;
+  taskResponseDelta?: number | null;
+  coherenceDelta?: number | null;
+  lexicalDelta?: number | null;
+  grammarDelta?: number | null;
+  addedWordsCount: number;
+  removedWordsCount: number;
+  summaryNotes: string[];
+}
+
+export interface WritingRevisionChainItem {
+  submissionId: string;
+  parentSubmissionId?: string | null;
+  revisionNumber: number;
+  wordCount: number;
+  overallBand?: number | null;
+  submittedAt: string;
+  diffFromPrevious?: WritingRevisionDiff | null;
+}
+
+export async function gradeWritingAsync(
+  examId: string,
+  answer: string,
+  timeSpentSeconds: number,
+  opts?: { taskType?: string; parentSubmissionId?: string }
+) {
+  const res = await apisWriting.post(`/writing/grade/async`, {
+    examId,
+    answer,
+    timeSpentSeconds,
+    taskType: opts?.taskType,
+    parentSubmissionId: opts?.parentSubmissionId,
+  });
+  return res;
+}
+
+export async function getWritingJob(jobId: string) {
+  const res = await apisWriting.get(`/writing/jobs/${jobId}`);
+  return res;
+}
+
+export async function getWritingRevisions(submissionId: string) {
+  const res = await apisWriting.get(`/writing/submissions/${submissionId}/revisions`);
   return res;
 }
 

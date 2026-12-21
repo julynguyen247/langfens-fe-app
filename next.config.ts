@@ -4,11 +4,12 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // React strict mode helps identify potential problems
   reactStrictMode: true,
+  devIndicators: false,
 
   // Pin both Turbopack and Webpack workspace roots so neither inferring
-  // mechanism walks up to /home/khoa/Projects/langfens/ (where a stray
-  // package-lock.json without a sibling package.json lives) and loses track
-  // of node_modules during dev.
+  // mechanism walks up to a parent directory (where a stray lockfile
+  // without a sibling package.json might live) and loses track of
+  // node_modules during dev.
   turbopack: {
     root: path.resolve(__dirname),
   },
@@ -24,11 +25,10 @@ const nextConfig: NextConfig = {
   experimental: {
     // Optimize package imports for faster builds
     optimizePackageImports: [
-      "react-icons",
-      "lucide-react",
       "framer-motion",
-      "three",
-      "@react-three/drei",
+      "@base-ui/react",
+      "react-resizable-panels",
+      "lottie-react",
     ],
   },
   
@@ -59,6 +59,17 @@ const nextConfig: NextConfig = {
         hostname: "images.mini-ielts.com",
       },
     ],
+  },
+
+  async rewrites() {
+    const gateway = process.env.NEXT_PUBLIC_GATEWAY_URL?.replace(/\/$/, "");
+    if (!gateway) return [];
+    return [
+      {
+        source: "/uploads/:path*",
+        destination: `${gateway}/uploads/:path*`,
+      },
+    ];
   },
 };
 

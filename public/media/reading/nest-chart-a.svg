@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 190" width="280" height="190" role="img" aria-labelledby="t d">
+  <title id="t">Bar chart</title>
+  <desc id="d">Bar chart with four bars that get taller from left to right.</desc>
+  <rect width="280" height="190" rx="12" fill="#FFFFFF"/>
+  <rect x="1" y="1" width="278" height="188" rx="11" fill="none" stroke="#E2E8F0" stroke-width="2"/>
+  <line x1="40" y1="20" x2="40" y2="150" stroke="#1E293B" stroke-width="2"/>
+  <line x1="40" y1="150" x2="250" y2="150" stroke="#1E293B" stroke-width="2"/>
+  <rect x="55" y="120" width="34" height="30" fill="#F59E0B" stroke="#B45309" stroke-width="1.5"/>
+  <rect x="103" y="100" width="34" height="50" fill="#F59E0B" stroke="#B45309" stroke-width="1.5"/>
+  <rect x="151" y="80" width="34" height="70" fill="#F59E0B" stroke="#B45309" stroke-width="1.5"/>
+  <rect x="199" y="60" width="34" height="90" fill="#F59E0B" stroke="#B45309" stroke-width="1.5"/>
+  <text x="145" y="176" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" fill="#64748B">year  →</text>
+</svg>

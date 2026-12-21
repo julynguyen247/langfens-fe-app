@@ -1,62 +1,34 @@
-// Shared utilities for the Analytics page.
+// Shared utilities and defensive API parsers for the Analytics page.
 //
-// Shared attempt display helpers are re-exported from the common library.
-// Analytics-specific helpers (percent → band conversion, accuracy tiers, etc.)
-// live here.
-//
-// ---------------------------------------------------------------------------
-// BACKEND CONTRACT — `getAnalyticsSummary` field semantics
-// ---------------------------------------------------------------------------
-// The same endpoint returns different shapes depending on the consumer:
-//   - `summary.avgScore`           — percent 0–100 (matches home page Math.round + % suffix,
-//                                    matches existing analytics `toFixed(1)%` and `> 50` threshold)
-//   - `summary.skillScores.*`      — IELTS band 0–9  (home `SkillProgressCard` renders `toFixed(1)`
-//                                    straight onto a 0–9 ring)
-//   - `getScoreTrend(days)[i].avgScore` — percent 0–100 (same as `summary.avgScore`)
-// We treat `avgScore` as percent everywhere and convert to band via
-// `percentToBand()` only for display. The chart can render either scale by
-// passing `yMin`/`yMax`/`yLabel`/`formatHoverValue` props to `ScoreTrendChart`.
+// Backend contract notes:
+// - `getAnalyticsSummary().avgScore` and `getScoreTrend(days)[i].avgScore`
+//   are percentage scores on a 0–100 scale (`ScaledScore`). Convert them to
+//   IELTS bands via `scaledPercentToIeltsBand` (official 40-question table).
+// - Per-skill IELTS bands (0–9) come from `getPredictedBand()`.
 
 import {
   normaliseSkill,
+  SKILL_LABEL,
   type SkillKey,
 } from "@/lib/attemptDisplay";
 
 export {
-  SKILL_LABEL,
-  cefrForBand,
   bandDescriptor,
-  bandTitle,
   formatBand,
-  formatAttemptDate,
-  relativeTime,
-  formatDuration,
-  examTypeLabel,
-  normaliseStatus,
-  effectiveBand,
-  smoothPath,
-  type AttemptRecord,
-  type SkillKey as SkillKeyType,
+  scaledPercentToIeltsBand,
 } from "@/lib/attemptDisplay";
+
+export type TrendSkillKey = SkillKey | "overall";
 
 // ---------------------------------------------------------------------------
 // Analytics-specific helpers
 // ---------------------------------------------------------------------------
 
 /**
- * Convert a percentage (0–100) to an IELTS band 0–9.
- * Used for KPI labels — the trend chart itself can plot either scale.
- */
-export function percentToBand(pct: number): number {
-  if (!Number.isFinite(pct)) return 0;
-  return Math.round(((pct / 100) * 9) * 2) / 2;
-}
-
-/**
  * Map an accuracy value to one of three colour tiers.
- *   - "high" ≥ 70%   → green / skill-speaking
- *   - "mid"  ≥ 40%   → amber / accent-gold
- *   - "low"  < 40%   → red   / destructive
+ *   - "high" ≥ 70%   → green
+ *   - "mid"  ≥ 40%   → amber
+ *   - "low"  < 40%   → red
  */
 export function getAccuracyTier(accuracy: number): "high" | "mid" | "low" {
   if (accuracy >= 70) return "high";
@@ -64,44 +36,100 @@ export function getAccuracyTier(accuracy: number): "high" | "mid" | "low" {
   return "low";
 }
 
-/** "12h 30m" / "45m" — matches the legacy analytics format. */
-export function formatStudyTime(min: number): string {
-  if (!Number.isFinite(min) || min <= 0) return "0m";
-  const total = Math.round(min);
-  if (total < 60) return `${total}m`;
-  const hours = Math.floor(total / 60);
-  const mins = total % 60;
-  return mins ? `${hours}h ${mins}m` : `${hours}h`;
-}
-
 const QUESTION_TYPE_LABEL: Record<string, string> = {
   MCQ_SINGLE: "Multiple Choice",
-  MCQ_MULTIPLE: "Multiple Select",
-  TRUE_FALSE_NOT_GIVEN: "T/F/NG",
-  YES_NO_NOT_GIVEN: "Y/N/NG",
-  MATCHING_HEADING: "Matching Heading",
-  MATCHING_INFORMATION: "Matching Info",
+  MCQ_MULTIPLE: "Multiple Selection",
+  MULTIPLE_CHOICE_SINGLE: "Multiple Choice",
+  MULTIPLE_CHOICE_MULTIPLE: "Multiple Selection",
+  MULTIPLE_CHOICE_SINGLE_IMAGE: "Image Multiple Choice",
+  TRUE_FALSE_NOT_GIVEN: "True/False/Not Given",
+  YES_NO_NOT_GIVEN: "Yes/No/Not Given",
+  MATCHING_HEADING: "Matching Headings",
+  MATCHING_HEADINGS: "Matching Headings",
+  MATCHING_INFORMATION: "Matching Information",
   MATCHING_FEATURES: "Matching Features",
-  SUMMARY_COMPLETION: "Summary",
-  TABLE_COMPLETION: "Table",
+  MATCHING_ENDINGS: "Matching Endings",
+  CLASSIFICATION: "Classification",
+  SUMMARY_COMPLETION: "Summary Completion",
+  TABLE_COMPLETION: "Table Completion",
   SHORT_ANSWER: "Short Answer",
-  DIAGRAM_LABEL: "Diagram",
-  MAP_LABEL: "Map",
-  SENTENCE_COMPLETION: "Sentence",
+  DIAGRAM_LABEL: "Diagram Labelling",
+  MAP_LABEL: "Map Labelling",
+  SENTENCE_COMPLETION: "Sentence Completion",
   FLOW_CHART: "Flow Chart",
+  FORM_COMPLETION: "Form Completion",
+  NOTE_COMPLETION: "Note Completion",
+  AUDIO_RESPONSE: "Speaking Response",
+  WRITING_TASK: "Writing Task",
+  LONG_TEXT: "Writing Task",
+  "Speaking (Ghi âm)": "Speaking Response",
+  "Writing (Viết)": "Writing Task",
 };
 
-/** Map raw question-type enums (READING/LISTENING) to human labels. */
+/**
+ * Format raw question-type enums to human labels while preserving
+ * already-formatted strings (e.g. "True/False/Not Given", "Matching Headings").
+ */
 export function formatQuestionType(type: string): string {
-  const known = QUESTION_TYPE_LABEL[type];
+  const trimmed = type.trim();
+  if (!trimmed) return "";
+
+  const known = QUESTION_TYPE_LABEL[trimmed];
   if (known) return known;
-  return type
-    .split("_")
-    .map((w) => w.charAt(0) + w.slice(1).toLowerCase())
+
+  const upperKey = trimmed.toUpperCase().replace(/\s+/g, "_");
+  if (QUESTION_TYPE_LABEL[upperKey]) return QUESTION_TYPE_LABEL[upperKey];
+
+  // Format unified 4-skill diagnostic KC labels like "WRITING: gram.tense" or "LISTENING: exam.listening"
+  const kcMatch = trimmed.match(/^([A-Z_]+):\s*([a-z]+\.)?(.+)$/i);
+  if (kcMatch) {
+    const skillPart = kcMatch[1].charAt(0).toUpperCase() + kcMatch[1].slice(1).toLowerCase();
+    const rawTag = kcMatch[3]
+      .replace(/[._-]+/g, " ")
+      .trim()
+      .replace(/\b\w/g, (c) => c.toUpperCase());
+    if (!rawTag || rawTag.toLowerCase() === skillPart.toLowerCase()) {
+      return skillPart;
+    }
+    if (rawTag.toLowerCase().startsWith(`${skillPart.toLowerCase()} `)) {
+      return rawTag;
+    }
+    return `${skillPart}: ${rawTag}`;
+  }
+
+  // Preserve already human-formatted mixed-case strings from backend.
+  if (/[a-z]/.test(trimmed) && !trimmed.includes("_")) {
+    return trimmed;
+  }
+
+  return trimmed
+    .split(/[_\s]+/)
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
     .join(" ");
 }
 
-/** "14 Mar" style short date — ported from the legacy analytics page. */
+/** Humanize raw backend scorer provenance strings (e.g. "objective_grader:attempt-service.objective-grader"). */
+export function formatProvenance(raw: string | null | undefined): string {
+  if (!raw || !raw.trim()) return "";
+  const lower = raw.trim().toLowerCase();
+  if (lower.includes("objective_grader") || lower.includes("objective-grader")) return "Auto-graded";
+  if (lower.includes("llm_rubric") || lower.includes("llm rubric")) return "AI Rubric";
+  if (lower.includes("llm_verified_span") || lower.includes("llm verified")) return "AI Verified";
+  if (lower.includes("ens3_acoustic") || lower.includes("acoustic")) return "Acoustic Analysis";
+  if (lower.includes("sm2_recall") || lower.includes("sm2")) return "Spaced Repetition";
+  if (lower.includes("placement")) return "Placement Test";
+  if (lower.includes("roleplay")) return "AI Roleplay";
+  if (lower.includes("asr_text_alignment") || lower.includes("asr")) return "Speech Alignment";
+
+  const primary = raw.split(":")[0] ?? raw;
+  return primary
+    .replace(/[._-]+/g, " ")
+    .trim()
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+/** "14 Mar" style short date. */
 export function formatShortDate(iso: string): string {
   if (!iso) return "";
   const d = new Date(iso);
@@ -132,6 +160,22 @@ function safeString(x: unknown, fallback = ""): string {
   return fallback;
 }
 
+export function toLocalDateKey(d: Date): string {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+export function isoToLocalDateKey(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  const d = new Date(trimmed);
+  if (Number.isNaN(d.getTime())) return "";
+  return toLocalDateKey(d);
+}
+
 // ---------------------------------------------------------------------------
 // Defensive response parsers — match the analytics endpoint contract.
 // ---------------------------------------------------------------------------
@@ -149,12 +193,14 @@ function pickData(res: unknown): Record<string, unknown> | null {
 export interface AnalyticsSummary {
   totalAttempts: number | null;
   totalStudyTimeMin: number | null;
-  /** Percent 0–100 — see CONTRACT comment at the top of this file. */
+  /** Percent 0–100 (ScaledScore). */
   avgScore: number | null;
   currentStreak: number | null;
   testsBySkill: Record<string, number> | null;
-  /** Per-skill band scores 0–9 (different scale from `avgScore`). */
   skillScores?: Record<string, number> | null;
+  bestBand?: number | null;
+  averageBand?: number | null;
+  bestBandSkill?: string | null;
 }
 
 function recordOfNumbers(input: unknown): Record<string, number> | null {
@@ -177,6 +223,9 @@ export function parseSummary(res: unknown): AnalyticsSummary {
       currentStreak: null,
       testsBySkill: null,
       skillScores: null,
+      bestBand: null,
+      averageBand: null,
+      bestBandSkill: null,
     };
   }
   const totalAttempts = safeNumber(d["totalAttempts"], NaN);
@@ -190,20 +239,23 @@ export function parseSummary(res: unknown): AnalyticsSummary {
     currentStreak: Number.isFinite(currentStreak) ? currentStreak : null,
     testsBySkill: recordOfNumbers(d["testsBySkill"]),
     skillScores: recordOfNumbers(d["skillScores"]),
+    bestBand: nullableNumber(d["bestBand"]),
+    averageBand: nullableNumber(d["averageBand"]),
+    bestBandSkill: typeof d["bestBandSkill"] === "string" && d["bestBandSkill"].trim() ? d["bestBandSkill"].trim() : null,
   };
 }
 
 export interface ScoreTrendPoint {
   date: string;
-  /** Percent 0–100 — see CONTRACT comment. */
+  /** Percent 0–100 (ScaledScore). */
   avgScore: number;
-  testCount: number;
+  testCount?: number;
   skill?: string;
 }
 
 export interface TrendSeries {
-  skill: SkillKey;
-  points: Array<{ date: string; avgScore: number }>;
+  skill: TrendSkillKey;
+  points: Array<{ date: string; avgScore: number; testCount: number }>;
 }
 
 /** Shape A: flat array of points. Shape B: per-skill series. */
@@ -250,9 +302,9 @@ export function parseTrend(res: unknown): TrendSeries[] {
   const seen = new Set<string>();
 
   for (const list of candidateArrays) {
-    const grouped: Partial<Record<SkillKey, ScoreTrendPoint[]>> = {};
+    const grouped: Partial<Record<TrendSkillKey, ScoreTrendPoint[]>> = {};
     for (const pt of list) {
-      const skill = normaliseSkill(pt.skill) ?? "reading";
+      const skill: TrendSkillKey = normaliseSkill(pt.skill) ?? "overall";
       grouped[skill] = grouped[skill] ?? [];
       grouped[skill]!.push(pt);
     }
@@ -262,7 +314,7 @@ export function parseTrend(res: unknown): TrendSeries[] {
       if (seen.has(key)) continue;
       seen.add(key);
       out.push({
-        skill: k as SkillKey,
+        skill: k as TrendSkillKey,
         points: pts
           .filter(
             (p) =>
@@ -270,7 +322,11 @@ export function parseTrend(res: unknown): TrendSeries[] {
               typeof p.avgScore === "number" &&
               Number.isFinite(p.avgScore),
           )
-          .map((p) => ({ date: String(p.date), avgScore: Number(p.avgScore) })),
+          .map((p) => ({
+            date: String(p.date),
+            avgScore: Number(p.avgScore),
+            testCount: Math.max(0, safeNumber(p.testCount, 1)),
+          })),
       });
     }
   }
@@ -278,7 +334,7 @@ export function parseTrend(res: unknown): TrendSeries[] {
   for (const [k, pts] of Object.entries(perSkill)) {
     if (!pts) continue;
     out.push({
-      skill: k as SkillKey,
+      skill: k as TrendSkillKey,
       points: pts
         .filter(
           (p) =>
@@ -286,12 +342,16 @@ export function parseTrend(res: unknown): TrendSeries[] {
             typeof p.avgScore === "number" &&
             Number.isFinite(p.avgScore),
         )
-        .map((p) => ({ date: String(p.date), avgScore: Number(p.avgScore) })),
+        .map((p) => ({
+          date: String(p.date),
+          avgScore: Number(p.avgScore),
+          testCount: Math.max(0, safeNumber(p.testCount, 1)),
+        })),
     });
   }
 
   // De-dup by skill, keep longest.
-  const bySkill = new Map<SkillKey, TrendSeries>();
+  const bySkill = new Map<TrendSkillKey, TrendSeries>();
   for (const s of out) {
     const existing = bySkill.get(s.skill);
     if (!existing || existing.points.length < s.points.length) {
@@ -303,6 +363,14 @@ export function parseTrend(res: unknown): TrendSeries[] {
   );
 }
 
+export interface SkillProvenance {
+  skill: string;
+  band: number | null;
+  ewmaMastery: number;
+  weightedSamples: number;
+  scorerProvenance: string | null;
+}
+
 export interface PredictedBandData {
   overallBand: number;
   confidence: string;
@@ -312,6 +380,27 @@ export interface PredictedBandData {
   speakingBand: number | null;
   sampleSize: number | null;
   latestAttemptDate: string | null;
+  scorerProvenance?: string | null;
+  skillProvenance?: SkillProvenance[];
+}
+
+function parseSkillProvenance(raw: unknown): SkillProvenance[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out: SkillProvenance[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const o = item as Record<string, unknown>;
+    const skill = safeString(o["skill"], "").toUpperCase();
+    if (!skill) continue;
+    out.push({
+      skill,
+      band: nullableNumber(o["band"]),
+      ewmaMastery: safeNumber(o["ewmaMastery"], 0),
+      weightedSamples: safeNumber(o["weightedSamples"], 0),
+      scorerProvenance: safeString(o["scorerProvenance"], "") || null,
+    });
+  }
+  return out.length > 0 ? out : undefined;
 }
 
 function buildPredicted(obj: Record<string, unknown>): PredictedBandData | null {
@@ -326,6 +415,8 @@ function buildPredicted(obj: Record<string, unknown>): PredictedBandData | null 
     speakingBand: nullableNumber(obj["speakingBand"]),
     sampleSize: nullableNumber(obj["sampleSize"]),
     latestAttemptDate: safeString(obj["latestAttemptDate"], "") || null,
+    scorerProvenance: safeString(obj["scorerProvenance"], "") || null,
+    skillProvenance: parseSkillProvenance(obj["skillProvenance"]),
   };
 }
 
@@ -336,12 +427,10 @@ export function parsePredicted(res: unknown): PredictedBandData | null {
   if (!d || typeof d !== "object") return null;
   const top = d as Record<string, unknown>;
 
-  // Shape A: { isSuccess, data: { overallBand, ... } }
   if (top["isSuccess"] === true && top["data"] && typeof top["data"] === "object") {
     const parsed = buildPredicted(top["data"] as Record<string, unknown>);
     if (parsed) return parsed;
   }
-  // Shape B: top-level overallBand.
   return buildPredicted(top);
 }
 
@@ -350,6 +439,7 @@ export interface QuestionTypeAccuracy {
   accuracy: number;
   totalQuestions: number;
   correctAnswers: number;
+  skill?: string | null;
 }
 
 export interface StrengthsWeaknesses {
@@ -374,11 +464,13 @@ function normaliseQuestionTypes(input: unknown): QuestionTypeAccuracy[] {
     const o = it as Record<string, unknown>;
     const type = safeString(o["type"], "");
     if (!type) continue;
+    const rawSkill = safeString(o["skill"], "").trim().toUpperCase();
     out.push({
       type,
       accuracy: safeNumber(o["accuracy"], 0),
       totalQuestions: safeNumber(o["totalQuestions"], 0),
       correctAnswers: safeNumber(o["correctAnswers"], 0),
+      skill: rawSkill || null,
     });
   }
   return out;
@@ -405,8 +497,7 @@ export function parseWrongAnswers(
   const outer = res as Record<string, unknown>;
   const data = outer.data;
   if (!data || typeof data !== "object") return { items: [], total: 0 };
-  const inner =
-    (data as Record<string, unknown>)["data"] ?? data;
+  const inner = (data as Record<string, unknown>)["data"] ?? data;
   if (!inner || typeof inner !== "object") return { items: [], total: 0 };
   const obj = inner as Record<string, unknown>;
   const rawItems = obj["items"];
@@ -490,23 +581,12 @@ export function parseRecommendations(res: unknown): Recommendation[] {
 export interface AiInsight {
   type: "success" | "warning" | "danger" | "info";
   message: string;
+  kind?: "summary" | "trend" | "focus" | "recommendation";
 }
 
-export function parseAiInsights(res: unknown): AiInsight[] {
-  if (!res || typeof res !== "object") return [];
-  const outer = res as Record<string, unknown>;
-  const data = outer.data;
-  if (!data || typeof data !== "object") return [];
-  const obj = data as Record<string, unknown>;
-  let list: unknown = null;
-  if (Array.isArray(obj["insights"])) {
-    list = obj["insights"];
-  } else if (Array.isArray(data)) {
-    list = data;
-  }
-  if (!Array.isArray(list)) return [];
+function parseInsightArray(list: unknown[]): AiInsight[] {
   const out: AiInsight[] = [];
-  for (const it of list as unknown[]) {
+  for (const it of list) {
     if (!it || typeof it !== "object") continue;
     const o = it as Record<string, unknown>;
     const message = safeString(o["message"], "");
@@ -520,6 +600,63 @@ export function parseAiInsights(res: unknown): AiInsight[] {
         : "info";
     out.push({ type, message });
   }
+  return out;
+}
+
+export function parseAiInsights(res: unknown): AiInsight[] {
+  if (!res || typeof res !== "object") return [];
+  const outer = res as Record<string, unknown>;
+  const data = outer.data;
+  if (!data || typeof data !== "object") return [];
+  const obj = data as Record<string, unknown>;
+  const inner =
+    obj["data"] && typeof obj["data"] === "object"
+      ? (obj["data"] as Record<string, unknown>)
+      : obj;
+
+  if (Array.isArray(inner["insights"])) {
+    return parseInsightArray(inner["insights"]);
+  }
+  if (Array.isArray(obj["insights"])) {
+    return parseInsightArray(obj["insights"]);
+  }
+  if (Array.isArray(data)) {
+    return parseInsightArray(data);
+  }
+
+  // Real backend AiInsightsDto: { summary, trendAnalysis, recommendations, focusAreas }
+  const out: AiInsight[] = [];
+  const summary = safeString(inner["summary"], "").trim();
+  if (summary) out.push({ type: "info", kind: "summary", message: summary });
+
+  const trendAnalysis = safeString(inner["trendAnalysis"], "").trim();
+  if (trendAnalysis) out.push({ type: "success", kind: "trend", message: trendAnalysis });
+
+  if (Array.isArray(inner["focusAreas"])) {
+    const areas = [...(inner["focusAreas"] as unknown[])]
+      .filter((fa): fa is Record<string, unknown> => Boolean(fa && typeof fa === "object"))
+      .sort((a, b) => safeNumber(a["priority"], 99) - safeNumber(b["priority"], 99));
+    for (const fa of areas) {
+      const skillKey = normaliseSkill(safeString(fa["skill"], ""));
+      const skillName = skillKey
+        ? SKILL_LABEL[skillKey]
+        : safeString(fa["skill"], "").trim();
+      const area = safeString(fa["area"], "").trim();
+      const reason = safeString(fa["reason"], "").trim();
+      const prefix = [skillName, area].filter(Boolean).join(" — ");
+      const message = prefix && reason ? `${prefix}: ${reason}` : prefix || reason;
+      if (message) out.push({ type: "warning", kind: "focus", message });
+    }
+  }
+
+  if (Array.isArray(inner["recommendations"])) {
+    for (const rec of inner["recommendations"] as unknown[]) {
+      if (typeof rec === "string" && rec.trim()) {
+        out.push({ type: "info", kind: "recommendation", message: rec.trim() });
+      }
+    }
+  }
+
   return out;
 }
 
@@ -554,22 +691,78 @@ export function parseActivity(res: unknown): ActivityDay[] {
   const data = outer.data;
   if (!data || typeof data !== "object") return [];
   const obj = data as Record<string, unknown>;
-  let list: unknown = null;
-  if (Array.isArray(obj["days"])) {
-    list = obj["days"];
-  } else if (Array.isArray(obj["activity"])) {
-    list = obj["activity"];
-  } else if (Array.isArray(data)) {
-    list = data;
+  const inner =
+    obj["data"] && typeof obj["data"] === "object"
+      ? (obj["data"] as Record<string, unknown>)
+      : obj;
+
+  // Backwards-compatible pre-aggregated `{ date, count }[]` shapes.
+  const preAggregated =
+    (Array.isArray(inner["days"]) ? inner["days"] : null) ??
+    (Array.isArray(obj["days"]) ? obj["days"] : null) ??
+    (Array.isArray(inner["activity"]) ? inner["activity"] : null) ??
+    (Array.isArray(obj["activity"]) ? obj["activity"] : null);
+
+  if (preAggregated) {
+    const counts = new Map<string, number>();
+    for (const it of preAggregated as unknown[]) {
+      if (!it || typeof it !== "object") continue;
+      const o = it as Record<string, unknown>;
+      const date = isoToLocalDateKey(safeString(o["date"], ""));
+      if (!date) continue;
+      counts.set(date, (counts.get(date) ?? 0) + safeNumber(o["count"], 0));
+    }
+    return Array.from(counts.entries())
+      .map(([date, count]) => ({ date, count }))
+      .sort((a, b) => a.date.localeCompare(b.date));
   }
-  if (!Array.isArray(list)) return [];
-  const out: ActivityDay[] = [];
-  for (const it of list as unknown[]) {
+
+  // Real backend shape: `res.data.data.activities` (RecentActivityDto[]).
+  const rawActivities =
+    (Array.isArray(inner["activities"]) ? inner["activities"] : null) ??
+    (Array.isArray(obj["activities"]) ? obj["activities"] : null) ??
+    (Array.isArray(data) ? data : null);
+
+  if (!rawActivities) return [];
+
+  // If a flat array already contains `{ date, count }` items, preserve them directly.
+  if (
+    rawActivities.length > 0 &&
+    typeof rawActivities[0] === "object" &&
+    rawActivities[0] !== null &&
+    "count" in (rawActivities[0] as Record<string, unknown>)
+  ) {
+    const counts = new Map<string, number>();
+    for (const it of rawActivities as unknown[]) {
+      if (!it || typeof it !== "object") continue;
+      const o = it as Record<string, unknown>;
+      const date = isoToLocalDateKey(safeString(o["date"], ""));
+      if (!date) continue;
+      counts.set(date, (counts.get(date) ?? 0) + safeNumber(o["count"], 0));
+    }
+    return Array.from(counts.entries())
+      .map(([date, count]) => ({ date, count }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  const counts = new Map<string, number>();
+  for (const it of rawActivities as unknown[]) {
     if (!it || typeof it !== "object") continue;
-    const o = it as Record<string, unknown>;
-    const date = safeString(o["date"], "");
-    if (!date) continue;
-    out.push({ date, count: safeNumber(o["count"], 0) });
+    const rawDate = safeString((it as Record<string, unknown>)["date"], "");
+    if (!rawDate) continue;
+    const dayKey = isoToLocalDateKey(rawDate);
+    if (!dayKey) continue;
+    counts.set(dayKey, (counts.get(dayKey) ?? 0) + 1);
   }
-  return out;
+
+  // Build a dense 91-day (13-week) local calendar window ending today so
+  // ActivityCalendar renders active dates in their exact local calendar positions.
+  const today = new Date();
+  const days: ActivityDay[] = [];
+  for (let i = 90; i >= 0; i--) {
+    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+    const dateStr = toLocalDateKey(d);
+    days.push({ date: dateStr, count: counts.get(dateStr) ?? 0 });
+  }
+  return days;
 }

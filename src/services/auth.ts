@@ -1,4 +1,19 @@
 import { apisAuth } from "../utils/api.customize";
+import { removeTokenCookie } from "../utils/cookie";
+import { normalizeUser, useUserStore, type User } from "../stores/userStore";
+import { useAttemptStore } from "../stores/useAttemptStore";
+import { useLoadingStore } from "../stores/loading";
+
+export type UpdateProfilePayload = {
+  displayName?: string;
+  username?: string;
+  targetBand?: number;
+  currentLevel?: string;
+  studyFocus?: string;
+  dailyMinutes?: number;
+  onboardingCompleted?: boolean;
+  consentAiMemory?: boolean;
+};
 
 export async function loginWithGoogle(idToken: string) {
   const { data } = await apisAuth.post("/auth/login-google", {
@@ -36,6 +51,70 @@ export async function refresh() {
 export async function getMe() {
   const res = await apisAuth.get("/auth/me");
   return res;
+}
+
+export async function updateMeProfile(
+  payload: UpdateProfilePayload
+): Promise<User | null> {
+  const res = await apisAuth.patch("/auth/me", payload);
+  const raw = res?.data?.data ?? res?.data ?? null;
+  const normalized = normalizeUser(raw);
+  if (normalized) {
+    useUserStore.getState().setUser(normalized);
+  }
+  return normalized;
+}
+
+export async function deleteMe() {
+  const res = await apisAuth.delete("/auth/me");
+  return res;
+}
+
+/**
+ * Wipes all client-side session state, browser storage, cookies, and Zustand stores
+ * so switching accounts or deleting an account leaks zero data.
+ */
+export function wipeAllClientAuthAndStorage(): void {
+  try {
+    useUserStore.getState().clearUser();
+  } catch {
+    // ignore store reset errors
+  }
+  try {
+    useAttemptStore.getState().clear();
+  } catch {
+    // ignore store reset errors
+  }
+  try {
+    useLoadingStore.getState().setLoading(false);
+  } catch {
+    // ignore store reset errors
+  }
+
+  removeTokenCookie();
+
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.clear();
+    } catch {
+      // ignore storage errors
+    }
+    try {
+      window.sessionStorage.clear();
+    } catch {
+      // ignore storage errors
+    }
+  }
+}
+
+export async function logoutAndWipe(): Promise<void> {
+  try {
+    await logout();
+  } catch {
+    // Always clear client state even if server session already expired
+  } finally {
+    wipeAllClientAuthAndStorage();
+  }
 }
 
 export async function verifyEmail(email: string, otp: string) {

@@ -1,208 +1,362 @@
 "use client";
 
-import { getMe, logout } from "@/services/auth";
-import { removeTokenCookie } from "@/utils/cookie";
+import { logoutAndWipe } from "@/services/auth";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { useUserStore } from "@/stores/userStore";
+import {
+  isAdminUser,
+  isContentReviewerUser,
+  useUserStore,
+} from "@/stores/userStore";
 import { NotificationBell } from "./NotificationBell";
 
-const NAV_ITEMS = [
-  { label: "Home", href: "/home" },
-  { label: "Practice", href: "/practice" },
-  { label: "Vocabulary", href: "/flashcards" },
-  { label: "Dictionary", href: "/dictionary" },
-  { label: "History", href: "/history" },
-  { label: "Analytics", href: "/analytics" },
-  { label: "Bookmarks", href: "/bookmarks" },
-  { label: "Study Plan", href: "/study-plan" },
+type SubTab = {
+  label: string;
+  href: string;
+  exact?: boolean;
+};
+
+type HubTab = {
+  key: "home" | "practice" | "speaking" | "assistant" | "learn" | "progress";
+  label: string;
+  href: string;
+  matchPrefixes: string[];
+  subTabs?: SubTab[];
+};
+
+const HEADER_TABS: HubTab[] = [
+  {
+    key: "home",
+    label: "Home",
+    href: "/home",
+    matchPrefixes: ["/home"],
+  },
+  {
+    key: "practice",
+    label: "Practice",
+    href: "/practice",
+    matchPrefixes: ["/practice", "/writing", "/grammar", "/error-review"],
+    subTabs: [
+      { label: "Practice Bank", href: "/practice" },
+      { label: "Writing Lab", href: "/writing" },
+      { label: "Grammar", href: "/grammar" },
+      { label: "Error Review", href: "/error-review" },
+    ],
+  },
+  {
+    key: "speaking",
+    label: "Speaking",
+    href: "/speaking",
+    matchPrefixes: ["/speaking"],
+    subTabs: [
+      { label: "Speaking Hub", href: "/speaking", exact: true },
+      { label: "Read-Aloud Lab", href: "/speaking/read-aloud" },
+      { label: "Roleplay", href: "/speaking/roleplay" },
+    ],
+  },
+  {
+    key: "assistant",
+    label: "AI Tutor",
+    href: "/assistant",
+    matchPrefixes: ["/assistant"],
+  },
+  {
+    key: "learn",
+    label: "Learn",
+    href: "/courses",
+    matchPrefixes: ["/courses", "/flashcards", "/dictionary"],
+    subTabs: [
+      { label: "Courses", href: "/courses" },
+      { label: "Flashcards", href: "/flashcards" },
+      { label: "Dictionary", href: "/dictionary" },
+    ],
+  },
+  {
+    key: "progress",
+    label: "Progress",
+    href: "/analytics",
+    matchPrefixes: ["/analytics", "/history", "/study-plan", "/achievements", "/leaderboard"],
+    subTabs: [
+      { label: "Analytics", href: "/analytics" },
+      { label: "History", href: "/history" },
+      { label: "Study Plan", href: "/study-plan" },
+      { label: "Achievements", href: "/achievements" },
+      { label: "Leaderboard", href: "/leaderboard" },
+    ],
+  },
 ];
+
+function isHubActive(pathname: string, hub: HubTab): boolean {
+  return hub.matchPrefixes.some((prefix) => pathname === prefix || pathname.startsWith(prefix + "/"));
+}
+
+function isSubTabActive(pathname: string, tab: SubTab): boolean {
+  if (tab.exact) return pathname === tab.href;
+  return pathname === tab.href || pathname.startsWith(tab.href + "/");
+}
 
 export default function LangfensHeader() {
   const pathname = usePathname();
   const router = useRouter();
 
   const [userOpen, setUserOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [routeLoading, setRouteLoading] = useState(false);
-  const closeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const { user, setUser } = useUserStore();
-  const fetchingRef = useRef(false);
+  const user = useUserStore((s) => s.user);
+  const fetchUser = useUserStore((s) => s.fetchUser);
+
+  const isAdmin = isAdminUser(user);
+  const isReviewer = isContentReviewerUser(user);
+  const showStaffLink = isAdmin || isReviewer;
+  const staffLabel = isAdmin ? "Admin" : "Reviewer";
+  const staffHref = isAdmin ? "/admin/dashboard" : "/admin/exams";
+
+  const activeHub = HEADER_TABS.find((hub) => isHubActive(pathname, hub)) ?? null;
+  const subTabs = activeHub?.subTabs ?? [];
+  const hasSubBar = subTabs.length > 0;
 
   useEffect(() => {
-    if (user || fetchingRef.current) return;
-    (async () => {
-      try {
-        fetchingRef.current = true;
-        const res = await getMe();
-        setUser(res.data?.data ?? null);
-      } finally {
-        fetchingRef.current = false;
+    if (user) return;
+    void fetchUser();
+  }, [user, fetchUser]);
+
+  useEffect(() => {
+    setMobileNavOpen(false);
+    setUserOpen(false);
+    setNotifOpen(false);
+    setRouteLoading(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!userOpen) return;
+    function handleClickOutside(event: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setUserOpen(false);
       }
-    })();
-  }, [user, setUser]);
-
-  useEffect(() => {
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setUserOpen(false);
+        setMobileNavOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
     return () => {
-      if (closeTimeoutRef.current) {
-        clearTimeout(closeTimeoutRef.current);
-      }
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
     };
-  }, []);
+  }, [userOpen]);
 
-  const displayName = user?.email || "User";
-  const avatarUrl = (user as any)?.avatarUrl || "";
+  const displayName =
+    user?.displayName ||
+    user?.fullName ||
+    user?.name ||
+    user?.userName ||
+    user?.email ||
+    "User";
+  const avatarUrl = user?.avatarUrl || "";
   const email = user?.email || "";
 
-  const handleMouseEnter = () => {
-    if (closeTimeoutRef.current) {
-      clearTimeout(closeTimeoutRef.current);
-      closeTimeoutRef.current = null;
-    }
-    setUserOpen(true);
-  };
-
-  const handleMouseLeave = () => {
-    closeTimeoutRef.current = setTimeout(() => {
-      setUserOpen(false);
-    }, 300);
-  };
-
-  const handleProfile = () => {
-    setUserOpen(false);
-    if (!pathname.startsWith("/profile")) setRouteLoading(true);
-    router.push("/profile");
-  };
-
   const handleLogout = async () => {
-    try {
-      setRouteLoading(true);
-      await logout();
-      localStorage.removeItem("access_token");
-      removeTokenCookie();
-      router.replace("/auth/login");
-    } catch {
-      setRouteLoading(false);
-    }
+    setRouteLoading(true);
+    setUserOpen(false);
+    setNotifOpen(false);
+    setMobileNavOpen(false);
+    await logoutAndWipe();
+    router.replace("/auth/login");
   };
 
   return (
     <>
-      {/* Loading bar */}
       {routeLoading && (
         <div className="fixed inset-x-0 top-0 z-[60]">
           <div className="h-1 w-full bg-[var(--primary)] animate-pulse rounded-b-full" />
         </div>
       )}
 
-      {/* Header */}
-      <header className="fixed inset-x-0 top-0 z-50 bg-[var(--background)] border-b-[3px] border-[var(--border)]">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="h-16 flex items-center justify-between">
-            {/* Left: Logo */}
+      <header className="fixed inset-x-0 top-0 z-50 bg-white/95 backdrop-blur-sm border-b-2 border-[#E2E8F0]">
+        {/* Row 1: Primary flat tabs (zero dropdowns) */}
+        <div className="h-16 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="h-full flex items-center justify-between gap-4">
+            {/* Left: Brand */}
             <Link
               href="/home"
               onClick={() => pathname !== "/home" && setRouteLoading(true)}
-              className="flex items-center"
+              className="flex items-center shrink-0"
             >
-              <span
-                className="text-xl font-bold tracking-wide text-[var(--primary)]"
-                style={{ fontFamily: "var(--font-heading)" }}
-              >
+              <span className="text-xl font-extrabold tracking-wide text-[#2563EB]">
                 LANGFENS
               </span>
             </Link>
 
-            {/* Center: Text-only Navigation */}
-            <nav className="hidden md:flex items-center gap-1">
-              {NAV_ITEMS.map((item) => {
-                const isActive = pathname.startsWith(item.href);
+            {/* Center: Clean segmented flat tab bar */}
+            <nav
+              aria-label="Primary navigation"
+              className="hidden lg:flex items-center gap-1 rounded-[16px] bg-[#F8FAFC] p-1 border border-[#E2E8F0]"
+            >
+              {HEADER_TABS.map((hub) => {
+                const isActive = activeHub?.key === hub.key;
                 return (
                   <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => !isActive && setRouteLoading(true)}
-                    className={`px-4 py-2 rounded-full text-sm font-semibold transition-all duration-150 ${
+                    key={hub.key}
+                    href={hub.href}
+                    aria-current={isActive ? "page" : undefined}
+                    onClick={() => pathname !== hub.href && setRouteLoading(true)}
+                    className={`inline-flex h-9 items-center px-4 rounded-[12px] text-sm font-bold whitespace-nowrap transition-all duration-100 border-2 ${
                       isActive
-                        ? "bg-[var(--primary)] text-[var(--card)] shadow-[0_3px_0_var(--primary-dark)]"
-                        : "text-[var(--text-muted)] hover:text-[var(--foreground)] hover:bg-[var(--border-light)]"
+                        ? "bg-white text-[#1D4ED8] border-[#1CB0F6] shadow-[0_2px_0_#38BDF8]"
+                        : "border-transparent text-[#475569] hover:text-[#0F172A] hover:bg-white/70"
                     }`}
                   >
-                    {item.label}
+                    {hub.label}
                   </Link>
                 );
               })}
+
+              {showStaffLink && (
+                <Link
+                  href={staffHref}
+                  onClick={() => !pathname.startsWith("/admin") && setRouteLoading(true)}
+                  className={`inline-flex h-9 items-center px-3.5 rounded-[12px] text-sm font-bold whitespace-nowrap transition-all duration-100 border-2 ${
+                    pathname.startsWith("/admin")
+                      ? "bg-[#EFF6FF] text-[#1D4ED8] border-[#1CB0F6] shadow-[0_2px_0_#38BDF8]"
+                      : "border-[#BFDBFE] bg-[#EFF6FF]/70 text-[#1D4ED8] hover:bg-[#EFF6FF]"
+                  }`}
+                >
+                  {staffLabel}
+                </Link>
+              )}
             </nav>
 
-            {/* Right: Notification Bell + User Avatar */}
-            <div className="flex items-center gap-3">
-              <NotificationBell />
+            {/* Right: Notification Bell + Account + Mobile Toggle */}
+            <div className="flex items-center shrink-0 gap-2 sm:gap-2.5">
+              <NotificationBell
+                open={notifOpen}
+                onOpenChange={(next) => {
+                  setNotifOpen(next);
+                  if (next) {
+                    setMobileNavOpen(false);
+                    setUserOpen(false);
+                  }
+                }}
+              />
 
-              <div
-                className="relative"
-                onMouseEnter={handleMouseEnter}
-                onMouseLeave={handleMouseLeave}
-              >
-                <button className="inline-flex items-center justify-center w-10 h-10 rounded-full border-[2px] border-[var(--border)] bg-[var(--primary-light)] hover:border-[var(--primary)] transition-all duration-150 shadow-[0_3px_0_rgba(0,0,0,0.06)]">
+              <div className="relative" ref={dropdownRef}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUserOpen((v) => {
+                      const next = !v;
+                      if (next) {
+                        setMobileNavOpen(false);
+                        setNotifOpen(false);
+                      }
+                      return next;
+                    });
+                  }}
+                  aria-expanded={userOpen}
+                  aria-haspopup="menu"
+                  aria-label="Account menu"
+                  className="inline-flex items-center justify-center w-10 h-10 rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] shadow-[0_2px_0_#BFDBFE] hover:border-[#1CB0F6] active:translate-y-[1px] active:shadow-none overflow-hidden transition-all duration-100 cursor-pointer"
+                >
                   {avatarUrl ? (
-                    <img src={avatarUrl} className="w-10 h-10 rounded-full object-cover" alt="Avatar" />
+                    <img src={avatarUrl} className="w-full h-full object-cover" alt="Avatar" />
                   ) : (
-                    <span
-                      className="text-sm font-bold text-[var(--primary)]"
-                      style={{ fontFamily: "var(--font-heading)" }}
-                    >
+                    <span className="text-sm font-extrabold text-[#1D4ED8] leading-none pt-[1px]">
                       {initialsFromName(displayName)}
                     </span>
                   )}
                 </button>
 
-                {/* Dropdown Menu */}
                 {userOpen && (
                   <div
-                    className="absolute right-0 top-full mt-2 w-60 rounded-[2rem] bg-[var(--card)] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] overflow-hidden"
-                    onMouseEnter={handleMouseEnter}
-                    onMouseLeave={handleMouseLeave}
+                    role="menu"
+                    className="absolute right-0 top-full mt-2.5 w-64 rounded-[18px] bg-white border-2 border-[#E2E8F0] shadow-[0_6px_0_#CBD5E1] overflow-hidden z-50"
                   >
-                    <div className="p-4 border-b-[2px] border-[var(--border)]">
-                      <p className="font-bold text-[var(--foreground)] truncate">{displayName}</p>
-                      <p className="text-sm text-[var(--text-muted)] truncate">{email}</p>
+                    <div className="px-4 py-3.5 border-b border-[#E2E8F0]">
+                      <p className="text-sm font-bold text-[#0F172A] truncate">{displayName}</p>
+                      {email && email !== displayName && (
+                        <p className="text-xs text-[#64748B] truncate mt-0.5">{email}</p>
+                      )}
+                      {showStaffLink && (
+                        <span className="mt-1.5 inline-flex items-center rounded-full border border-[#93C5FD] bg-[#EFF6FF] px-2 py-0.5 text-[11px] font-bold text-[#1D4ED8]">
+                          {staffLabel}
+                        </span>
+                      )}
                     </div>
 
-                    <div className="py-2">
-                      <button
-                        onClick={handleProfile}
-                        className="w-full text-left px-5 py-3 text-sm font-semibold text-[var(--text-body)] hover:bg-[var(--primary-light)] transition-colors"
+                    <div className="py-1.5">
+                      <Link
+                        href="/profile"
+                        role="menuitem"
+                        onClick={() => {
+                          setUserOpen(false);
+                          if (!pathname.startsWith("/profile")) setRouteLoading(true);
+                        }}
+                        className="block w-full text-left px-4 py-2.5 text-sm font-semibold text-[#334155] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] transition-colors"
                       >
                         My Profile
-                      </button>
-                      <Link
-                        href="/achievements"
-                        onClick={() => setUserOpen(false)}
-                        className="block w-full text-left px-5 py-3 text-sm font-semibold text-[var(--text-body)] hover:bg-[var(--primary-light)] transition-colors"
-                      >
-                        Achievements
                       </Link>
                       <Link
-                        href="/leaderboard"
-                        onClick={() => setUserOpen(false)}
-                        className="block w-full text-left px-5 py-3 text-sm font-semibold text-[var(--text-body)] hover:bg-[var(--primary-light)] transition-colors"
+                        href="/onboarding"
+                        role="menuitem"
+                        onClick={() => {
+                          setUserOpen(false);
+                          if (!pathname.startsWith("/onboarding")) setRouteLoading(true);
+                        }}
+                        className="block w-full text-left px-4 py-2.5 text-sm font-semibold text-[#334155] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] transition-colors"
                       >
-                        Leaderboard
+                        Study Goal Setup
+                      </Link>
+                      <Link
+                        href="/settings/memory-privacy"
+                        role="menuitem"
+                        onClick={() => {
+                          setUserOpen(false);
+                          if (!pathname.startsWith("/settings")) setRouteLoading(true);
+                        }}
+                        className="block w-full text-left px-4 py-2.5 text-sm font-semibold text-[#334155] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] transition-colors"
+                      >
+                        Memory &amp; Privacy
+                      </Link>
+                      <Link
+                        href="/bookmarks"
+                        role="menuitem"
+                        onClick={() => setUserOpen(false)}
+                        className="block w-full text-left px-4 py-2.5 text-sm font-semibold text-[#334155] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] transition-colors"
+                      >
+                        Bookmarks
                       </Link>
                       <Link
                         href="/notes"
+                        role="menuitem"
                         onClick={() => setUserOpen(false)}
-                        className="block w-full text-left px-5 py-3 text-sm font-semibold text-[var(--text-body)] hover:bg-[var(--primary-light)] transition-colors"
+                        className="block w-full text-left px-4 py-2.5 text-sm font-semibold text-[#334155] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] transition-colors"
                       >
                         My Notes
                       </Link>
+                      {showStaffLink && (
+                        <Link
+                          href={staffHref}
+                          role="menuitem"
+                          onClick={() => setUserOpen(false)}
+                          className="block w-full text-left px-4 py-2.5 text-sm font-bold text-[#1D4ED8] hover:bg-[#EFF6FF] transition-colors"
+                        >
+                          {isAdmin ? "Admin Workspace" : "Reviewer Workbench"}
+                        </Link>
+                      )}
                     </div>
 
-                    <div className="border-t-[2px] border-[var(--border)] py-2">
+                    <div className="border-t border-[#E2E8F0] py-1.5">
                       <button
+                        type="button"
                         onClick={handleLogout}
-                        className="w-full text-left px-5 py-3 text-sm font-semibold text-[var(--destructive)] hover:bg-[var(--destructive-light)] transition-colors"
+                        className="w-full text-left px-4 py-2.5 text-sm font-semibold text-[#DC2626] hover:bg-red-50 transition-colors cursor-pointer"
                       >
                         Sign Out
                       </button>
@@ -210,18 +364,163 @@ export default function LangfensHeader() {
                   </div>
                 )}
               </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileNavOpen((v) => {
+                    const next = !v;
+                    if (next) {
+                      setUserOpen(false);
+                      setNotifOpen(false);
+                    }
+                    return next;
+                  });
+                }}
+                aria-expanded={mobileNavOpen}
+                aria-label="Toggle navigation menu"
+                className="lg:hidden inline-flex items-center justify-center w-10 h-10 rounded-full border border-[#E2E8F0] bg-white text-[#0F172A] hover:border-[#2563EB] transition-colors duration-150 cursor-pointer"
+              >
+                <span className="text-base font-bold leading-none" aria-hidden="true">
+                  {mobileNavOpen ? "×" : "≡"}
+                </span>
+              </button>
             </div>
           </div>
         </div>
+
+        {/* Row 2: Contextual grouped sub-tabs (always visible when inside a multi-tab hub — zero dropdowns) */}
+        {hasSubBar && (
+          <div className="border-t border-[#E2E8F0] bg-[#F8FAFC]/95">
+            <nav
+              aria-label={`${activeHub?.label ?? "Section"} tabs`}
+              className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 h-11 flex items-center gap-1.5 overflow-x-auto"
+            >
+              {subTabs.map((tab) => {
+                const active = isSubTabActive(pathname, tab);
+                return (
+                  <Link
+                    key={tab.href}
+                    href={tab.href}
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => pathname !== tab.href && setRouteLoading(true)}
+                    className={`inline-flex h-8 items-center px-3.5 rounded-[10px] text-xs font-bold whitespace-nowrap transition-colors border ${
+                      active
+                        ? "bg-[#EFF6FF] text-[#1D4ED8] border-[#93C5FD]"
+                        : "border-transparent text-[#475569] hover:text-[#0F172A] hover:bg-white"
+                    }`}
+                  >
+                    {tab.label}
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+        )}
+
+        {/* Mobile / Tablet Navigation Drawer */}
+        {mobileNavOpen && (
+          <nav
+            aria-label="Mobile navigation"
+            className="lg:hidden max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-[#E2E8F0] bg-white px-4 py-4 shadow-md"
+          >
+            <div className="mx-auto max-w-7xl space-y-4">
+              {HEADER_TABS.map((hub) => (
+                <div key={hub.key} className="space-y-1.5">
+                  <Link
+                    href={hub.href}
+                    onClick={() => {
+                      setMobileNavOpen(false);
+                      if (pathname !== hub.href) setRouteLoading(true);
+                    }}
+                    className={`block rounded-xl border-2 px-3.5 py-2 text-sm font-bold ${
+                      isHubActive(pathname, hub)
+                        ? "border-[#1CB0F6] bg-[#EFF6FF] text-[#1D4ED8]"
+                        : "border-[#E2E8F0] bg-[#F8FAFC] text-[#0F172A]"
+                    }`}
+                  >
+                    {hub.label}
+                  </Link>
+                  {hub.subTabs && (
+                    <div className="grid grid-cols-2 gap-1.5 pl-2">
+                      {hub.subTabs.map((tab) => {
+                        const active = isSubTabActive(pathname, tab);
+                        return (
+                          <Link
+                            key={tab.href}
+                            href={tab.href}
+                            onClick={() => {
+                              setMobileNavOpen(false);
+                              if (!active) setRouteLoading(true);
+                            }}
+                            className={`rounded-lg border px-3 py-2 text-xs font-semibold ${
+                              active
+                                ? "border-[#93C5FD] bg-[#EFF6FF] text-[#1D4ED8]"
+                                : "border-[#E2E8F0] bg-white text-[#334155]"
+                            }`}
+                          >
+                            {tab.label}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              ))}
+
+              <div className="space-y-1.5 pt-2 border-t border-[#E2E8F0]">
+                <p className="text-xs font-bold text-[#64748B] px-1">Account</p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <Link
+                    href="/profile"
+                    onClick={() => setMobileNavOpen(false)}
+                    className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#334155]"
+                  >
+                    My Profile
+                  </Link>
+                  <Link
+                    href="/settings/memory-privacy"
+                    onClick={() => setMobileNavOpen(false)}
+                    className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#334155]"
+                  >
+                    Memory &amp; Privacy
+                  </Link>
+                  <Link
+                    href="/onboarding"
+                    onClick={() => setMobileNavOpen(false)}
+                    className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#334155]"
+                  >
+                    Goal Setup
+                  </Link>
+                  {showStaffLink && (
+                    <Link
+                      href={staffHref}
+                      onClick={() => setMobileNavOpen(false)}
+                      className="rounded-lg border border-[#93C5FD] bg-[#EFF6FF] px-3 py-2 text-xs font-bold text-[#1D4ED8]"
+                    >
+                      {staffLabel}
+                    </Link>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="w-full rounded-xl border-2 border-[#FECACA] bg-[#FFF1F2] px-3.5 py-2 text-sm font-bold text-[#DC2626] cursor-pointer"
+                >
+                  Sign Out
+                </button>
+              </div>
+            </div>
+          </nav>
+        )}
       </header>
 
-      {/* Header spacer */}
-      <div className="h-16" />
+      <div className={hasSubBar ? "h-[108px]" : "h-16"} />
     </>
   );
 }
 
 function initialsFromName(name: string) {
-  const parts = name.trim().split(/\s+/);
-  return (parts[0]?.[0] + (parts[1]?.[0] || "")).toUpperCase();
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? "U") + (parts[1]?.[0] ?? "")).toUpperCase();
 }

@@ -43,13 +43,13 @@ test('verification and password reset preserve query parameters and request bodi
   ]);
 });
 
-test('attempt submission defaults to an empty answer list and navigator unwraps data', async () => {
+test('attempt submission sends no ignored answer body and navigator unwraps data', async () => {
   const { load, calls, response } = setup();
   const api = load('src/services/attempts.ts');
   assert.equal(await api.submitAttempt('attempt-1'), response);
   assert.equal(await api.getQuestionNavigator('attempt-1'), response.data.data);
   assert.deepEqual(calls.map(call => call.args), [
-    ['/attempt/submit/attempt-1', { answers: [] }],
+    ['/attempt/submit/attempt-1', {}],
     ['/attempt/attempt-1/navigator'],
   ]);
 });
@@ -85,13 +85,20 @@ test('speaking uploads preserve multipart fields, file names and credentials', a
   assert.deepEqual(config, { headers: { 'Content-Type': undefined }, withCredentials: true });
 });
 
-test('roleplay audio retains backend field names and multipart content type', async () => {
+test('roleplay routes let YARP add /api exactly once and audio retains its multipart fields', async () => {
   const { load, calls } = setup();
-  await load('src/services/roleplay.ts').sendRoleplayTurnAudio({
+  const api = load('src/services/roleplay.ts');
+  await api.getRoleplayScenarios();
+  await api.startRoleplaySession({ user_id: 'user-1', scenario_slug: 'cafe' });
+  await api.sendRoleplayTurn({ user_id: 'user-1', session_id: 'session-1', utterance: 'Hi' });
+  await api.sendRoleplayTurnWithSpeech({ user_id: 'user-1', session_id: 'session-1', text: 'Hi' });
+  await api.sendRoleplayTurnAudio({
     sessionId: 'session-1', userId: 'user-1', audio: new File(['audio'], 'turn.wav'),
   });
-  const [url, form, config] = calls[0].args;
-  assert.equal(url, '/api/v1/speaking/roleplay/turn-audio');
+  assert.deepEqual(calls.map(call => call.args[0]), [
+    'scenarios', 'start', 'turn', 'turn-with-speech', 'turn-audio',
+  ].map(action => `/v1/speaking/roleplay/${action}`));
+  const [, form, config] = calls.at(-1).args;
   assert.equal(form.get('session_id'), 'session-1');
   assert.equal(form.get('user_id'), 'user-1');
   assert.equal(form.get('audio').name, 'turn.wav');
@@ -102,14 +109,4 @@ test('service failures propagate without changing the error object', async () =>
   const failure = new Error('offline');
   const { load } = setup(failure);
   await assert.rejects(load('src/services/auth.ts').login('email', 'password'), error => error === failure);
-});
-
-test('legacy API imports resolve to the same service functions', () => {
-  const { load } = setup();
-  const legacy = load('src/utils/api.ts');
-  for (const file of require('node:fs').readdirSync(path.join(root, 'src/services'))) {
-    for (const [name, value] of Object.entries(load('src/services/' + file))) {
-      assert.equal(legacy[name], value, name);
-    }
-  }
 });

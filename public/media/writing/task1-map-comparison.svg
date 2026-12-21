@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 520" width="900" height="520" role="img" aria-labelledby="title desc">
+  <title id="title">Map of Millbrook Town in 1995 and 2025</title>
+  <desc id="desc">Two maps of the fictional town of Millbrook. In 1995 there is farmland in the north, a primary school in the west, a factory by the river in the east and a small station. By 2025 the farmland has become a housing estate, the school has a library next to it, the factory is a shopping centre with a car park, a road bridge replaces the footbridge, a bypass runs north of the town and a park lies beside the river.</desc>
+  <rect width="900" height="520" rx="16" fill="#FFFFFF"/>
+  <rect x="1" y="1" width="898" height="518" rx="15" fill="none" stroke="#E2E8F0" stroke-width="2"/>
+  <text x="450" y="36" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#0F172A">Millbrook Town: 1995 and 2025</text>
+  <rect x="20" y="60" width="410" height="420" rx="8" fill="#F0FDF4" stroke="#CBD5E1" stroke-width="1.5"/>
+  <text x="225.0" y="82" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1E3A8A">1995</text>
+  <rect x="20" y="400" width="410" height="34" fill="#BAE6FD"/>
+  <text x="370" y="422" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#0369A1">River Mill</text>
+  <rect x="20" y="275" width="410" height="14" fill="#E2E8F0"/>
+  <text x="225" y="286" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#475569">High Street</text>
+  <rect x="320" y="230" width="90" height="34" rx="4" fill="#FEF3C7" stroke="#D97706" stroke-width="1.2"/>
+  <text x="365.0" y="251.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#0F172A">Station</text>
+  <rect x="180" y="300" width="90" height="44" rx="4" fill="#FFEDD5" stroke="#EA580C" stroke-width="1.2"/>
+  <text x="225.0" y="320.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#0F172A">Market</text>
+  <text x="225.0" y="332.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#0F172A">Square</text>
+  <rect x="40" y="220" width="110" height="44" rx="4" fill="#FCE7F3" stroke="#DB2777" stroke-width="1.2"/>
+  <text x="95.0" y="246.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#0F172A">Primary School</text>
+  <rect x="40" y="300" width="110" height="44" rx="4" fill="#E0E7FF" stroke="#6366F1" stroke-width="1.2"/>
+  <text x="95.0" y="326.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#0F172A">Old Houses</text>
+  <rect x="40" y="108" width="370" height="95" rx="4" fill="#FEF9C3" stroke="#CA8A04" stroke-width="1.2"/>
+  <text x="225.0" y="159.5" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#854D0E">FARMLAND</text>
+  <rect x="320" y="300" width="90" height="44" rx="4" fill="#E2E8F0" stroke="#64748B" stroke-width="1.2"/>
+  <text x="365.0" y="326.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#0F172A">Factory</text>
+  <rect x="282" y="400" width="30" height="34" fill="#A16207" opacity="0.85"/>
+  <text x="297" y="454" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="600" fill="#A16207">Footbridge</text>
+  <rect x="470" y="60" width="410" height="420" rx="8" fill="#F0FDF4" stroke="#CBD5E1" stroke-width="1.5"/>
+  <text x="675.0" y="82" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1E3A8A">2025</text>
+  <rect x="470" y="400" width="410" height="34" fill="#BAE6FD"/>
+  <text x="820" y="422" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#0369A1">River Mill</text>
+  <rect x="470" y="275" width="410" height="14" fill="#E2E8F0"/>
+  <text x="675" y="286" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#475569">High Street</text>
+  <rect x="770" y="230" width="90" height="34" rx="4" fill="#FEF3C7" stroke="#D97706" stroke-width="1.2"/>
+  <text x="815.0" y="251.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#0F172A">Station</text>
+  <rect x="630" y="300" width="90" height="44" rx="4" fill="#FFEDD5" stroke="#EA580C" stroke-width="1.2"/>
+  <text x="675.0" y="320.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#0F172A">Market</text>
+  <text x="675.0" y="332.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#0F172A">Square</text>
+  <rect x="490" y="220" width="110" height="44" rx="4" fill="#FCE7F3" stroke="#DB2777" stroke-width="1.2"/>
+  <text x="545.0" y="246.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#0F172A">Primary School</text>
+  <rect x="490" y="300" width="110" height="44" rx="4" fill="#E0E7FF" stroke="#6366F1" stroke-width="1.2"/>
+  <text x="545.0" y="326.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#0F172A">Old Houses</text>
+  <rect x="470" y="96" width="410" height="12" fill="#CBD5E1"/>
+  <text x="675" y="105" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#475569">Bypass</text>
+  <rect x="490" y="120" width="170" height="80" rx="4" fill="#E0E7FF" stroke="#4F46E5" stroke-width="1.2"/>
+  <text x="575.0" y="158.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#0F172A">New Housing</text>
+  <text x="575.0" y="170.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#0F172A">Estate</text>
+  <rect x="680" y="120" width="180" height="80" rx="4" fill="#FEF9C3" stroke="#CA8A04" stroke-width="1.2"/>
+  <text x="770.0" y="164.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#854D0E">Farmland</text>
+  <rect x="615" y="220" width="100" height="44" rx="4" fill="#FCE7F3" stroke="#DB2777" stroke-width="1.2"/>
+  <text x="665.0" y="246.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#0F172A">Library</text>
+  <rect x="770" y="300" width="90" height="44" rx="4" fill="#CCFBF1" stroke="#0D9488" stroke-width="1.2"/>
+  <text x="815.0" y="320.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#0F172A">Shopping</text>
+  <text x="815.0" y="332.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#0F172A">Centre</text>
+  <rect x="770" y="352" width="90" height="36" rx="4" fill="#E2E8F0" stroke="#64748B" stroke-width="1.2"/>
+  <text x="815.0" y="374.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#0F172A">Car Park</text>
+  <rect x="490" y="356" width="150" height="36" rx="4" fill="#BBF7D0" stroke="#16A34A" stroke-width="1.2"/>
+  <text x="565.0" y="378.0" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#166534">Riverside Park</text>
+  <rect x="732" y="289" width="30" height="145" fill="#94A3B8"/>
+  <text x="747" y="454" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="600" fill="#475569">Road bridge</text>
+</svg>

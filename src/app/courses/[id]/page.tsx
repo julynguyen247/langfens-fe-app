@@ -4,9 +4,16 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { getCourseBySlug } from "@/services/courses";
+import {
+  enrollCourse,
+  extractCourseProgressItems,
+  getCourseBySlug,
+  getMyCourseProgress,
+  type CourseProgressItem,
+} from "@/services/courses";
 import { useUserStore } from "@/stores/userStore";
 import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 
 type Lesson = {
   id: string;
@@ -28,54 +35,181 @@ type Course = {
   lessons: Lesson[];
 };
 
+const CATEGORY_LABELS: Record<string, string> = {
+  GRAMMAR: "Grammar",
+  IELTS_GENERAL: "IELTS General",
+  IELTS_ACADEMIC: "IELTS Academic",
+  GENERAL_ENGLISH: "General English",
+  ACADEMIC_ENGLISH: "Academic English",
+  BUSINESS_ENGLISH: "Business English",
+  SKILL_READING: "Reading",
+  SKILL_LISTENING: "Listening",
+  SKILL_WRITING: "Writing",
+  SKILL_SPEAKING: "Speaking",
+  TOEIC: "TOEIC",
+  TOEFL: "TOEFL",
+};
+
+const ACRONYMS = new Set(["IELTS", "TOEIC", "TOEFL"]);
+
+function formatCategoryLabel(category?: string): string | undefined {
+  if (!category) return undefined;
+  const key = category.trim().toUpperCase();
+  if (CATEGORY_LABELS[key]) return CATEGORY_LABELS[key];
+  return key
+    .replace(/^SKILL_/, "")
+    .split(/[_\s-]+/)
+    .filter(Boolean)
+    .map((word) =>
+      ACRONYMS.has(word)
+        ? word
+        : word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
+    )
+    .join(" ");
+}
+
+function formatLevelLabel(level?: string): string {
+  if (!level) return "";
+  const trimmed = level.trim();
+  if (/^[ABC][12]$/i.test(trimmed)) return trimmed.toUpperCase();
+  return trimmed
+    .split(/[_\s-]+/)
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(" ");
+}
+
 export default function CourseDetailPage() {
   const params = useParams();
   const slug = params?.id as string;
   const router = useRouter();
-  const { user } = useUserStore();
+  const userId = useUserStore((s) => s.user?.id);
 
   const [course, setCourse] = useState<Course | null>(null);
+  const [progress, setProgress] = useState<CourseProgressItem | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
+  const [enrolled, setEnrolled] = useState(false);
+  const [enrolling, setEnrolling] = useState(false);
+  const [enrollError, setEnrollError] = useState<string | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
     async function fetchCourse() {
       if (!slug) return;
       try {
         setLoading(true);
+        setLoadError(null);
         const res = await getCourseBySlug(slug);
-        const data = (res as any).data?.data;
-        if (Array.isArray(data) && data.length > 0) {
-          setCourse(data[0]);
+        if (cancelled) return;
+        const data = (res as any)?.data?.data ?? (res as any)?.data;
+        const found = Array.isArray(data) ? data[0] : data;
+        if (found && typeof found === "object" && "id" in found) {
+          setCourse(found as Course);
+        } else {
+          setCourse(null);
         }
-      } catch (e) {
-        console.error("Failed to fetch course:", e);
+      } catch (e: unknown) {
+        if (cancelled) return;
+        const status = (e as { response?: { status?: number } })?.response?.status;
+        if (status !== 404) {
+          setLoadError("Could not load this course right now. Please try again.");
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
     fetchCourse();
-  }, [slug]);
+    return () => {
+      cancelled = true;
+    };
+  }, [slug, reloadNonce]);
+
+  useEffect(() => {
+    if (!course || !userId) {
+      setProgress(null);
+      setEnrolled(false);
+      return;
+    }
+    let cancelled = false;
+    getMyCourseProgress(userId)
+      .then((progRes) => {
+        if (cancelled) return;
+        const items = extractCourseProgressItems(progRes);
+        const match =
+          items.find(
+            (item) => item.courseId === course.id || item.slug === course.slug
+          ) ?? null;
+        setProgress(match);
+        setEnrolled(Boolean(match));
+      })
+      .catch(() => {
+        // Progress lookup is non-fatal; enroll is idempotent on start
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [course?.id, course?.slug, userId]);
+
+  const handleStartOrEnroll = async () => {
+    if (!course || enrolling) return;
+    if (!userId) {
+      router.push(`/courses/${slug}/learn`);
+      return;
+    }
+    if (enrolled) {
+      router.push(`/courses/${slug}/learn`);
+      return;
+    }
+    setEnrolling(true);
+    setEnrollError(null);
+    try {
+      await enrollCourse(course.id, userId);
+      setEnrolled(true);
+      router.push(`/courses/${slug}/learn`);
+    } catch {
+      setEnrollError("Could not enroll in this course. Please try again.");
+    } finally {
+      setEnrolling(false);
+    }
+  };
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[var(--background)]">
-        <div className="w-10 h-10 border-[3px] border-[var(--primary-light)] border-t-[var(--primary)] rounded-full animate-spin" />
+      <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 flex items-center justify-center">
+        <div className="h-9 w-9 animate-spin rounded-full border-2 border-[#2563EB] border-t-transparent" />
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 flex flex-col items-center justify-center space-y-4">
+        <p role="alert" className="text-sm font-bold text-[#B91C1C]">{loadError}</p>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setReloadNonce((n) => n + 1)}
+            className="duo-btn-primary h-10 px-5 text-sm"
+          >
+            Retry
+          </button>
+          <Link href="/courses" className="duo-btn-secondary inline-flex items-center h-10 px-5 text-sm">
+            Back to courses
+          </Link>
+        </div>
       </div>
     );
   }
 
   if (!course) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--background)]">
-        <h2
-          className="text-xl font-bold text-[var(--foreground)]"
-          style={{ fontFamily: "var(--font-heading)" }}
-        >
-          Course not found
-        </h2>
+      <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 flex flex-col items-center justify-center">
+        <h2 className="text-lg font-bold text-[#0F172A]">Course not found</h2>
         <Link
           href="/courses"
-          className="mt-4 text-[var(--primary)] hover:text-[var(--primary-hover)] font-bold"
+          className="mt-4 text-sm font-semibold text-[#2563EB] hover:text-[#1D4ED8]"
         >
           Back to courses
         </Link>
@@ -83,175 +217,228 @@ export default function CourseDetailPage() {
     );
   }
 
-  const sortedLessons = [...(course.lessons || [])].sort((a, b) => a.idx - b.idx);
-  const totalDuration = sortedLessons.reduce((sum, l) => sum + (l.durationMin ?? 0), 0);
+  const sortedLessons = [...(course.lessons || [])].sort(
+    (a, b) => a.idx - b.idx
+  );
+  const totalDuration = sortedLessons.reduce(
+    (sum, l) => sum + (l.durationMin ?? 0),
+    0
+  );
+  const categoryLabel = formatCategoryLabel(course.category);
+  const levelLabel = formatLevelLabel(course.level);
+  const totalLessons = sortedLessons.length || progress?.totalLessons || 0;
+  const completedLessonsCount = progress
+    ? Math.min(totalLessons, progress.completedLessons)
+    : 0;
+  const progressPct = progress ? Math.min(100, Math.round(progress.percent)) : 0;
+  const isCompleted = Boolean(
+    progress &&
+      (progressPct >= 100 ||
+        (totalLessons > 0 && completedLessonsCount >= totalLessons))
+  );
+  const completedLessonIds = new Set(
+    progress?.completedLessonIds ??
+      (isCompleted ? sortedLessons.map((l) => l.id) : [])
+  );
+  const ctaLabel = enrolling
+    ? "Enrolling..."
+    : isCompleted
+      ? "Completed · Review Course"
+      : enrolled
+        ? "Continue Course"
+        : "Enroll & Start Course";
 
   return (
-    <div className="min-h-screen bg-[var(--background)]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-
+    <div className="w-full bg-[#F8FAFC]">
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         {/* Back link */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="mb-6"
-        >
+        <div className="mb-6">
           <Link
             href="/courses"
-            className="text-sm font-bold text-[var(--text-muted)] hover:text-[var(--primary)] transition-colors"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#64748B] transition-colors hover:text-[#2563EB]"
           >
-            Back to courses
+            <svg
+              className="h-4 w-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.9}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m15 18-6-6 6-6" />
+            </svg>
+            <span>Back to courses</span>
           </Link>
-        </motion.div>
+        </div>
 
         {/* Hero Section */}
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.05 }}
-          className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-8 sm:p-10 mb-8"
+          className="duo-card mb-6 p-6 sm:p-8"
         >
-          <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6">
-            <div className="flex-1">
-              {course.category && (
-                <span className="inline-block text-xs font-bold text-[var(--primary)] bg-[var(--primary-light)] px-3 py-1 rounded-full border-[2px] border-[var(--border)] mb-4">
-                  {course.category}
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
+            <div className="min-w-0 flex-1">
+              {categoryLabel && (
+                <span className="mb-3 inline-block rounded-full border-2 border-[#93C5FD] bg-[#EFF6FF] px-3 py-0.5 text-xs font-extrabold text-[#1D4ED8] shadow-[0_2px_0_#BFDBFE]">
+                  {categoryLabel}
                 </span>
               )}
-              <h1
-                className="text-3xl sm:text-4xl font-extrabold text-[var(--foreground)] mb-3"
-                style={{ fontFamily: "var(--font-heading)" }}
-              >
+              <h1 className="mb-3 text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A]">
                 {course.title}
               </h1>
               {course.descriptionMd && (
-                <div className="prose prose-sm max-w-none text-[var(--text-body)] leading-relaxed">
-                  <ReactMarkdown>{course.descriptionMd}</ReactMarkdown>
+                <div className="prose prose-sm max-w-none leading-relaxed text-[#334155]">
+                  <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                    {course.descriptionMd.replace(/\\n/g, "\n")}
+                  </ReactMarkdown>
                 </div>
               )}
-              {course.level && (
-                <span className="inline-block mt-4 text-xs font-bold text-[var(--skill-writing)] bg-[var(--skill-writing-light)] px-3 py-1 rounded-full border-[2px] border-[var(--skill-writing-border)]">
-                  {course.level}
+              {levelLabel && (
+                <span className="mt-4 inline-block rounded-full border-2 border-[#E2E8F0] bg-[#F8FAFC] px-3 py-0.5 text-xs font-bold text-[#475569]">
+                  {levelLabel}
                 </span>
               )}
             </div>
 
-            <div className="flex-shrink-0">
+            <div className="shrink-0 flex flex-col items-start lg:items-end gap-2">
               <button
-                onClick={() => router.push(`/courses/${slug}/learn`)}
-                className="rounded-full bg-[var(--primary)] border-b-[4px] border-[var(--primary-dark)] text-white font-bold px-8 py-4 text-lg hover:-translate-y-0.5 hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px] transition-all"
+                type="button"
+                onClick={() => void handleStartOrEnroll()}
+                disabled={enrolling}
+                className={
+                  isCompleted
+                    ? "duo-btn-success h-11 px-6 text-sm"
+                    : "duo-btn-primary h-11 px-6 text-sm"
+                }
               >
-                Start Course
+                {ctaLabel}
               </button>
+              {enrollError && (
+                <p role="alert" className="text-xs font-bold text-[#B91C1C]">
+                  {enrollError}
+                </p>
+              )}
             </div>
           </div>
+
+          {progress && (
+            <div className="mt-5 border-t-2 border-[#F1F5F9] pt-4">
+              <div className="flex items-center justify-between text-xs font-bold tabular-nums mb-1.5">
+                <span className="text-[#475569]">
+                  Your progress: {completedLessonsCount} / {totalLessons}{" "}
+                  {totalLessons === 1 ? "lesson" : "lessons"} completed
+                </span>
+                <span className="text-[#15803D]">{progressPct}%</span>
+              </div>
+              <div className="duo-progress-track">
+                <div
+                  className="duo-progress-shine h-full rounded-full bg-[#58CC02] transition-all duration-300"
+                  style={{ width: `${progressPct}%` }}
+                />
+              </div>
+            </div>
+          )}
         </motion.div>
 
         {/* Stats Row */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-          className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8"
-        >
-          <div className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-6 text-center">
-            <span
-              className="text-3xl font-extrabold text-[var(--foreground)] block mb-1"
-              style={{ fontFamily: "var(--font-mono)" }}
-            >
+        <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="duo-card p-6 text-center">
+            <span className="mb-1 block text-2xl sm:text-3xl font-extrabold text-[#2563EB] tabular-nums">
               {sortedLessons.length}
             </span>
-            <span className="text-sm font-bold text-[var(--text-muted)]">Lessons</span>
-          </div>
-          <div className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-6 text-center">
-            <span
-              className="text-3xl font-extrabold text-[var(--foreground)] block mb-1"
-              style={{ fontFamily: "var(--font-mono)" }}
-            >
-              {totalDuration > 0 ? `${totalDuration}` : "--"}
+            <span className="text-xs font-bold text-[#64748B]">
+              {sortedLessons.length === 1 ? "Lesson" : "Lessons"}
             </span>
-            <span className="text-sm font-bold text-[var(--text-muted)]">Minutes estimated</span>
           </div>
-          <div className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-6 text-center">
-            <span
-              className="text-3xl font-extrabold text-[var(--foreground)] block mb-1"
-              style={{ fontFamily: "var(--font-mono)" }}
-            >
-              {course.level || "All"}
+          <div className="duo-card p-6 text-center">
+            <span className="mb-1 block text-2xl sm:text-3xl font-extrabold text-[#15803D] tabular-nums">
+              {totalDuration > 0 ? `${totalDuration}` : "—"}
             </span>
-            <span className="text-sm font-bold text-[var(--text-muted)]">Difficulty</span>
+            <span className="text-xs font-bold text-[#64748B]">
+              {totalDuration === 1 ? "Minute estimated" : "Minutes estimated"}
+            </span>
           </div>
-        </motion.div>
+          <div className="duo-card p-6 text-center">
+            <span className="mb-1 block text-2xl sm:text-3xl font-extrabold text-[#7C3AED]">
+              {levelLabel || "All levels"}
+            </span>
+            <span className="text-xs font-bold text-[#64748B]">
+              Difficulty
+            </span>
+          </div>
+        </div>
 
         {/* Lesson List */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.15 }}
-        >
-          <h2
-            className="text-2xl font-bold text-[var(--foreground)] mb-6"
-            style={{ fontFamily: "var(--font-heading)" }}
-          >
+        <div>
+          <h2 className="mb-4 text-base font-extrabold text-[#0F172A]">
             Course content
           </h2>
 
           <div className="space-y-3">
-            {sortedLessons.map((lesson, idx) => (
-              <motion.div
-                key={lesson.id}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.15 + idx * 0.03 }}
-                className="bg-white rounded-[2rem] border-[3px] border-[var(--border)] shadow-[0_4px_0_rgba(0,0,0,0.08)] p-5 flex items-center gap-4 hover:-translate-y-[2px] hover:border-[var(--primary)] hover:shadow-[0_6px_0_rgba(0,0,0,0.08)] transition-all"
-              >
-                {/* Number circle */}
-                <span className="flex-shrink-0 w-10 h-10 rounded-full bg-[var(--primary-light)] border-[2px] border-[var(--border)] flex items-center justify-center text-sm font-bold text-[var(--primary)]"
-                  style={{ fontFamily: "var(--font-mono)" }}
+            {sortedLessons.map((lesson, idx) => {
+              const lessonDone = completedLessonIds.has(lesson.id);
+              return (
+                <div
+                  key={lesson.id}
+                  className="duo-card-sm flex items-center gap-4 p-5"
                 >
-                  {idx + 1}
-                </span>
+                  <span
+                    className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 text-sm font-extrabold leading-none pt-[1px] tabular-nums ${
+                      lessonDone
+                        ? "border-[#58CC02] bg-[#F0FDF4] text-[#15803D] shadow-[0_2px_0_#BBF7D0]"
+                        : "border-[#93C5FD] bg-[#EFF6FF] text-[#1D4ED8] shadow-[0_2px_0_#BFDBFE]"
+                    }`}
+                  >
+                    {lessonDone ? "✓" : idx + 1}
+                  </span>
 
-                <div className="flex-1 min-w-0">
-                  <div className="font-bold text-[var(--text-body)]">
-                    {lesson.title}
-                  </div>
-                  <div className="flex items-center gap-3 mt-1">
-                    {lesson.durationMin && (
-                      <span
-                        className="text-xs font-bold text-[var(--text-muted)]"
-                        style={{ fontFamily: "var(--font-mono)" }}
-                      >
-                        {lesson.durationMin} min
-                      </span>
-                    )}
-                    {lesson.quizExamId && (
-                      <span className="text-xs font-bold text-[var(--skill-writing)] bg-[var(--skill-writing-light)] px-2 py-0.5 rounded-full border border-[var(--skill-writing-border)]">
-                        Quiz
-                      </span>
-                    )}
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-extrabold text-[#0F172A]">
+                      {lesson.title}
+                    </div>
+                    <div className="mt-1 flex items-center gap-3">
+                      {lesson.durationMin && (
+                        <span className="text-xs font-semibold text-[#64748B] tabular-nums">
+                          {lesson.durationMin} min
+                        </span>
+                      )}
+                      {lessonDone && (
+                        <span className="rounded-full border-2 border-[#86EFAC] bg-[#F0FDF4] px-2.5 py-0.5 text-xs font-extrabold text-[#15803D]">
+                          Completed
+                        </span>
+                      )}
+                      {lesson.quizExamId && (
+                        <span className="rounded-full border-2 border-[#C4B5FD] bg-[#F5F3FF] px-2.5 py-0.5 text-xs font-extrabold text-[#7C3AED]">
+                          Quiz
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </motion.div>
-            ))}
+              );
+            })}
           </div>
-        </motion.div>
+        </div>
 
-        {/* Bottom CTA */}
-        {sortedLessons.length > 0 && (
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.25 }}
-            className="mt-10 text-center"
-          >
+        {/* Bottom CTA only for longer curricula */}
+        {sortedLessons.length > 3 && (
+          <div className="mt-8 text-center">
             <button
-              onClick={() => router.push(`/courses/${slug}/learn`)}
-              className="rounded-full bg-[var(--primary)] border-b-[4px] border-[var(--primary-dark)] text-white font-bold px-10 py-4 text-lg hover:-translate-y-0.5 hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px] transition-all"
+              type="button"
+              onClick={() => void handleStartOrEnroll()}
+              disabled={enrolling}
+              className={
+                isCompleted
+                  ? "duo-btn-success h-11 px-6 text-sm"
+                  : "duo-btn-primary h-11 px-6 text-sm"
+              }
             >
-              Start Course
+              {ctaLabel}
             </button>
-          </motion.div>
+          </div>
         )}
       </div>
     </div>

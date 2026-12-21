@@ -21,6 +21,11 @@ const SKILL_STYLES: Record<string, { bg: string; text: string; border: string }>
     text: 'text-[var(--skill-speaking)]',
     border: 'border-[var(--skill-speaking-border)]',
   },
+  PLACEMENT: {
+    bg: 'bg-[#EEF2FF]',
+    text: 'text-[#4338CA]',
+    border: 'border-[#A5B4FC]',
+  },
 };
 
 const SIZES = {
@@ -39,11 +44,15 @@ export function SkillBadge({ skill, size = 'md', className = '' }: SkillBadgePro
   const style = SKILL_STYLES[skill.toUpperCase()] ?? SKILL_STYLES.READING;
   const sizeClass = SIZES[size];
 
+  const formatted = skill
+    ? skill.charAt(0).toUpperCase() + skill.slice(1).toLowerCase()
+    : '';
+
   return (
     <span
-      className={`inline-flex items-center rounded-full border-[2px] font-semibold ${style.bg} ${style.text} ${style.border} ${sizeClass} ${className}`}
+      className={`inline-flex items-center rounded-full border-2 font-bold leading-none shadow-[0_2px_0_rgba(15,23,42,0.06)] ${style.bg} ${style.text} ${style.border} ${sizeClass} ${className}`}
     >
-      {skill.charAt(0) + skill.slice(1).toLowerCase()}
+      {formatted}
     </span>
   );
 }

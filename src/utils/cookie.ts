@@ -12,13 +12,33 @@ export function getToken(): string | null {
 }
 
 /**
+ * Decode JWT exp claim and check whether the token is expired (with a 10s skew buffer).
+ * Returns true if the token is missing, malformed, or expired.
+ */
+export function isTokenExpired(token: string | null, skewSeconds = 10): boolean {
+  if (!token) return true;
+  const parts = token.split(".");
+  if (parts.length !== 3) return true;
+  try {
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=");
+    const payload = JSON.parse(atob(padded)) as { exp?: unknown };
+    if (typeof payload.exp !== "number" || !Number.isFinite(payload.exp)) {
+      return false;
+    }
+    return payload.exp * 1000 <= Date.now() + skewSeconds * 1000;
+  } catch {
+    return true;
+  }
+}
+
+/**
  * Set token cookie with security flags
  * HttpOnly cannot be set from JS (server must do it), but we set the others
  */
 export function setTokenCookie(token: string | null): void {
   if (typeof document === "undefined") return;
   if (token) {
-    // Note: HttpOnly must be set by server; Secure and SameSite can be set here
     const secure = window.location.protocol === "https:" ? "; secure" : "";
     document.cookie = `${TOKEN_NAME}=${encodeURIComponent(token)}; path=/; SameSite=Strict${secure}`;
   } else {

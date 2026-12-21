@@ -1,6 +1,6 @@
 "use client";
 
-// Inline SVG band scale 1.0–9.0 with a marker at the predicted band.
+// Band scale 1.0–9.0 with a marker at the predicted band.
 // ~40px tall, tick every 0.5.
 
 import type { CSSProperties } from "react";
@@ -12,10 +12,6 @@ export interface BandRulerProps {
   style?: CSSProperties;
 }
 
-interface SharedBandRulerProps extends BandRulerProps {
-  labelFontFamily?: CSSProperties["fontFamily"];
-}
-
 const MIN = 1.0;
 const MAX = 9.0;
 const STEP = 0.5;
@@ -23,101 +19,80 @@ const STEP = 0.5;
 export function BandRuler({
   predictedBand,
   style,
-  labelFontFamily = "var(--font-mono)",
-}: SharedBandRulerProps) {
+}: BandRulerProps) {
   const ticks: number[] = [];
   for (let v = MIN; v <= MAX + 0.0001; v += STEP) {
     ticks.push(Math.round(v * 10) / 10);
   }
 
-  const width = 100; // viewBox units; the SVG scales fluidly via `width="100%"`.
-  const height = 40;
-  const padX = 1; // leave a sliver of margin so end-tick labels breathe
-  const innerW = width - padX * 2;
-
-  const xFor = (band: number) => {
+  const pctFor = (band: number) => {
     const clamped = Math.max(MIN, Math.min(MAX, band));
-    const ratio = (clamped - MIN) / (MAX - MIN);
-    return padX + ratio * innerW;
+    return ((clamped - MIN) / (MAX - MIN)) * 100;
   };
 
   const hasMarker =
     typeof predictedBand === "number" && !Number.isNaN(predictedBand);
+  const markerPct = hasMarker ? pctFor(predictedBand as number) : 0;
 
   return (
-    <div className="w-full" style={style}>
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        preserveAspectRatio="none"
-        width="100%"
-        height={height}
-        aria-label="IELTS band scale"
-        role="img"
-      >
-        {/* Backing strip */}
-        <rect
-          x={padX}
-          y={height - 12}
-          width={innerW}
-          height={6}
-          rx={3}
-          fill="var(--primary-light)"
-        />
+    <div
+      className="w-full select-none px-2 pt-3 pb-1"
+      style={style}
+      role="img"
+      aria-label={
+        hasMarker
+          ? `IELTS band scale 1.0 to 9.0, predicted band ${(predictedBand as number).toFixed(1)}`
+          : "IELTS band scale 1.0 to 9.0"
+      }
+    >
+      <div className="relative h-9 w-full">
+        {/* Track */}
+        <div className="absolute inset-x-0 top-[10px] h-2.5 rounded-full border border-[#CBD5E1] bg-[#E2E8F0]" />
 
-        {/* Ticks + labels */}
+        {/* Filled progress up to predicted band */}
+        {hasMarker && (
+          <div
+            className="absolute left-0 top-[10px] h-2.5 rounded-full bg-[#58CC02] duo-progress-shine"
+            style={{ width: `${markerPct}%` }}
+          />
+        )}
+
+        {/* Ticks & major integer labels */}
         {ticks.map((tick) => {
-          const x = xFor(tick);
+          const pct = pctFor(tick);
           const isMajor = tick % 1 === 0;
           return (
-            <g key={tick}>
-              <line
-                x1={x}
-                x2={x}
-                y1={height - 14}
-                y2={height - 8}
-                stroke="var(--text-muted)"
-                strokeWidth={isMajor ? 0.6 : 0.4}
-                vectorEffect="non-scaling-stroke"
+            <div
+              key={tick}
+              className="absolute top-0 -translate-x-1/2 flex flex-col items-center"
+              style={{ left: `${pct}%` }}
+            >
+              <span
+                className={
+                  isMajor
+                    ? "mt-[9px] h-2.5 w-px bg-[#64748B]"
+                    : "mt-[11px] h-1.5 w-px bg-[#94A3B8]"
+                }
               />
-              <text
-                x={x}
-                y={height - 1}
-                fontSize={3.6}
-                textAnchor="middle"
-                fill="var(--text-muted)"
-                style={{ fontFamily: labelFontFamily }}
-              >
-                {tick.toFixed(1)}
-              </text>
-            </g>
+              {isMajor && (
+                <span className="mt-1.5 text-[11px] leading-none font-medium tabular-nums text-[#64748B]">
+                  {tick.toFixed(1)}
+                </span>
+              )}
+            </div>
           );
         })}
 
-        {/* Predicted marker — triangle pointer above the strip */}
+        {/* Predicted band marker */}
         {hasMarker && (
-          <g>
-            <line
-              x1={xFor(predictedBand as number)}
-              x2={xFor(predictedBand as number)}
-              y1={0}
-              y2={height - 14}
-              stroke="var(--primary-dark)"
-              strokeWidth={0.8}
-              strokeLinecap="round"
-              vectorEffect="non-scaling-stroke"
-            />
-            <circle
-              cx={xFor(predictedBand as number)}
-              cy={height - 9}
-              r={2.4}
-              fill="var(--primary)"
-              stroke="var(--primary-dark)"
-              strokeWidth={0.6}
-              vectorEffect="non-scaling-stroke"
-            />
-          </g>
+          <div
+            className="absolute top-0 -translate-x-1/2 flex flex-col items-center pointer-events-none"
+            style={{ left: `${markerPct}%` }}
+          >
+            <span className="mt-[6px] h-4 w-4 rounded-full border-2 border-[#46A302] bg-[#58CC02] ring-2 ring-white shadow-[0_2px_0_#46A302]" />
+          </div>
         )}
-      </svg>
+      </div>
     </div>
   );
 }

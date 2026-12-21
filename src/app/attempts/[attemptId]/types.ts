@@ -1,11 +1,9 @@
-import type { RagFeedbackEnvelope } from "@/types/rag";
-
-export type PageSource = "attempt" | "writing" | "speaking";
+export type PageSource = "writing" | "speaking";
 
 export type AttemptResult = {
   attemptId: string;
   status: string;
-  finishedAt: string;
+  finishedAt?: string;
   timeUsedSec: number;
   correctCount: number;
   totalPoints: number;
@@ -16,34 +14,13 @@ export type AttemptResult = {
   speakingBand?: number;
   writingGrade?: WritingDetail;
   speakingGrade?: SpeakingDetail;
-  questions: AttemptQuestionResult[];
+  questions?: unknown[];
   totalTime: string;
-};
-
-export type AttemptQuestionResult = {
-  questionId: string;
-  index: number;
-  skill: string;
-  questionType?: string;
-  promptMd?: string;
-  selectedOptionIds?: string[];
-  selectedAnswerText?: string;
-  correctAnswerText?: string;
-  isCorrect?: boolean | null;
-  explanationMd?: string;
-  timeSpentSec?: number;
-  ragFeedback?: RagFeedbackEnvelope;
 };
 
 export type WritingCriterion = {
   band: number;
   comment: string;
-};
-
-export type GrammarRule = {
-  id: string;
-  text: string;
-  category?: string;
 };
 
 // User-essay-specific grammar issue identified by the LLM grader. The
@@ -55,31 +32,45 @@ export type GrammarError = {
   category?: string;
 };
 
-// Best-effort short label for a grammar rule when the backend doesn't
-// supply a structured `category`. Extracts a human-readable title from
-// the first sentence of the rule text (capped at 32 chars).
-export function grammarRuleLabel(rule: GrammarRule): string {
-  const cat = (rule.category || "").trim();
-  if (cat && cat.toLowerCase() !== "grammar") {
-    return cat.replace(/-/g, " ");
-  }
-  const text = (rule.text || "").trim();
-  if (!text) return "rule";
-  // Take the first sentence, or up to 32 chars if no terminator.
-  const first = text.split(/(?<=[.!?])\s+/)[0] || text;
-  const cap = first.length > 32 ? first.slice(0, 30).trimEnd() + "…" : first;
-  return cap;
-}
+export type WritingRevisionDiff = {
+  parentSubmissionId: string;
+  previousRevisionNumber: number;
+  currentRevisionNumber: number;
+  wordCountDelta: number;
+  overallBandDelta?: number | null;
+  taskResponseDelta?: number | null;
+  coherenceDelta?: number | null;
+  lexicalDelta?: number | null;
+  grammarDelta?: number | null;
+  addedWordsCount: number;
+  removedWordsCount: number;
+  summaryNotes: string[];
+};
+
+export type Task1ArithmeticCheck = {
+  checked: boolean;
+  claimedNumbersCount: number;
+  matchedNumbersCount: number;
+  passed: boolean;
+  mismatches: Array<{
+    claimedValue: number;
+    context: string;
+    reason: string;
+  }>;
+  summary: string;
+};
 
 export type WritingDetail = {
   submissionId: string;
+  parentSubmissionId?: string | null;
+  revisionNumber?: number;
   taskText: string;
   imageUrl?: string;
-  examType?: string;
+  examType?: string | number;
   essayRaw: string;
   essayNormalized: string;
   wordCount: number;
-  overallBand: number;
+  overallBand?: number;
   taskResponse?: WritingCriterion;
   coherenceAndCohesion?: WritingCriterion;
   lexicalResource?: WritingCriterion;
@@ -87,8 +78,9 @@ export type WritingDetail = {
   suggestions: string[];
   improvedParagraph?: string;
   gradedAt?: string;
-  grammarRules?: GrammarRule[];
   grammarErrors?: GrammarError[];
+  revisionDiff?: WritingRevisionDiff | null;
+  task1ArithmeticCheck?: Task1ArithmeticCheck | null;
 };
 
 export type SpeakingCriterion = {
@@ -98,6 +90,8 @@ export type SpeakingCriterion = {
 
 export type SpeakingDetail = {
   submissionId?: string;
+  pronunciationAnalysisId?: string;
+  pronunciationStatus?: string;
   overallBand?: number;
   taskText?: string;
   wordCount?: number;
@@ -112,29 +106,3 @@ export type SpeakingDetail = {
   improvedAnswer?: string;
   gradedAt?: string;
 };
-
-export const QUESTION_TYPE_LABELS: Record<string, string> = {
-  TRUE_FALSE_NOT_GIVEN: "True/False/Not Given",
-  YES_NO_NOT_GIVEN: "Yes/No/Not Given",
-  MCQ_SINGLE: "Multiple Choice",
-  MCQ_MULTIPLE: "Multiple Selection",
-  MATCHING_HEADING: "Matching Headings",
-  MATCHING_INFORMATION: "Matching Information",
-  MATCHING_FEATURES: "Matching Features",
-  SUMMARY_COMPLETION: "Summary Completion",
-  TABLE_COMPLETION: "Table Completion",
-  SENTENCE_COMPLETION: "Sentence Completion",
-  DIAGRAM_LABEL: "Diagram Labelling",
-  SHORT_ANSWER: "Short Answer",
-  MAP_LABEL: "Map Labelling",
-};
-
-export function formatQuestionType(type: string): string {
-  return (
-    QUESTION_TYPE_LABELS[type] ||
-    type
-      .split("_")
-      .map((w) => w.charAt(0) + w.slice(1).toLowerCase())
-      .join(" ")
-  );
-}

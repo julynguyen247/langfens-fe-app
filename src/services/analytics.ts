@@ -5,9 +5,12 @@ export async function getAnalyticsSummary() {
   return res;
 }
 
-export async function getScoreTrend(days: number = 30) {
+export async function getScoreTrend(
+  days: number = 30,
+  tzOffsetMin: number = -new Date().getTimezoneOffset() || 0
+) {
   const res = await apisAnalytics.get("/analytics/score-trend", {
-    params: { days },
+    params: { days, tzOffsetMin },
   });
   return res;
 }

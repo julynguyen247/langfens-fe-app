@@ -74,62 +74,6 @@ export const FEEDBACK_REASONS: readonly FeedbackReasonOption[] = [
   },
 ] as const;
 
-export const CurationStatus = {
-  Raw: "RAW",
-  Annotated: "ANNOTATED",
-  Reviewed: "REVIEWED",
-  Curated: "CURATED",
-  Rejected: "REJECTED",
-} as const;
-
-export type CurationStatusType = (typeof CurationStatus)[keyof typeof CurationStatus];
-
-export const FeedbackAction = {
-  Create: "CREATE",
-  Update: "UPDATE",
-  Delete: "DELETE",
-  Accept: "ACCEPT",
-  Reject: "REJECT",
-  Publish: "PUBLISH",
-} as const;
-
-export type FeedbackActionType = (typeof FeedbackAction)[keyof typeof FeedbackAction];
-
-export interface HumanFeedback {
-  id: string;
-  feedbackId: string;
-  runId: string;
-  examId: string;
-  sectionId?: string | null;
-  questionId?: string | null;
-  optionId?: string | null;
-  targetEntityType: string;
-  targetEntityId: string;
-  artifactId?: string | null;
-  artifactVersion?: number | null;
-  beforeContentHash?: string | null;
-  afterContentHash?: string | null;
-  beforePayloadJson?: string | null;
-  afterPayloadJson?: string | null;
-  diffJson?: string | null;
-  editorId?: string | null;
-  editorRole?: string | null;
-  reasons: string[];
-  comment?: string | null;
-  downstreamImpactJson?: string | null;
-  actionType: string;
-  curationStatus: string;
-  idempotencyKey?: string | null;
-  createdAt: string;
-}
-
-export interface FeedbackReviewRequest {
-  curationStatus: string;
-  reviewerNotes?: string | null;
-  reasons?: string[];
-  idempotencyKey?: string | null;
-}
-
 export interface SmallEditPolicyResult {
   isSmallEdit: boolean;
   reasonsRequired: boolean;
@@ -183,16 +127,6 @@ export function countCharacterDiff(before: string, after: string): number {
     curr = temp;
   }
   return prev[n];
-}
-
-/**
- * Evaluates whether an edit qualifies as a "small edit" (diff <= 10 or formatting-only).
- * Returns true if reasons are optional, false if substantive (reasons recommended/required).
- */
-export function isSmallEdit(beforeStr: string, afterStr: string): boolean {
-  const diff = countCharacterDiff(beforeStr, afterStr);
-  if (diff === 0 || diff <= 10) return true;
-  return isFormattingOnly(beforeStr, afterStr);
 }
 
 /**

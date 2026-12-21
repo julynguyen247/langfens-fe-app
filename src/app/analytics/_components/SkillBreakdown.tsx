@@ -1,85 +1,80 @@
 "use client";
 
 import { SkillBandCard } from "./SkillBandCard";
-import { type AnalyticsSummary } from "../_lib/utils";
-
+import {
+  type AnalyticsSummary,
+  type PredictedBandData,
+} from "../_lib/utils";
 import { CARD_CLASS } from "../_lib/presentation";
 
-// ---------------------------------------------------------------------------
-// 4. Skill band breakdown.
-// ---------------------------------------------------------------------------
-
-export function SkillBreakdown({ summary }: { summary: AnalyticsSummary }) {
+export function SkillBreakdown({
+  summary,
+  predicted,
+}: {
+  summary: AnalyticsSummary;
+  predicted?: PredictedBandData | null;
+}) {
   const skillScores = summary.skillScores ?? {};
   const testsBySkill = summary.testsBySkill ?? {};
+  const provBySkill = new Map(
+    (predicted?.skillProvenance ?? []).map((p) => [p.skill.toUpperCase(), p])
+  );
 
   const skills: SkillBandCardSkill[] = [
     {
       skill: "READING",
-      band: numberOrNull(skillScores["reading"]) ?? numberOrNull(skillScores["Reading"]),
-      accuracy: skillBandAccuracy(skillScores, "reading"),
-      testCount: numberOrNull(testsBySkill["reading"]) ?? numberOrNull(testsBySkill["Reading"]) ?? 0,
+      band: predicted?.readingBand ?? provBySkill.get("READING")?.band ?? pickSkillNumber(skillScores, "reading"),
+      testCount: pickSkillNumber(testsBySkill, "reading") ?? 0,
+      ewmaMastery: provBySkill.get("READING")?.ewmaMastery ?? null,
+      provenance: provBySkill.get("READING")?.scorerProvenance ?? null,
     },
     {
       skill: "LISTENING",
-      band:
-        numberOrNull(skillScores["listening"]) ??
-        numberOrNull(skillScores["Listening"]),
-      accuracy: skillBandAccuracy(skillScores, "listening"),
-      testCount:
-        numberOrNull(testsBySkill["listening"]) ??
-        numberOrNull(testsBySkill["Listening"]) ??
-        0,
+      band: predicted?.listeningBand ?? provBySkill.get("LISTENING")?.band ?? pickSkillNumber(skillScores, "listening"),
+      testCount: pickSkillNumber(testsBySkill, "listening") ?? 0,
+      ewmaMastery: provBySkill.get("LISTENING")?.ewmaMastery ?? null,
+      provenance: provBySkill.get("LISTENING")?.scorerProvenance ?? null,
     },
     {
       skill: "WRITING",
-      band:
-        numberOrNull(skillScores["writing"]) ?? numberOrNull(skillScores["Writing"]),
-      accuracy: skillBandAccuracy(skillScores, "writing"),
-      testCount:
-        numberOrNull(testsBySkill["writing"]) ??
-        numberOrNull(testsBySkill["Writing"]) ??
-        0,
+      band: predicted?.writingBand ?? provBySkill.get("WRITING")?.band ?? pickSkillNumber(skillScores, "writing"),
+      testCount: pickSkillNumber(testsBySkill, "writing") ?? 0,
+      ewmaMastery: provBySkill.get("WRITING")?.ewmaMastery ?? null,
+      provenance: provBySkill.get("WRITING")?.scorerProvenance ?? null,
     },
     {
       skill: "SPEAKING",
-      band:
-        numberOrNull(skillScores["speaking"]) ??
-        numberOrNull(skillScores["Speaking"]),
-      accuracy: skillBandAccuracy(skillScores, "speaking"),
-      testCount:
-        numberOrNull(testsBySkill["speaking"]) ??
-        numberOrNull(testsBySkill["Speaking"]) ??
-        0,
+      band: predicted?.speakingBand ?? provBySkill.get("SPEAKING")?.band ?? pickSkillNumber(skillScores, "speaking"),
+      testCount: pickSkillNumber(testsBySkill, "speaking") ?? 0,
+      ewmaMastery: provBySkill.get("SPEAKING")?.ewmaMastery ?? null,
+      provenance: provBySkill.get("SPEAKING")?.scorerProvenance ?? null,
     },
   ];
 
+  const placementCount = pickSkillNumber(testsBySkill, "placement") ?? 0;
+
   return (
     <section className={CARD_CLASS}>
-      <div className="flex items-baseline justify-between mb-4 flex-wrap gap-2">
-        <div>
-          <h2
-            className="text-xl font-bold text-[var(--foreground)]"
-            style={{ fontFamily: "var(--font-heading)" }}
-          >
-            Skill band breakdown
-          </h2>
-          <p
-            className="text-xs text-[var(--text-muted)] mt-0.5"
-            style={{ fontFamily: "var(--font-heading)" }}
-          >
-            Your estimated IELTS band per skill.
-          </p>
-        </div>
+      <div className="mb-4">
+        <h2 className="text-base font-bold text-[#0F172A]">
+          Skill band breakdown
+        </h2>
+        <p className="text-xs text-[#64748B] mt-0.5">
+          {placementCount > 0
+            ? `Your estimated IELTS band per skill (plus ${placementCount} placement ${placementCount === 1 ? "test" : "tests"} in overall prediction).`
+            : "Your estimated IELTS band per skill."}
+        </p>
       </div>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {skills.map((s) => (
           <SkillBandCard
             key={s.skill}
             skill={s.skill}
             band={s.band}
-            accuracy={s.accuracy}
+            accuracy={null}
             testCount={s.testCount}
+            ewmaMastery={s.ewmaMastery}
+            provenance={s.provenance}
           />
         ))}
       </div>
@@ -90,8 +85,9 @@ export function SkillBreakdown({ summary }: { summary: AnalyticsSummary }) {
 interface SkillBandCardSkill {
   skill: "READING" | "LISTENING" | "WRITING" | "SPEAKING";
   band: number | null;
-  accuracy: number | null;
   testCount: number;
+  ewmaMastery?: number | null;
+  provenance?: string | null;
 }
 
 function numberOrNull(v: unknown): number | null {
@@ -99,19 +95,15 @@ function numberOrNull(v: unknown): number | null {
   return null;
 }
 
-/**
- * Pull an accuracy figure for a given skill. The backend sometimes returns
- * per-skill accuracy nested under `skillScores.<skill>.accuracy`, sometimes as
- * a flat band, and sometimes not at all — fall back to "—" gracefully.
- */
-function skillBandAccuracy(
-  skillScores: Record<string, number>,
-  key: string,
+function pickSkillNumber(
+  map: Record<string, number>,
+  lowerKey: string,
 ): number | null {
-  const direct = (skillScores as Record<string, unknown>)[key];
-  if (direct && typeof direct === "object") {
-    const acc = (direct as Record<string, unknown>)["accuracy"];
-    if (typeof acc === "number" && Number.isFinite(acc)) return acc;
-  }
-  return null;
+  const titleKey = lowerKey.charAt(0).toUpperCase() + lowerKey.slice(1);
+  const upperKey = lowerKey.toUpperCase();
+  return (
+    numberOrNull(map[lowerKey]) ??
+    numberOrNull(map[titleKey]) ??
+    numberOrNull(map[upperKey])
+  );
 }

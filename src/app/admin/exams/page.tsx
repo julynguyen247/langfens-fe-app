@@ -4,12 +4,15 @@ import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { listExams, createExam, deleteExam } from "@/app/admin/_lib/adminApi";
+import { getStoredAdminUser, isAdminRole } from "@/app/admin/_lib/adminAuth";
 import {
   AdminExamListItem,
   AdminExamCreate,
   ExamCategory,
   ExamLevel,
+  VisibilityScope,
 } from "@/app/admin/_lib/types";
+import Modal from "@/components/Modal";
 
 function getErrorMessage(err: unknown): string {
   if (err && typeof err === "object") {
@@ -28,17 +31,36 @@ function getErrorMessage(err: unknown): string {
   }
   return "An unexpected error occurred";
 }
+
+function formatExamDate(updatedAt?: string | null, createdAt?: string | null): string {
+  for (const raw of [updatedAt, createdAt]) {
+    if (!raw) continue;
+    const d = new Date(raw);
+    if (!Number.isNaN(d.getTime()) && d.getUTCFullYear() > 1) {
+      return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    }
+  }
+  return "—";
+}
+
+const STATUS_FILTERS = ["ALL", "PUBLISHED", "DRAFT", "ARCHIVED"] as const;
+
 export default function AdminExamsPage() {
   const router = useRouter();
   const [exams, setExams] = useState<AdminExamListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Filters
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
+  const [selectedStatus, setSelectedStatus] = useState<string>("ALL");
+  const [selectedScope, setSelectedScope] = useState<string>("ALL");
+  const [isAdminUser, setIsAdminUser] = useState(false);
 
-  // Create Modal State
+  useEffect(() => {
+    setIsAdminUser(isAdminRole(getStoredAdminUser()?.roles));
+  }, []);
+
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [createSubmitting, setCreateSubmitting] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
@@ -52,8 +74,9 @@ export default function AdminExamsPage() {
     ImageUrl: "",
   });
 
-  // Delete State
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [pendingDeleteExam, setPendingDeleteExam] = useState<{ id: string; title: string } | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const loadExams = async () => {
     try {
@@ -69,22 +92,32 @@ export default function AdminExamsPage() {
   };
 
   useEffect(() => {
-    loadExams();
+    void loadExams();
   }, []);
 
+  const stats = useMemo(() => {
+    const published = exams.filter((e) => e.status?.toUpperCase() === "PUBLISHED").length;
+    const draft = exams.filter((e) => !e.status || e.status.toUpperCase() === "DRAFT").length;
+    const grammar = exams.filter((e) => e.category?.toUpperCase() === "GRAMMAR").length;
+    return { total: exams.length, published, draft, grammar };
+  }, [exams]);
+
   const filteredExams = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return exams.filter((exam) => {
       const matchesSearch =
-        searchQuery.trim() === "" ||
-        exam.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        exam.slug.toLowerCase().includes(searchQuery.toLowerCase());
-
+        !q ||
+        exam.title.toLowerCase().includes(q) ||
+        exam.slug.toLowerCase().includes(q);
       const matchesCat =
         selectedCategory === "ALL" || exam.category.toUpperCase() === selectedCategory.toUpperCase();
-
-      return matchesSearch && matchesCat;
+      const status = (exam.status || "DRAFT").toUpperCase();
+      const matchesStatus = selectedStatus === "ALL" || status === selectedStatus;
+      const scope = (exam.visibilityScope || "PUBLIC").toUpperCase();
+      const matchesScope = selectedScope === "ALL" || scope === selectedScope;
+      return matchesSearch && matchesCat && matchesStatus && matchesScope;
     });
-  }, [exams, searchQuery, selectedCategory]);
+  }, [exams, searchQuery, selectedCategory, selectedStatus, selectedScope]);
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -115,7 +148,6 @@ export default function AdminExamsPage() {
         ImageUrl: "",
       });
 
-      // Reload list or navigate directly to the new exam's editor
       if (res?.id) {
         router.push(`/admin/exams/${res.id}`);
       } else {
@@ -128,241 +160,368 @@ export default function AdminExamsPage() {
     }
   };
 
-  const handleDelete = async (id: string, title: string) => {
-    if (!window.confirm(`Are you sure you want to delete "${title}"? This cannot be undone.`)) {
-      return;
-    }
+  const handleDelete = (id: string, title: string) => {
+    setDeleteError(null);
+    setPendingDeleteExam({ id, title });
+  };
 
+  const confirmDeleteExam = async () => {
+    if (!pendingDeleteExam) return;
+    const { id } = pendingDeleteExam;
     try {
       setDeletingId(id);
+      setDeleteError(null);
       await deleteExam(id);
       setExams((prev) => prev.filter((x) => x.id !== id));
+      setPendingDeleteExam(null);
     } catch (err: unknown) {
-      alert(getErrorMessage(err));
+      setDeleteError(getErrorMessage(err));
+      setPendingDeleteExam(null);
     } finally {
       setDeletingId(null);
     }
   };
 
   return (
-    <div className="p-8 max-w-7xl mx-auto">
-      {/* Header section */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-800">
+    <div className="p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b-2 border-[#E2E8F0]">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">Exams</h1>
-          <p className="mt-1 text-sm text-slate-400">
-            Create and manage exam configurations, sections, passages, and questions.
+          <p className="text-xs font-bold uppercase tracking-widest text-[#2563EB] mb-1">
+            Admin • Exam Bank
+          </p>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A]">
+            Exams
+          </h1>
+          <p className="mt-1 text-sm font-normal text-[#64748B]">
+            Manage IELTS &amp; Grammar exams, inspect AI-generated drafts, and control publication.
           </p>
         </div>
+
         <div className="flex flex-wrap items-center gap-2.5">
           <Link
-            href="/admin/exams/reading-paper"
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/30 transition active:scale-95 border border-indigo-400/30"
+            href="/admin/ai-workbench"
+            className="duo-btn-secondary h-10 px-4 inline-flex items-center justify-center gap-2 text-sm"
           >
-            <svg className="w-4 h-4 text-amber-300 animate-pulse" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456zM16.894 20.567L16.5 21.75l-.394-1.183a2.25 2.25 0 00-1.423-1.423L13.5 18.75l1.183-.394a2.25 2.25 0 001.423-1.423l.394-1.183.394 1.183a2.25 2.25 0 001.423 1.423l1.183.394-1.183.394a2.25 2.25 0 00-1.423 1.423z" />
-            </svg>
-            <span>Tạo đề AI (Autonomous)</span>
+            <span>AI Workbench</span>
           </Link>
-          <button
-            onClick={() => setIsCreateModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-700 bg-slate-800/60 text-slate-300 hover:bg-slate-700/60 transition"
+          <Link
+            href="/admin/generate"
+            className="duo-btn-primary h-10 px-4 inline-flex items-center justify-center gap-2 text-sm"
           >
-            <span>Tạo thủ công (Trống)</span>
-          </button>
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
+            </svg>
+            <span>Generate with AI</span>
+          </Link>
+          {isAdminUser && (
+            <button
+              type="button"
+              onClick={() => setIsCreateModalOpen(true)}
+              className="duo-btn-secondary h-10 px-4 inline-flex items-center justify-center gap-1.5 text-sm cursor-pointer"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+              </svg>
+              <span>New Blank Exam</span>
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="mt-6 flex flex-col md:flex-row gap-4 items-center justify-between">
-        <div className="relative w-full md:w-80">
-          <svg
-            className="w-4 h-4 absolute left-3 top-3 text-slate-500"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth={2}
-          >
-            <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
-          </svg>
-          <input
-            type="text"
-            placeholder="Search by title or slug..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-slate-900 border border-slate-800 rounded-lg pl-9 pr-4 py-2 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
-          />
+      {/* KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {[
+          { label: "Total Exams", tag: "Bank", value: stats.total, accent: "text-[#0F172A]", chip: "bg-[#F1F5F9] text-[#334155] border-[#CBD5E1] shadow-[0_2px_0_#E2E8F0]" },
+          { label: "Published", tag: "Live", value: stats.published, accent: "text-[#15803D]", chip: "bg-[#F0FDF4] text-[#15803D] border-[#58CC02] shadow-[0_2px_0_#BBF7D0]" },
+          { label: "Drafts in Review", tag: "Review", value: stats.draft, accent: "text-[#B45309]", chip: "bg-[#FFFBEB] text-[#B45309] border-[#FCD34D] shadow-[0_2px_0_#FDE68A]" },
+          { label: "Grammar Sets", tag: "Grammar", value: stats.grammar, accent: "text-[#1D4ED8]", chip: "bg-[#EFF6FF] text-[#1D4ED8] border-[#93C5FD] shadow-[0_2px_0_#BFDBFE]" },
+        ].map((card) => (
+          <div key={card.label} className="duo-card p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-[#64748B]">{card.label}</span>
+              <span className={`text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full border-2 ${card.chip}`}>
+                {card.tag}
+              </span>
+            </div>
+            <div className={`mt-2 text-2xl font-bold tracking-tight tabular-nums ${card.accent}`}>
+              {loading ? "—" : card.value}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Search & Filters Card */}
+      <div className="duo-card p-4 sm:p-5 space-y-3">
+        <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+          <div className="relative w-full md:w-96">
+            <svg
+              className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64748B]"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={1.9}
+              aria-hidden="true"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+            </svg>
+            <input
+              type="text"
+              placeholder="Search by title or slug..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="duo-input h-10 w-full pl-10 pr-4 text-sm font-medium text-[#0F172A] placeholder:text-[#64748B]"
+            />
+          </div>
+
+          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+            {STATUS_FILTERS.map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setSelectedStatus(st)}
+                className={`h-8 px-3.5 text-xs font-bold rounded-full transition-all shrink-0 cursor-pointer border-2 ${
+                  selectedStatus === st
+                    ? "bg-[#EFF6FF] text-[#1D4ED8] border-[#1CB0F6] shadow-[0_2px_0_#38BDF8]"
+                    : "bg-white text-[#334155] hover:border-[#7DD3FC] hover:bg-[#F8FAFC] border-[#E2E8F0] shadow-[0_2px_0_#E2E8F0]"
+                }`}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
         </div>
 
-        {/* Category Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto w-full md:w-auto pb-1">
+        <div className="flex items-center gap-2 overflow-x-auto pt-3 pb-0.5 border-t-2 border-[#F1F5F9]">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] mr-1 shrink-0">
+            Category:
+          </span>
           {["ALL", ...Object.values(ExamCategory)].map((cat) => (
             <button
               key={cat}
+              type="button"
               onClick={() => setSelectedCategory(cat)}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition shrink-0 ${
+              className={`h-8 px-3.5 text-xs font-bold rounded-full transition-all shrink-0 cursor-pointer border-2 ${
                 selectedCategory.toUpperCase() === cat.toUpperCase()
-                  ? "bg-indigo-600/30 text-indigo-300 border border-indigo-500/40"
-                  : "bg-slate-900 text-slate-400 hover:text-slate-200 hover:bg-slate-800 border border-slate-800/80"
+                  ? "bg-[#EFF6FF] text-[#1D4ED8] border-[#1CB0F6] shadow-[0_2px_0_#38BDF8]"
+                  : "bg-white text-[#334155] hover:border-[#7DD3FC] hover:bg-[#F8FAFC] border-[#E2E8F0] shadow-[0_2px_0_#E2E8F0]"
               }`}
             >
               {cat}
             </button>
           ))}
         </div>
+
+        <div className="flex items-center gap-2 overflow-x-auto pt-2 pb-0.5">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] mr-1 shrink-0">
+            Visibility:
+          </span>
+          {["ALL", ...Object.values(VisibilityScope)].map((sc) => (
+            <button
+              key={sc}
+              type="button"
+              onClick={() => setSelectedScope(sc)}
+              className={`h-8 px-3 text-xs font-bold rounded-full transition-all shrink-0 cursor-pointer border-2 ${
+                selectedScope === sc
+                  ? "bg-[#EFF6FF] text-[#1D4ED8] border-[#1CB0F6] shadow-[0_2px_0_#38BDF8]"
+                  : "bg-white text-[#334155] hover:border-[#7DD3FC] hover:bg-[#F8FAFC] border-[#E2E8F0] shadow-[0_2px_0_#E2E8F0]"
+              }`}
+            >
+              {sc}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {/* Main Table / State */}
-      <div className="mt-6">
+      {deleteError && (
+        <div
+          role="alert"
+          className="p-4 rounded-[16px] bg-[#FFF1F2] border-2 border-[#FDA4AF] shadow-[0_3px_0_#FECDD3] text-sm text-[#B91C1C] flex items-center justify-between gap-3"
+        >
+          <span className="font-bold">{deleteError}</span>
+          <button
+            type="button"
+            onClick={() => setDeleteError(null)}
+            className="duo-btn-secondary h-8 px-3 text-xs cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* Main Table */}
+      <div>
         {loading ? (
-          <div className="p-12 text-center rounded-xl bg-slate-900/50 border border-slate-800">
-            <div className="w-8 h-8 mx-auto border-2 border-indigo-500/20 border-t-indigo-500 rounded-full animate-spin" />
-            <p className="mt-3 text-sm text-slate-400">Loading exams from database...</p>
+          <div className="duo-card p-14 text-center">
+            <div className="w-9 h-9 mx-auto border-2 border-[#2563EB] border-t-transparent rounded-full animate-spin" />
+            <p className="mt-3 text-sm font-medium text-[#64748B]">Loading exams...</p>
           </div>
         ) : error ? (
-          <div className="p-6 rounded-xl bg-rose-950/20 border border-rose-900/50 text-center">
-            <p className="text-sm font-medium text-rose-400">{error}</p>
+          <div className="duo-card !border-[#FDA4AF] !bg-[#FFF1F2] !shadow-[0_4px_0_#FECDD3] p-8 text-center space-y-3">
+            <p className="text-sm font-bold text-[#B91C1C]">{error}</p>
             <button
-              onClick={loadExams}
-              className="mt-3 px-3 py-1.5 text-xs font-medium bg-rose-900/40 hover:bg-rose-900/60 text-rose-200 rounded-lg transition"
+              type="button"
+              onClick={() => void loadExams()}
+              className="duo-btn-secondary h-9 px-4 text-xs cursor-pointer"
             >
               Retry
             </button>
           </div>
         ) : filteredExams.length === 0 ? (
-          <div className="p-12 text-center rounded-xl bg-slate-900/30 border border-slate-800/80">
-            <p className="text-sm text-slate-400">Chưa có đề thi nào phù hợp với bộ lọc.</p>
-            <div className="mt-4">
-              <Link
-                href="/admin/exams/reading-paper"
-                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/30 transition"
-              >
-                <span>Tạo đề thi mới bằng AI (Autonomous)</span>
-              </Link>
-            </div>
+          <div className="duo-card p-14 text-center space-y-4">
+            <p className="text-sm font-semibold text-[#64748B]">No exams match your current filters.</p>
+            <Link
+              href="/admin/generate"
+              className="duo-btn-primary h-10 px-5 inline-flex items-center justify-center gap-2 text-sm"
+            >
+              Generate New Exam with AI
+            </Link>
           </div>
         ) : (
-          <div className="rounded-xl border border-slate-800 overflow-hidden bg-slate-900/40">
-            <table className="w-full text-left text-sm text-slate-300">
-              <thead className="bg-slate-900/80 border-b border-slate-800 text-xs font-semibold uppercase text-slate-400 tracking-wider">
+          <div className="duo-card overflow-x-auto">
+            <table className="w-full text-left text-sm text-[#334155]">
+              <thead className="bg-[#F8FAFC] border-b-2 border-[#E2E8F0] text-[11px] font-bold uppercase text-[#64748B] tracking-wider">
                 <tr>
-                  <th className="px-6 py-3.5">Title & Slug</th>
-                  <th className="px-6 py-3.5">Category</th>
-                  <th className="px-6 py-3.5">Level</th>
-                  <th className="px-6 py-3.5">Duration</th>
-                  <th className="px-6 py-3.5">Status</th>
-                  <th className="px-6 py-3.5">Updated</th>
+                  <th className="px-6 py-3.5">Title &amp; Slug</th>
+                  <th className="px-5 py-3.5">Category</th>
+                  <th className="px-5 py-3.5">Level</th>
+                  <th className="px-5 py-3.5">Duration</th>
+                  <th className="px-5 py-3.5">Status</th>
+                  <th className="px-5 py-3.5">Scope</th>
+                  <th className="px-5 py-3.5">Updated</th>
                   <th className="px-6 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/60">
-                {filteredExams.map((exam) => (
-                  <tr
-                    key={exam.id}
-                    className="hover:bg-slate-800/30 transition group"
-                  >
-                    <td className="px-6 py-4">
-                      <Link
-                        href={`/admin/exams/${exam.id}`}
-                        className="font-semibold text-slate-100 hover:text-indigo-400 transition"
-                      >
-                        {exam.title}
-                      </Link>
-                      <div className="text-xs text-slate-500 font-mono mt-0.5">
-                        {exam.slug}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className="inline-block px-2 py-0.5 text-xs font-semibold rounded bg-slate-800 text-slate-300 border border-slate-700/50">
-                        {exam.category}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className="text-xs font-semibold text-indigo-300">
-                        {exam.level}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 text-slate-400">
-                      {exam.durationMin} min
-                    </td>
-                    <td className="px-6 py-4">
-                      <span
-                        className={`inline-block px-2 py-0.5 text-[11px] font-bold tracking-wide rounded ${
-                          exam.status?.toUpperCase() === "PUBLISHED"
-                            ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
-                            : exam.status?.toUpperCase() === "ARCHIVED"
-                            ? "bg-rose-500/10 text-rose-400 border border-rose-500/20"
-                            : "bg-amber-500/10 text-amber-400 border border-amber-500/20"
-                        }`}
-                      >
-                        {exam.status || "DRAFT"}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 text-xs text-slate-500">
-                      {new Date(exam.updatedAt || exam.createdAt).toLocaleDateString()}
-                    </td>
-                    <td className="px-6 py-4 text-right">
-                      <div className="flex items-center justify-end gap-2">
+              <tbody className="divide-y-2 divide-[#F1F5F9]">
+                {filteredExams.map((exam) => {
+                  const st = (exam.status || "DRAFT").toUpperCase();
+                  return (
+                    <tr key={exam.id} className="hover:bg-[#F8FAFC] transition-colors">
+                      <td className="px-6 py-4">
                         <Link
                           href={`/admin/exams/${exam.id}`}
-                          className="px-2.5 py-1 text-xs font-medium rounded-lg bg-indigo-600/20 text-indigo-300 hover:bg-indigo-600/30 border border-indigo-500/30 transition"
+                          className="font-bold text-[#0F172A] hover:text-[#2563EB] transition-colors"
                         >
-                          Edit
+                          {exam.title}
                         </Link>
-                        <button
-                          onClick={() => handleDelete(exam.id, exam.title)}
-                          disabled={deletingId === exam.id}
-                          className="px-2.5 py-1 text-xs font-medium rounded-lg bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 border border-rose-500/20 transition disabled:opacity-50"
+                        {exam.slug?.trim() && (
+                          <div className="text-xs text-[#64748B] mt-0.5">
+                            {exam.slug}
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-5 py-4">
+                        <span className="inline-block px-2.5 py-0.5 text-xs font-bold rounded-full bg-[#F1F5F9] text-[#334155] border-2 border-[#E2E8F0]">
+                          {exam.category}
+                        </span>
+                      </td>
+                      <td className="px-5 py-4">
+                        <span className="inline-block px-2.5 py-0.5 text-xs font-bold rounded-full bg-[#EFF6FF] text-[#1D4ED8] border-2 border-[#93C5FD]">
+                          {exam.level}
+                        </span>
+                      </td>
+                      <td className="px-5 py-4 text-[#64748B] font-semibold tabular-nums">
+                        {exam.durationMin} min
+                      </td>
+                      <td className="px-5 py-4">
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-bold tracking-wide rounded-full border-2 ${
+                            st === "PUBLISHED"
+                              ? "bg-[#F0FDF4] text-[#15803D] border-[#58CC02]"
+                              : st === "ARCHIVED"
+                              ? "bg-[#FFF1F2] text-[#B91C1C] border-[#FDA4AF]"
+                              : "bg-[#FFFBEB] text-[#B45309] border-[#FCD34D]"
+                          }`}
                         >
-                          {deletingId === exam.id ? "..." : "Delete"}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                          <span
+                            className={`w-2 h-2 rounded-full ${
+                              st === "PUBLISHED" ? "bg-[#58CC02]" : st === "ARCHIVED" ? "bg-[#FF4B4B]" : "bg-[#FF9600]"
+                            }`}
+                          />
+                          {st}
+                        </span>
+                      </td>
+                      <td className="px-5 py-4">
+                        <span className="inline-block px-2 py-0.5 text-[10px] font-bold rounded-full bg-[#F8FAFC] text-[#475569] border border-[#CBD5E1]">
+                          {exam.visibilityScope || "PUBLIC"}
+                        </span>
+                      </td>
+                      <td className="px-5 py-4 text-xs text-[#64748B] font-semibold tabular-nums">
+                        {formatExamDate(exam.updatedAt, exam.createdAt)}
+                      </td>
+                      <td className="px-6 py-4 text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <Link
+                            href={`/admin/exams/${exam.id}`}
+                            className="duo-btn-secondary h-8 px-3 inline-flex items-center justify-center text-xs"
+                          >
+                            Edit
+                          </Link>
+                          {isAdminUser && (
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(exam.id, exam.title)}
+                              disabled={deletingId === exam.id}
+                              className="h-8 px-3 inline-flex items-center justify-center text-xs font-bold rounded-[12px] bg-[#FFF1F2] text-[#B91C1C] hover:bg-[#FFE4E6] border-2 border-[#FDA4AF] shadow-[0_2px_0_#FECDD3] active:translate-y-[1px] active:shadow-none transition-all disabled:translate-y-0 disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:border-[#E2E8F0] disabled:shadow-none disabled:opacity-100 cursor-pointer disabled:cursor-not-allowed"
+                            >
+                              {deletingId === exam.id ? "..." : "Delete"}
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
       </div>
 
-      {/* New Exam Modal */}
+      {/* New Blank Exam Modal */}
       {isCreateModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-slate-900 border border-slate-800 p-6 shadow-2xl">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-800">
-              <h2 className="text-lg font-bold text-white">Create New Exam</h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4">
+          <div className="duo-card w-full max-w-lg p-6">
+            <div className="flex items-center justify-between pb-4 border-b-2 border-[#E2E8F0]">
+              <div>
+                <h2 className="text-base font-bold text-[#0F172A]">Create New Exam</h2>
+                <p className="text-xs text-[#64748B]">Starts in DRAFT status until reviewed and published.</p>
+              </div>
               <button
+                type="button"
                 onClick={() => setIsCreateModalOpen(false)}
-                className="text-slate-500 hover:text-slate-300 text-lg leading-none"
+                aria-label="Close modal"
+                className="h-8 w-8 rounded-[10px] inline-flex items-center justify-center text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9] transition-colors cursor-pointer"
               >
-                ✕
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
               </button>
             </div>
 
             {createError && (
-              <div className="mt-4 p-3 rounded-lg bg-rose-950/40 border border-rose-900 text-xs text-rose-300">
+              <div role="alert" className="mt-4 p-3 rounded-[14px] bg-[#FFF1F2] border-2 border-[#FDA4AF] text-xs font-bold text-[#B91C1C]">
                 {createError}
               </div>
             )}
 
             <form onSubmit={handleCreateSubmit} className="mt-4 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-[#334155]">
                   Title *
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Cambridge IELTS 19 Academic Reading Test 1"
+                  placeholder="e.g. IELTS Academic Reading Practice 1"
                   value={formData.Title}
                   onChange={(e) => setFormData({ ...formData, Title: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-indigo-500"
+                  className="duo-input h-10 w-full px-3.5 text-sm font-medium text-[#0F172A] placeholder:text-[#64748B]"
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-[#334155]">
                   Slug (Optional)
                 </label>
                 <input
@@ -370,49 +529,73 @@ export default function AdminExamsPage() {
                   placeholder="Auto-generated from title if blank"
                   value={formData.Slug || ""}
                   onChange={(e) => setFormData({ ...formData, Slug: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-indigo-500 font-mono text-xs"
+                  className="duo-input h-10 w-full px-3.5 text-sm font-medium text-[#0F172A] placeholder:text-[#64748B]"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-[#334155]">
                     Category
                   </label>
-                  <select
-                    value={formData.Category}
-                    onChange={(e) => setFormData({ ...formData, Category: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-indigo-500"
-                  >
-                    {Object.values(ExamCategory).map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="relative">
+                    <select
+                      value={formData.Category}
+                      onChange={(e) => setFormData({ ...formData, Category: e.target.value })}
+                      className="duo-input h-10 w-full appearance-none pl-3.5 pr-9 text-sm font-medium text-[#0F172A] cursor-pointer"
+                    >
+                      {Object.values(ExamCategory).map((cat) => (
+                        <option key={cat} value={cat}>{cat}</option>
+                      ))}
+                    </select>
+                    <svg
+                      className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#64748B]"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={1.9}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-[#334155]">
                     Level
                   </label>
-                  <select
-                    value={formData.Level}
-                    onChange={(e) => setFormData({ ...formData, Level: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-indigo-500"
-                  >
-                    {Object.values(ExamLevel).map((lvl) => (
-                      <option key={lvl} value={lvl}>
-                        {lvl}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="relative">
+                    <select
+                      value={formData.Level}
+                      onChange={(e) => setFormData({ ...formData, Level: e.target.value })}
+                      className="duo-input h-10 w-full appearance-none pl-3.5 pr-9 text-sm font-medium text-[#0F172A] cursor-pointer"
+                    >
+                      {Object.values(ExamLevel).map((lvl) => (
+                        <option key={lvl} value={lvl}>{lvl}</option>
+                      ))}
+                    </select>
+                    <svg
+                      className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#64748B]"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={1.9}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </div>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-[#334155]">
                     Duration (Minutes)
                   </label>
                   <input
@@ -421,12 +604,12 @@ export default function AdminExamsPage() {
                     max={360}
                     value={formData.DurationMin}
                     onChange={(e) => setFormData({ ...formData, DurationMin: Number(e.target.value) })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-indigo-500"
+                    className="duo-input h-10 w-full px-3.5 text-sm font-medium text-[#0F172A] tabular-nums"
                   />
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-[#334155]">
                     Cover Image URL
                   </label>
                   <input
@@ -434,13 +617,13 @@ export default function AdminExamsPage() {
                     placeholder="https://..."
                     value={formData.ImageUrl || ""}
                     onChange={(e) => setFormData({ ...formData, ImageUrl: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-indigo-500"
+                    className="duo-input h-10 w-full px-3.5 text-sm font-medium text-[#0F172A] placeholder:text-[#64748B]"
                   />
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-[#334155]">
                   Description (Markdown)
                 </label>
                 <textarea
@@ -448,22 +631,22 @@ export default function AdminExamsPage() {
                   placeholder="Exam summary, instructions, or overview..."
                   value={formData.DescriptionMd || ""}
                   onChange={(e) => setFormData({ ...formData, DescriptionMd: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-indigo-500 font-mono text-xs"
+                  className="duo-input w-full px-4 py-3 text-sm font-medium text-[#0F172A] placeholder:text-[#64748B]"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+              <div className="flex items-center justify-end gap-2.5 pt-4 border-t-2 border-[#E2E8F0]">
                 <button
                   type="button"
                   onClick={() => setIsCreateModalOpen(false)}
-                  className="px-4 py-2 text-xs font-medium text-slate-400 hover:text-slate-200 hover:bg-slate-800 rounded-lg transition"
+                  className="duo-btn-secondary h-10 px-4 inline-flex items-center justify-center text-sm cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={createSubmitting}
-                  className="px-4 py-2 text-xs font-medium rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/30 transition disabled:opacity-50"
+                  className="duo-btn-primary h-10 px-5 inline-flex items-center justify-center text-sm cursor-pointer disabled:cursor-not-allowed"
                 >
                   {createSubmitting ? "Creating..." : "Create Exam"}
                 </button>
@@ -472,6 +655,35 @@ export default function AdminExamsPage() {
           </div>
         </div>
       )}
+      <Modal
+        open={pendingDeleteExam !== null}
+        onClose={() => !deletingId && setPendingDeleteExam(null)}
+        title="Delete Exam?"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setPendingDeleteExam(null)}
+              disabled={Boolean(deletingId)}
+              className="duo-btn-secondary h-9 px-4 inline-flex items-center justify-center text-xs cursor-pointer disabled:cursor-not-allowed"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => void confirmDeleteExam()}
+              disabled={Boolean(deletingId)}
+              className="h-9 px-4 inline-flex items-center justify-center text-xs font-bold rounded-[14px] border-2 border-[#B91C1C] bg-[#DC2626] hover:bg-[#EF4444] text-white shadow-[0_3px_0_#B91C1C] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {deletingId ? "Deleting..." : "Delete Exam"}
+            </button>
+          </>
+        }
+      >
+        <p className="text-sm text-[#334155]">
+          Delete &ldquo;{pendingDeleteExam?.title}&rdquo;? This action cannot be undone.
+        </p>
+      </Modal>
     </div>
   );
 }

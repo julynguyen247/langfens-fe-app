@@ -1,19 +1,17 @@
 "use client";
 
-// Inline SVG line chart for the "Score trend — last 30 days" section.
-// One path per skill that has data. Skill colours come from globals.css
-// `--skill-reading`/`--skill-listening`/`--skill-writing`/`--skill-speaking`.
-// Width fills container, height ~140px. No external deps.
-
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  scaledPercentToIeltsBand,
   SKILL_LABEL,
   smoothPath,
   type SkillKey,
-} from "../_lib/utils";
+} from "@/lib/attemptDisplay";
+
+export type TrendSkillKey = SkillKey | "overall";
 
 export interface TrendSeries {
-  skill: SkillKey;
+  skill: TrendSkillKey;
   /** ISO date strings ("YYYY-MM-DD" or full ISO). Order ascending. */
   points: Array<{ date: string; avgScore: number }>;
 }
@@ -23,39 +21,65 @@ export interface ScoreTrendChartProps {
   height?: number;
 }
 
-const SKILL_COLORS: Record<SkillKey, string> = {
-  reading: "var(--skill-reading)",
-  listening: "var(--skill-listening)",
-  writing: "var(--skill-writing)",
-  speaking: "var(--skill-speaking)",
+const SERIES_COLORS: Record<TrendSkillKey, string> = {
+  overall: "#2563EB",
+  reading: "#2563EB",
+  listening: "#0D9488",
+  writing: "#D97706",
+  speaking: "#7C3AED",
+};
+
+const SERIES_LABEL: Record<TrendSkillKey, string> = {
+  overall: "Overall",
+  ...SKILL_LABEL,
 };
 
 interface HoverState {
   x: number;
   y: number;
   date: string;
-  // per-skill value at hovered x
-  values: Record<SkillKey, number | null>;
+  values: Record<TrendSkillKey, number | null>;
 }
 
-export function ScoreTrendChart({ series, height = 140 }: ScoreTrendChartProps) {
+export function ScoreTrendChart({ series, height = 160 }: ScoreTrendChartProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [chartWidth, setChartWidth] = useState(600);
   const [hover, setHover] = useState<HoverState | null>(null);
 
-  // SVG viewBox dimensions — fixed for math, scaled by container via `width="100%"`.
-  const width = 600;
-  const padTop = 12;
-  const padBottom = 26;
-  const padLeft = 38;
-  const padRight = 12;
-  const chartW = width - padLeft - padRight;
-  const chartH = height - padTop - padBottom;
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
 
-  // Y domain: band 0..9.
+    const update = () => {
+      const next = Math.max(280, Math.round(el.getBoundingClientRect().width));
+      setChartWidth((prev) => (prev === next ? prev : next));
+    };
+
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+
+    const observer = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect.width;
+      if (w && w > 0) {
+        const next = Math.max(280, Math.round(w));
+        setChartWidth((prev) => (prev === next ? prev : next));
+      }
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const padTop = 14;
+  const padBottom = 28;
+  const padLeft = 36;
+  const padRight = 16;
+  const plotW = Math.max(1, chartWidth - padLeft - padRight);
+  const plotH = Math.max(1, height - padTop - padBottom);
+
   const yMin = 0;
   const yMax = 9;
   const yRange = yMax - yMin;
 
-  // X domain: union of all dates across series, sorted unique.
   const allDates: string[] = [];
   {
     const set = new Set<string>();
@@ -68,46 +92,47 @@ export function ScoreTrendChart({ series, height = 140 }: ScoreTrendChartProps) 
 
   if (allDates.length === 0) {
     return (
-      <div className="flex items-center justify-center h-[140px] text-sm text-[var(--text-muted)]">
-        No trend data yet.
+      <div className="flex items-center justify-center h-20 text-sm text-[#64748B]">
+        No trend data yet. Complete at least two attempts to see your score progression.
       </div>
     );
   }
 
   const xFor = (date: string): number => {
-    if (allDates.length === 1) return padLeft + chartW / 2;
+    if (allDates.length === 1) return padLeft + plotW / 2;
     const idx = allDates.indexOf(date);
     const ratio = idx / (allDates.length - 1);
-    return padLeft + ratio * chartW;
+    return padLeft + ratio * plotW;
   };
 
   const yFor = (band: number): number => {
     const clamped = Math.max(yMin, Math.min(yMax, band));
     const ratio = (clamped - yMin) / yRange;
-    return padTop + chartH - ratio * chartH;
+    return padTop + plotH - ratio * plotH;
   };
 
-  // For each series build a smooth path.
   const renderedSeries = series
     .filter((s) => s.points.length > 0)
     .map((s) => {
-      const coords = s.points.map((p) => ({
-        x: xFor(p.date),
-        y: yFor(p.avgScore),
-        date: p.date,
-        avg: p.avgScore,
-        skill: s.skill,
-      }));
+      const coords = s.points.map((p) => {
+        const band = scaledPercentToIeltsBand(p.avgScore);
+        return {
+          x: xFor(p.date),
+          y: yFor(band),
+          date: p.date,
+          avg: band,
+          skill: s.skill,
+        };
+      });
       const d = smoothPath(coords.map((c) => ({ x: c.x, y: c.y })));
-      return { skill: s.skill, d, coords, color: SKILL_COLORS[s.skill] };
+      return { skill: s.skill, d, coords, color: SERIES_COLORS[s.skill] };
     });
 
-  // Y-axis grid lines: every 2 band points.
-  const yTicks = [0, 2, 4, 6, 8];
+  const yTicks = [0, 3, 6, 9];
 
-  // X-axis ticks: pick up to 6 evenly spaced dates.
   const xTickIndices: number[] = [];
-  const tickCount = Math.min(6, allDates.length);
+  const maxTicks = chartWidth < 420 ? 4 : 6;
+  const tickCount = Math.min(maxTicks, allDates.length);
   for (let i = 0; i < tickCount; i++) {
     const idx = Math.round((i * (allDates.length - 1)) / Math.max(1, tickCount - 1));
     if (!xTickIndices.includes(idx)) xTickIndices.push(idx);
@@ -115,14 +140,15 @@ export function ScoreTrendChart({ series, height = 140 }: ScoreTrendChartProps) 
   xTickIndices.sort((a, b) => a - b);
 
   function handleMove(e: React.MouseEvent<SVGSVGElement>) {
-    const target = e.currentTarget as SVGSVGElement;
+    const target = e.currentTarget;
     const rect = target.getBoundingClientRect();
-    const svgX = ((e.clientX - rect.left) / rect.width) * width;
-    if (svgX < padLeft || svgX > width - padRight || allDates.length === 0) {
+    if (rect.width <= 0) return;
+    const svgX = ((e.clientX - rect.left) / rect.width) * chartWidth;
+    if (svgX < padLeft || svgX > chartWidth - padRight || allDates.length === 0) {
       setHover(null);
       return;
     }
-    const ratio = (svgX - padLeft) / chartW;
+    const ratio = (svgX - padLeft) / plotW;
     const idx = Math.round(ratio * (allDates.length - 1));
     const clampedIdx = Math.max(0, Math.min(allDates.length - 1, idx));
     const date = allDates[clampedIdx];
@@ -131,8 +157,9 @@ export function ScoreTrendChart({ series, height = 140 }: ScoreTrendChartProps) 
       return;
     }
     const xPx = xFor(date);
-    const yPx = padTop + chartH / 2;
-    const values: Record<SkillKey, number | null> = {
+    const yPx = padTop + plotH / 2;
+    const values: Record<TrendSkillKey, number | null> = {
+      overall: null,
       reading: null,
       listening: null,
       writing: null,
@@ -140,23 +167,23 @@ export function ScoreTrendChart({ series, height = 140 }: ScoreTrendChartProps) 
     };
     for (const s of series) {
       const pt = s.points.find((p) => p.date === date);
-      if (pt) values[s.skill] = pt.avgScore;
+      if (pt) values[s.skill] = scaledPercentToIeltsBand(pt.avgScore);
     }
     setHover({ x: xPx, y: yPx, date, values });
   }
 
   return (
     <div className="w-full">
-      <div className="relative w-full">
+      <div ref={containerRef} className="relative w-full">
         <svg
-          viewBox={`0 0 ${width} ${height}`}
-          preserveAspectRatio="none"
+          viewBox={`0 0 ${chartWidth} ${height}`}
           width="100%"
           height={height}
           onMouseMove={handleMove}
           onMouseLeave={() => setHover(null)}
           aria-label="Score trend chart"
           role="img"
+          className="block overflow-visible"
         >
           {/* Y grid + labels */}
           {yTicks.map((tick) => {
@@ -165,21 +192,20 @@ export function ScoreTrendChart({ series, height = 140 }: ScoreTrendChartProps) 
               <g key={tick}>
                 <line
                   x1={padLeft}
-                  x2={width - padRight}
+                  x2={chartWidth - padRight}
                   y1={y}
                   y2={y}
-                  stroke="var(--border)"
+                  stroke="#E2E8F0"
                   strokeDasharray="3 4"
-                  strokeWidth={0.6}
-                  vectorEffect="non-scaling-stroke"
+                  strokeWidth={1}
                 />
                 <text
-                  x={padLeft - 4}
-                  y={y + 2}
+                  x={padLeft - 8}
+                  y={y + 4}
                   textAnchor="end"
-                  fontSize={7}
-                  fill="var(--text-muted)"
-                  style={{ fontFamily: "var(--font-mono)" }}
+                  fontSize={11}
+                  className="font-sans tabular-nums"
+                  fill="#64748B"
                 >
                   {tick.toFixed(1)}
                 </text>
@@ -194,21 +220,19 @@ export function ScoreTrendChart({ series, height = 140 }: ScoreTrendChartProps) 
                 d={s.d}
                 fill="none"
                 stroke={s.color}
-                strokeWidth={1.6}
+                strokeWidth={2}
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                vectorEffect="non-scaling-stroke"
               />
               {s.coords.map((c) => (
                 <circle
                   key={`${c.date}-${c.skill}`}
                   cx={c.x}
                   cy={c.y}
-                  r={1.6}
-                  fill="white"
+                  r={3.5}
+                  fill="#FFFFFF"
                   stroke={s.color}
-                  strokeWidth={1}
-                  vectorEffect="non-scaling-stroke"
+                  strokeWidth={2}
                 />
               ))}
             </g>
@@ -224,9 +248,9 @@ export function ScoreTrendChart({ series, height = 140 }: ScoreTrendChartProps) 
                 x={xFor(date)}
                 y={height - 6}
                 textAnchor="middle"
-                fontSize={7}
-                fill="var(--text-muted)"
-                style={{ fontFamily: "var(--font-mono)" }}
+                fontSize={11}
+                className="font-sans tabular-nums"
+                fill="#64748B"
               >
                 {formatShortDateLabel(date)}
               </text>
@@ -241,10 +265,9 @@ export function ScoreTrendChart({ series, height = 140 }: ScoreTrendChartProps) 
                 x2={hover.x}
                 y1={padTop}
                 y2={height - padBottom}
-                stroke="var(--primary)"
-                strokeWidth={0.8}
-                strokeDasharray="2 3"
-                vectorEffect="non-scaling-stroke"
+                stroke="#2563EB"
+                strokeWidth={1}
+                strokeDasharray="3 3"
               />
               {renderedSeries.map((s) => {
                 const v = hover.values[s.skill];
@@ -254,11 +277,10 @@ export function ScoreTrendChart({ series, height = 140 }: ScoreTrendChartProps) 
                     key={`hover-${s.skill}`}
                     cx={hover.x}
                     cy={yFor(v)}
-                    r={2.4}
-                    fill="white"
+                    r={4.5}
+                    fill="#FFFFFF"
                     stroke={s.color}
-                    strokeWidth={1.4}
-                    vectorEffect="non-scaling-stroke"
+                    strokeWidth={2}
                   />
                 );
               })}
@@ -270,33 +292,26 @@ export function ScoreTrendChart({ series, height = 140 }: ScoreTrendChartProps) 
           <div
             className="pointer-events-none absolute z-10"
             style={{
-              left: `${(hover.x / width) * 100}%`,
+              left: `${(hover.x / chartWidth) * 100}%`,
               top: `${(hover.y / height) * 100}%`,
               transform: "translate(-50%, calc(-100% - 10px))",
             }}
           >
-            <div className="bg-[var(--foreground)] text-white text-xs rounded-xl px-3 py-2 shadow-lg whitespace-nowrap">
-              <div
-                className="font-bold mb-1"
-                style={{ fontFamily: "var(--font-mono)" }}
-              >
+            <div className="bg-white text-[#0F172A] border-2 border-[#CBD5E1] text-xs font-sans tabular-nums rounded-[12px] px-3 py-2 shadow-[0_3px_0_#CBD5E1] whitespace-nowrap">
+              <div className="font-bold mb-1">
                 {formatShortDateLabel(hover.date)}
               </div>
               {renderedSeries.map((s) => {
                 const v = hover.values[s.skill];
                 if (v == null) return null;
                 return (
-                  <div
-                    key={s.skill}
-                    className="flex items-center gap-2"
-                    style={{ fontFamily: "var(--font-mono)" }}
-                  >
+                  <div key={s.skill} className="flex items-center gap-2">
                     <span
-                      className="w-2 h-2 rounded-full flex-shrink-0"
+                      className="w-2 h-2 rounded-full shrink-0"
                       style={{ backgroundColor: s.color }}
                     />
                     <span>
-                      {SKILL_LABEL[s.skill]}: {v.toFixed(1)}
+                      {SERIES_LABEL[s.skill]}: {v.toFixed(1)}
                     </span>
                   </div>
                 );
@@ -312,14 +327,11 @@ export function ScoreTrendChart({ series, height = 140 }: ScoreTrendChartProps) 
           {renderedSeries.map((s) => (
             <div key={s.skill} className="flex items-center gap-2">
               <span
-                className="w-3 h-3 rounded-full flex-shrink-0"
+                className="w-2.5 h-2.5 rounded-full shrink-0"
                 style={{ backgroundColor: s.color }}
               />
-              <span
-                className="text-xs text-[var(--text-body)]"
-                style={{ fontFamily: "var(--font-heading)" }}
-              >
-                {SKILL_LABEL[s.skill]}
+              <span className="text-xs font-medium text-[#334155]">
+                {SERIES_LABEL[s.skill]}
               </span>
             </div>
           ))}
@@ -336,5 +348,3 @@ function formatShortDateLabel(iso: string): string {
   const month = d.toLocaleString("en-US", { month: "short" });
   return `${day} ${month}`;
 }
-
-export default ScoreTrendChart;

@@ -88,31 +88,32 @@ function Icon({ name, className = "" }: { name: string; className?: string }) {
 |-------|-------|-------|
 | `--primary` | `#2563EB` (blue-600) | CTA buttons, primary actions |
 | `--primary-hover` | `#1D4ED8` (blue-700) | Button hover states |
-| `--primary-dark` | `#1E40AF` (blue-800) | Brand headings |
+| `--primary-dark` | `#1E40AF` (blue-800) | Brand headings, active borders |
 | `--primary-light` | `#DBEAFE` (blue-100) | Highlight backgrounds |
-| `--background` | `#F8F9FA` | Page background |
+| `--background` | `#F8FAFC` | Page background |
 | `--surface` / `--card` | `#FFFFFF` | Cards, containers |
-| `--foreground` | `#111827` | Primary text |
-| `--text-body` | `#374151` | Body text |
-| `--text-muted` | `#6B7280` | Secondary info |
-| `--border` | `#E5E7EB` | Card/section borders |
-| `--destructive` | `#EF4444` | Error states |
+| `--foreground` | `#0F172A` | Primary text |
+| `--text-body` | `#334155` | Body text |
+| `--text-muted` | `#526277` | Secondary info (WCAG AA on `#F8FAFC`/`#F1F5F9`/`#FFFFFF`) |
+| `--border` | `#E2E8F0` | Thick card/control borders (`3px` / `2px`) |
+| `--destructive` | `#DC2626` | Error / destructive states (WCAG AA) |
 
-**Skill badge colors (use CSS variables):**
-- Reading: `bg-[var(--skill-reading-light)] text-[var(--skill-reading)]`
-- Listening: `bg-[var(--skill-listening-light)] text-[var(--skill-listening)]`
-- Writing: `bg-[var(--skill-writing-light)] text-[var(--skill-writing)]`
-- Speaking: `bg-[var(--skill-speaking-light)] text-[var(--skill-speaking)]`
+**Skill badge colors (unified Blue shades, use CSS variables):**
+- Reading: `bg-[var(--skill-reading-light)] text-[var(--skill-reading)]` (`#EFF6FF` / `#2563EB`)
+- Listening: `bg-[var(--skill-listening-light)] text-[var(--skill-listening)]` (`#EFF6FF` / `#1D4ED8`)
+- Writing: `bg-[var(--skill-writing-light)] text-[var(--skill-writing)]` (`#DBEAFE` / `#1E40AF`)
+- Speaking: `bg-[var(--skill-speaking-light)] text-[var(--skill-speaking)]` (`#E0F2FE` / `#0369A1`)
 
 ### Typography
-- **Font**: Fredoka — used for EVERYTHING (headings + body). Do NOT use Nunito, Inter, Merriweather, Geist, or any other font. Loaded globally in `layout.tsx`.
-- **Monospace**: JetBrains Mono — for stats, scores, data displays. Also loaded globally.
-- `font-sans` and `font-serif` both resolve to Fredoka
+- **Font**: **Fredoka** primary + **Nunito** (`vietnamese` subset) per-glyph fallback for Vietnamese stacked diacritics. Loaded globally in `src/app/layout.tsx`. Do NOT use Inter, Merriweather, or Geist.
+- **Monospace**: JetBrains Mono — for stats, scores, timers, code displays. Also loaded globally.
+- `font-sans` and `font-serif` both resolve to `Fredoka, Nunito, ui-sans-serif, system-ui, sans-serif`
 - H1: `text-3xl sm:text-4xl lg:text-5xl font-extrabold`
 - H2: `text-2xl sm:text-3xl font-bold`
 - H3: `text-xl font-semibold`
-- Body: `text-base text-slate-600`
-- Small: `text-sm text-slate-500`
+- Body: `text-base text-[var(--text-body)]`
+- Small: `text-sm text-[var(--text-muted)]`
+- **Focus & disabled**: Global `:focus-visible` outline (`2px solid var(--primary)`, `outline-offset: 2px`) and `cursor: not-allowed` on `:disabled` in `globals.css`.
 - **No uppercase** — use sentence case everywhere. No `uppercase` CSS class.
 
 ### Layout & Spacing
@@ -121,11 +122,12 @@ function Icon({ name, className = "" }: { name: string; className?: string }) {
 - Card padding: `p-6` or `p-8`
 - Grid gaps: `gap-4` (tight), `gap-6` (normal), `gap-8` (relaxed)
 
-### Border Radius & Shadows (Duolingo-soft 3D)
-- Cards: `rounded-[2rem]`, `border-[3px]`, hard drop shadow `shadow-[0_4px_0_rgba(0,0,0,0.08)]`, hover lifts
-- Buttons: `rounded-full` (pill shape), `border-b-[4px]` for 3D depth, active presses down
-- Badges: `rounded-full`, `border-b-[2px]` subtle depth
-- Elevated (modals): `shadow-lg`
+### Border Radius & Borders (Duolingo-Soft Bright Blue)
+- **Palette**: Strictly **Brand Blue (`#2563EB`) + Neutral Slate** surfaces (`#F8FAFC` / `#FFFFFF`); avoid decorative rainbow colors (`amber`, `orange`, `yellow`, `purple`, `violet`, `indigo`, `pink`, `teal`). Keep Red/Emerald strictly for semantic Correct/Incorrect/Error/Delete states.
+- **Cards / Modals / Header**: `rounded-[2rem]`, thick uniform `border-[3px] border-[var(--border)]` (no 3D offset drop shadows `shadow-[0_*px_0_*]`).
+- **Buttons / Inputs / Chips**: `rounded-full` (or `rounded-xl`), uniform `border-[2px]` (no uneven bottom press-lips `border-b-[4px]`/`[5px]` or `translate-y` press shifts); use `active:scale-[0.98]` press feedback.
+- **Badges**: `rounded-full`, uniform `border-[2px]`.
+- **Modals / Overlays**: Crisp white surface with `border-[3px] border-[var(--border)]` (avoid heavy dark shadows).
 
 ### Animations (Framer Motion)
 - Reveal: `initial={{ opacity: 0, y: 10-20 }}` → `animate={{ opacity: 1, y: 0 }}`
@@ -134,9 +136,10 @@ function Icon({ name, className = "" }: { name: string; className?: string }) {
 
 ---
 
-## Landing Page (`/`) — Dark Cinematic Extension
-
-The landing page extends the global Duolingo-soft design system with a **dark ocean cinematic theme**. All code lives in `src/app/landing/`. Same fonts and component styles as app pages, plus cinematic effects.
+## Landing Page (`/`) — Daylight 3D IELTS Visualizer
+- Active landing entry renders the 3D WebGL scene in `src/app/landing/LangfensVisualizer.tsx` (backed by `public/assets/index-BSPodkCV.js`) over a `#6fa8e2` sky backdrop, `#2563EB` boot bar, and thick-bordered `Start Free` CTA (`border-[3px] border-[#1D4ED8]`).
+- Default sky preset on boot & reset is **`daylight`**, with the idle cycle pool restricted to daytime bright presets (`["daylight", "summer_day", "cloudy"]`) so Landing → Auth → App maintains a consistent bright visual tone.
+- Legacy scroll-landing sections under `src/app/landing/` (styles scoped under `.landing-ocean` in `globals.css`) are preserved for compatibility.
 
 ### What's different from app pages:
 - **Dark background** (#040B14) instead of light (#F8F9FA)

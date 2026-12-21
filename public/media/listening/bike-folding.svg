@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" width="240" height="160"><title>Folding bike</title>
+<rect width="240" height="160" fill="#f8fafc"/>
+<g fill="none" stroke="#111827" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="75" cy="122" r="20" stroke-width="6"/><circle cx="165" cy="122" r="20" stroke-width="6"/>
+<g stroke="#d97706" stroke-width="5"><path d="M75 122 L112 70 L150 100 L165 122"/><path d="M112 70 L112 122 L75 122"/></g>
+<path d="M150 100 L152 40 M142 38 L166 38" stroke-width="5"/>
+<path d="M112 70 L106 40 M96 38 L120 38" stroke-width="5"/>
+<circle cx="131" cy="85" r="7" fill="#fff" stroke="#111827" stroke-width="3"/>
+</g></svg>

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 450" width="660" height="450" role="img" aria-labelledby="t d">
+  <title id="t">Plan of the Skerry Island field station</title>
+  <desc id="d">Simple island map with six lettered buildings, A to F, linked by a footpath from the landing jetty.</desc>
+  <rect width="660" height="450" rx="12" fill="#FFFFFF"/>
+  <rect x="1" y="1" width="658" height="448" rx="11" fill="none" stroke="#E2E8F0" stroke-width="2"/>
+  <text x="330" y="28" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="#1E293B">Skerry Island - field station plan</text>
+  <rect x="20" y="45" width="620" height="390" fill="#BAE6FD"/>
+  <path d="M90,300 C70,200 150,110 260,100 C380,90 500,120 560,210 C600,290 520,380 400,390 C250,405 110,380 90,300 Z" fill="#ECFCCB" stroke="#4D7C0F" stroke-width="2"/>
+  <path d="M130,330 C200,300 260,250 320,230 C380,210 440,200 500,190" fill="none" stroke="#A16207" stroke-width="3" stroke-dasharray="8 5"/>
+  <rect x="92" y="332" width="12" height="60" fill="#92400E" transform="rotate(-50 98 350)"/>
+  <text x="110" y="420" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal" fill="#1E293B">Landing jetty</text>
+  <rect x="124" y="260" width="52" height="40" rx="5" fill="#FEF3C7" stroke="#B45309" stroke-width="2"/>
+  <circle cx="150" cy="280" r="13" fill="#B45309"/>
+  <text x="150" y="285" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF">A</text>
+  <rect x="214" y="170" width="52" height="40" rx="5" fill="#FEF3C7" stroke="#B45309" stroke-width="2"/>
+  <circle cx="240" cy="190" r="13" fill="#B45309"/>
+  <text x="240" y="195" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF">B</text>
+  <rect x="304" y="140" width="52" height="40" rx="5" fill="#FEF3C7" stroke="#B45309" stroke-width="2"/>
+  <circle cx="330" cy="160" r="13" fill="#B45309"/>
+  <text x="330" y="165" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF">C</text>
+  <rect x="404" y="260" width="52" height="40" rx="5" fill="#FEF3C7" stroke="#B45309" stroke-width="2"/>
+  <circle cx="430" cy="280" r="13" fill="#B45309"/>
+  <text x="430" y="285" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF">D</text>
+  <rect x="474" y="130" width="52" height="40" rx="5" fill="#FEF3C7" stroke="#B45309" stroke-width="2"/>
+  <circle cx="500" cy="150" r="13" fill="#B45309"/>
+  <text x="500" y="155" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF">E</text>
+  <rect x="274" y="280" width="52" height="40" rx="5" fill="#FEF3C7" stroke="#B45309" stroke-width="2"/>
+  <circle cx="300" cy="300" r="13" fill="#B45309"/>
+  <text x="300" y="305" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" fill="#FFFFFF">F</text>
+  <text x="590" y="70" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="bold" fill="#1E293B">N</text>
+  <polygon points="590,80 582,110 598,110" fill="#334155"/>
+</svg>

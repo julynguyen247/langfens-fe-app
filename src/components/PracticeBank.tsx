@@ -1,12 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { getQuestionTypes } from "@/utils/api";
+import { EmptyState } from "@/components/ui/EmptyState";
 import type { SkillId } from "./practice/colors";
 import { PracticeCard } from "./practice/PracticeCard";
 import { PracticeToolbar, type SortKey } from "./practice/PracticeToolbar";
 import { SkeletonPracticeCard } from "./practice/SkeletonPracticeCard";
+import type {
+  CompletionFilter,
+  PracticeFilterState,
+} from "@/app/practice/components/practiceFilters";
 
 export type PracticeItem = {
   id: string;
@@ -20,33 +24,37 @@ export type PracticeItem = {
   tags?: string[];
   skill?: string;
   slug: string;
+  level?: string;
   durationMin?: number;
   questionTypes?: string[];
-  // Optional metadata the redesigned card surfaces ONLY when the real item
-  // provides it. No fabrication.
+  questionTypeLabels?: string[];
   totalQuestions?: number;
   passages?: number;
   sections?: number;
+  examMode?: string;
+  partNumber?: number | null;
+  unitLabel?: string;
+  track?: string;
+  sourceName?: string;
   source?: string;
+  categoryLabel?: string;
+  minWords?: number;
   lastScore?: number;
   createdAt?: string;
+  examType?: number | string;
 };
 
 export type PracticeBankProps = {
   items?: PracticeItem[];
   pageSize?: number;
   className?: string;
-  userId: string;
   skill: string;
-  onQuestionTypesChange?: (types: string[]) => void;
+  activeFilters: PracticeFilterState;
+  onClearFilter: (key: "mode" | "part" | "track" | "source" | "type" | "all", value?: string) => void;
   loading?: boolean;
 };
 
-type QuestionType = { type: string; count: number };
-
 function compareBySortKey(a: PracticeItem, b: PracticeItem, key: SortKey): number {
-  // For each key, extract an optional comparable value plus a "has value" flag
-  // so missing-data items sink to the end of the list.
   let aHas = false;
   let bHas = false;
   let aN: number | undefined;
@@ -88,7 +96,6 @@ function compareBySortKey(a: PracticeItem, b: PracticeItem, key: SortKey): numbe
       bHas = true;
     }
   } else {
-    // by_type
     const ap = a.questionTypes?.[0] ?? a.tags?.[0];
     if (ap) {
       aS = ap.toLowerCase();
@@ -101,40 +108,35 @@ function compareBySortKey(a: PracticeItem, b: PracticeItem, key: SortKey): numbe
     }
   }
 
-  // Items without a value sink to the end; original order otherwise.
   if (aHas && !bHas) return -1;
   if (!aHas && bHas) return 1;
   if (!aHas && !bHas) return 0;
 
-  if (key === "newest") {
+  if (key === "newest" || key === "most_attempted") {
     return (bN as number) - (aN as number);
   }
-  if (key === "most_attempted" || key === "shortest") {
+  if (key === "shortest") {
     return (aN as number) - (bN as number);
   }
-  // by_type: alphabetical
   const as = aS as string;
   const bs = bS as string;
   return as < bs ? -1 : as > bs ? 1 : 0;
 }
 
 export default function PracticeBank({
-  items,
-  pageSize = 9,
+  items = [],
+  pageSize = 12,
   className = "",
-  userId,
   skill,
-  onQuestionTypesChange,
+  activeFilters,
+  onClearFilter,
   loading = false,
 }: PracticeBankProps) {
   const router = useRouter();
   const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<CompletionFilter>("all");
   const [page, setPage] = useState(1);
   const [loadingId, setLoadingId] = useState<string | null>(null);
-
-  const [questionTypes, setQuestionTypes] = useState<QuestionType[]>([]);
-  const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
-  const [showFilter, setShowFilter] = useState(false);
   const [sort, setSort] = useState<SortKey>("newest");
 
   const skillId: SkillId =
@@ -145,42 +147,35 @@ export default function PracticeBank({
       ? skill
       : "reading";
 
-  useEffect(() => {
-    if (onQuestionTypesChange) {
-      onQuestionTypesChange(selectedTypes);
-    }
-  }, [selectedTypes, onQuestionTypesChange]);
-
-  useEffect(() => {
-    async function fetchTypes() {
-      if (skill === "writing" || skill === "speaking") return;
-      try {
-        const res = await getQuestionTypes(skill);
-        const data = (res as any)?.data?.data ?? [];
-        if (Array.isArray(data)) {
-          setQuestionTypes(data);
-        }
-      } catch (e) {
-        console.error("Failed to fetch question types:", e);
-      }
-    }
-    fetchTypes();
-  }, [skill]);
-
-  const sorted = useMemo(() => {
-    const arr = [...(items ?? [])];
-    arr.sort((a, b) => compareBySortKey(a, b, sort));
-    return arr;
-  }, [items, sort]);
-
-  const filtered = useMemo(() => {
+  // Search-filtered pool (used to compute accurate tab counts)
+  const searched = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return sorted.filter((it) => {
-      if (!q) return true;
-      const hay = `${it.title} ${it.summary}`.toLowerCase();
+    const arr = [...items];
+    arr.sort((a, b) => compareBySortKey(a, b, sort));
+    if (!q) return arr;
+    return arr.filter((it) => {
+      const hay = `${it.title} ${it.summary} ${it.sourceName ?? ""} ${it.unitLabel ?? ""} ${it.categoryLabel ?? ""} ${(it.questionTypes ?? []).join(" ")} ${(it.questionTypeLabels ?? []).join(" ")} ${(it.tags ?? []).join(" ")}`.toLowerCase();
       return hay.includes(q);
     });
-  }, [sorted, query]);
+  }, [items, query, sort]);
+
+  const counts = useMemo(() => {
+    let done = 0;
+    for (const it of searched) {
+      if (it.done) done += 1;
+    }
+    return {
+      all: searched.length,
+      done,
+      todo: searched.length - done,
+    };
+  }, [searched]);
+
+  const filtered = useMemo(() => {
+    if (statusFilter === "done") return searched.filter((it) => it.done);
+    if (statusFilter === "todo") return searched.filter((it) => !it.done);
+    return searched;
+  }, [searched, statusFilter]);
 
   const total = filtered.length;
   const maxPage = Math.max(1, Math.ceil(total / pageSize));
@@ -192,7 +187,7 @@ export default function PracticeBank({
 
   function handleGoToExam(item: PracticeItem) {
     setLoadingId(item.id);
-    router.push(`/do-test/${skill}/start/${item.id}`);
+    router.push(`/do-test/${skillId}/start/${item.id}`);
   }
 
   return (
@@ -204,26 +199,32 @@ export default function PracticeBank({
           setQuery(q);
           setPage(1);
         }}
-        showFilter={showFilter}
-        onShowFilter={setShowFilter}
-        selectedTypes={selectedTypes}
-        onSelectedTypesChange={(t) => {
-          setSelectedTypes(t);
+        statusFilter={statusFilter}
+        onStatusFilterChange={(next) => {
+          setStatusFilter(next);
           setPage(1);
         }}
-        questionTypes={questionTypes}
+        counts={counts}
+        activeFilters={activeFilters}
+        onClearFilter={(key, value) => {
+          onClearFilter(key, value);
+          setPage(1);
+        }}
         sort={sort}
         onSortChange={setSort}
         total={total}
-        visible={pageItems.length}
       />
 
-      {/* Cards grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-        {loading ? (
-          Array.from({ length: 6 }).map((_, i) => <SkeletonPracticeCard key={i} />)
-        ) : (
-          pageItems.map((it, index) => (
+      {/* 4-Column Tactile Exercise Grid */}
+      {loading ? (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <SkeletonPracticeCard key={i} />
+          ))}
+        </div>
+      ) : pageItems.length > 0 ? (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {pageItems.map((it, index) => (
             <PracticeCard
               key={it.id}
               item={it}
@@ -232,42 +233,66 @@ export default function PracticeBank({
               onStart={() => handleGoToExam(it)}
               loading={loadingId === it.id}
             />
-          ))
-        )}
-      </div>
-
-      {/* Empty State — keeps the existing inline pattern so the layout
-          matches the original empty card. Uses a CSS-shape "?" per the
-          no-emoji rule for new code. */}
-      {!loading && total === 0 && (
-        <div className="py-20 text-center">
-          <div className="w-16 h-16 rounded-full bg-[var(--background)] border-[3px] border-[var(--border)] flex items-center justify-center mx-auto mb-4">
-            <span
-              className="block w-4 h-4 rounded-md border-[2px] border-[var(--text-muted)]"
-              aria-hidden
-            />
+          ))}
+        </div>
+      ) : (
+        <div className="duo-card pb-10">
+          <EmptyState
+            icon={
+              <svg
+                className="h-6 w-6"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2.1}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="11" cy="11" r="7" />
+                <path d="M20 20l-3.5-3.5" />
+              </svg>
+            }
+            title={
+              statusFilter === "done"
+                ? "No completed exercises yet"
+                : "No exercises match your filters"
+            }
+            subtitle={
+              statusFilter === "done"
+                ? "Complete any exercise in this skill to track your finished tests and band scores here."
+                : "Try clearing your search query or adjusting the passage, track, or question-type filters."
+            }
+          />
+          <div className="flex justify-center">
+            <button
+              type="button"
+              onClick={() => {
+                setQuery("");
+                setStatusFilter("all");
+                onClearFilter("all");
+              }}
+              className="duo-btn-secondary inline-flex h-10 items-center justify-center rounded-full px-5 text-sm font-extrabold"
+            >
+              Reset all filters
+            </button>
           </div>
-          <p
-            className="text-[var(--text-body)] text-lg font-semibold"
-            style={{ fontFamily: "var(--font-heading)" }}
-          >
-            No exams found
-          </p>
-          <p className="text-[var(--text-muted)] text-sm mt-1">
-            Try adjusting your search or filters
-          </p>
         </div>
       )}
 
-      {/* Pagination */}
-      {total > pageSize && (
-        <div className="mt-10 flex items-center justify-center gap-2">
+      {/* Duolingo 3D Tactile Pagination */}
+      {!loading && total > pageSize && (
+        <div className="mt-8 flex flex-wrap items-center justify-center gap-2">
           <button
+            type="button"
             onClick={() => goPage(currentPage - 1)}
             disabled={currentPage === 1}
-            className="w-10 h-10 rounded-full bg-white border-[2px] border-[var(--border)] text-[var(--text-muted)] hover:border-[var(--primary)] disabled:opacity-40 transition flex items-center justify-center font-bold"
+            aria-label="Previous page"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full border-2 border-[#E2E8F0] bg-white text-[#334155] shadow-[0_3px_0_#E2E8F0] transition-all hover:border-[#38BDF8] hover:text-[#1D4ED8] active:translate-y-[1px] disabled:cursor-not-allowed disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:shadow-none disabled:opacity-100"
           >
-            &lt;
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m15 18-6-6 6-6" />
+            </svg>
           </button>
 
           {Array.from({ length: Math.min(5, maxPage) }, (_, i) => {
@@ -276,14 +301,16 @@ export default function PracticeBank({
             else if (currentPage <= 3) pageNum = i + 1;
             else if (currentPage >= maxPage - 2) pageNum = maxPage - 4 + i;
             else pageNum = currentPage - 2 + i;
+            const active = pageNum === currentPage;
             return (
               <button
+                type="button"
                 key={pageNum}
                 onClick={() => goPage(pageNum)}
-                className={`w-10 h-10 rounded-full text-sm font-bold transition flex items-center justify-center ${
-                  pageNum === currentPage
-                    ? "bg-[var(--primary)] text-white border-b-[3px] border-[var(--primary-dark)]"
-                    : "bg-white border-[2px] border-[var(--border)] text-[var(--text-body)] hover:border-[var(--primary)]"
+                className={`inline-flex h-10 min-w-10 items-center justify-center rounded-full border-2 px-3 pt-[1px] text-sm font-extrabold leading-none tabular-nums transition-all active:translate-y-[1px] ${
+                  active
+                    ? "border-[#1D4ED8] bg-[#2563EB] text-white shadow-[0_3px_0_#1D4ED8]"
+                    : "border-[#E2E8F0] bg-white text-[#334155] shadow-[0_3px_0_#E2E8F0] hover:border-[#38BDF8] hover:text-[#1D4ED8]"
                 }`}
               >
                 {pageNum}
@@ -292,11 +319,15 @@ export default function PracticeBank({
           })}
 
           <button
+            type="button"
             onClick={() => goPage(currentPage + 1)}
             disabled={currentPage === maxPage}
-            className="w-10 h-10 rounded-full bg-white border-[2px] border-[var(--border)] text-[var(--text-muted)] hover:border-[var(--primary)] disabled:opacity-40 transition flex items-center justify-center font-bold"
+            aria-label="Next page"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full border-2 border-[#E2E8F0] bg-white text-[#334155] shadow-[0_3px_0_#E2E8F0] transition-all hover:border-[#38BDF8] hover:text-[#1D4ED8] active:translate-y-[1px] disabled:cursor-not-allowed disabled:bg-[#F1F5F9] disabled:text-[#475569] disabled:shadow-none disabled:opacity-100"
           >
-            &gt;
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m9 18 6-6-6-6" />
+            </svg>
           </button>
         </div>
       )}

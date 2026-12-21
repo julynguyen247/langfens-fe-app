@@ -5,12 +5,13 @@ const { createLoader } = require('./load-source.cjs');
 for (const [file, name] of [
   ['loading', 'useLoadingStore'],
   ['userStore', 'useUserStore'],
-  ['practiceStore', 'usePracticeStore'],
   ['useAttemptStore', 'useAttemptStore'],
 ]) {
-  test(`${name} shares one instance through old and new import paths`, () => {
+  test(`${name} is exported from src/stores/${file}.ts`, () => {
     const load = createLoader();
-    assert.equal(load(`src/app/store/${file}.ts`)[name], load(`src/stores/${file}.ts`)[name]);
+    const store = load(`src/stores/${file}.ts`)[name];
+    assert.equal(typeof store, 'function');
+    assert.equal(typeof store.getState, 'function');
   });
 }
 

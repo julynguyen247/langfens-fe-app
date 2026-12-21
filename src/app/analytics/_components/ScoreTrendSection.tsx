@@ -1,28 +1,21 @@
 "use client";
 
 import { ScoreTrendChart } from "./ScoreTrendChart";
-import { formatBand, percentToBand, type TrendSeries } from "../_lib/utils";
-
+import {
+  formatBand,
+  scaledPercentToIeltsBand,
+  type TrendSeries,
+} from "../_lib/utils";
 import { CARD_CLASS } from "../_lib/presentation";
-
-// ---------------------------------------------------------------------------
-// 3. Score trend section.
-// ---------------------------------------------------------------------------
 
 export function ScoreTrendSection({ trend }: { trend: TrendSeries[] }) {
   return (
     <section className={CARD_CLASS}>
       <div className="flex items-baseline justify-between mb-3 flex-wrap gap-2">
-        <h2
-          className="text-xl font-bold text-[var(--foreground)]"
-          style={{ fontFamily: "var(--font-heading)" }}
-        >
+        <h2 className="text-base font-bold text-[#0F172A]">
           Score trend — last 30 days
         </h2>
-        <p
-          className="text-xs text-[var(--text-muted)]"
-          style={{ fontFamily: "var(--font-heading)" }}
-        >
+        <p className="text-xs text-[#64748B]">
           Hover for daily values (percent and band).
         </p>
       </div>
@@ -32,8 +25,8 @@ export function ScoreTrendSection({ trend }: { trend: TrendSeries[] }) {
         yMax={100}
         yLabel="%"
         formatHoverValue={(v) => {
-          const band = percentToBand(v);
-          return `${v.toFixed(0)}% (band ${formatBand(band)})`;
+          const band = scaledPercentToIeltsBand(v);
+          return `${v.toFixed(0)}% (Band ${formatBand(band)})`;
         }}
       />
     </section>

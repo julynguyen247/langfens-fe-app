@@ -1,4 +1,9 @@
 import { apisAttempt } from "../utils/api.customize";
+import { enqueueAttemptSave } from "@/lib/attemptSaveQueue";
+
+export async function getAttemptDetail(attemptId: string) {
+  return apisAttempt.get(`/attempt/${attemptId}`);
+}
 
 export async function startAttempt(examId: string) {
   const res = await apisAttempt.post("/attempt/attempts:start", { examId });
@@ -17,14 +22,13 @@ export async function autoSaveAttempt(
     clientRevision: number;
   }
 ) {
-  const res = await apisAttempt.post(
+  // Snapshot before queueing: later edits must not change a pending request.
+  const snapshot = { ...payload, answers: payload.answers.map(a => ({ ...a, selectedOptionIds: [...a.selectedOptionIds] })) };
+  return enqueueAttemptSave(attemptId, () => apisAttempt.post(
     `/attempt/autosave/${attemptId}`,
-    payload,
-    {
-      headers: { "Content-Type": "application/json" },
-    }
-  );
-  return res;
+    snapshot,
+    { headers: { "Content-Type": "application/json" } }
+  ));
 }
 
 export async function submitAttempt(
@@ -36,15 +40,10 @@ export async function submitAttempt(
     textAnswer?: string;
   }>
 ) {
-  const res = await apisAttempt.post(`/attempt/submit/${attemptId}`, {
-    answers: answers ?? [],
-  });
-  return res;
-}
-
-export async function getAttemptResult(attemptId: string) {
-  const res = await apisAttempt.get(`/attempt/getresult/${attemptId}`);
-  return res;
+  // The backend submit endpoint ignores an answers body. Persist explicitly,
+  // and NEVER submit when that save fails.
+  if (answers) await autoSaveAttempt(attemptId, { answers, clientRevision: Date.now() });
+  return enqueueAttemptSave(attemptId, () => apisAttempt.post(`/attempt/submit/${attemptId}`, {}));
 }
 
 export interface NavigatorEntry {
@@ -65,14 +64,6 @@ export async function getQuestionNavigator(attemptId: string): Promise<Navigator
   return res.data?.data;
 }
 
-export async function toggleQuestionFlag(
-  attemptId: string,
-  questionId: string
-): Promise<{ flagged: boolean }> {
-  const res = await apisAttempt.patch(`/attempt/${attemptId}/question/${questionId}/flag`);
-  return res.data?.data;
-}
-
 export async function getAttempt(
   page: number,
   pageSize: number,
@@ -82,6 +73,8 @@ export async function getAttempt(
     params: {
       page,
       pageSize,
+      category: opts?.category,
+      level: opts?.level,
     },
   });
   return res;
@@ -89,5 +82,26 @@ export async function getAttempt(
 
 export async function getPlacementStatus() {
   const res = await apisAttempt.get("/attempt/placement/status");
+  return res;
+}
+
+export async function getPlacementLatest() {
+  const res = await apisAttempt.get("/attempt/placement");
+  return res;
+}
+
+export async function getAttemptResultRaw(attemptId: string) {
+  const res = await apisAttempt.get(`/attempt/getresult/${attemptId}`);
+  return res;
+}
+
+export type PublicExamAttemptStat = {
+  examId: string;
+  attemptCount: number;
+  completedCount: number;
+};
+
+export async function getPublicExamStats() {
+  const res = await apisAttempt.get("/attempt/public/exam-stats");
   return res;
 }

@@ -7,10 +7,6 @@ import { type StrengthsWeaknesses, type WrongAnswer } from "../_lib/utils";
 
 import { CARD_CLASS } from "../_lib/presentation";
 
-// ---------------------------------------------------------------------------
-// 7. Bottom two-column row: strengths/focus + mistake review.
-// ---------------------------------------------------------------------------
-
 export function BottomRow({
   strengths,
   wrongAnswers,

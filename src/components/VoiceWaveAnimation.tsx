@@ -34,6 +34,7 @@ export default function VoiceWaveAnimation({
   const streamRef = useRef<MediaStream | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const idlePhaseRef = useRef(0);
+  const sizeRef = useRef({ width: 0, height });
 
   // ── Colour utilities ────────────────────────────────────────────────────────
   const hexToRgb = useCallback((hex: string) => {
@@ -43,6 +44,28 @@ export default function VoiceWaveAnimation({
     return { r, g, b };
   }, []);
 
+  // ── Backing-store DPR sync (keeps logical CSS coordinates separate from physical px) ──
+  const syncCanvasSize = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const cssWidth = canvas.clientWidth || canvas.offsetWidth;
+    const cssHeight = canvas.clientHeight || canvas.offsetHeight || height;
+    if (cssWidth <= 0 || cssHeight <= 0) return;
+
+    const dpr = Math.max(1, window.devicePixelRatio || 1);
+    const backingWidth = Math.round(cssWidth * dpr);
+    const backingHeight = Math.round(cssHeight * dpr);
+
+    if (canvas.width !== backingWidth || canvas.height !== backingHeight) {
+      canvas.width = backingWidth;
+      canvas.height = backingHeight;
+    }
+    sizeRef.current = { width: cssWidth, height: cssHeight };
+
+    const ctx = canvas.getContext("2d");
+    ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }, [height]);
+
   // ── Drawing ─────────────────────────────────────────────────────────────────
   const drawFrame = useCallback(
     (dataArray: Uint8Array | null) => {
@@ -51,8 +74,15 @@ export default function VoiceWaveAnimation({
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
-      const W = canvas.width;
-      const H = canvas.height;
+      if (sizeRef.current.width <= 0 || sizeRef.current.height <= 0) {
+        syncCanvasSize();
+      }
+      const W = sizeRef.current.width;
+      const H = sizeRef.current.height;
+      if (W <= 0 || H <= 0) return;
+
+      const dpr = Math.max(1, window.devicePixelRatio || 1);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
 
       const gap = 3;
@@ -98,7 +128,7 @@ export default function VoiceWaveAnimation({
         }
       }
     },
-    [barCount, isRecording, activeColor, idleColor, hexToRgb]
+    [barCount, isRecording, activeColor, idleColor, hexToRgb, syncCanvasSize]
   );
 
   // ── Animation loop ──────────────────────────────────────────────────────────
@@ -179,21 +209,20 @@ export default function VoiceWaveAnimation({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    syncCanvasSize();
+    if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => {
-      canvas.width = canvas.offsetWidth * window.devicePixelRatio;
-      canvas.height = canvas.offsetHeight * window.devicePixelRatio;
-      const ctx = canvas.getContext("2d");
-      ctx?.scale(window.devicePixelRatio, window.devicePixelRatio);
+      syncCanvasSize();
     });
     observer.observe(canvas);
     return () => observer.disconnect();
-  }, []);
+  }, [syncCanvasSize]);
 
   return (
     <canvas
       ref={canvasRef}
-      style={{ width: "100%", height: `${height}px` }}
-      className={`block rounded-xl ${className}`}
+      style={{ height: `${height}px` }}
+      className={`block w-full rounded-[12px] ${className}`}
       aria-label={isRecording ? "Voice wave animation – recording" : "Voice wave animation – idle"}
     />
   );

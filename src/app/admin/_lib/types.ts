@@ -7,8 +7,6 @@ export const ExamCategory = {
   GRAMMAR: "GRAMMAR",
 } as const;
 
-export type ExamCategoryType = (typeof ExamCategory)[keyof typeof ExamCategory];
-
 export const ExamLevel = {
   A1: "A1",
   A2: "A2",
@@ -16,9 +14,9 @@ export const ExamLevel = {
   B2: "B2",
   C1: "C1",
   C2: "C2",
+  Academic: "ACADEMIC",
+  General: "GENERAL",
 } as const;
-
-export type ExamLevelType = (typeof ExamLevel)[keyof typeof ExamLevel];
 
 export const ExamStatus = {
   Draft: "DRAFT",
@@ -26,16 +24,19 @@ export const ExamStatus = {
   Archived: "ARCHIVED",
 } as const;
 
-export type ExamStatusType = (typeof ExamStatus)[keyof typeof ExamStatus];
+export const VisibilityScope = {
+  Public: "PUBLIC",
+  PrivateLearner: "PRIVATE_LEARNER",
+  PreApprovedMicroBank: "PRE_APPROVED_MICRO_BANK",
+} as const;
 
 export const QuestionSkill = {
   Speaking: "SPEAKING",
   Listening: "LISTENING",
   Writing: "WRITING",
   Reading: "READING",
+  Grammar: "GRAMMAR",
 } as const;
-
-export type QuestionSkillType = (typeof QuestionSkill)[keyof typeof QuestionSkill];
 
 export const QuestionType = {
   MultipleChoiceSingle: "MULTIPLE_CHOICE_SINGLE",
@@ -58,8 +59,6 @@ export const QuestionType = {
   Classification: "CLASSIFICATION",
   FlowChart: "FLOW_CHART",
 } as const;
-
-export type QuestionTypeEnum = (typeof QuestionType)[keyof typeof QuestionType];
 
 // Admin DTOs matching backend C# records
 export interface AdminExamCreate {
@@ -90,6 +89,7 @@ export interface AdminExamListItem {
   level: string;
   status: string;
   durationMin: number;
+  visibilityScope?: string | null;
   createdAt: string;
   updatedAt?: string | null;
 }
@@ -146,6 +146,11 @@ export interface AdminQuestionUpsert {
   OrderCorrects?: string[] | null;
   ShortAnswerAcceptTexts?: string[] | null;
   ShortAnswerAcceptRegex?: string[] | null;
+  GroupId?: string | null;
+  WordList?: string[] | null;
+  ModelAnswers?: string[] | null;
+  KcTag?: string | null;
+  EvidenceJson?: string | null;
 }
 
 export interface AdminQuestionUpdate {
@@ -163,6 +168,11 @@ export interface AdminQuestionUpdate {
   OrderCorrects?: string[] | null;
   ShortAnswerAcceptTexts?: string[] | null;
   ShortAnswerAcceptRegex?: string[] | null;
+  GroupId?: string | null;
+  WordList?: string[] | null;
+  ModelAnswers?: string[] | null;
+  KcTag?: string | null;
+  EvidenceJson?: string | null;
   Reasons?: string[];
   Comment?: string;
   IdempotencyKey?: string;
@@ -181,6 +191,8 @@ export interface AdminQuestionItem {
   groupId?: string | null;
   modelAnswers?: string[] | null;
   wordList?: string[] | null;
+  kcTag?: string | null;
+  evidenceJson?: string | null;
   orderCorrects?: string[] | null;
   shortAnswerAcceptTexts?: string[] | null;
   shortAnswerAcceptRegex?: string[] | null;
@@ -247,6 +259,8 @@ export interface InternalDeliveryQuestion {
   groupId?: string | null;
   modelAnswers?: string[] | null;
   wordList?: string[] | null;
+  kcTag?: string | null;
+  evidenceJson?: string | null;
   options: InternalDeliveryOption[];
   flowChartNodes?: InternalFlowChartNode[] | null;
   blankAcceptTexts?: Record<string, string[] | null> | null;
@@ -291,9 +305,33 @@ export interface InternalDeliveryExam {
   descriptionMd?: string | null;
   category: string;
   level: string;
+  status?: string | null;
+  visibilityScope?: string | null;
   durationMin: number;
   imageUrl?: string | null;
   sections: InternalDeliverySection[];
+}
+
+export interface ExamReviewInfo {
+  examId: string;
+  status: string;
+  sourceRunId?: string | null;
+  artifactSha256?: string | null;
+  approvedRevisionSha256?: string | null;
+  currentRevisionSha256?: string | null;
+  isApproved: boolean;
+  exam?: {
+    id: string;
+    slug: string;
+    title: string;
+    descriptionMd?: string | null;
+    category: string;
+    level: string;
+    status: string;
+    durationMin: number;
+    imageUrl?: string | null;
+    visibilityScope?: string | null;
+  };
 }
 
 // Standard API response wrapper

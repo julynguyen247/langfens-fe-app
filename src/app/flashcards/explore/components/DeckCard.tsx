@@ -9,10 +9,27 @@ export interface PublicDeck {
   id: string;
   title: string;
   description?: string;
+  descriptionMd?: string;
   category?: string;
   status?: string;
   creator?: string;
   cardCount?: number;
+}
+
+const CATEGORY_ACRONYMS = new Set(["IELTS", "CEFR", "AI", "UK", "US"]);
+
+function formatDeckCategory(raw?: string): string {
+  if (!raw || !raw.trim()) return "Other";
+  return raw
+    .trim()
+    .replace(/[_-]+/g, " ")
+    .split(/\s+/)
+    .map((word) => {
+      const upper = word.toUpperCase();
+      if (CATEGORY_ACRONYMS.has(upper)) return upper;
+      return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+    })
+    .join(" ");
 }
 
 export default function DeckCard({ deck }: { deck: PublicDeck }) {
@@ -29,56 +46,50 @@ export default function DeckCard({ deck }: { deck: PublicDeck }) {
     try {
       await subscribeDeck(user.id, deck.id);
       setSubscribed(true);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to subscribe.");
+    } catch {
+      setError("Unable to subscribe. Please try again.");
     } finally {
       setSubscribing(false);
     }
   };
 
   return (
-    <div className="group bg-white border-[3px] border-[var(--border)] rounded-[2rem] shadow-[0_4px_0_rgba(0,0,0,0.08)] hover:-translate-y-[3px] hover:border-[var(--primary)] hover:shadow-[0_6px_0_rgba(0,0,0,0.08)] transition-all duration-200 p-6 flex flex-col">
-      <h2
-        className="text-lg font-bold text-[var(--foreground)] line-clamp-1 group-hover:text-[var(--primary)] transition-colors"
-        style={{ fontFamily: "var(--font-heading)" }}
-      >
+    <div className="duo-card-interactive p-5 sm:p-6 flex flex-col">
+      <h2 className="text-base font-extrabold text-[#0F172A] line-clamp-1">
         {deck.title}
       </h2>
 
       {deck.creator && (
-        <p className="mt-1 text-xs font-bold text-[var(--text-muted)]">
+        <p className="mt-1 text-xs font-semibold text-[#64748B]">
           by {deck.creator}
         </p>
       )}
 
-      <p className="mt-2 text-sm text-[var(--text-muted)] line-clamp-2">
-        {deck.description || "No description."}
+      <p className="mt-2 text-sm text-[#475569] line-clamp-2">
+        {deck.description || deck.descriptionMd || "No description."}
       </p>
 
-      <div className="mt-3 flex items-center gap-2 text-xs">
-        <span className="rounded-full bg-[var(--primary-light)] text-[var(--primary)] px-3 py-1 border-[2px] border-[var(--primary)]/20 font-bold">
-          {deck.category || "other"}
+      <div className="mt-3.5 flex flex-wrap items-center gap-2 text-xs">
+        <span className="inline-flex items-center h-7 px-3 rounded-full bg-[#EFF6FF] text-[#1D4ED8] border-2 border-[#93C5FD] font-bold">
+          {formatDeckCategory(deck.category)}
         </span>
         {deck.cardCount !== undefined && (
-          <span
-            className="rounded-full bg-[var(--background)] text-[var(--text-body)] px-3 py-1 border-[2px] border-[var(--border)] font-bold"
-            style={{ fontFamily: "var(--font-mono)" }}
-          >
-            {deck.cardCount} words
+          <span className="inline-flex items-center h-7 px-3 rounded-full bg-[#F8FAFC] text-[#334155] border-2 border-[#E2E8F0] font-bold tabular-nums">
+            {deck.cardCount} {deck.cardCount === 1 ? "word" : "words"}
           </span>
         )}
       </div>
 
       {error && (
-        <p className="mt-3 text-xs font-semibold text-[var(--destructive)]" role="alert">
+        <p className="mt-3 text-xs font-bold text-[#B91C1C]" role="alert">
           {error}
         </p>
       )}
 
-      <div className="mt-auto pt-5 grid grid-cols-2 gap-2">
+      <div className="mt-auto pt-5 grid grid-cols-2 gap-2.5">
         <Link
           href={`/flashcards/${deck.id}`}
-          className="flex items-center justify-center h-10 rounded-full bg-[var(--primary)] text-white text-sm font-bold border-b-[4px] border-[var(--primary-dark)] hover:-translate-y-0.5 hover:border-b-[5px] active:translate-y-[2px] active:border-b-[2px] transition-all"
+          className="duo-btn-primary inline-flex items-center justify-center h-10 text-[13.5px]"
         >
           Study Now
         </Link>
@@ -87,13 +98,13 @@ export default function DeckCard({ deck }: { deck: PublicDeck }) {
           type="button"
           onClick={handleSubscribe}
           disabled={subscribed || subscribing || !user?.id}
-          className={`h-10 rounded-full text-sm font-bold transition-all ${
+          className={
             subscribed
-              ? "bg-[var(--primary)] text-white border-b-[4px] border-[var(--primary-dark)]"
-              : "bg-white text-[var(--primary)] border-[3px] border-[var(--border)] border-b-[5px] hover:border-[var(--primary)] hover:-translate-y-0.5 active:translate-y-[2px] active:border-b-[3px]"
-          } disabled:opacity-60 disabled:cursor-not-allowed`}
+              ? "h-10 rounded-[14px] border-2 border-[#58CC02] bg-[#F0FDF4] text-[13.5px] font-bold text-[#15803D] shadow-[0_3px_0_#86EFAC] disabled:opacity-100"
+              : "duo-btn-secondary h-10 text-[13.5px]"
+          }
         >
-          {subscribed ? "Subscribed" : subscribing ? "Subscribing..." : "Clone"}
+          {subscribed ? "Subscribed" : subscribing ? "Subscribing..." : "Subscribe"}
         </button>
       </div>
     </div>
