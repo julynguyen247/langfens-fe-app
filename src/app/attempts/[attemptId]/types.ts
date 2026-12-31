@@ -1,3 +1,5 @@
+import type { RagFeedbackEnvelope } from "@/types/rag";
+
 export type PageSource = "writing" | "speaking";
 
 export type AttemptResult = {
@@ -79,6 +81,8 @@ export type WritingDetail = {
   improvedParagraph?: string;
   gradedAt?: string;
   grammarErrors?: GrammarError[];
+  grammarRules?: Array<{ id?: string; text: string; category?: string }>;
+  envelope?: RagFeedbackEnvelope | null;
   revisionDiff?: WritingRevisionDiff | null;
   task1ArithmeticCheck?: Task1ArithmeticCheck | null;
 };

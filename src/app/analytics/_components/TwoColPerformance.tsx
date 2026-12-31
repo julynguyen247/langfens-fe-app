@@ -51,7 +51,7 @@ export function TwoColPerformance({
             Question type performance
           </h2>
           <p className="text-xs text-[#64748B] mt-0.5">
-            Accuracy by question type, grouped by skill.
+            Question accuracy and diagnostic mastery, grouped by skill.
           </p>
         </div>
         <QuestionTypeBars items={items} />

@@ -7,6 +7,95 @@ import type {
   WritingDetail,
   SpeakingDetail,
 } from "../types";
+import type { RagDomain, RagFeedbackEnvelope } from "@/types/rag";
+
+function normalizeRagEnvelope(raw: unknown): RagFeedbackEnvelope | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+  const itemId = String(obj.item_id ?? obj.itemId ?? "").trim();
+  const domainRaw = String(obj.domain ?? "writing").trim().toLowerCase();
+  const domain = (
+    ["writing", "reading", "listening", "speaking", "grammar"].includes(domainRaw)
+      ? domainRaw
+      : "writing"
+  ) as RagDomain;
+
+  const rawCriteria = Array.isArray(obj.criteria) ? obj.criteria : [];
+  const criteria = rawCriteria
+    .filter((c): c is Record<string, unknown> => Boolean(c && typeof c === "object"))
+    .map((c) => {
+      const idsRaw = c.evidence_ids ?? c.evidenceIds;
+      return {
+        name: String(c.name ?? ""),
+        band: toFiniteBand(c.band) ?? 0,
+        comment: typeof c.comment === "string" ? c.comment : "",
+        evidence_ids: Array.isArray(idsRaw)
+          ? idsRaw.map((id) => String(id)).filter(Boolean)
+          : [],
+      };
+    });
+
+  const normalizeEvidenceList = (list: unknown) =>
+    Array.isArray(list)
+      ? list
+          .filter((e): e is Record<string, unknown> => Boolean(e && typeof e === "object"))
+          .map((e) => ({
+            id: String(e.id ?? ""),
+            text: typeof e.text === "string" ? e.text : "",
+            source: typeof e.source === "string" ? e.source : "",
+            relevance: typeof e.relevance === "number" && Number.isFinite(e.relevance) ? e.relevance : 0,
+          }))
+      : [];
+
+  const evidence = normalizeEvidenceList(obj.evidence);
+  const citations = normalizeEvidenceList(obj.citations);
+
+  const rawSuggestions = Array.isArray(obj.suggestions) ? obj.suggestions : [];
+  const suggestions = rawSuggestions
+    .map((s) => {
+      if (typeof s === "string") return { text: s, target: domain };
+      if (s && typeof s === "object") {
+        const rec = s as Record<string, unknown>;
+        return {
+          text: typeof rec.text === "string" ? rec.text : "",
+          target: typeof rec.target === "string" ? rec.target : domain,
+        };
+      }
+      return { text: "", target: domain };
+    })
+    .filter((s) => Boolean(s.text.trim()));
+
+  const overallBand = toFiniteBand(obj.overall_band ?? obj.overallBand) ?? null;
+  const evidenceStatus =
+    typeof obj.evidence_status === "string"
+      ? obj.evidence_status
+      : typeof obj.evidenceStatus === "string"
+        ? obj.evidenceStatus
+        : evidence.length === 0 && citations.length === 0
+          ? "insufficient_evidence"
+          : "grounded";
+
+  if (!itemId && criteria.length === 0 && evidence.length === 0 && citations.length === 0 && suggestions.length === 0) {
+    return null;
+  }
+
+  return {
+    item_id: itemId || "writing",
+    domain,
+    overall_band: overallBand,
+    criteria,
+    evidence,
+    citations: citations.length > 0 ? citations : undefined,
+    suggestions,
+    evidence_status: evidenceStatus,
+    provenance_json:
+      typeof obj.provenance_json === "string"
+        ? obj.provenance_json
+        : typeof obj.provenanceJson === "string"
+          ? obj.provenanceJson
+          : null,
+  };
+}
 
 function fmtMinSec(totalSec: number): string {
   if (!totalSec || totalSec < 0) return "—";
@@ -159,6 +248,10 @@ export function useAttemptResult(attemptId: string, source: PageSource) {
             grammarErrors: Array.isArray(raw.grammarErrors)
               ? raw.grammarErrors
               : [],
+            grammarRules: Array.isArray(raw.grammarRules)
+              ? raw.grammarRules
+              : undefined,
+            envelope: normalizeRagEnvelope(raw.envelope ?? raw.envelopeContract),
             revisionDiff: raw.revisionDiff ?? null,
             task1ArithmeticCheck: raw.task1ArithmeticCheck ?? null,
           };

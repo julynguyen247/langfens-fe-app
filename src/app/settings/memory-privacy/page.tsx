@@ -26,6 +26,8 @@ import {
   updateMeProfile,
   wipeAllClientAuthAndStorage,
 } from "@/services/auth";
+import { clearAllRoleplayOutboxes } from "@/utils/roleplayOutbox";
+import { clearAssistantSessionForUser } from "@/utils/assistantSessionStorage";
 import { useUserStore } from "@/stores/userStore";
 
 const STATUS_OPTIONS: LearnerMemoryFact["status"][] = [
@@ -183,7 +185,7 @@ export default function MemoryPrivacyPage() {
     if (consentSaving) return;
     setConsentSaving(true);
     setFeedback(null);
-    const nextConsent = !(user?.consentAiMemory ?? true);
+    const nextConsent = !(user?.consentAiMemory ?? false);
     try {
       await updateMeProfile({ consentAiMemory: nextConsent });
       setFeedback({
@@ -249,11 +251,16 @@ export default function MemoryPrivacyPage() {
     setFeedback(null);
     try {
       await wipeAssistantMemory();
+      clearAllRoleplayOutboxes();
+      const clientCleared = clearAssistantSessionForUser(user?.id ?? null);
       setFacts([]);
       setWipeModalOpen(false);
-      setFeedback({
+      setFeedback(clientCleared ? {
         type: "success",
         text: "All saved AI Tutor memories have been cleared.",
+      } : {
+        type: "error",
+        text: "Server memories were cleared, but browser chat storage could not be fully cleared. Clear this site's browser data to finish.",
       });
     } catch (err) {
       setWipeModalOpen(false);
@@ -269,6 +276,7 @@ export default function MemoryPrivacyPage() {
     setFeedback(null);
     try {
       await deleteRoleplaySession(id);
+      clearAllRoleplayOutboxes();
       setRoleplaySessions((prev) => prev.filter((s) => s.id !== id));
       setFeedback({
         type: "success",
@@ -362,7 +370,7 @@ export default function MemoryPrivacyPage() {
     );
   }
 
-  const consentEnabled = user?.consentAiMemory ?? true;
+  const consentEnabled = user?.consentAiMemory ?? false;
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">

@@ -20,6 +20,12 @@ import {
 import { useUserStore } from "@/stores/userStore";
 import { speakPronunciationModel, stopSpeech } from "@/lib/speech";
 import { float32ToPcm16 } from "@/utils/audio";
+import {
+  ASSISTANT_SESSION_CLEARED_EVENT,
+  assistantSessionKey,
+  assistantSessionGenerationKey,
+  readAssistantSessionGeneration,
+} from "@/utils/assistantSessionStorage";
 import { MicPreflightCheck } from "@/components/roleplay/MicPreflightCheck";
 import { formatStudyReference, formatToolLabel } from "./assistantFormat";
 
@@ -150,22 +156,25 @@ function playPcm16Buffer(
   });
 }
 
-const ASSISTANT_STORAGE_PREFIX = "langfens:assistant:session";
 const MAX_PERSISTED_MESSAGES = 60;
 
 type PersistedAssistantSession = {
+  generation?: string | null;
   mode: AssistantMode;
   sessionId: string | null;
   messages: ChatMessage[];
   memoryCount: number | null;
 };
 
-function readPersistedSession(key: string): PersistedAssistantSession | null {
+function readPersistedSession(key: string, generation: string | null): PersistedAssistantSession | null {
   if (typeof window === "undefined") return null;
   try {
     const raw = window.localStorage.getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<PersistedAssistantSession>;
+    // An older tab can race with the wipe between checking the generation
+    // and writing localStorage. Never rehydrate a superseded payload.
+    if ((parsed.generation ?? null) !== generation) return null;
     const validMode =
       typeof parsed.mode === "string" && MODES.some((m) => m.id === parsed.mode)
         ? (parsed.mode as AssistantMode)
@@ -200,13 +209,10 @@ const CATEGORY_BADGE_STYLES: Record<string, string> = {
 const MARKDOWN_CLASS =
   "space-y-1.5 break-words [&_p]:leading-relaxed [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:my-0.5 [&_strong]:font-extrabold [&_code]:rounded [&_code]:bg-[#E2E8F0] [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-[0.85em] [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-[#0F172A] [&_pre]:p-2.5 [&_pre]:text-xs [&_pre]:text-[#F8FAFC] [&_a]:text-[#2563EB] [&_a]:underline [&_table]:w-full [&_table]:border-collapse [&_th]:border [&_th]:border-[#CBD5E1] [&_th]:bg-white [&_th]:px-2 [&_th]:py-1 [&_td]:border [&_td]:border-[#CBD5E1] [&_td]:px-2 [&_td]:py-1";
 
-function AssistantPageInner() {
+function AssistantPageInner({ userId }: { userId: string | null }) {
   const searchParams = useSearchParams();
   const initialModeParam = searchParams.get("mode") as AssistantMode | null;
-  const userId = useUserStore((s) => s.user?.id ?? null);
-  const storageKey = userId
-    ? `${ASSISTANT_STORAGE_PREFIX}:${userId}`
-    : ASSISTANT_STORAGE_PREFIX;
+  const storageKey = assistantSessionKey(userId);
 
   const [mode, setMode] = useState<AssistantMode>(() =>
     initialModeParam && MODES.some((m) => m.id === initialModeParam)
@@ -226,7 +232,9 @@ function AssistantPageInner() {
   const [selectedDeviceId, setSelectedDeviceId] = useState("");
   const [pendingModeSwitch, setPendingModeSwitch] =
     useState<AssistantMode | null>(null);
-  const hydratedKeyRef = useRef<string | null>(null);
+  const [hydrated, setHydrated] = useState(false);
+  const generationRef = useRef<string | null>(null);
+  const generationInitializedRef = useRef(false);
 
   // IELTS Mock FSM stage & countdown timer
   const [ieltsStageIdx, setIeltsStageIdx] = useState(0);
@@ -259,9 +267,14 @@ function AssistantPageInner() {
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
   const modeTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
-  // Rehydrate persisted session from localStorage on mount / user switch
+  // Rehydrate before persisting. Each account and explicit wipe remounts
+  // the entire session, including draft, pending responses and voice state.
   useEffect(() => {
-    const saved = readPersistedSession(storageKey);
+    if (!generationInitializedRef.current) {
+      generationRef.current = readAssistantSessionGeneration(userId);
+      generationInitializedRef.current = true;
+    }
+    const saved = readPersistedSession(storageKey, generationRef.current);
     const hasValidUrlMode =
       Boolean(initialModeParam) && MODES.some((m) => m.id === initialModeParam);
     if (saved) {
@@ -273,15 +286,17 @@ function AssistantPageInner() {
         setMode(saved.mode);
         setSessionId(saved.sessionId);
         setMessages(saved.messages);
-        if (saved.memoryCount !== null) setMemoryCount(saved.memoryCount);
+        setMemoryCount(saved.memoryCount);
       }
     }
-    hydratedKeyRef.current = storageKey;
-  }, [storageKey, initialModeParam]);
+    setHydrated(true);
+  }, [storageKey, initialModeParam, userId]);
 
-  // Persist messages + sessionId to localStorage
+  // Persist messages + sessionId to localStorage; reject writes from any
+  // session that was invalidated in another tab before the event arrives.
   useEffect(() => {
-    if (typeof window === "undefined" || hydratedKeyRef.current !== storageKey) {
+    if (typeof window === "undefined" || !hydrated ||
+        generationRef.current !== readAssistantSessionGeneration(userId)) {
       return;
     }
     try {
@@ -289,6 +304,7 @@ function AssistantPageInner() {
         window.localStorage.removeItem(storageKey);
       } else {
         const payload: PersistedAssistantSession = {
+          generation: generationRef.current,
           mode,
           sessionId,
           messages: messages.slice(-MAX_PERSISTED_MESSAGES),
@@ -299,7 +315,7 @@ function AssistantPageInner() {
     } catch {
       // Ignore storage quota or private-mode restrictions.
     }
-  }, [storageKey, mode, sessionId, messages, memoryCount]);
+  }, [storageKey, userId, hydrated, mode, sessionId, messages, memoryCount]);
 
   useEffect(() => {
     if (chatScrollRef.current) {
@@ -1467,6 +1483,29 @@ function AssistantPageInner() {
   );
 }
 
+function AssistantSessionScope() {
+  const userId = useUserStore((s) => s.user?.id ?? null);
+  const [wipeEpoch, setWipeEpoch] = useState(0);
+  useEffect(() => {
+    const key = assistantSessionKey(userId);
+    const generationKey = assistantSessionGenerationKey(userId);
+    const invalidate = () => setWipeEpoch((n) => n + 1);
+    const onWipe = (event: Event) => {
+      if ((event as CustomEvent<string>).detail === key) invalidate();
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === generationKey || event.key === null) invalidate();
+    };
+    window.addEventListener(ASSISTANT_SESSION_CLEARED_EVENT, onWipe);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener(ASSISTANT_SESSION_CLEARED_EVENT, onWipe);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, [userId]);
+  return <AssistantPageInner key={`${assistantSessionKey(userId)}:${wipeEpoch}`} userId={userId} />;
+}
+
 export default function AssistantPage() {
   return (
     <Suspense
@@ -1476,7 +1515,7 @@ export default function AssistantPage() {
         </p>
       }
     >
-      <AssistantPageInner />
+      <AssistantSessionScope />
     </Suspense>
   );
 }

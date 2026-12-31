@@ -23,6 +23,12 @@ import { RoleplayReport } from "@/components/roleplay/RoleplayReport";
 import { RoleplayHistory } from "@/components/roleplay/RoleplayHistory";
 import { MicPreflightCheck } from "@/components/roleplay/MicPreflightCheck";
 import { speakWord } from "@/lib/speech";
+import { useUserStore } from "@/stores/userStore";
+import {
+  enqueueRoleplayOutbox,
+  listRoleplayOutbox,
+  removeRoleplayOutboxSession,
+} from "@/utils/roleplayOutbox";
 import Link from "next/link";
 import { FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import AudioRecorderBar from "./AudioRecorderBar";
@@ -314,8 +320,50 @@ export default function SpeakingRoleplayPage() {
     };
   }, [scenarioReload]);
 
+  const currentUserId = useUserStore((s) => s.user?.id);
+
+  // D07: Flush any pending per-user roleplay snapshots saved locally during prior tab close / network loss.
+  useEffect(() => {
+    const uid = currentUserId?.trim();
+    if (!uid) return;
+    let cancelled = false;
+    const flushPendingOutbox = async () => {
+      const pendingItems = listRoleplayOutbox(uid);
+      for (const item of pendingItems) {
+        if (cancelled) return;
+        try {
+          await syncRoleplaySession(item);
+          removeRoleplayOutboxSession(uid, item.externalSessionId);
+          if (!cancelled) setHistoryRefresh((v) => v + 1);
+        } catch {
+          // Keep in outbox (bounded by 24h TTL) until network recovers.
+          break;
+        }
+      }
+    };
+    void flushPendingOutbox();
+    const onOnline = () => {
+      void flushPendingOutbox();
+    };
+    window.addEventListener("online", onOnline);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("online", onOnline);
+    };
+  }, [currentUserId]);
+
   function sync(snapshot: RoleplaySessionSync) {
-    const pending = saveQueue.current.then(() => syncRoleplaySession(snapshot));
+    // Persist snapshot to per-user, TTL-bounded outbox before network sync so tab closes/network drops never lose turns.
+    if (snapshot.expectedUserId) {
+      enqueueRoleplayOutbox(snapshot);
+    }
+    const pending = saveQueue.current.then(async () => {
+      const result = await syncRoleplaySession(snapshot);
+      if (snapshot.expectedUserId) {
+        removeRoleplayOutboxSession(snapshot.expectedUserId, snapshot.externalSessionId);
+      }
+      return result;
+    });
     saveQueue.current = pending.then(
       () => {
         if (activeId.current === snapshot.externalSessionId)
@@ -325,7 +373,7 @@ export default function SpeakingRoleplayPage() {
       () => {
         if (activeId.current === snapshot.externalSessionId) {
           setStorageWarning(
-            "History could not be saved yet. You can keep chatting; we’ll try again on the next turn or when you end the session."
+            "History could not be saved yet — queued locally for your account and will retry automatically when online or on your next turn."
           );
         }
       }
@@ -399,6 +447,7 @@ export default function SpeakingRoleplayPage() {
           lexicalScore: body.lexical_score,
           fluencyScore: body.fluency_score,
           offTopic: body.off_topic,
+          scoreProvenanceSig: body.score_provenance_sig ?? null,
         },
         savedTurn(body.agent_message),
       ],

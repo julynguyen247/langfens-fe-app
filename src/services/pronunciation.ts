@@ -110,6 +110,8 @@ export type PronunciationDiagnosticSummary = {
   weightedErrorRate?: number | null;
   fluencyMetrics?: FluencyMetrics | null;
   topIssues?: unknown;
+  reportSchemaVersion?: string | null;
+  versions?: Record<string, string> | null;
   createdAt: string;
 };
 

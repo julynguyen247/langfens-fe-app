@@ -303,27 +303,40 @@ export function evaluateEightPsychometricGates(params: {
   // Gate 6: Key Balance
   const letterCounts: Record<string, number> = {};
   let mcqCount = 0;
+  let keyedMcqCount = 0;
   for (const q of questions) {
     if (q.type === "MULTIPLE_CHOICE_SINGLE" && q.options && q.options.length >= 3) {
       mcqCount++;
       const corrIdx = q.options.findIndex((o) => o.isCorrect);
       if (corrIdx >= 0) {
+        keyedMcqCount++;
         const key = String(corrIdx);
         letterCounts[key] = (letterCounts[key] ?? 0) + 1;
       }
     }
   }
-  const maxKeyShare = mcqCount >= 4 ? Math.max(...Object.values(letterCounts), 0) / mcqCount : 0;
+  const hasKeys = keyedMcqCount > 0;
+  const maxKeyShare =
+    keyedMcqCount >= 4 ? Math.max(...Object.values(letterCounts), 0) / keyedMcqCount : 0;
   const gate6: PsychometricGateBadge = {
     id: "GATE_6_KEY_BALANCE",
     name: "6. Key Balance",
-    status: mcqCount < 4 ? "PASS" : maxKeyShare > 0.65 ? "FAIL" : "PASS",
+    status:
+      mcqCount >= 4 && !hasKeys
+        ? "UNVERIFIED"
+        : keyedMcqCount < 4
+        ? "PASS"
+        : maxKeyShare > 0.65
+        ? "FAIL"
+        : "PASS",
     summary:
-      mcqCount >= 4
-        ? `Max single-key share ${(maxKeyShare * 100).toFixed(0)}% across ${mcqCount} MCQs`
-        : `${mcqCount} MCQ(s) checked`,
+      mcqCount >= 4 && !hasKeys
+        ? `${mcqCount} MCQs present (answer keys hidden in preview)`
+        : keyedMcqCount >= 4
+        ? `Max single-key share ${(maxKeyShare * 100).toFixed(0)}% across ${keyedMcqCount} MCQs`
+        : `${keyedMcqCount} keyed MCQ(s) checked`,
     diagnostics:
-      mcqCount >= 4 && maxKeyShare > 0.65
+      keyedMcqCount >= 4 && maxKeyShare > 0.65
         ? [{ code: "KEY_SKEW", message: `Single answer position exceeds 65% (${(maxKeyShare * 100).toFixed(0)}%).` }]
         : [],
   };

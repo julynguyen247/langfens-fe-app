@@ -7,6 +7,7 @@ import { useAttemptStore } from "@/stores/useAttemptStore";
 import { useLoadingStore } from "@/stores/loading";
 import Modal from "@/components/Modal";
 import {
+  cancelWritingJob,
   getWritingExamById,
   getWritingHistoryById,
   getWritingJob,
@@ -151,6 +152,8 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
   const [revisionBaseWordCount, setRevisionBaseWordCount] = useState<number | null>(null);
   const [grading, setGrading] = useState(false);
   const [gradingStatusText, setGradingStatusText] = useState<string>("");
+  const [activeJobId, setActiveJobId] = useState<string | undefined>(undefined);
+  const [cancellingJob, setCancellingJob] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [autosaveStatus, setAutosaveStatus] = useState<{
     label: string;
@@ -189,6 +192,7 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
           if (status === "SUCCEEDED" || status === "COMPLETED") {
             const submissionId = job?.submissionId ?? job?.result?.submissionId;
             clearWritingDraft(draftKey);
+            setActiveJobId(undefined);
             setGrading(false);
             setLoading(false);
             submittingRef.current = false;
@@ -205,13 +209,16 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
 
           if (status === "FAILED" || status === "ERROR" || status === "CANCELLED") {
             writeWritingDraft(draftKey, { ...activeDraft, jobId: undefined });
+            setActiveJobId(undefined);
             setGrading(false);
             setLoading(false);
             submittingRef.current = false;
             setGradingStatusText("");
             setSubmitError(
               job?.error ||
-                "Grading failed on the AI worker. Your draft is preserved—please retry."
+                (status === "CANCELLED"
+                  ? "Grading job was cancelled. Your draft is preserved."
+                  : "Grading failed on the AI worker. Your draft is preserved—please retry.")
             );
             return;
           }
@@ -223,13 +230,16 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
           );
 
           if (Date.now() - startedAt >= MAX_WAIT_MS) {
-            writeWritingDraft(draftKey, { ...activeDraft, jobId: undefined });
+            // C07: Preserve jobId in draft & state so the user can resume polling or cancel
+            // instead of being forced to resubmit and risk duplicate grading.
+            writeWritingDraft(draftKey, { ...activeDraft, jobId });
+            setActiveJobId(jobId);
             setGrading(false);
             setLoading(false);
             submittingRef.current = false;
             setGradingStatusText("");
             setSubmitError(
-              "Grading is taking longer than expected. Your draft is preserved—check History or try submitting again."
+              "Grading is still running in the background. You do not need to submit again—click Continue checking or open History later."
             );
             return;
           }
@@ -240,13 +250,14 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
         } catch {
           if (!mountedRef.current) return;
           if (Date.now() - startedAt >= MAX_WAIT_MS) {
-            writeWritingDraft(draftKey, { ...activeDraft, jobId: undefined });
+            writeWritingDraft(draftKey, { ...activeDraft, jobId });
+            setActiveJobId(jobId);
             setGrading(false);
             setLoading(false);
             submittingRef.current = false;
             setGradingStatusText("");
             setSubmitError(
-              "Lost connection while checking grading status. Your draft is saved—please retry."
+              "Lost connection while checking grading status. Your job is still saved—click Continue checking."
             );
             return;
           }
@@ -388,6 +399,7 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
 
         if (existingDraft?.jobId && !submittingRef.current) {
           submittingRef.current = true;
+          setActiveJobId(existingDraft.jobId);
           setGrading(true);
           setLoading(true);
           setGradingStatusText("Resuming AI grading...");
@@ -456,6 +468,7 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
       deadlineMs: activeDeadline,
       durationSec,
       parentSubmissionId,
+      jobId: activeJobId,
     });
     setAutosaveStatus({
       label: `Saved locally · ${formatClockHHMM()}`,
@@ -557,9 +570,14 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
       setLoading(true);
       setGradingStatusText("Submitting essay for AI grading...");
 
+      const requestId =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : undefined;
       const res = await gradeWritingAsync(exam?.id ?? examId, answer, timeSpent, {
         taskType,
         parentSubmissionId,
+        requestId,
       });
       const payload = res.data?.data ?? res.data;
       const jobId: string | undefined = payload?.jobId;
@@ -567,6 +585,7 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
 
       if (jobId) {
         const draftWithJob = { ...activeDraft, jobId };
+        setActiveJobId(jobId);
         writeWritingDraft(draftKey, draftWithJob);
         await pollGradingJob(jobId, draftWithJob);
         return;
@@ -604,6 +623,52 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
   const handleConfirmSubmit = async () => {
     setConfirmOpen(false);
     await doSubmit(false);
+  };
+
+  const handleResumeJobPolling = () => {
+    if (!activeJobId || submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitError(null);
+    setGrading(true);
+    setLoading(true);
+    setGradingStatusText("Resuming AI grading status check...");
+    const draftWithJob: WritingDraft = {
+      answer,
+      deadlineMs: deadlineMs || Date.now(),
+      durationSec,
+      parentSubmissionId,
+      jobId: activeJobId,
+    };
+    writeWritingDraft(draftKey, draftWithJob);
+    void pollGradingJob(activeJobId, draftWithJob);
+  };
+
+  const handleCancelActiveJob = async () => {
+    if (!activeJobId || cancellingJob) return;
+    setCancellingJob(true);
+    if (pollTimerRef.current) {
+      clearTimeout(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
+    try {
+      await cancelWritingJob(activeJobId);
+      setActiveJobId(undefined);
+      writeWritingDraft(draftKey, {
+        answer,
+        deadlineMs: deadlineMs || Date.now(),
+        durationSec,
+        parentSubmissionId,
+        jobId: undefined,
+      });
+      setSubmitError("Pending grading job was cancelled. Your draft is ready to edit or resubmit.");
+    } catch {
+      // Job is likely already PROCESSING on worker; keep jobId so user can resume checking or view History.
+      setSubmitError(
+        "This job is already being graded by the AI examiner and cannot be cancelled. Click Continue checking or open History shortly."
+      );
+    } finally {
+      setCancellingJob(false);
+    }
   };
 
   if (loadingExam) {
@@ -1035,6 +1100,25 @@ export function WritingScreen({ attemptId }: { attemptId: string }) {
             >
               <span>{submitError}</span>
               <div className="flex items-center gap-2 shrink-0">
+                {activeJobId && !grading && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleResumeJobPolling}
+                      className="inline-flex h-7 items-center justify-center rounded-[10px] border-2 border-[#93C5FD] bg-[#EFF6FF] px-2.5 text-[11px] font-bold text-[#1D4ED8] transition-colors hover:bg-[#DBEAFE] whitespace-nowrap"
+                    >
+                      Continue checking
+                    </button>
+                    <button
+                      type="button"
+                      disabled={cancellingJob}
+                      onClick={() => void handleCancelActiveJob()}
+                      className="inline-flex h-7 items-center justify-center rounded-[10px] border-2 border-[#FDA4AF] bg-white px-2.5 text-[11px] font-bold text-[#B91C1C] transition-colors hover:bg-[#FFE4E6] whitespace-nowrap disabled:opacity-60"
+                    >
+                      {cancellingJob ? "Cancelling..." : "Cancel job"}
+                    </button>
+                  </>
+                )}
                 {secondsLeft === 0 && !grading && (
                   <button
                     type="button"

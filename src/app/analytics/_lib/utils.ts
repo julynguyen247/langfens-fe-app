@@ -437,9 +437,11 @@ export function parsePredicted(res: unknown): PredictedBandData | null {
 export interface QuestionTypeAccuracy {
   type: string;
   accuracy: number;
-  totalQuestions: number;
-  correctAnswers: number;
+  totalQuestions: number | null;
+  correctAnswers: number | null;
   skill?: string | null;
+  measurementKind?: "objective_accuracy" | "diagnostic_mastery";
+  sampleCount?: number | null;
 }
 
 export interface StrengthsWeaknesses {
@@ -468,9 +470,11 @@ function normaliseQuestionTypes(input: unknown): QuestionTypeAccuracy[] {
     out.push({
       type,
       accuracy: safeNumber(o["accuracy"], 0),
-      totalQuestions: safeNumber(o["totalQuestions"], 0),
-      correctAnswers: safeNumber(o["correctAnswers"], 0),
+      totalQuestions: o["totalQuestions"] == null ? null : safeNumber(o["totalQuestions"], 0),
+      correctAnswers: o["correctAnswers"] == null ? null : safeNumber(o["correctAnswers"], 0),
       skill: rawSkill || null,
+      measurementKind: o["measurementKind"] === "diagnostic_mastery" ? "diagnostic_mastery" : "objective_accuracy",
+      sampleCount: o["sampleCount"] == null ? null : safeNumber(o["sampleCount"], 0),
     });
   }
   return out;

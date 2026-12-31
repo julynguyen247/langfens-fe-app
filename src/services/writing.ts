@@ -43,12 +43,14 @@ export interface WritingGradingJobAccepted {
 
 export interface WritingGradingJobStatus {
   jobId: string;
-  status: "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED" | string;
+  status: "PENDING" | "PROCESSING" | "SUCCEEDED" | "COMPLETED" | "FAILED" | "CANCELLED" | string;
   examId?: string;
   parentSubmissionId?: string | null;
   submissionId?: string | null;
   taskType?: string;
   error?: string | null;
+  attemptCount?: number;
+  maxAttempts?: number;
   createdAt: string;
   startedAt?: string | null;
   completedAt?: string | null;
@@ -89,7 +91,7 @@ export async function gradeWritingAsync(
   examId: string,
   answer: string,
   timeSpentSeconds: number,
-  opts?: { taskType?: string; parentSubmissionId?: string }
+  opts?: { taskType?: string; parentSubmissionId?: string; requestId?: string }
 ) {
   const res = await apisWriting.post(`/writing/grade/async`, {
     examId,
@@ -97,12 +99,18 @@ export async function gradeWritingAsync(
     timeSpentSeconds,
     taskType: opts?.taskType,
     parentSubmissionId: opts?.parentSubmissionId,
+    requestId: opts?.requestId,
   });
   return res;
 }
 
 export async function getWritingJob(jobId: string) {
   const res = await apisWriting.get(`/writing/jobs/${jobId}`);
+  return res;
+}
+
+export async function cancelWritingJob(jobId: string) {
+  const res = await apisWriting.post(`/writing/jobs/${jobId}/cancel`, {});
   return res;
 }
 

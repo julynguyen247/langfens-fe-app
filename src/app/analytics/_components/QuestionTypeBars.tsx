@@ -86,6 +86,7 @@ export function QuestionTypeBars({ items }: QuestionTypeBarsProps) {
           {filtered.map((item, idx) => {
             const pct = Math.max(0, Math.min(100, Math.round(item.accuracy)));
             const tier = getAccuracyTier(pct);
+            const isDiagnostic = item.measurementKind === "diagnostic_mastery";
             const baseLabel = formatQuestionType(item.type);
             const skillShort = formatSkillPrefix(item.skill);
             const displayLabel =
@@ -99,9 +100,9 @@ export function QuestionTypeBars({ items }: QuestionTypeBarsProps) {
               >
                 <span
                   className="order-1 text-sm font-medium text-[#334155] leading-snug break-words sm:truncate"
-                  title={displayLabel}
+                  title={isDiagnostic ? `${displayLabel} (diagnostic mastery)` : displayLabel}
                 >
-                  {displayLabel}
+                  {displayLabel}{isDiagnostic ? " (mastery)" : ""}
                 </span>
                 <div
                   className="duo-progress-track order-3 col-span-2 w-full sm:order-2 sm:col-span-1"
@@ -109,6 +110,7 @@ export function QuestionTypeBars({ items }: QuestionTypeBarsProps) {
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={pct}
+                  aria-label={isDiagnostic ? `${baseLabel}: diagnostic mastery` : `${baseLabel}: question accuracy`}
                 >
                   <motion.div
                     initial={{ width: 0 }}

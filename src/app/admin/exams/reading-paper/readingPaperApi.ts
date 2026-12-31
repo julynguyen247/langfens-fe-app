@@ -44,9 +44,10 @@ async function resolveExamMeta(
 
 export async function acceptPaper(
   examId: string,
+  expectedRevisionSha256: string,
   payload?: { reasons?: string[]; comment?: string; idempotencyKey?: string }
 ): Promise<PaperCurationResult> {
-  const review = await approveExamRevision(examId, payload);
+  const review = await approveExamRevision(examId, expectedRevisionSha256, payload);
   return {
     examId: review?.examId || examId,
     status: review?.status || "DRAFT",

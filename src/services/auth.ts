@@ -3,6 +3,7 @@ import { removeTokenCookie } from "../utils/cookie";
 import { normalizeUser, useUserStore, type User } from "../stores/userStore";
 import { useAttemptStore } from "../stores/useAttemptStore";
 import { useLoadingStore } from "../stores/loading";
+import { clearAllRoleplayOutboxes } from "../utils/roleplayOutbox";
 
 export type UpdateProfilePayload = {
   displayName?: string;
@@ -92,6 +93,7 @@ export function wipeAllClientAuthAndStorage(): void {
   }
 
   removeTokenCookie();
+  clearAllRoleplayOutboxes();
 
   if (typeof window !== "undefined") {
     try {

@@ -119,6 +119,7 @@ function Pill({ item, variant, label }: PillProps) {
   const show = hovered || pinned;
   const style = variant === "strength" ? STRENGTH_PILL : WEAKNESS_PILL;
   const accuracy = Math.round(item.accuracy);
+  const isDiagnostic = item.measurementKind === "diagnostic_mastery";
 
   return (
     <div
@@ -148,9 +149,11 @@ function Pill({ item, variant, label }: PillProps) {
 
       {show && (
         <div className="absolute bottom-full left-0 sm:left-1/2 sm:-translate-x-1/2 mb-2 px-3 py-2 bg-white text-[#0F172A] border-2 border-[#CBD5E1] text-xs font-sans tabular-nums rounded-[12px] shadow-[0_3px_0_#CBD5E1] whitespace-nowrap z-10 pointer-events-none">
-          <div className="font-bold">{accuracy}% accuracy</div>
+          <div className="font-bold">{accuracy}% {isDiagnostic ? "diagnostic mastery (estimate)" : "accuracy"}</div>
           <div className="text-[#64748B]">
-            {item.correctAnswers}/{item.totalQuestions} correct
+            {isDiagnostic
+              ? `${item.sampleCount ?? 0} diagnostic observation${item.sampleCount === 1 ? "" : "s"} (not question answers)`
+              : `${item.correctAnswers ?? 0}/${item.totalQuestions ?? 0} correct`}
           </div>
         </div>
       )}

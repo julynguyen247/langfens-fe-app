@@ -65,6 +65,7 @@ import {
 import { AiCoachBanner } from "../_components/AiCoachBanner";
 import { KpiStrip } from "../_components/KpiStrip";
 import { QuestionTypeBars } from "../_components/QuestionTypeBars";
+import { StrengthsFocus } from "../_components/StrengthsFocus";
 import { SkillBandCard } from "../_components/SkillBandCard";
 import { TwoColPerformance } from "../_components/TwoColPerformance";
 import {
@@ -496,6 +497,28 @@ describe("Progress Hub P0/P1 Regressions", () => {
     expect(container.textContent).toContain("Multiple Choice");
     expect(container.textContent).toContain("40%");
     expect(container.textContent).not.toContain("90%");
+  });
+
+  it("Diagnostic mastery uses observations instead of synthetic correct-answer counts", async () => {
+    const parsed = parseStrengths({ data: { data: { strengths: [
+      { type: "Pronunciation: Read Aloud", accuracy: 75, totalQuestions: null, correctAnswers: null,
+        skill: "SPEAKING", measurementKind: "diagnostic_mastery", sampleCount: 1 },
+      { type: "Multiple Choice", accuracy: 90, totalQuestions: 10, correctAnswers: 9, skill: "READING",
+        measurementKind: "objective_accuracy" }
+    ], weaknesses: [] } } });
+    expect(parsed.strengths[0].correctAnswers).toBeNull();
+    await renderEl(<StrengthsFocus {...parsed} />);
+    const pills = [...container.querySelectorAll("button")];
+    await act(async () => pills[0].click());
+    expect(container.textContent).toContain("75% diagnostic mastery");
+    expect(container.textContent).toContain("1 diagnostic observation (not question answers)");
+    expect(container.textContent).not.toContain("1/1 correct");
+    await act(async () => pills[1].click());
+    expect(container.textContent).toContain("90% accuracy");
+    expect(container.textContent).toContain("9/10 correct");
+    await renderEl(<QuestionTypeBars items={parsed.strengths} />);
+    expect(container.textContent).toContain("Pronunciation: Read Aloud (mastery)");
+    expect(container.querySelector('[aria-label="Pronunciation: Read Aloud: diagnostic mastery"]')).not.toBeNull();
   });
 
   it("Timezone: Activity heatmap & StreakCalendar bucket ISO timestamps by local calendar date", async () => {

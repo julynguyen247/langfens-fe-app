@@ -2,6 +2,7 @@
 
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { getStoredAdminUser, isAdminRole } from "@/app/admin/_lib/adminAuth";
 import { useSearchParams } from "next/navigation";
 import {
   batchApproveMicroBank,
@@ -62,6 +63,8 @@ function AiWorkbenchContent() {
   >("PRE_APPROVED_MICRO_BANK");
   const [remedialJson, setRemedialJson] = useState("");
   const [batchSubmitting, setBatchSubmitting] = useState(false);
+  const [isAdminUser, setIsAdminUser] = useState(false);
+  useEffect(() => { setIsAdminUser(isAdminRole(getStoredAdminUser()?.roles)); }, []);
   const [toast, setToast] = useState<{ text: string; kind: "success" | "error" | "info" } | null>(
     null
   );
@@ -242,6 +245,10 @@ function AiWorkbenchContent() {
   };
 
   const handleBatchApprove = async () => {
+    if (!isAdminUser) {
+      showToast("Only administrators can publish approved exam revisions.", "error");
+      return;
+    }
     if (selectedBatchIds.size === 0) {
       showToast("Select at least one exam to batch-approve.", "error");
       return;
@@ -253,7 +260,7 @@ function AiWorkbenchContent() {
         visibilityScope: batchScope,
         remedialBlueprintJson: remedialJson.trim() || null,
       });
-      showToast(`Batch-approved ${res.length || selectedBatchIds.size} micro-bank item(s) as ${batchScope}`, "success");
+      showToast(`Published ${res.length} approved micro-bank item(s) as ${batchScope}`, "success");
       setSelectedBatchIds(new Set());
       const refreshed = await listExams();
       setExams(refreshed);
@@ -437,7 +444,7 @@ function AiWorkbenchContent() {
                   PRE_APPROVED_MICRO_BANK Batch Approval
                 </h2>
                 <p className="text-xs text-[#64748B]">
-                  Batch-approve and publish remedial micro-bank items via{" "}
+                  Administrators can publish individually approved current revisions together via{" "}
                   <code className="font-mono break-all">POST /api-exams/admin/exam/micro-bank/batch-approve</code>.
                 </p>
               </div>
@@ -458,13 +465,13 @@ function AiWorkbenchContent() {
                 </select>
                 <button
                   type="button"
-                  disabled={batchSubmitting || selectedBatchIds.size === 0}
+                  disabled={!isAdminUser || batchSubmitting || selectedBatchIds.size === 0}
                   onClick={() => void handleBatchApprove()}
                   className="duo-btn-success h-9 px-4 text-xs cursor-pointer disabled:opacity-50"
                 >
                   {batchSubmitting
-                    ? "Approving..."
-                    : `Batch Approve (${selectedBatchIds.size})`}
+                    ? "Publishing..."
+                    : `Publish Approved (${selectedBatchIds.size})`}
                 </button>
               </div>
             </div>
@@ -493,10 +500,10 @@ function AiWorkbenchContent() {
                         <input
                           type="checkbox"
                           aria-label="Select all exams"
-                          checked={exams.length > 0 && selectedBatchIds.size === exams.length}
+                          checked={exams.length > 0 && exams.slice(0, 30).every((item) => selectedBatchIds.has(item.id))}
                           onChange={(e) => {
                             if (e.target.checked) {
-                              setSelectedBatchIds(new Set(exams.map((x) => x.id)));
+                              setSelectedBatchIds(new Set(exams.slice(0, 30).map((x) => x.id)));
                             } else {
                               setSelectedBatchIds(new Set());
                             }

@@ -15,6 +15,7 @@ export interface Attempt {
 
 export interface PlacementStatus {
   completed: boolean;
+  provisional?: boolean;
   attemptId: string;
   examId?: string;
   level: string;

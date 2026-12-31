@@ -347,7 +347,7 @@ describe("Admin AI Exam Generation Page", () => {
     const approved: ExamReviewStatus = { ...pending, approvedRevisionSha256: "revision-1", isApproved: true };
     vi.mocked(api.getGenerationRun).mockResolvedValue(run);
     vi.mocked(api.getGenerationResult).mockResolvedValue({ ...sampleResult, questionCount: 10, artifactSha256: "artifact-hash" });
-    vi.mocked(api.importDraft).mockResolvedValue({ exam: draft, alreadyImported: false });
+    vi.mocked(api.importDraft).mockResolvedValue({ exam: draft, alreadyImported: false, importedRevisionSha256: "revision-1" });
     vi.mocked(api.getExamReview).mockResolvedValueOnce(pending)
       .mockResolvedValueOnce({ ...pending, currentRevisionSha256: "revision-2" })
       .mockResolvedValueOnce({ ...approved, status: "PUBLISHED", exam: { ...draft, status: "PUBLISHED" } });
@@ -362,13 +362,20 @@ describe("Admin AI Exam Generation Page", () => {
     expect(container.textContent).toContain("Imported Draft");
     expect(button("Publish").disabled).toBe(true);
     await click("Approve Revision");
-    expect(api.approveExamRevision).toHaveBeenCalledWith(draft.id);
+    expect(api.approveExamRevision).toHaveBeenCalledWith(draft.id, pending.currentRevisionSha256);
     expect(button("Publish").disabled).toBe(false);
     await click("Publish");
     expect(container.querySelector('[role="alert"]')?.textContent).toContain("Approve the current revision");
     expect(button("Publish").disabled).toBe(true);
-    vi.mocked(api.approveExamRevision).mockResolvedValue({ ...approved, currentRevisionSha256: "revision-2", approvedRevisionSha256: "revision-2" });
-    await click("Approve Revision");
+    expect(button("Approve Revision").disabled).toBe(true);
+    expect(container.textContent).toContain("must be reviewed in Exam Bank");
+    expect(api.approveExamRevision).toHaveBeenCalledTimes(1);
+    // An independent editor actually reviews the changed revision, then the
+    // generation page refresh sees the approved state and can publish it.
+    vi.mocked(api.getExamReview).mockReset()
+      .mockResolvedValueOnce({ ...approved, currentRevisionSha256: "revision-2", approvedRevisionSha256: "revision-2" })
+      .mockResolvedValueOnce({ ...approved, status: "PUBLISHED", exam: { ...draft, status: "PUBLISHED" } });
+    await click("Refresh status");
     await click("Publish");
     expect(api.publishExam).toHaveBeenCalledWith(draft);
     expect(container.textContent).toContain("Published");

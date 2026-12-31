@@ -18,6 +18,24 @@ interface KbManifestEntry {
   sha256: string;
 }
 
+interface KbCollectionParity {
+  collection: string;
+  status: "SYNCED" | "DRIFT" | string;
+  expected_count: number;
+  live_count: number;
+  exact_count_match: boolean;
+  exact_id_match: boolean;
+  missing_ids_count: number;
+  extra_ids_count: number;
+  source_file_sha256: string;
+  expected_payload_digest: string;
+  live_payload_digest: string | null;
+  payload_digest_match: boolean;
+  manifest_version: string;
+  live_manifest_versions: string[];
+  manifest_version_match?: boolean;
+}
+
 interface KbStatusResponse {
   manifest: {
     version: string;
@@ -28,6 +46,8 @@ interface KbStatusResponse {
   } | null;
   qdrant_available: boolean;
   counts: Record<string, number>;
+  collections_parity?: Record<string, KbCollectionParity>;
+  overall_status?: "SYNCED" | "DRIFT" | "OFFLINE" | string;
 }
 
 export default function AdminKbPage() {
@@ -185,14 +205,20 @@ export default function AdminKbPage() {
                     <th className="hidden xl:table-cell px-3 xl:px-5 py-3">Corpus File</th>
                     <th className="px-3 xl:px-5 py-3">Manifest Records</th>
                     <th className="px-3 xl:px-5 py-3">Live Qdrant Chunks</th>
-                    <th className="px-3 xl:px-5 py-3">Parity</th>
-                    <th className="px-3 xl:px-5 py-3">SHA-256</th>
+                    <th className="px-3 xl:px-5 py-3">Parity (Count/ID/Digest/Ver)</th>
+                    <th className="px-3 xl:px-5 py-3">Source File SHA-256</th>
+                    <th className="hidden lg:table-cell px-3 xl:px-5 py-3">Live Payload Digest</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F1F5F9]">
                   {collections.map(([stem, entry]) => {
                     const live = status.counts?.[stem] ?? 0;
-                    const matched = status.qdrant_available && live >= entry.record_count;
+                    const parity = status.collections_parity?.[stem];
+                    const matched = status.qdrant_available
+                      ? parity
+                        ? parity.status === "SYNCED"
+                        : live === entry.record_count
+                      : false;
                     return (
                       <tr key={stem} className="hover:bg-[#F8FAFC]">
                         <td className="px-3 xl:px-5 py-3.5">
@@ -216,6 +242,14 @@ export default function AdminKbPage() {
                           >
                             {!status.qdrant_available ? "OFFLINE" : matched ? "SYNCED" : "DRIFT"}
                           </span>
+                          {status.qdrant_available && parity && !matched && (
+                            <div className="mt-1 text-[10px] font-semibold text-[#B91C1C]">
+                              {parity.missing_ids_count > 0 ? `-${parity.missing_ids_count} missing ` : ""}
+                              {parity.extra_ids_count > 0 ? `+${parity.extra_ids_count} extra ` : ""}
+                              {!parity.payload_digest_match ? "digest mismatch " : ""}
+                              {parity.manifest_version_match === false ? "version mismatch" : ""}
+                            </div>
+                          )}
                         </td>
                         <td
                           className="px-3 xl:px-5 py-3.5 font-mono text-[11px] text-[#64748B] whitespace-nowrap"
@@ -223,6 +257,14 @@ export default function AdminKbPage() {
                         >
                           <span className="xl:hidden">{entry.sha256.slice(0, 10)}…</span>
                           <span className="hidden xl:inline">{entry.sha256.slice(0, 16)}…</span>
+                        </td>
+                        <td
+                          className="hidden lg:table-cell px-3 xl:px-5 py-3.5 font-mono text-[11px] text-[#64748B] whitespace-nowrap"
+                          title={parity?.live_payload_digest ?? "Unavailable"}
+                        >
+                          {parity?.live_payload_digest
+                            ? `${parity.live_payload_digest.slice(0, 12)}…${parity.payload_digest_match ? " ✓" : " ≠"}`
+                            : "—"}
                         </td>
                       </tr>
                     );

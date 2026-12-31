@@ -17,9 +17,11 @@ const badgeStyle = "rounded-full border-2 px-2.5 py-0.5 text-[11px] font-bold";
 export function ExamBankActions({ source, rules }: { source: ArtifactSource; rules?: string }) {
   const [imported, setImported] = useState<ImportedExam | null>(null);
   const [review, setReview] = useState<ExamReviewStatus | null>(null);
+  const [importedRevision, setImportedRevision] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const exam = review?.exam ?? imported;
+  const canApproveImportedRevision = Boolean(importedRevision && importedRevision === review?.currentRevisionSha256);
 
   async function run(action: () => Promise<void>) {
     setBusy(true);
@@ -80,9 +82,10 @@ export function ExamBankActions({ source, rules }: { source: ArtifactSource; rul
             disabled={busy}
             onClick={() =>
               void run(async () => {
-                const { exam: importedExam } = await importDraft(source);
-                setImported(importedExam);
-                setReview(await getExamReview(importedExam.id));
+                const receipt = await importDraft(source);
+                setImported(receipt.exam);
+                setImportedRevision(receipt.alreadyImported ? null : receipt.importedRevisionSha256 ?? null);
+                setReview(await getExamReview(receipt.exam.id));
               })
             }
           >
@@ -100,8 +103,12 @@ export function ExamBankActions({ source, rules }: { source: ArtifactSource; rul
               <button
                 type="button"
                 className={secondaryButton}
-                disabled={busy}
-                onClick={() => void run(async () => setReview(await approveExamRevision(exam.id)))}
+                disabled={busy || !canApproveImportedRevision}
+                onClick={() => void run(async () => {
+                  if (!review?.currentRevisionSha256 || !canApproveImportedRevision) return;
+                  // Never silently fetch and approve a newer revision after a conflict.
+                  setReview(await approveExamRevision(exam.id, review.currentRevisionSha256));
+                })}
               >
                 Approve Revision
               </button>
@@ -140,6 +147,12 @@ export function ExamBankActions({ source, rules }: { source: ArtifactSource; rul
           </>
         )}
       </div>
+
+      {exam && !review?.isApproved && !canApproveImportedRevision && (
+        <p role="status" className="text-xs font-semibold text-amber-800">
+          This draft must be reviewed in Exam Bank before approval (its revision differs from the imported artifact or cannot be verified).
+        </p>
+      )}
 
       {busy && (
         <p role="status" className="text-xs font-medium text-slate-500">

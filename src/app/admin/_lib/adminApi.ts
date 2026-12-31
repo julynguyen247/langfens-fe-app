@@ -63,6 +63,7 @@ export async function getExamReviewStatus(examId: string): Promise<ExamReviewInf
 
 export async function approveExamRevision(
   examId: string,
+  expectedRevisionSha256: string,
   options?: { reasons?: string[]; comment?: string; idempotencyKey?: string }
 ): Promise<ExamReviewInfo> {
   const headers: Record<string, string> = {};
@@ -71,7 +72,7 @@ export async function approveExamRevision(
   if (options?.comment) headers["X-Feedback-Comment"] = options.comment;
   const res = await apisExam.post<ExamReviewInfo>(
     `/admin/exam/${examId}/approve`,
-    {},
+    { expectedRevisionSha256 },
     Object.keys(headers).length ? { headers } : undefined
   );
   return res.data;
@@ -300,11 +301,14 @@ export async function getQuestionBankQuestions(params: {
  * (`review-status`, `exam/all`, `section/by-exam`, `question/by-section`, `option/by-question`)
  * without touching `/internal/*` (which YARP blocks with 403).
  */
-export async function getFullExamForEditor(examId: string): Promise<InternalDeliveryExam> {
+export async function getFullExamForEditor(examId: string, strictForReview = false): Promise<InternalDeliveryExam> {
   const [adminSections, reviewInfo] = await Promise.all([
-    getSectionsByExam(examId).catch(() => [] as AdminSectionItem[]),
+    getSectionsByExam(examId).catch((error) => { if (strictForReview) throw error; return [] as AdminSectionItem[]; }),
     getExamReviewStatus(examId),
   ]);
+
+  if (strictForReview && (!reviewInfo?.exam || !reviewInfo.currentRevisionSha256))
+    throw new Error("Unable to verify full exam revision for review.");
 
   let resolvedStatus = reviewInfo?.status ?? reviewInfo?.exam?.status ?? null;
   let listMeta: AdminExamListItem | undefined;
@@ -329,8 +333,9 @@ export async function getFullExamForEditor(examId: string): Promise<InternalDeli
       try {
         const qs = await getQuestionsBySection(sec.id);
         questionsBySectionId.set(sec.id, qs);
-      } catch {
-        // tolerate empty or error
+      } catch (error) {
+        if (strictForReview) throw error;
+        // tolerate empty or error in non-approval workflows
       }
     })
   );
@@ -362,7 +367,8 @@ export async function getFullExamForEditor(examId: string): Promise<InternalDeli
                   imageUrl: o.imageUrl ?? null,
                   altText: o.altText ?? null,
                 }));
-              } catch {
+              } catch (error) {
+                if (strictForReview) throw error;
                 // non-option question types can have 0 options
               }
             }

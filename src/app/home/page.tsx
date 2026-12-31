@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
 import { getAttempt, startAttempt, getPlacementStatus } from "@/services/attempts";
+import { isProvisionalPlacementStatus } from "@/lib/placementStatus";
 import { getPublicExams } from "@/services/exams";
 import { getWritingHistory } from "@/services/writing";
 import { getSpeakingHistory } from "@/services/speaking";
@@ -506,28 +507,38 @@ export default function Home() {
         if (!cancelled) setLoadingPlacementExams(false);
       });
 
-    getPlacementStatus()
-      .then((statusRes) => {
+    let placementTimer: ReturnType<typeof setTimeout> | null = null;
+    const placementPollStarted = Date.now();
+    async function refreshPlacementStatus() {
+      try {
+        const statusRes = await getPlacementStatus();
         if (cancelled) return;
         const raw =
           (statusRes as any)?.data?.data ?? (statusRes as any)?.data ?? null;
         if (raw) {
+          const provisional = isProvisionalPlacementStatus(raw);
           setPlacementStatus({
             completed: !!raw.completed,
+            provisional,
             attemptId: String(raw.attemptId ?? ""),
             examId: raw.examId ? String(raw.examId) : undefined,
             level: String(raw.level ?? ""),
             band: Number(raw.band ?? 0),
           });
+          if (provisional && Date.now() - placementPollStarted < 135_000)
+            placementTimer = setTimeout(() => { if (!cancelled) void refreshPlacementStatus(); }, 5000);
         }
-      })
-      .catch(() => {})
-      .finally(() => {
+      } catch {
+        // Existing dashboard remains usable when placement lookup fails.
+      } finally {
         if (!cancelled) setLoadingPlacementStatus(false);
-      });
+      }
+    }
+    void refreshPlacementStatus();
 
     return () => {
       cancelled = true;
+      if (placementTimer) clearTimeout(placementTimer);
     };
   }, []);
 
@@ -1014,10 +1025,10 @@ export default function Home() {
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="inline-flex items-center rounded-full border-2 border-[#58CC02] bg-[#F0FDF4] px-2.5 py-0.5 text-[11px] font-extrabold text-[#15803D] shadow-[0_2px_0_#86EFAC]">
-                      Completed
+                      {placementStatus.provisional ? "Provisional" : "Completed"}
                     </span>
                     <h2 className="text-base font-extrabold text-[#0F172A]">
-                      Placement Complete
+                      {placementStatus.provisional ? "Placement Submitted" : "Placement Complete"}
                     </h2>
                   </div>
                   <p className="mt-1.5 text-sm font-medium text-[#475569]">
@@ -1034,6 +1045,9 @@ export default function Home() {
                       </span>
                     )}
                   </p>
+                  {placementStatus.provisional && (
+                    <p className="mt-1 text-xs font-medium text-amber-700">Some grades are still pending. Access the report for the latest result.</p>
+                  )}
                 </div>
                 <div className="flex items-center gap-2.5 shrink-0">
                   {placementExamIdForStart && (

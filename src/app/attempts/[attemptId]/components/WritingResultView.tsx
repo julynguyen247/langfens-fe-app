@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ScoreCounter } from "@/components/ui/ScoreCounter";
 import { ConfettiTrigger } from "./ConfettiTrigger";
 import { CriterionCard } from "./CriterionCard";
+import { RagFeedbackCard } from "@/components/rag/RagFeedbackCard";
 import { WordDiff } from "./WordDiff";
 import { useGrammarAnalysis } from "@/hooks/useGrammarAnalysis";
 import {
@@ -581,6 +582,18 @@ export function WritingResultView({
           />
         )}
       </div>
+
+      {/* Grounded RAG Evidence & Criterion Citations (D01) */}
+      {writingDetail.envelope ? (
+        <RagFeedbackCard envelope={writingDetail.envelope} />
+      ) : (
+        <div
+          role="status"
+          className="duo-card-sm bg-[#F8FAFC] p-4 text-xs font-semibold text-[#64748B]"
+        >
+          No grounded RAG reference envelope was recorded for this writing evaluation.
+        </div>
+      )}
 
       {/* Writing Analysis Segmented Control */}
       <div className="flex justify-center">

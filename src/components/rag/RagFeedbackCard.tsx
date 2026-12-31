@@ -50,9 +50,18 @@ function evidenceHeading(domain: RagDomain): string {
 
 function CriterionRow({
   criterion,
+  evidenceById,
 }: {
   criterion: RagFeedbackEnvelope["criteria"][number];
+  evidenceById: Map<string, RagFeedbackEnvelope["evidence"][number]>;
 }) {
+  const citedIds = Array.isArray(criterion.evidence_ids)
+    ? criterion.evidence_ids.filter(Boolean)
+    : [];
+  const matchedSources = citedIds
+    .map((id) => ({ id, item: evidenceById.get(id) }))
+    .filter((entry) => Boolean(entry.item));
+
   return (
     <div className="flex flex-col gap-2 border-b-2 border-[#F1F5F9] py-3.5 last:border-b-0">
       <div className="flex items-center justify-between gap-2">
@@ -68,6 +77,25 @@ function CriterionRow({
       {criterion.comment?.trim() && (
         <p className="text-sm text-[#334155] leading-relaxed">
           {criterion.comment.trim()}
+        </p>
+      )}
+      {matchedSources.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+          <span className="text-[11px] font-bold text-[#64748B]">Cited sources:</span>
+          {matchedSources.map(({ id, item }) => (
+            <span
+              key={id}
+              title={item?.text?.slice(0, 220)}
+              className="inline-flex items-center gap-1 rounded-full border border-[#BFDBFE] bg-[#EFF6FF] px-2 py-0.5 text-[11px] font-bold text-[#1D4ED8]"
+            >
+              <span>{(item?.source || "reference").replace(/[_-]+/g, " ")}</span>
+              <span className="font-mono text-[10px] opacity-80">#{id.slice(0, 8)}</span>
+            </span>
+          ))}
+        </div>
+      ) : (
+        <p className="text-[11px] font-semibold text-[#94A3B8]">
+          No knowledge-base source cited for this criterion.
         </p>
       )}
     </div>
@@ -109,6 +137,11 @@ export function RagFeedbackCard({
     seenEvidence.add(key);
     return true;
   });
+
+  const evidenceById = new Map<string, RagFeedbackEnvelope["evidence"][number]>();
+  for (const item of visibleEvidence) {
+    if (item.id) evidenceById.set(item.id, item);
+  }
 
   const visibleSuggestions = (envelope.suggestions ?? [])
     .map(getSuggestionText)
@@ -156,7 +189,11 @@ export function RagFeedbackCard({
                 Criteria
               </h3>
               {visibleCriteria.map((c, idx) => (
-                <CriterionRow key={`${c.name}-${idx}`} criterion={c} />
+                <CriterionRow
+                  key={`${c.name}-${idx}`}
+                  criterion={c}
+                  evidenceById={evidenceById}
+                />
               ))}
             </div>
           ))}

@@ -3,16 +3,21 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { getPlacementStatus } from "@/services/attempts";
+import { getPlacementStatus, startAttempt } from "@/services/attempts";
+import { getPublicExams } from "@/services/exams";
+import { isProvisionalPlacementStatus, finalPlacementLevel } from "@/lib/placementStatus";
 import { updateMeProfile } from "@/services/auth";
 import { createStudyGoal, getActiveStudyGoal } from "@/services/studyPlan";
+import { useAttemptStore } from "@/stores/useAttemptStore";
 import { useUserStore } from "@/stores/userStore";
 
 type PlacementSummary = {
   completed: boolean;
+  provisional?: boolean;
   band?: number | null;
   level?: string | null;
   attemptId?: string | null;
+  examId?: string | null;
 };
 
 const SKILL_OPTIONS = [
@@ -137,6 +142,9 @@ export default function OnboardingPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [completed, setCompleted] = useState(false);
+  const [startingPlacement, setStartingPlacement] = useState(false);
+  const [placementStartError, setPlacementStartError] = useState<string | null>(null);
+  const setAttempt = useAttemptStore((s) => s.setAttempt);
 
   const loadOnboardingState = useCallback(async () => {
     setLoadingInit(true);
@@ -210,14 +218,18 @@ export default function OnboardingPage() {
       const isDone = Boolean(
         p?.hasCompletedPlacement ?? p?.completed ?? p?.isCompleted ?? p?.band
       );
+      const provisional = isProvisionalPlacementStatus(p);
       setPlacement({
         completed: isDone,
+        provisional,
         band: typeof p?.band === "number" ? p.band : null,
         level: typeof p?.level === "string" ? p.level : null,
         attemptId: typeof p?.attemptId === "string" ? p.attemptId : null,
+        examId: typeof p?.examId === "string" ? p.examId : null,
       });
-      if (isDone && typeof p?.level === "string" && p.level) {
-        setCurrentLevel(p.level);
+      if (isDone) {
+        const assessedLevel = finalPlacementLevel(p);
+        if (assessedLevel) setCurrentLevel(assessedLevel);
         setLevelMode("placement");
       }
     } else {
@@ -263,12 +275,12 @@ export default function OnboardingPage() {
   const levelSummaryLabel = useMemo(() => {
     if (levelMode === "placement") {
       if (placement.completed && placement.level) {
-        return `${placement.level} (Placement)`;
+        return `${placement.level} (Placement${placement.provisional ? ", provisional" : ""})`;
       }
       return "Placement diagnostic";
     }
     return currentLevel;
-  }, [levelMode, placement.completed, placement.level, currentLevel]);
+  }, [levelMode, placement.completed, placement.level, placement.provisional, currentLevel]);
 
   const handleFinish = async () => {
     if (submitting) return;
@@ -279,12 +291,23 @@ export default function OnboardingPage() {
     const hoursPerDay = Math.min(4, Math.max(1, Math.round(dailyMinutes / 60) || 1));
 
     try {
+      // The page may have loaded before a late grading response. Only persist a
+      // finalized placement-derived level; retain the user's existing/self-selected
+      // level when the diagnostic result remains provisional.
+      let finalizedLevel = placement.provisional ? null : placement.level;
+      if (levelMode === "placement" && placement.completed) {
+        try {
+          const latest = await getPlacementStatus();
+          const raw = (latest as any)?.data?.data ?? (latest as any)?.data;
+          finalizedLevel = finalPlacementLevel(raw);
+        } catch { /* retain the latest previously verified final level */ }
+      }
       await Promise.all([
         updateMeProfile({
           targetBand: Number.isFinite(parsedBand) ? parsedBand : 7.0,
           currentLevel:
-            levelMode === "placement" && placement.level
-              ? placement.level
+            levelMode === "placement" && finalizedLevel
+              ? finalizedLevel
               : currentLevel,
           studyFocus: studyFocusSummary,
           dailyMinutes,
@@ -339,6 +362,40 @@ export default function OnboardingPage() {
     );
   }
 
+  const handleStartPlacement = async () => {
+    if (startingPlacement) return;
+    setStartingPlacement(true);
+    setPlacementStartError(null);
+    try {
+      let examId = placement.examId ?? null;
+      if (!examId) {
+        const examsRes = await getPublicExams(1, 50, { category: "PLACEMENT" });
+        const raw = (examsRes as any)?.data?.data ?? (examsRes as any)?.data ?? examsRes;
+        const list = Array.isArray(raw) ? raw : Array.isArray(raw?.items) ? raw.items : [];
+        const match = list.find(
+          (e: any) =>
+            String(e?.category ?? "").toUpperCase() === "PLACEMENT" ||
+            String(e?.slug ?? "").toLowerCase().includes("placement")
+        );
+        examId = match?.id ?? null;
+      }
+      if (!examId) {
+        router.push("/home");
+        return;
+      }
+      const res = await startAttempt(examId);
+      const payload = (res as any)?.data?.data ?? (res as any)?.data ?? res;
+      const attemptId = payload?.attemptId ?? payload?.id;
+      if (!attemptId) throw new Error("Missing attemptId");
+      setAttempt(payload);
+      router.push(`/placement/${attemptId}`);
+    } catch {
+      setPlacementStartError("Unable to start the placement test right now. Please try again.");
+    } finally {
+      setStartingPlacement(false);
+    }
+  };
+
   if (completed) {
     return (
       <div className="mx-auto max-w-2xl px-4 pt-8 pb-24 sm:px-6 sm:py-12">
@@ -353,14 +410,21 @@ export default function OnboardingPage() {
             Target Band <span className="font-bold text-[var(--primary)]">{targetBand}</span> ·{" "}
             {dailyMinutes} min/day · Focus: <span className="font-bold">{studyFocusSummary}</span>
           </p>
+          {placementStartError && (
+            <p role="alert" className="text-sm font-semibold text-[#B91C1C]">
+              {placementStartError}
+            </p>
+          )}
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             {levelMode === "placement" && !placement.completed ? (
-              <Link
-                href="/placement"
-                className="inline-flex h-11 items-center justify-center rounded-full border-2 border-[var(--primary-hover)] bg-[var(--primary)] px-6 text-sm font-bold text-white"
+              <button
+                type="button"
+                disabled={startingPlacement}
+                onClick={() => void handleStartPlacement()}
+                className="inline-flex h-11 items-center justify-center rounded-full border-2 border-[var(--primary-hover)] bg-[var(--primary)] px-6 text-sm font-bold text-white cursor-pointer disabled:opacity-60"
               >
-                Start Placement Test
-              </Link>
+                {startingPlacement ? "Starting Placement..." : "Start Placement Test"}
+              </button>
             ) : (
               <button
                 type="button"
@@ -598,13 +662,15 @@ export default function OnboardingPage() {
                       </span>
                       <span className="rounded-full border border-[#93C5FD] bg-white px-2.5 py-0.5 text-xs font-bold text-[#1D4ED8]">
                         {placement.completed
-                          ? `Completed${placement.band ? ` (Band ${placement.band})` : ""}`
+                          ? `${placement.provisional ? "Provisional" : "Completed"}${placement.band ? ` (Band ${placement.band})` : ""}`
                           : "Recommended"}
                       </span>
                     </div>
                     <p className="mt-1 text-xs text-[var(--text-body)]">
                       {placement.completed
-                        ? `Detected level: ${placement.level || "Assessed"}. We will align your study plan to this baseline.`
+                        ? placement.provisional
+                          ? "Your submitted Placement is still being graded. The study plan will use updated results; provisional level is not saved as final."
+                          : `Detected level: ${placement.level || "Assessed"}. We will align your study plan to this baseline.`
                         : "Quick ~10–15 min 4-skill check right after setup to personalize your starting level."}
                     </p>
                   </div>

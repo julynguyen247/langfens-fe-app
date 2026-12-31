@@ -77,7 +77,7 @@ export async function getGenerationArtifact(runId: string): Promise<Blob> {
   return res.data;
 }
 
-export async function importDraft(source: ArtifactSource): Promise<{ exam: ImportedExam; alreadyImported: boolean }> {
+export async function importDraft(source: ArtifactSource): Promise<{ exam: ImportedExam; alreadyImported: boolean; importedRevisionSha256?: string | null }> {
   const jobId = encodeURIComponent(source.jobId);
   let artifact: unknown;
   let artifactSha256 = source.artifactSha256;
@@ -95,7 +95,7 @@ export async function importDraft(source: ArtifactSource): Promise<{ exam: Impor
     artifact = (await apisGeneration.get<unknown>(`/jobs/${jobId}/artifact`)).data;
   }
 
-  const res = await apisExam.post<{ exam: ImportedExam; alreadyImported: boolean }>("/admin/exam/import-draft", {
+  const res = await apisExam.post<{ exam: ImportedExam; alreadyImported: boolean; importedRevisionSha256?: string | null }>("/admin/exam/import-draft", {
     artifact, artifactSha256, domain: source.domain, sourceRunId: source.jobId,
   });
   return res.data;
@@ -106,8 +106,8 @@ export async function getExamReview(examId: string): Promise<ExamReviewStatus> {
   return res.data;
 }
 
-export async function approveExamRevision(examId: string): Promise<ExamReviewStatus> {
-  const res = await apisExam.post<ExamReviewStatus>(`/admin/exam/${examId}/approve`);
+export async function approveExamRevision(examId: string, expectedRevisionSha256: string): Promise<ExamReviewStatus> {
+  const res = await apisExam.post<ExamReviewStatus>(`/admin/exam/${examId}/approve`, { expectedRevisionSha256 });
   return res.data;
 }
 

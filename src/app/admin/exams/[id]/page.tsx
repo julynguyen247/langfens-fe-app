@@ -219,40 +219,17 @@ export default function AdminExamEditorPage({
     try {
       setLoading(true);
       setError(null);
-      const [data, rev] = await Promise.all([
-        getFullExamForEditor(examId),
-        getExamReviewStatus(examId),
-      ]);
-      setReviewInfo(rev);
+      const initialRevision = await getExamReviewStatus(examId);
+      setReviewInfo(null);
       setPublish409Message(null);
-      const sectionsWithFullQuestions = await Promise.all(
-        (data.sections || []).map(async (sec) => {
-          const fresh = await getQuestionsBySection(sec.id || "").catch(() => []);
-          return {
-            ...sec,
-            questions: (sec.questions || []).map((q) => {
-              const full = fresh.find((f) => f.sectionId === q.sectionId && f.idx === q.idx);
-              return {
-                ...q,
-                orderCorrects: full?.orderCorrects ?? q.orderCorrects ?? null,
-                shortAnswerAcceptTexts: full?.shortAnswerAcceptTexts ?? q.shortAnswerAcceptTexts ?? null,
-                shortAnswerAcceptRegex: full?.shortAnswerAcceptRegex ?? q.shortAnswerAcceptRegex ?? null,
-                blankAcceptTexts: full?.blankAcceptTexts ?? q.blankAcceptTexts ?? null,
-                blankAcceptRegex: full?.blankAcceptRegex ?? q.blankAcceptRegex ?? null,
-                matchPairs: full?.matchPairs ?? q.matchPairs ?? null,
-                imageUrl: full?.imageUrl ?? q.imageUrl ?? null,
-                groupId: full?.groupId ?? q.groupId ?? null,
-                modelAnswers: full?.modelAnswers ?? q.modelAnswers ?? null,
-                wordList: full?.wordList ?? q.wordList ?? null,
-                kcTag: full?.kcTag ?? q.kcTag ?? null,
-                evidenceJson: full?.evidenceJson ?? q.evidenceJson ?? null,
-              };
-            }),
-          };
-        })
-      );
-      const withFull = { ...data, sections: sectionsWithFullQuestions };
-      setExam(withFull);
+      const data = await getFullExamForEditor(examId, true);
+      const rev = await getExamReviewStatus(examId);
+      if (initialRevision?.currentRevisionSha256 &&
+          initialRevision.currentRevisionSha256 === rev?.currentRevisionSha256)
+        setReviewInfo(rev);
+      else
+        setReviewInfo(null); // A mixed/stale editor snapshot cannot be approved.
+      setExam(data);
       setMetaDraft({
         Title: data.title || "",
         DescriptionMd: data.descriptionMd || "",
@@ -278,6 +255,7 @@ export default function AdminExamEditorPage({
   // don't collapse or flicker. Re-throws on failure so callers can surface
   // a single error toast.
   const loadSection = async (sectionId: string): Promise<void> => {
+    setReviewInfo(null); // A partial edit requires a complete reload before review approval.
     const [freshQuestions, adminSections] = await Promise.all([
       getQuestionsBySection(sectionId),
       getSectionsByExam(examId),
@@ -372,8 +350,7 @@ export default function AdminExamEditorPage({
           imageUrl: metaDraft.ImageUrl,
         });
       }
-      const rev = await getExamReviewStatus(examId);
-      setReviewInfo(rev);
+      await loadExam();
       showToast("Exam settings saved", "success");
     } catch (err: unknown) {
       const msg = extractErrorMessage(err);
@@ -774,13 +751,14 @@ export default function AdminExamEditorPage({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            disabled={approvingRevision}
-            title="Direct revision approval: approve the current saved exam revision hash immediately for publication"
+            disabled={approvingRevision || !reviewInfo?.currentRevisionSha256}
+            title="Approve the reviewed revision; reload if the content changed"
             onClick={async () => {
               setApprovingRevision(true);
               setPublish409Message(null);
               try {
-                const updated = await approveExamRevision(examId);
+                if (!reviewInfo?.currentRevisionSha256) return;
+                const updated = await approveExamRevision(examId, reviewInfo.currentRevisionSha256);
                 setReviewInfo(updated);
                 showToast("Current revision approved for publication", "success");
               } catch (err: unknown) {
@@ -799,6 +777,7 @@ export default function AdminExamEditorPage({
 
           <button
             type="button"
+            disabled={!reviewInfo?.currentRevisionSha256}
             title="Accept and approve this revision with an editorial curation note and feedback taxonomy"
             onClick={() =>
               setCurationModalConfig({
@@ -904,6 +883,13 @@ export default function AdminExamEditorPage({
         )}
       </div>
 
+      {!reviewInfo?.currentRevisionSha256 && (
+        <div role="alert" className="duo-card p-3 text-xs font-medium text-[#92400E] flex items-center justify-between gap-2">
+          The reviewed revision could not be verified. Reload and review it before approving.
+          <button type="button" onClick={() => void loadExam()} className="duo-btn-secondary h-8 px-3">Reload exam</button>
+        </div>
+      )}
+
       {publish409Message && (
         <div
           role="alert"
@@ -916,11 +902,12 @@ export default function AdminExamEditorPage({
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              disabled={approvingRevision || publishing}
+              disabled={approvingRevision || publishing || !reviewInfo?.currentRevisionSha256}
               onClick={async () => {
                 setApprovingRevision(true);
                 try {
-                  await approveExamRevision(examId);
+                  if (!reviewInfo?.currentRevisionSha256) return;
+                  await approveExamRevision(examId, reviewInfo.currentRevisionSha256);
                   if (isAdminUser) {
                     await publishPaper(examId, undefined, {
                       title: exam.title,
@@ -1621,7 +1608,8 @@ export default function AdminExamEditorPage({
                 );
                 showToast("Exam archived with reason taxonomy", "info");
               } else if (curationModalConfig.mode === "accept") {
-                await acceptPaper(examId, { reasons, comment: comment || undefined, idempotencyKey });
+                if (!reviewInfo?.currentRevisionSha256) throw new Error("Reload and review the exam before approval.");
+                await acceptPaper(examId, reviewInfo.currentRevisionSha256, { reasons, comment: comment || undefined, idempotencyKey });
                 showToast("Exam revision accepted", "success");
               }
               setCurationModalConfig(null);

@@ -114,6 +114,8 @@ export type RoleplayTurnWithSpeechResponse = {
   lexical_score?: number | null;
   off_topic?: boolean;
   overall_speaking_band?: number | null;
+  score_provenance_sig?: string | null;
+  metric_kind?: string;
 };
 
 export async function sendRoleplayTurnWithSpeech(payload: RoleplayTurnWithSpeechPayload) {
@@ -146,6 +148,7 @@ export type SavedRoleplayTurn = {
   lexicalScore?: number | null;
   fluencyScore?: number | null;
   offTopic?: boolean | null;
+  scoreProvenanceSig?: string | null;
 };
 
 export type RoleplaySessionSync = {
@@ -172,6 +175,10 @@ export type RoleplayReport = RoleplayAverages & {
   agentTurnCount: number;
   offTopicCount: number;
   focusAreas: { criterion: string; note: string; count: number }[];
+  metricKind?: string;
+  countsTowardOfficialIeltsBand?: boolean;
+  awardsXp?: boolean;
+  provenanceStatus?: "ai_attested" | "client_submitted_unverified" | "no_scored_turns" | string;
   scoreNote: string;
 };
 

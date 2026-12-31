@@ -40,6 +40,8 @@ type PlacementAttemptResult = {
   ieltsBand?: number | null;
   placementLevel?: string | null;
   placementBand?: number | null;
+  placementPendingSkills?: string[] | null;
+  placementResultUpdatedAt?: string | null;
   readingCorrect?: number | null;
   listeningCorrect?: number | null;
   writingBand?: number | null;
@@ -110,6 +112,12 @@ function hasSubmittedSkill(data: PlacementAttemptResult, skill: "WRITING" | "SPE
   );
 }
 
+function pendingSkill(data: PlacementAttemptResult, skill: "WRITING" | "SPEAKING"): boolean {
+  if (Array.isArray(data.placementPendingSkills)) return data.placementPendingSkills.includes(skill);
+  // Compatibility with older API during rollout.
+  return hasSubmittedSkill(data, skill) && (skill === "WRITING" ? data.writingBand : data.speakingBand) == null;
+}
+
 function formatBand(band?: number | null): string {
   if (typeof band !== "number" || !Number.isFinite(band) || band <= 0) return "—";
   return band.toFixed(1);
@@ -148,7 +156,8 @@ export default function PlacementResultPage() {
         setData(result);
         setLoading(false);
 
-        const isPending = String(result.status).toUpperCase() === "SUBMITTED";
+        const isPending = String(result.status).toUpperCase() === "SUBMITTED" ||
+          pendingSkill(result, "WRITING") || pendingSkill(result, "SPEAKING");
         if (isPending) {
           if (Date.now() - pollStartRef.current >= MAX_POLL_ELAPSED_MS) {
             setTimedOut(true);
@@ -226,8 +235,9 @@ export default function PlacementResultPage() {
   const isStillGrading = String(data.status).toUpperCase() === "SUBMITTED";
   const writingSubmitted = hasSubmittedSkill(data, "WRITING");
   const speakingSubmitted = hasSubmittedSkill(data, "SPEAKING");
-  const writingPending = isStillGrading && writingSubmitted && data.writingBand == null;
-  const speakingPending = isStillGrading && speakingSubmitted && data.speakingBand == null;
+  const writingPending = pendingSkill(data, "WRITING");
+  const speakingPending = pendingSkill(data, "SPEAKING");
+  const isProvisional = !isStillGrading && (writingPending || speakingPending);
 
   const overallBand = data.placementBand ?? data.ieltsBand;
   const formattedOverallBand = isStillGrading ? "—" : formatBand(overallBand);
@@ -314,6 +324,20 @@ export default function PlacementResultPage() {
         </div>
       )}
 
+      {isProvisional && !timedOut && (
+        <div role="status" className="duo-card p-4 border-[#FCD34D] bg-[#FFFBEB] text-sm font-semibold text-[#92400E]">
+          Provisional result based on available scores. Pending {[
+            writingPending ? "Writing" : null, speakingPending ? "Speaking" : null,
+          ].filter(Boolean).join(" and ")} grades will update automatically.
+        </div>
+      )}
+
+      {error && data && (
+        <div role="alert" className="duo-card p-4 text-sm text-rose-700">
+          {error} <button type="button" onClick={() => setPollTrigger(n => n + 1)}>Refresh Result</button>
+        </div>
+      )}
+
       {timedOut && (
         <div
           role="alert"
@@ -324,6 +348,7 @@ export default function PlacementResultPage() {
               AI grading is taking longer than expected
             </p>
             <p className="text-xs font-medium text-[#78350F] mt-0.5">
+              {isProvisional ? "Your current placement result is provisional. " : ""}
               Objective Reading and Listening results are saved. Check again shortly to view your finalized Writing and Speaking bands.
             </p>
           </div>
@@ -352,7 +377,7 @@ export default function PlacementResultPage() {
             )}
           </div>
           <div>
-            <p className="text-xs font-bold text-[#64748B]">Overall Band</p>
+            <p className="text-xs font-bold text-[#64748B]">{isProvisional ? "Provisional Overall Band" : "Overall Band"}</p>
             <p className="mt-1 text-4xl sm:text-5xl font-extrabold tabular-nums text-[#2563EB]">
               {formattedOverallBand}
             </p>
